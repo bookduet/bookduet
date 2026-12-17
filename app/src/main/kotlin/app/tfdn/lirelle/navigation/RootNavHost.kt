@@ -106,6 +106,16 @@ fun RootNavHost(
                 snackbars = snackbars,
                 railProfiles = { onManageProfiles -> RailProfileButton(profiles, onManageProfiles) },
                 historyOffered = { hiltViewModel<MoreViewModel>().history },
+                notebookOffered = {
+                    val moreVm: MoreViewModel = hiltViewModel()
+                    LaunchedEffect(isOnline) {
+                        if (isOnline) moreVm.refreshNotebook()
+                    }
+                    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                        moreVm.refreshNotebook()
+                    }
+                    moreVm.notebook.collectAsStateWithLifecycle().value
+                },
                 achievementsOffered = {
                     val moreVm: MoreViewModel = hiltViewModel()
                     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
