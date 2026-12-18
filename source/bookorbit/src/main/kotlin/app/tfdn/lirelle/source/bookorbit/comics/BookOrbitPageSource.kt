@@ -10,7 +10,6 @@ import app.tfdn.lirelle.source.bookorbit.network.ApiProvider
 import app.tfdn.lirelle.source.bookorbit.network.CallKind
 import app.tfdn.lirelle.source.bookorbit.network.ErrorMapper
 import app.tfdn.lirelle.source.bookorbit.network.bookOrbit
-import java.io.IOException
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.CoroutineStart
@@ -20,6 +19,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import okhttp3.ResponseBody
+import okio.IOException
 import retrofit2.Call
 import retrofit2.await
 
@@ -101,7 +101,9 @@ private suspend fun Call<ResponseBody>.writeTo(sink: PageSink) = coroutineScope 
 private suspend fun ResponseBody.writeTo(sink: PageSink) {
     val source = byteStream()
     val block = ByteArray(BlockBytes)
-    onDevice { sink.open() }.use { out ->
+    val out = onDevice { sink.open() }
+    var completed = false
+    try {
         while (true) {
             currentCoroutineContext().ensureActive()
             val read = try {
@@ -114,6 +116,10 @@ private suspend fun ResponseBody.writeTo(sink: PageSink) {
             if (read < 0) break
             onDevice { out.write(block, 0, read) }
         }
+        onDevice { out.flush() }
+        completed = true
+    } finally {
+        if (completed) onDevice { out.close() } else runCatching { out.close() }
     }
 }
 

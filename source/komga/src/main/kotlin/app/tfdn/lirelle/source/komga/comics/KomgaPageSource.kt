@@ -11,7 +11,6 @@ import app.tfdn.lirelle.core.network.ApiResult
 import app.tfdn.lirelle.source.komga.network.KomgaApis
 import app.tfdn.lirelle.source.komga.network.KomgaCall
 import app.tfdn.lirelle.source.komga.network.KomgaErrors
-import java.io.IOException
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.CoroutineStart
@@ -25,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.ResponseBody
+import okio.IOException
 import retrofit2.Call
 import retrofit2.await
 
@@ -170,7 +170,9 @@ private suspend fun Call<ResponseBody>.writeTo(sink: PageSink) = coroutineScope 
 private suspend fun ResponseBody.writeTo(sink: PageSink) {
     val source = byteStream()
     val block = ByteArray(BlockBytes)
-    onDevice { sink.open() }.use { out ->
+    val out = onDevice { sink.open() }
+    var completed = false
+    try {
         while (true) {
             currentCoroutineContext().ensureActive()
             val read = try {
@@ -183,6 +185,10 @@ private suspend fun ResponseBody.writeTo(sink: PageSink) {
             if (read < 0) break
             onDevice { out.write(block, 0, read) }
         }
+        onDevice { out.flush() }
+        completed = true
+    } finally {
+        if (completed) onDevice { out.close() } else runCatching { out.close() }
     }
 }
 
