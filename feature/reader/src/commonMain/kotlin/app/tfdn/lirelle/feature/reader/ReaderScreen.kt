@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -222,10 +221,17 @@ fun ReaderContent(
         onOpenPanel = { narrationPanel = true },
     )
     val stopNarration = rememberNarrationStop(actions, narration)
+    val pageBottomInset = readerPageInsets().getBottom(LocalDensity.current)
     val searchBar = SearchBarPlace(
         // With the controls, the bar rises from its room to sit on their bars (the narration's among them),
         // which cover the footer.
-        lift = { if (shown.controlsShown) (bottomChromeHeight - footerHeight).coerceAtLeast(0) else 0 },
+        lift = {
+            if (shown.controlsShown) {
+                (bottomChromeHeight - footerHeight - pageBottomInset).coerceAtLeast(0)
+            } else {
+                0
+            }
+        },
         onRoom = { searchBarRoom = it },
     )
     ReaderChromeTheme(shown.colours) {
@@ -269,7 +275,7 @@ fun ReaderContent(
                         shown.settings.brightness ?: 0f,
                         Modifier
                             .align(Alignment.TopCenter)
-                            .windowInsetsPadding(WindowInsets.displayCutout),
+                            .windowInsetsPadding(readerPageInsets()),
                     )
                 }
                 JournalSavedSnackbar(
@@ -330,7 +336,7 @@ private fun PageWithRunningLines(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.displayCutout),
+            .windowInsetsPadding(readerPageInsets()),
     ) {
         if (shown) {
             RunningHeader(
