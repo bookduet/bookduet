@@ -2,6 +2,7 @@ package app.tfdn.lirelle.feature.player.tts
 
 import app.tfdn.lirelle.core.ids.BookId
 import app.tfdn.lirelle.core.ids.FileId
+import app.tfdn.lirelle.core.ids.platform.defaultLocaleTag
 import app.tfdn.lirelle.core.library.TtsRepository
 import app.tfdn.lirelle.core.library.model.TtsCaptionedAudio
 import app.tfdn.lirelle.core.library.model.TtsChapterBlock
@@ -9,7 +10,6 @@ import app.tfdn.lirelle.core.library.model.TtsVoice
 import app.tfdn.lirelle.core.library.model.TtsWordTiming
 import app.tfdn.lirelle.core.network.ApiError
 import app.tfdn.lirelle.core.network.ApiResult
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -28,20 +28,10 @@ private const val DefaultSpeed = 1.0
 private const val MinSpeed = 0.5
 private const val MaxSpeed = 2.5
 
-/** Request to start a server-side TTS session on a specific book, chapter, and block. */
-data class TtsStartRequest(
-    val bookId: BookId,
-    val fileId: FileId,
-    val title: String,
-    val coverUrl: String?,
-    val chapterIndex: Int,
-    val blockIndex: Int,
-)
-
 /**
  * Profile-scoped orchestrator for BookOrbit server-side captioned TTS read-along.
  * Drives chapter block loading, N+1 synthesis prefetching, word-level timing ticks, background
- * foreground-service lifecycle, and mutual exclusion with the audiobook/read-along player.
+ * service / Now Playing lifecycle, and mutual exclusion with the audiobook/read-along player.
  */
 @Suppress("TooManyFunctions") // Orchestrates playback, prefetching, voices, and speed controls.
 class TtsController(
@@ -55,12 +45,13 @@ class TtsController(
     override val state: StateFlow<TtsSessionState?> = mutableState.asStateFlow()
 
     private val chapterBlocks = mutableMapOf<Int, List<TtsChapterBlock>>()
-    private val clipCache = LinkedHashMap<ClipCacheKey, TtsCaptionedAudio>(MaxCachedClips, 0.75f, true)
+    private val clipCache = LinkedHashMap<ClipCacheKey, TtsCaptionedAudio>()
     private var activeJob: Job? = null
     private var prefetchJob: Deferred<TtsCaptionedAudio?>? = null
     private var prefetchKey: ClipCacheKey? = null
     private var chapterPrefetchJob: Job? = null
     private var previewJob: Job? = null
+    private var voicesJob: Job? = null
     private var savePrefsJob: Job? = null
     private var wordTickerJob: Job? = null
     private var currentWords: List<TtsWordTiming> = emptyList()
@@ -78,8 +69,13 @@ class TtsController(
     }
 
     /** Starts TTS playback for [request]. */
-    fun start(request: TtsStartRequest) {
+    override fun start(request: TtsStartRequest) {
         stopOtherPlayback()
+        voicesJob?.cancel()
+        voicesJob = null
+        previewJob?.cancel()
+        previewJob = null
+        engine.stopPreview()
         resetPlayback()
         chapterBlocks.clear()
         clipCache.clear()
@@ -122,8 +118,10 @@ class TtsController(
                     clipStale = false
                     retry()
                 } else {
+                    previewJob?.cancel()
+                    previewJob = null
                     engine.resume()
-                    publish(current.copy(status = TtsStatus.Playing))
+                    publish(current.copy(status = TtsStatus.Playing, previewingVoiceId = null))
                     startWordTicker()
                 }
             }
@@ -132,7 +130,7 @@ class TtsController(
         }
     }
 
-    fun nextBlock() {
+    override fun nextBlock() {
         val current = mutableState.value ?: return
         resetPlayback()
         activeJob = scope.launch {
@@ -167,8 +165,14 @@ class TtsController(
         }
     }
 
-    fun retry() {
+    override fun retry() {
         val current = mutableState.value ?: return
+        previewJob?.cancel()
+        previewJob = null
+        engine.stopPreview()
+        if (current.previewingVoiceId != null) {
+            publish(current.copy(previewingVoiceId = null))
+        }
         resetPlayback()
         activeJob = scope.launch {
             if (current.providerId == null || current.voiceId == null) {
@@ -183,11 +187,12 @@ class TtsController(
         }
     }
 
-    fun loadVoices() {
+    override fun loadVoices() {
         val current = mutableState.value ?: return
         if (current.voices.isNotEmpty() || current.voicesLoading) return
         publish(current.copy(voicesLoading = true, voicesError = false))
-        scope.launch {
+        voicesJob?.cancel()
+        voicesJob = scope.launch {
             when (val res = repository.voices()) {
                 is ApiResult.Success -> publish(
                     mutableState.value?.copy(voices = res.value, voicesLoading = false, voicesError = false),
@@ -199,7 +204,7 @@ class TtsController(
         }
     }
 
-    fun selectVoice(voice: TtsVoice) {
+    override fun selectVoice(voice: TtsVoice) {
         val current = mutableState.value ?: return
         clipCache.clear()
         val updated = current.copy(
@@ -219,7 +224,7 @@ class TtsController(
         }
     }
 
-    fun setSpeed(speed: Double) {
+    override fun setSpeed(speed: Double) {
         val current = mutableState.value ?: return
         val clamped = speed.coerceIn(MinSpeed, MaxSpeed)
         clipCache.clear()
@@ -239,7 +244,7 @@ class TtsController(
         }
     }
 
-    fun previewVoice(voice: TtsVoice) {
+    override fun previewVoice(voice: TtsVoice) {
         val current = mutableState.value ?: return
         previewJob?.cancel()
         publish(current.copy(previewingVoiceId = voice.id))
@@ -254,6 +259,8 @@ class TtsController(
     }
 
     override fun stop() {
+        voicesJob?.cancel()
+        voicesJob = null
         previewJob?.cancel()
         previewJob = null
         engine.stopPreview()
@@ -262,6 +269,12 @@ class TtsController(
         clipCache.clear()
         currentWords = emptyList()
         publish(null)
+    }
+
+    /** Stops any active session and releases the underlying audio engine resources. */
+    fun release() {
+        stop()
+        engine.release()
     }
 
     private fun applyResolvedConfig(resolved: ResolvedTtsConfig) {
@@ -307,6 +320,7 @@ class TtsController(
                 blockText = block.text,
                 status = TtsStatus.Loading,
                 activeWord = null,
+                previewingVoiceId = null,
             ),
         )
 
@@ -392,7 +406,10 @@ class TtsController(
         speed: Double,
     ): TtsCaptionedAudio? {
         val key = cacheKey(text, providerId, voiceId, speed)
-        clipCache[key]?.let { return it }
+        clipCache.remove(key)?.let { cached ->
+            clipCache[key] = cached
+            return cached
+        }
         if (prefetchKey == key) {
             prefetchJob?.await()?.let { return it }
         }
@@ -462,12 +479,13 @@ class TtsController(
     }
 
     private fun pickDefaultVoice(voices: List<TtsVoice>): TtsVoice {
-        val deviceLang = Locale.getDefault().language.lowercase(Locale.ROOT)
-        return voices.firstOrNull { it.locale.lowercase(Locale.ROOT).startsWith(deviceLang) }
+        val deviceLang = defaultLocaleTag().substringBefore('-').substringBefore('_').lowercase()
+        return voices.firstOrNull { it.locale.lowercase().startsWith(deviceLang) }
             ?: voices.first()
     }
 
     private fun putCache(key: ClipCacheKey, audio: TtsCaptionedAudio) {
+        clipCache.remove(key)
         clipCache[key] = audio
         while (clipCache.size > MaxCachedClips) {
             val eldest = clipCache.keys.firstOrNull() ?: break
@@ -505,6 +523,7 @@ class TtsController(
         val speed: Double,
         val voices: List<TtsVoice>,
     )
+
     private sealed interface ChapterLoad {
         data class Loaded(val blocks: List<TtsChapterBlock>) : ChapterLoad
         data object NotFound : ChapterLoad
