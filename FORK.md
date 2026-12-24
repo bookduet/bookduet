@@ -44,8 +44,10 @@ Do not fetch all of Lirelle's tags: BookOrbit uses the same `v1.2.3` names.
 It needs JDK 25 (Gradle downloads it) and the Android SDK, named in `android/local.properties`.
 
 ```bash
-cd android && ./gradlew assembleDebug testDebugUnitTest
+cd android && ./gradlew assembleDebug testDebugUnitTest testAndroidHostTest
 ```
+
+`testDebugUnitTest` alone runs only the `app` module's tests; the other modules' run under `testAndroidHostTest`.
 
 ## Before publishing
 
