@@ -43,3 +43,8 @@ dev-dist
 
 # Poedit writes compiled catalogs beside the .po files; the plugin reads .po only.
 koreader-plugin/bookorbit.koplugin/l10n/*.mo
+
+# BookDuet: the server rules above must not hide Android sources (e.g. a data package) or its test lockfile
+!/android/**/src/**/data/
+!/android/**/src/**/data/**
+!/android/reader-tests/package-lock.json

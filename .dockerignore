@@ -13,3 +13,6 @@ docker/postgres/data
 /coverage
 /test-results
 **/*.tsbuildinfo
+
+# BookDuet: the Android app is not part of the server image
+/android
