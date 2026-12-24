@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The tabs of what a car browses -->
+    <string name="car_tab_home">Home</string>
+    <string name="car_tab_downloaded">Downloaded</string>
+    <string name="car_tab_audiobooks">Audiobooks</string>
+    <string name="car_tab_series">Series</string>
+    <string name="car_tab_profiles">Profiles</string>
+    <!-- Under a profile in the car's Profiles tab; %1$s is the server kind (and host when disambiguated). -->
+    <string name="car_profile_active">Active · %1$s</string>
+    <string name="car_profile_sign_in">Sign in required · %1$s</string>
+    <!-- The groups of the car's Home tab: the phone's Home rows of the same names -->
+    <string name="car_section_continue">Continue</string>
+    <string name="car_section_up_next">Up next</string>
+    <string name="car_section_recently_added">Recently added</string>
+    <!-- Under a book to continue: the listening time left, as "9h 12m" -->
+    <string name="car_line_left">%1$s left</string>
+    <!-- Under a series: how many of its books can be listened to -->
+    <plurals name="car_series_books">
+        <item quantity="one">%d book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
+    <!-- Why a tab lists nothing -->
+    <string name="car_notice_nothing">This profile has nothing to listen to.</string>
+    <string name="car_notice_sign_in">Open Lirelle on the phone to sign in again.</string>
+    <string name="car_notice_signed_out">Open Lirelle on your phone to sign in.</string>
+    <string name="car_action_open_lirelle">Open Lirelle</string>
+    <string name="car_notice_unreachable">The server cannot be reached.</string>
+
+    <!-- Said by the car when a voice request finds no book to listen to; %1$s is what was asked. -->
+    <string name="car_search_nothing">Nothing to listen to for “%1$s”.</string>
+    <!-- Said by the car when asked to play with nothing named, and no book was begun. -->
+    <string name="car_nothing_to_resume">No book to resume.</string>
+</resources>

@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Lirelle</string>
+    <string name="tab_home">Accueil</string>
+    <string name="tab_library">Bibliothèque</string>
+    <string name="tab_search">Recherche</string>
+    <string name="tab_downloads">Hors ligne</string>
+    <string name="tab_more">Plus</string>
+    <string name="more_account">Profils</string>
+    <string name="more_account_description">Comptes, serveurs et connexion</string>
+    <string name="more_history">Historique</string>
+    <string name="more_history_description">Votre journal de lecture</string>
+    <string name="more_notebook">Carnet</string>
+    <string name="more_notebook_description">Surlignages, notes et avis sur tous vos livres</string>
+    <string name="more_notebook_progress">%1$s · %2$s</string>
+    <plurals name="more_notebook_entries">
+        <item quantity="one">%1$d entrée</item>
+        <item quantity="many">%1$d entrées</item>
+        <item quantity="other">%1$d entrées</item>
+    </plurals>
+    <plurals name="more_notebook_books">
+        <item quantity="one">%1$d livre</item>
+        <item quantity="many">%1$d livres</item>
+        <item quantity="other">%1$d livres</item>
+    </plurals>
+    <string name="more_achievements">Succès</string>
+    <string name="more_achievements_description">Jalons de lecture et progression</string>
+    <string name="more_achievements_progress">%1$d / %2$d débloqués · %3$d %</string>
+    <string name="more_settings">Réglages</string>
+    <string name="more_settings_description">Apparence, lecture, audio, téléchargements</string>
+    <string name="more_about">À propos</string>
+    <string name="more_about_description">Version, licences</string>
+    <string name="settings_coming_soon">Ces réglages arriveront dans une prochaine étape iOS.</string>
+    <string name="reader_coming_soon_title">Lecteur bientôt disponible</string>
+    <string name="reader_coming_soon_message">La lecture et l’écoute sur iOS arrivent dans la prochaine étape.</string>
+    <string name="reader_coming_soon_close">Fermer</string>
+</resources>

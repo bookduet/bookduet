@@ -1,0 +1,10 @@
+Nouveautés 1.3.0 :
+• Journal de lecture BookOrbit (fiche livre et lecteurs)
+• Sessions de lecture, statistiques et rétrospective annuelle
+• Carnet global et noms des couleurs d'annotation
+• Guides d'histoire sans spoilers et succès
+• Lecture synchronisée avec synthèse vocale BookOrbit
+• Rafraîchissement silencieux des profils inactifs
+
+Corrections :
+• Ouverture des livres hors ligne même si le serveur ne répond pas

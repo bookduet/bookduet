@@ -1,0 +1,105 @@
+package app.tfdn.lirelle.source.kavita.network
+
+import app.tfdn.lirelle.core.network.ApiResult
+import app.tfdn.lirelle.core.network.DeviceLabelProvider
+import app.tfdn.lirelle.core.network.deviceName
+import app.tfdn.lirelle.core.session.Credential
+import app.tfdn.lirelle.source.kavita.network.dto.AuthKeyDto
+import app.tfdn.lirelle.source.kavita.network.dto.KavitaUserDto
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.utils.io.readBuffer
+import kotlin.time.Instant
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.io.readByteArray
+
+private const val NanosPerMilli = 1_000_000
+private const val MillisDigits = 3
+
+private const val BadRequest = 400
+
+/** How Kavita says, in the text of its refusal, that the account already gave a key that name. */
+private const val NameTaken = "unique"
+
+/** How much of a refusal is looked through for [NameTaken]: it may be a long page. */
+private const val RefusalBytesRead = 4L * 1024
+
+/**
+ * The device's own key, made with the session of a sign-in — by password or through a provider — and held by the
+ * profile saved with it ([KavitaProfiles]).
+ *
+ * Once the key is asked for, it may exist on the server: making it and saving the profile go on to the end even
+ * when the screen is left.
+ *
+ * @param now and [zone] say when a key is made, in its name.
+ */
+internal class KavitaKeys(
+    private val profiles: KavitaProfiles,
+    private val errors: KavitaErrors,
+    private val deviceLabel: DeviceLabelProvider,
+    private val now: () -> Instant,
+    private val zone: () -> TimeZone,
+) {
+
+    /**
+     * Reads the account with [proof], on a server the app works with, then makes the device's key with its
+     * session ([keyFor]). Nothing is made for an account that cannot be read, nor on a server too old.
+     */
+    suspend fun signInWith(serverUrl: String, proof: KavitaSessionProof): ApiResult<Unit> {
+        val account = when (val read = errors.call(proof.reading) { proof.account() }) {
+            is ApiResult.Success -> read.value
+            is ApiResult.Failure -> return read
+        }
+        return errors.call(KavitaCall.Mint) { keyFor(serverUrl, proof, account) }
+    }
+
+    /**
+     * Makes the key with [proof]'s session and saves the profile of [account] on [serverUrl] with it, all to the
+     * end whatever happens to the caller. A name the account already gave a key — two sign-ins of one device in
+     * the same second — is tried again once, to the millisecond.
+     */
+    private suspend fun keyFor(serverUrl: String, proof: KavitaSessionProof, account: KavitaUserDto) =
+        withContext(NonCancellable) {
+            val device = deviceLabel.deviceName()
+            val madeAt = now().toLocalDateTime(zone())
+            val first = proof.mint(keyName(device, madeAt))
+            val made = if (first.refusesItsName()) proof.mint(preciseKeyName(device, madeAt)) else first
+            val key = made.bodyOrThrow<AuthKeyDto>()
+            val credential = Credential.ApiKey(key = key.key, keyId = key.id.toString(), ownedByApp = true)
+            profiles.save(serverUrl, credential, account)
+        }
+
+    /**
+     * Whether this answer refuses the key for its name. The text of the refusal is only looked through, for one
+     * word, and no further than [RefusalBytesRead]: it goes nowhere.
+     */
+    private suspend fun HttpResponse.refusesItsName(): Boolean {
+        if (status.value != BadRequest) return false
+        val bytes = bodyAsChannel().readBuffer(RefusalBytesRead).readByteArray()
+        return bytes.decodeToString().contains(NameTaken, ignoreCase = true)
+    }
+}
+
+/**
+ * What a key made on [deviceName] at [madeAt] is named, as Kavita's web interface lists it:
+ * "Lirelle — Galaxy Tab S10+ — 2026-11-22 10:15:30". The app, the device, and when, to the second: Kavita refuses
+ * a name the account already gave a key, and two sign-ins of one device are seldom in the same second.
+ */
+internal fun keyName(deviceName: String, madeAt: LocalDateTime): String =
+    "Lirelle — $deviceName — ${madeAt.formatSeconds()}"
+
+/** [keyName] to the millisecond: "Lirelle — Galaxy Tab S10+ — 2026-11-22 10:15:30.250". */
+internal fun preciseKeyName(deviceName: String, madeAt: LocalDateTime): String =
+    "Lirelle — $deviceName — ${madeAt.formatMillis()}"
+
+private fun LocalDateTime.formatSeconds(): String =
+    "$date ${hour.pad2()}:${minute.pad2()}:${second.pad2()}"
+
+private fun LocalDateTime.formatMillis(): String =
+    "${formatSeconds()}.${(nanosecond / NanosPerMilli).toString().padStart(MillisDigits, '0')}"
+
+private fun Int.pad2(): String = toString().padStart(2, '0')

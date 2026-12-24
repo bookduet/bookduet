@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="destination_home">Accueil</string>
+    <string name="destination_library">Bibliothèque</string>
+    <string name="destination_downloads">Hors ligne</string>
+    <string name="destination_more">Plus</string>
+    <string name="destination_search">Recherche</string>
+    <!-- Shown alone when the update of an older installation could not finish at this start -->
+    <string name="update_unfinished">La mise à jour n\'a pas pu se terminer. Libérez de l\'espace sur l\'appareil, puis rouvrez Lirelle.</string>
+    <string name="profile_changing">Changement de profil…</string>
+    <string name="more_account">Profils</string>
+    <string name="more_account_description">Comptes, serveurs et connexion</string>
+    <string name="more_history">Historique</string>
+    <string name="more_history_description">Votre journal de lecture</string>
+    <string name="more_notebook">Carnet</string>
+    <string name="more_notebook_description">Surlignages, notes et avis sur tous vos livres</string>
+    <string name="more_notebook_progress">%1$d entrées · %2$d livres</string>
+    <string name="more_achievements">Succès</string>
+    <string name="more_achievements_description">Jalons de lecture et progression</string>
+    <string name="more_achievements_progress">%1$d / %2$d débloqués · %3$d%%</string>
+    <string name="more_settings">Réglages</string>
+    <string name="more_settings_description">Apparence, lecture, audio, téléchargements</string>
+    <string name="more_about">À propos</string>
+    <string name="more_about_description">Version, licences</string>
+</resources>
