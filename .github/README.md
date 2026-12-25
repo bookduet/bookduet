@@ -2,7 +2,7 @@
 
 Read and listen to your own library in one place: a self-hosted server and an Android app.
 
-**Status:** early. The code is still almost entirely BookOrbit and Lirelle, and the apps still carry their names. There is nothing to install yet.
+**Status:** early. The code is still almost entirely BookOrbit and Lirelle. The BookDuet app starts, but opens no books yet.
 
 ## Based on
 

@@ -1,0 +1,29 @@
+package org.bookduet.screen.settings
+
+import org.bookduet.testing.checkPictures
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SettingsPicturesTest {
+
+    private val lirelle = Component(
+        id = "bundled:lirelle",
+        name = "Lirelle",
+        author = "François-Xavier Payet and contributors",
+        licences = listOf(Licence("GNU General Public License, version 3 or later", "The text of the licence.")),
+    )
+
+    @Test
+    fun more() = checkPictures("more") { MoreScreen(onAbout = {}) }
+
+    @Test
+    fun about() = checkPictures("about") { AboutScreen("1.0", onLicences = {}, onBack = {}) }
+
+    @Test
+    fun licences() = checkPictures("licences") { LicencesScreen(listOf(lirelle), onOpen = {}, onBack = {}) }
+
+    @Test
+    fun licence() = checkPictures("licence") { LicenceScreen(lirelle, onBack = {}) }
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_home">Home</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_more">More</string>
+    <string name="no_books">No books yet</string>
+    <string name="no_books_text">This version only sets up the app. Opening books comes next.</string>
+</resources>

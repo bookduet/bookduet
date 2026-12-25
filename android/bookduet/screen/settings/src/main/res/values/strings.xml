@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="more">More</string>
+    <string name="about">Help and about</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_source">Source code</string>
+    <string name="about_source_text">GitHub</string>
+    <string name="about_licences">Licences</string>
+    <string name="about_licences_text">Lirelle and others</string>
+    <string name="about_free">BookDuet is free software under the GNU General Public License, version 3 or later. It comes without any warranty.</string>
+    <string name="about_lirelle">The app is a version of Lirelle, modified since 23 December 2026.\nCopyright 2026 François-Xavier Payet and contributors.</string>
+    <string name="about_bookorbit">Powered by BookOrbit</string>
+    <string name="about_bookorbit_text">BookDuet\'s server: This is a modified version of BookOrbit and is not an official BookOrbit release. Modified since 23 December 2026.\n\nOriginal project: https://github.com/bookorbit/bookorbit\n\nCopyright (C) 2025-2026 neon. Additional copyright is held by the respective BookOrbit contributors.\n\nLicensed under the GNU Affero General Public License, version 3 only, with additional terms. This software is provided without warranty. You may redistribute and modify it under those terms.</string>
+</resources>

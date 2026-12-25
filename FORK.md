@@ -55,10 +55,10 @@ Do not fetch all of Lirelle's tags: BookOrbit uses the same `v1.2.3` names.
 It needs JDK 25 (Gradle downloads it) and the Android SDK, named as `sdk.dir` in `local.properties` in `android/`.
 
 ```bash
-cd android && ./gradlew assembleDebug testDebugUnitTest testAndroidHostTest
+cd android && ./gradlew :bookduet:app:assembleDebug
 ```
 
-`testDebugUnitTest` alone runs only the `app` module's tests; the other modules' run under `testAndroidHostTest`.
+The app is then in `build/outputs/apk/debug/` of `android/bookduet/app/`.
 
 ## Checks
 
@@ -66,4 +66,4 @@ cd android && ./gradlew assembleDebug testDebugUnitTest testAndroidHostTest
 
 ## Before publishing
 
-- The app still carries Lirelle's name, icon and ID (`app.tfdn.lirelle`), and the website still says BookOrbit. Replace both. Add the notices required by ADDITIONAL_TERMS.md to the website, and Lirelle's copyright and licence to the app's About screen.
+- The website still says BookOrbit. Replace the name and add the notices required by ADDITIONAL_TERMS.md.

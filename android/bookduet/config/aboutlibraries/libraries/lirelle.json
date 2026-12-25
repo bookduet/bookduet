@@ -1,0 +1,15 @@
+{
+  "uniqueId": "bundled:lirelle",
+  "name": "Lirelle",
+  "description": "The app BookDuet is based on.",
+  "website": "https://github.com/lirelle-reader/lirelle",
+  "developers": [
+    {
+      "name": "François-Xavier Payet and contributors"
+    }
+  ],
+  "tag": "bundled",
+  "licenses": [
+    "GPL-3.0-or-later"
+  ]
+}
