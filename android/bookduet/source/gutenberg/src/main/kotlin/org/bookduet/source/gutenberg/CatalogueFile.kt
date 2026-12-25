@@ -65,8 +65,7 @@ internal class CatalogueFile(
                 val enough = others.size >= limit * Editions
                 if (enough && words.isEmpty()) break
                 val fields = line.split('\t')
-                val suits = (language == null || fields[Language] == language) && words.all { it in fields[Words] } &&
-                    (genre == null || genre.name in fields.getOrNull(Kind).orEmpty().split('|'))
+                val suits = fields.isIn(language) && fields.isOf(genre) && words.all { it in fields[Words] }
                 // The words begin with the title, which is quicker to look at than to make plain.
                 if (suits && fields[Words].startsWith(title) && plainText(fields[Title]) == title) same += fields
                 else if (suits && !enough) others += fields
@@ -74,6 +73,11 @@ internal class CatalogueFile(
         }
         (same + others).map(::listed).distinctBy { samenessOf(it.title, it.author) ?: it.number }.take(limit)
     }
+
+    private fun List<String>.isIn(language: String?) = language == null || this[Language] == language
+
+    /** A list from before the app knew genres says nothing of them. */
+    private fun List<String>.isOf(genre: Genre?) = genre == null || genre.name in getOrNull(Kind).orEmpty().split('|')
 
     private fun listed(book: List<String>) =
         Listed(book[Number], book[Language], book[Title], book[Author], book[Genres].split('|').filter(::isSaid))
