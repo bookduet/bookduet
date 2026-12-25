@@ -50,8 +50,16 @@ class Progress(
         places.put(
             Place(here.work, Place.ThisDevice, here.kind, here.fraction, here.at, here.page, here.chapter, null, now)
         )
-        val sitting = open?.takeIf { it.work == here.work && it.kind == here.kind }
-            ?: Sitting(UUID.randomUUID().toString(), here.work, here.kind, now, now, 0).also { movedAt = now }
+        val sitting = open?.takeIf { it.work == here.work && it.kind == here.kind && now - movedAt < LongestPause }
+            ?: Sitting(
+                UUID.randomUUID().toString(),
+                here.work,
+                here.kind,
+                now,
+                now,
+                0,
+                utcOffset = clock.zone.rules.getOffset(clock.instant()).totalSeconds * Second
+            ).also { movedAt = now }
         val since = (now - movedAt).coerceIn(0, longestStep(here.kind))
         val turned = if (here.kind == PlaceKind.Text && movedAt != now) 1 else 0
         open = sitting.copy(endedAt = now, millis = sitting.millis + since, pages = sitting.pages + turned)
@@ -68,5 +76,9 @@ class Progress(
     private companion object {
         const val LongestPage = 5 * 60_000L
         const val LongestSilence = 60_000L
+
+        /** After this the reader has sat down again. A sitting that went on for days would count for each of them. */
+        const val LongestPause = 2 * 60 * 60_000L
+        const val Second = 1_000
     }
 }
