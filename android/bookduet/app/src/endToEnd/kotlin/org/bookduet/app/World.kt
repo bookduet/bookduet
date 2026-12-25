@@ -64,6 +64,9 @@ class World(
     val network = CopyOnWriteArrayList<(RecordedRequest) -> MockResponse?>()
     var offline = false
 
+    /** What the reader changed about a source on our server: which, and how. */
+    val serverTold = CopyOnWriteArrayList<Pair<String, String>>()
+
     val server = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =

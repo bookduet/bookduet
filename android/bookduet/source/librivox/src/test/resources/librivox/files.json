@@ -1,0 +1,51 @@
+{
+ "metadata": {
+  "identifier": "white_fang_librivox",
+  "title": "White Fang",
+  "runtime": "08:28.25"
+ },
+ "files": [
+  {
+   "name": "fang_p01_ch02_london_64kb.mp3",
+   "format": "64Kbps MP3",
+   "title": "Part 1, Chap. 2",
+   "track": "2",
+   "length": "24:43",
+   "size": "11871839"
+  },
+  {
+   "name": "fang_p01_ch02_london.mp3",
+   "format": "VBR MP3",
+   "title": "Part 1, Chap. 2",
+   "track": "2",
+   "length": "1484.05",
+   "size": "23744824"
+  },
+  {
+   "name": "fang_p01_ch01_london_64kb.mp3",
+   "format": "64Kbps MP3",
+   "title": "Part 1, Chap. 1",
+   "track": "1",
+   "length": "18:34",
+   "size": "8917704"
+  },
+  {
+   "name": "fang_p01_ch01_london.mp3",
+   "format": "VBR MP3",
+   "title": "Part 1, Chap. 1",
+   "track": "1",
+   "length": "1114.76",
+   "size": "17836216"
+  },
+  {
+   "name": "White_Fang_1108.jpg",
+   "format": "JPEG",
+   "size": "125635"
+  },
+  {
+   "name": "WhiteFang_librivox.m4b",
+   "format": "Audiobook",
+   "size": "242970019"
+  }
+ ]
+}

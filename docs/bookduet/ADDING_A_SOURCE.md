@@ -6,6 +6,7 @@
 | ---------------------------------------------------- | -------- | ------------------------------------------------- |
 | A site with an OPDS address                          | none     | No code. The reader types the address in the app  |
 | A folder, server or site that books are opened from  | Source   | `android/bookduet/source/<name>`                  |
+| A free library without a login                       | Source   | The same folder, see [below](#a-free-library)     |
 | Ratings, readers, bestsellers or prices              | Info     | `server/src/bookduet/info/sources/<name>`         |
 | Ratings, but in your own repository                  | none     | A web service, see [BUILDING_METADATA_PROVIDERS.md](../BUILDING_METADATA_PROVIDERS.md) |
 | A reading history file                               | History  | `android/bookduet/history/<name>`                 |
@@ -14,14 +15,14 @@ One site can be two kinds. Write two; they don't know each other.
 
 ## Before you write code
 
-- Read the site's terms. Prefer an official API.
+- Read the site's terms, its `robots.txt` and what it says to programs. Prefer an official API, or files it offers for this. Write the address, and when you read it, in a comment above the class.
 - The books must be free, or the reader's own. We don't add sites that share books without permission.
 - Choose the `id`. It is stored with every book, so it never changes.
 
 ## A source in the app
 
 1. Make the folder with a `build.gradle.kts` like its neighbours'. Nothing lists it: being there is enough.
-2. Write a `SourceKind`: its name, icon, form and `connect`. Add it to the app with `@ContributesIntoSet(AppScope::class)`.
+2. Write a `SourceKind`: its name, icon, form and `connect`. Add it to the app with `@ContributesIntoSet(AppScope::class)`, and `binding = binding<SourceKind>()` when the class is more than a kind. `place` in `Shown` is its place in the list; its icon can be one of the `source_*` in `sources`.
 3. Write its `Source`: `books()` and `open()`. The rest (`libraries`, `sync`, `narration`, `catalogue`) stays null when the site can't do it, and the app hides what needs it.
 4. Say in `login` how a request is signed. Everything the app asks for under the address of the source is signed with it, a cover and a stream too.
 5. When the site can tell what changed, give `changes`. Else the app reads the whole list again.
@@ -29,6 +30,18 @@ One site can be two kinds. Write two; they don't know each other.
 7. Extend `KindTest` and test it against recorded answers: a normal one, an empty one, a wrong login, a page that isn't the server at all, no network, and a title in Cyrillic. With `LIVE_<KIND>=<address>` and `LIVE_USER`, `LIVE_PASSWORD` or `LIVE_KEY` in the environment the same class tries a real server; without them it skips that.
 
 The contracts explain themselves: `Source.kt` and `SourceKind.kt` in [sources](../../android/bookduet/sources/src/main/kotlin/org/bookduet/sources/).
+
+### A free library
+
+The reader finds a switch for it, already there and on, and types nothing.
+
+1. Extend `FreeLibrary` instead of steps 2 to 4. It is the kind and its only source at once. Write `find`, which is asked with empty words for what is worth showing first, and `open`. Give `details` what takes a question more for each book.
+2. Give titles and authors through `Names`: "Dostoyevsky, Fyodor, 1821-1881" is then the same author as elsewhere, and a book that several libraries have is one book. A Russian book needs its author in Russian; add who is missing to `RussianAuthors.kt`.
+3. Ask through `Web(http, address, Asker)`, which says who asks, and give `AskerHeaders` with what the player or a download opens. Read XML with `Xml`.
+4. `find` is stopped when the reader types on. What should be finished anyway, such as a list of all books, runs in the `CoroutineScope` you can ask for.
+5. Extend `FreeLibraryTest` instead of `KindTest`, with recorded answers in `src/test/resources/<id>/`: short, and only of books in the public domain. `LIVE_<ID>="words to find"` tries the real site.
+
+`gutenberg` reads one large list, `librivox` and `wikisource` ask an API, `standardebooks` reads a feed.
 
 ## A source on the server
 
@@ -44,6 +57,8 @@ It needs no table: answers are kept for `keepsDays`. A site that offers a file o
 ## A history format
 
 Same steps in `history/<name>`, with the contract `HistoryFormat` in [library](../../android/bookduet/library/src/main/kotlin/org/bookduet/library/history/). Beside it are the parts that read tables in any encoding, days, ratings and files in a zip: use those, because a file from outside can be broken or made to harm.
+
+A service that readers sign in to gives an `Account`. It lets them in on its own page through `SignIn`; the app keeps the key, renews it and hands it to our server.
 
 ## Rules
 

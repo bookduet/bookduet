@@ -16,6 +16,9 @@ object Facts {
         return if (code in Codes) code else Names[text] ?: Names[code]
     }
 
+    /** What servers may call the language [code]: "nld", "dut", "Dutch" and "Nederlands" for "nl". */
+    fun names(code: String): Collection<String> = Names.filterValues { it == code }.keys
+
     /** The text of [html], paragraph by paragraph. */
     fun plain(html: String?): String? = html?.replace(Regex("\\s+"), " ")
         ?.replace(Regex("(?i)<br ?/?>|</(p|div|li|h\\d)>"), "\n")?.replace(Regex("<[^>]*>"), "")

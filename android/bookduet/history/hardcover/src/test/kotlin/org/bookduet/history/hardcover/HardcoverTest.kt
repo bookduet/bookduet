@@ -9,6 +9,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import org.bookduet.library.history.FoundPast
+import org.bookduet.library.history.RatedBook
 import org.bookduet.sources.SourceProblem
 import org.junit.After
 import org.junit.Assert.assertThrows
@@ -22,7 +23,7 @@ class HardcoverTest {
         assertThat(chain.request().url.toString()).isEqualTo("https://api.hardcover.app/v1/graphql")
         chain.proceed(chain.request().newBuilder().url(server.url("/")).build())
     }.build()
-    private val hardcover = Hardcover(http)
+    private val hardcover = Hardcover(http, HardcoverSignIn(http) { "app" })
 
     @After
     fun close() = server.close()
@@ -40,7 +41,7 @@ class HardcoverTest {
     @Test
     fun `reads the shelves with the key`() = runTest {
         server.enqueue(shelf(book(3), book(1, "Dune"), book(5, "Ulysses"), book(6, "Ignored")))
-        val found = hardcover.read("Bearer secret")
+        val found = hardcover.read("secret")
         assertThat(found).containsExactly(
             FoundPast(
                 "Белая гвардия",
@@ -87,5 +88,59 @@ class HardcoverTest {
         fails(MockResponse(code = 401, body = """{"error":"invalid_token"}"""), SourceProblem.WrongLogin::class.java)
         fails(MockResponse(body = """{"errors":[{"message":"no"}]}"""), SourceProblem.Broken::class.java)
         fails(MockResponse(body = "<html>"), SourceProblem.Broken::class.java)
+    }
+
+    private fun answer(body: String) = server.enqueue(MockResponse(body = """{"data":$body}"""))
+
+    /** The variables of each question that was asked. */
+    private fun asked(): List<String> = List(server.requestCount) {
+        server.takeRequest().body!!.utf8().substringAfter(""""variables":""").dropLast(1)
+    }
+
+    @Test
+    fun `rates a book by its number, and adds it when it isn't on the shelves`() = runTest {
+        answer("""{"books":[{"id":7}]}""")
+        answer("""{"me":[{"account_privacy_setting_id":2,"user_books":[]}]}""")
+        answer("""{"insert_user_book":{"user_book":{"id":70},"error":null}}""")
+        answer("""{"update_user_book":{"user_book":{"id":70},"error":null}}""")
+        val book = RatedBook("Белая гвардия", "Михаил Булгаков", "9780306406157", finished = true, stars = 4)
+        assertThat(hardcover.rate("secret", book)).isTrue()
+        assertThat(asked()).containsExactly(
+            """{"isbn":"9780306406157"}""",
+            """{"book":7}""",
+            """{"book":{"book_id":7,"status_id":3,"privacy_setting_id":2}}""",
+            """{"id":70,"book":{"rating":4}}"""
+        ).inOrder()
+    }
+
+    @Test
+    fun `rates one on the shelves by its name, and takes stars back`() = runTest {
+        val found = """{"document":{"id":"8","title":"Dune Messiah","author_names":["Frank Herbert"]}},""" +
+            """{"document":{"id":"7","title":"Dune","author_names":["Frank Herbert"]}}"""
+        answer("""{"search":{"results":{"hits":[$found]}}}""")
+        answer("""{"me":[{"account_privacy_setting_id":1,"user_books":[{"id":70}]}]}""")
+        answer("""{"update_user_book":{"user_book":{"id":70},"error":null}}""")
+        assertThat(hardcover.rate("secret", RatedBook("Dune", "Frank Herbert", null, false, null))).isTrue()
+        assertThat(asked()).containsExactly(
+            """{"words":"Dune Frank Herbert"}""",
+            """{"book":7}""",
+            """{"id":70,"book":{"rating":null}}"""
+        ).inOrder()
+    }
+
+    @Test
+    fun `rates nothing when it isn't sure which book it is`() = runTest {
+        answer("""{"search":{"results":{"hits":[{"document":{"id":"8","title":"Dune","author_names":["B"]}}]}}}""")
+        assertThat(hardcover.rate("secret", RatedBook("Dune", "Frank Herbert", null, true, 5))).isFalse()
+        answer("""{"search":{"results":{"hits":[]}}}""")
+        assertThat(hardcover.rate("secret", RatedBook("Dune", "Frank Herbert", null, true, 5))).isFalse()
+    }
+
+    @Test
+    fun `stars taken back from a book that isn't there add nothing`() = runTest {
+        answer("""{"books":[{"id":7}]}""")
+        answer("""{"me":[{"account_privacy_setting_id":2,"user_books":[]}]}""")
+        assertThat(hardcover.rate("secret", RatedBook("Dune", "Frank Herbert", "9780306406157", false, null))).isTrue()
+        assertThat(server.requestCount).isEqualTo(2)
     }
 }

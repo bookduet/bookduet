@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet href="https://standardebooks.org/feeds/atom/style" type="text/xsl"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+	<script xmlns="http://www.w3.org/1999/xhtml" src="https://standardebooks.org/scripts/xslt-polyfill.min.js"/>
+	<id>https://standardebooks.org/feeds/atom/new-releases</id>
+	<link href="https://standardebooks.org/feeds/atom/new-releases" rel="self" type="application/atom+xml"/>
+	<title>Standard Ebooks - Newest Ebooks</title>
+	<subtitle>The 15 latest Standard Ebooks, most-recently-released first.</subtitle>
+	<icon>https://standardebooks.org/images/logo.png</icon>
+	<updated>2026-12-21T15:58:47Z</updated>
+	<author>
+		<name>Standard Ebooks</name>
+		<uri>https://standardebooks.org</uri>
+	</author>
+	<link href="https://standardebooks.org/opensearch" rel="search" title="Standard Ebooks" type="application/opensearchdescription+xml"/>
+	<entry>
+		<id>https://standardebooks.org/ebooks/j-j-connington/nemesis-at-raynham-parva</id>
+		<title>Nemesis at Raynham Parva</title>
+		<author>
+			<name>J. J. Connington</name>
+			<uri>https://standardebooks.org/ebooks/j-j-connington</uri>
+		</author>
+		<published>2026-12-20T22:47:46Z</published>
+		<updated>2026-12-20T22:47:48Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">A recently retired chief constable is drawn into the investigation of a sudden spate of murders, only to find himself and his family embroiled in a more sinister plot.</summary>
+		<content type="html">&lt;p&gt;A sudden spate of deaths compels local police to request assistance from recently retired chief constable &lt;a href="https://standardebooks.org/collections/sir-clinton-driffield"&gt;Sir Clinton Driffield&lt;/a&gt;, whose detailed review of the scenes convinces them that these deaths aren’t accidents. As Driffield pieces together the evidence, he finds himself reluctantly drawn more deeply into the case; and he becomes especially alarmed at the extent to which his family has become embroiled. He faces profound moral and legal dilemmas as he uncovers the evil intentions of the ruthless head of a nebulous and malevolent organization.&lt;/p&gt; &lt;p&gt;&lt;i&gt;Nemesis at Raynham Parva&lt;/i&gt; was published in 1929, and titled &lt;i&gt;Grim Vengeance&lt;/i&gt; in the U.S. market. &lt;a href="https://standardebooks.org/ebooks/j-j-connington"&gt;Connington&lt;/a&gt; notes in his preface that he relied upon a 1927 League of Nations paper titled &lt;i&gt;Report of the Special Body of Experts on Traffic in Women and Children&lt;/i&gt;. He incorporated many of the report’s details into this book, including the operations and organizational structure of traffickers, travel routes, using marriage to secure women and obscure the trafficker’s activities, and limited legal protections for the wives in many countries. Several aliases are mentioned in the report, including “20-D.H.” which may have influenced the name of Agent 7-DH in this book.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Detective and mystery stories"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Murder--Investigation--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Mystery"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/j-j-connington/nemesis-at-raynham-parva/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/j-j-connington/nemesis-at-raynham-parva" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/j-j-connington/nemesis-at-raynham-parva/downloads/j-j-connington_nemesis-at-raynham-parva.epub?source=feed" length="577040" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/j-j-connington/nemesis-at-raynham-parva/downloads/j-j-connington_nemesis-at-raynham-parva_advanced.epub?source=feed" length="909629" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/j-j-connington/nemesis-at-raynham-parva/downloads/j-j-connington_nemesis-at-raynham-parva.kepub.epub?source=feed" length="428930" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/j-j-connington/nemesis-at-raynham-parva/downloads/j-j-connington_nemesis-at-raynham-parva.azw3?source=feed" length="616131" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/j-j-connington/nemesis-at-raynham-parva/text/single-page" length="664233" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete</id>
+		<title>Confessions of Zeno</title>
+		<author>
+			<name>Italo Svevo</name>
+			<uri>https://standardebooks.org/ebooks/italo-svevo</uri>
+		</author>
+		<published>2026-11-20T17:17:24Z</published>
+		<updated>2026-12-08T05:20:47Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">To quit smoking, a man writes his memoirs.</summary>
+		<content type="html">&lt;p&gt;Zeno Cosini is a businessman in Trieste. Seeking to quit smoking, he starts treatment with a psychoanalyst, who asks him to write his memoirs, believing this will lead to a cure.&lt;/p&gt; &lt;p&gt;Zeno’s memoirs don’t follow a linear structure, and are instead organized by topic; it soon becomes apparent that he’s an unreliable narrator. He speaks of cigarettes, his studies, his marriage, and his business. Interlaced with his recollections are his ideas about society and the modern world, especially psychoanalysis, a then-new field of science. The character is likely partially based on &lt;a href="https://standardebooks.org/ebooks/italo-svevo"&gt;Svevo&lt;/a&gt; himself, who also lived in Trieste and was a heavy smoker. &lt;/p&gt; &lt;p&gt;&lt;i&gt;Confessions of Zeno&lt;/i&gt; is Italo Svevo’s third and final novel. His previous novels were ignored by critics and the public alike, and this one would have also remained obscure if not for Svevo’s friend and former English tutor, &lt;a href="https://standardebooks.org/ebooks/james-joyce"&gt;James Joyce&lt;/a&gt;. Joyce pushed for the novel to be translated into French; the translation received high praises from critics, leading to Svevo becoming a respected part of the modernist milieu. &lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Adultery--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Sisters--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Married people--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Courtship--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Businesspeople--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Triangles (Interpersonal relations)--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Man-woman relationships--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Italian fiction--Translations into English"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Psychiatrists--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Sexual ethics--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Smoking--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/downloads/italo-svevo_confessions-of-zeno_beryl-de-zoete.epub?source=feed" length="875650" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/downloads/italo-svevo_confessions-of-zeno_beryl-de-zoete_advanced.epub?source=feed" length="861429" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/downloads/italo-svevo_confessions-of-zeno_beryl-de-zoete.kepub.epub?source=feed" length="802839" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/downloads/italo-svevo_confessions-of-zeno_beryl-de-zoete.azw3?source=feed" length="1062733" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/text/single-page" length="1007716" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+</feed>

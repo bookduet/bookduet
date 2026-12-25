@@ -12,6 +12,11 @@ class FactsTest {
     }
 
     @Test
+    fun `a language has more names than one`() {
+        assertThat(Facts.names("nl")).containsExactly("nld", "dut", "dutch", "nederlands")
+    }
+
+    @Test
     fun `a text loses its tags and keeps its paragraphs`() {
         assertThat(Facts.plain("<p>Киев,\n 1918.</p><p>&laquo;Да&raquo; &#1072;&nbsp;&amp;<br/>x &lt;</p>"))
             .isEqualTo("Киев, 1918.\n«Да» а &\nx <")

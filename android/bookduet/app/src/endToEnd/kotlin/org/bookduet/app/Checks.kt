@@ -76,7 +76,7 @@ abstract class Checks {
                 check(walker)
             }
         } catch (problem: AssertionError) {
-            problems += problem.message.orEmpty().lineSequence().first()
+            problems += problem.message.orEmpty().lineSequence().take(2).joinToString(" ")
         } finally {
             close()
         }

@@ -51,10 +51,9 @@ class Walker(val app: ComposeTestRule, val world: World) {
         val alike = listOf(has(label) and which, which and hasAnyDescendant(has(label)))
         soon { (alike + named).any { findNow(code, it) != null } }
         // "Save" is the button of that name before it is a row that says "Saved".
-        val target = (listOf(named) + alike).firstNotNullOfOrNull { findNow(code, it) }
+        val target = (listOf(named) + alike).find { findNow(code, it) != null }
             ?: return fail("$code: \"$label\" isn't there, or can't be tapped")
-        scrollTo(target)
-        target.performClick()
+        checkNotNull(inSight(code, target)).performClick()
         app.waitForIdle()
     }
 
@@ -92,8 +91,7 @@ class Walker(val app: ComposeTestRule, val world: World) {
     /** Finds a node on [code]. What a list hasn't laid out yet is scrolled to. */
     fun find(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
         val inside = matcher and hasAnyAncestor(hasTestTag("drawn:$code"))
-        val found = findNow(code, matcher) ?: if (soon { exists(inside) }) now(code, matcher) else null
-        return found?.also(::scrollTo)
+        return if (findNow(code, matcher) != null || soon { exists(inside) }) inSight(code, matcher) else null
     }
 
     private fun findNow(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
@@ -107,10 +105,11 @@ class Walker(val app: ComposeTestRule, val world: World) {
             }
     }
 
-    /** Fails for what is in no list, and that is as good. */
-    private fun scrollTo(node: SemanticsNodeInteraction) {
-        val _ = runCatching { node.performScrollTo() }
+    /** Scrolling fails for what is in no list, and that is as good. It may also take the row itself out of a list. */
+    private fun inSight(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
+        val _ = runCatching { now(code, matcher)?.performScrollTo() }
         app.waitForIdle()
+        return findNow(code, matcher)
     }
 
     private fun now(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {

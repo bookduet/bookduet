@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hardcover" translatable="false">Hardcover</string>
+    <!-- The public id Hardcover gives this app, once its makers register it at hardcover.app/account/api: type "Mobile,
+         desktop, or CLI", with the device authorization grant. Nobody can sign in while it is empty. -->
+    <string name="hardcover_app" translatable="false" />
 </resources>

@@ -35,6 +35,12 @@ val HomeServerAnswers = World.Part {
     answer("GET $Books/libraries", libraries("Books" to 187, "Read and listen" to 2))
     answer("POST $Books/libraries/", """{"items":[],"total":0}""")
     answer("GET /books$Shop", World::class.java.getResource("/sources.json")!!.readText())
+    network.add(0) { request ->
+        if (request.method != "PUT" || !request.target.startsWith("/books$Shop/")) null
+        else MockResponse(code = 204).also {
+            serverTold += request.target.substringAfterLast('/') to request.body?.utf8().orEmpty()
+        }
+    }
 }
 
 /** One more library there, which the reader has hidden. */

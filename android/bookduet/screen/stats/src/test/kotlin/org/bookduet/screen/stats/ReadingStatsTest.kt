@@ -110,7 +110,7 @@ class ReadingStatsTest {
         world.zone = ZoneId.of("America/New_York")
         world.now = LocalDateTime.parse("2026-12-31T21:00")
         world.sat("2026-12-31T20:00", 60)
-        val _ = RoomOpinions(readings, world.database.places(), world.clock).finish(listOf(1))
+        val _ = RoomOpinions(readings, world.database.places(), world.clock) {}.finish(listOf(1))
         world.zone = ZoneId.of("Europe/London")
         world.now = LocalDateTime.parse("2027-01-01T12:00")
         val day = LocalDate.of(2026, 12, 31)

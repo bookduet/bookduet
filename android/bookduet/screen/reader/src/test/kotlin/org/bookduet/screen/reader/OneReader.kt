@@ -167,7 +167,7 @@ internal class OneReader {
         settings,
         voice,
         saver,
-        RoomOpinions(database.readings(), database.places(), clock),
+        RoomOpinions(database.readings(), database.places(), clock) {},
         OkHttpClient().let { Words(Dictionaries(context, it), Wiktionary(it), settings) },
         syncing,
         shelf,

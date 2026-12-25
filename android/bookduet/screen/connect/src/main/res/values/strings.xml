@@ -142,6 +142,64 @@
     <string name="libraries_note">Hidden libraries don\'t appear anywhere and don\'t shape suggestions.</string>
     <string name="try_again">Try again</string>
 
+    <!-- Shops and free books -->
+    <string name="change">Change</string>
+    <string name="free_books">Free</string>
+    <string name="shops">Shops</string>
+    <string name="shops_no_server">Your server knows the shops and what books cost there. Add it to choose them here.</string>
+    <string name="turned_off">Off</string>
+    <string name="shop">Shop</string>
+    <string name="show_shop">Show in search and Discover</string>
+    <string name="country_of_shop">Country</string>
+    <string name="same_country">Same as my country</string>
+    <string name="their_apps_only">Books bought here open only in Kindle and Audible.</string>
+    <string name="more">More</string>
+    <string name="bring_bought">Bring my history</string>
+    <string name="bring_bought_text">From Amazon\'s data file</string>
+    <string name="use_ratings">Use their ratings</string>
+    <string name="server_refused">Your server didn\'t take it, so nothing changed.</string>
+
+    <!-- Ratings -->
+    <string name="ratings_no_server">Your server asks the sites with ratings for you. Add it to choose which.</string>
+    <string name="off_until">Off until you choose</string>
+    <string name="signed_in">Signed in</string>
+    <string name="needs_login">Needs you to sign in</string>
+    <string name="rates_narration">Also rates narration</string>
+    <string name="reactions_only">Reactions, no scores</string>
+    <string name="turn_on_which">Turn on %1$s?</string>
+    <string name="unofficial">%1$s has no official way for apps to read its ratings, and its terms don\'t allow automated reading. Your server would read a page when you open a book. It may stop working at any time.</string>
+    <string name="key_needed">%1$s answers only those with a key of their own, which you get on its site. Your server keeps it, and uses it for nothing else.</string>
+    <string name="turn_on">Turn on</string>
+    <string name="leave_off">Leave off</string>
+
+    <!-- A service with an account, such as Hardcover -->
+    <string name="account_about">Adds its scores to yours and can bring in your shelves.</string>
+    <string name="sign_in_browser">Sign in with the browser</string>
+    <string name="on_another_screen">On another screen?</string>
+    <string name="open_and_type">Open %1$s and type</string>
+    <string name="afterwards">Afterwards</string>
+    <string name="use_scores">Use its scores</string>
+    <string name="use_scores_no_server">Your own server does this. Add it first.</string>
+    <string name="bring_shelves">Bring my shelves</string>
+    <string name="you_choose">You choose which</string>
+    <string name="bringing_shelves">Reading your shelves…</string>
+    <string name="send_ratings">Send my ratings there</string>
+    <string name="sign_out">Sign out</string>
+    <string name="server_refused_key">You are signed in, but your server didn\'t take the key. Its scores aren\'t used yet.</string>
+    <string name="app_unknown">%1$s doesn\'t know this app yet</string>
+    <string name="app_unknown_text">Whoever built this copy of BookDuet has to register it there first. Until then you can\'t sign in.</string>
+    <string name="code_old">The code is too old</string>
+    <string name="code_old_text">Nobody typed it for a while.</string>
+    <string name="code_new">Get a new one</string>
+    <string name="not_let_in">You aren\'t signed in yet</string>
+    <string name="not_let_in_text">%1$s says that you didn\'t let the app in.</string>
+    <string name="site_away">Can\'t reach %1$s</string>
+    <string name="site_away_text">Look at your connection, or try again later.</string>
+    <string name="site_broken">%1$s couldn\'t answer</string>
+    <string name="site_broken_text">Something is wrong there. Try again later.</string>
+    <string name="shelves_empty">Your shelves there are empty</string>
+    <string name="shelves_empty_text">There is nothing to bring yet.</string>
+
     <!-- Downloads -->
     <string name="free">%1$s free on this phone</string>
     <string name="now">Now</string>

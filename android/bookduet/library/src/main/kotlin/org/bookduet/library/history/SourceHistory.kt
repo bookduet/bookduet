@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.bookduet.sources.Source
+import org.bookduet.sources.SourceKind
 import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Sources
 import org.bookduet.store.PastBooks
@@ -29,8 +30,10 @@ class SourceHistory(
     private val histories: Histories,
     private val clock: Clock
 ) {
-    /** The names of the sources there are, for the row that offers this. */
-    val names: Flow<List<String>> = sources.connected.map { all -> all.map { it.name } }
+    private val free = sources.kinds.filter { it.shown.group == SourceKind.Group.Free }.map { it.id }
+
+    /** The names of the reader's own sources, for the row that offers this. A free library knows nothing of them. */
+    val names: Flow<List<String>> = sources.connected.map { all -> all.filter { it.kind !in free }.map { it.name } }
 
     /** Reads them all into one import. Throws [HistoryProblem.Empty] when none knows of anything read. */
     suspend fun bring(): Long {

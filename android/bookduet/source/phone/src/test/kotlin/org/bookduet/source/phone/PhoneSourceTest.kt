@@ -33,6 +33,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import org.bookduet.sources.ConnectedSources
+import org.bookduet.sources.FreeLibraries
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Reach
 import org.bookduet.sources.Secrets
@@ -93,7 +94,9 @@ class PhoneSourceTest {
     private fun sources(): ConnectedSources {
         val connections = database.connections()
         val reach = Reach(OkHttpClient(), connections, NoSecrets, lazy { sources })
-        return ConnectedSources(setOf(kind), connections, books, database.answers(), NoSecrets, reach, clock, scope)
+        val free = FreeLibraries(emptySet(), database.settings(), context)
+        val answers = database.answers()
+        return ConnectedSources(setOf(kind), connections, free, books, answers, NoSecrets, reach, clock, scope)
     }
 
     private suspend fun pick(folder: String) {

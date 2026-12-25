@@ -115,7 +115,7 @@ internal class Listener {
     val progress = Progress(database.books(), database.readings(), database.places(), database.sittings(), clock)
     val player = Player(
         context, http, shelf, database.places(), reels, settings, progress,
-        RoomOpinions(database.readings(), database.places(), clock), lastBook, Online(context), clock, scope
+        RoomOpinions(database.readings(), database.places(), clock) {}, lastBook, Online(context), clock, scope
     )
 
     val now: Playing? get() = player.now.value

@@ -5,6 +5,8 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import org.bookduet.history.hardcover.HardcoverApp
+import org.bookduet.history.hardcover.RegisteredApp
 import org.bookduet.library.sync.AndroidPhone
 import org.bookduet.library.sync.ThisPhone
 import org.bookduet.player.EngineSpeech
@@ -43,3 +45,10 @@ class WorldPhone : ThisPhone {
 @SingleIn(AppScope::class)
 @Inject
 class WorldSpeech : Speech by World.now.speech
+
+/** A copy of the app that Hardcover knows. */
+@ContributesBinding(AppScope::class, replaces = [RegisteredApp::class])
+@Inject
+class WorldApp : HardcoverApp {
+    override fun id() = "app"
+}

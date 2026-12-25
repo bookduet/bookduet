@@ -103,14 +103,6 @@ interface ProfileSite {
     data class Profile(val id: String, val name: String, val rated: Int)
 }
 
-/** A service that gives the reader's books to an app they let in. */
-interface Account {
-    /** What [org.bookduet.sources.Secrets] keeps the key under, as "token". */
-    val secrets: String
-
-    suspend fun read(token: String): List<FoundPast>
-}
-
 /** Why a history can't be read, in the ways the reader can do something about. */
 sealed class HistoryProblem(message: String, cause: Throwable? = null) : Exception(message, cause) {
     class NotAHistory : HistoryProblem("nothing here knows this file")

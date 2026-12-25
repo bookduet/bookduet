@@ -12,10 +12,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.bookduet.sources.ConnectedSources
+import org.bookduet.sources.FreeLibraries
+import org.bookduet.sources.FreeLibrary
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Reach
 import org.bookduet.sources.RemotePlace
@@ -72,9 +75,15 @@ class SourceHistoryTest {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val reach: Reach = Reach(OkHttpClient(), database.connections(), NoSecrets, lazy { sources })
+    private object Free : FreeLibrary("free", android.R.string.ok, 0, 0, place = 1) {
+        override suspend fun open(copy: Copy): Opened = error("unused")
+        override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int) = emptyList<FoundBook>()
+    }
+
     private val sources: ConnectedSources = ConnectedSources(
-        setOf(Server()),
+        setOf(Server(), Free),
         database.connections(),
+        FreeLibraries(setOf(Free), database.settings(), context),
         database.books(),
         database.answers(),
         NoSecrets,
@@ -105,6 +114,13 @@ class SourceHistoryTest {
         val read = database.books().search("read").first { it.title == "Title read" }.id
         database.readings().put(Reading(read, 0.4))
         assertThat(found()).containsExactly("Title far", true to true, "Title read", false to true)
+    }
+
+    @Test
+    fun `a free library isn't a place to bring reading from`() = runTest {
+        connect("home", "server")
+        assertThat(sources.connected.first().map { it.kind }).containsExactly("server", "free")
+        assertThat(history.names.first()).hasSize(1)
     }
 
     @Test
