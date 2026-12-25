@@ -1,5 +1,7 @@
 package org.bookduet.app
 
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import org.junit.After
@@ -131,11 +133,13 @@ abstract class Checks {
 
     private fun back(drawing: Drawing, app: Walker) {
         val label = if (app.sees(drawing.code, "Back")) "Back" else "Close"
-        app.tap(drawing.code, label)
+        // The arrow or the cross, not a text of that name: the tap zones have a "Back" too.
+        val icon = hasContentDescription(label) and hasClickAction()
+        if (app.find(drawing.code, icon) == null) app.tap(drawing.code, label) else app.tap(drawing.code, label, icon)
         if (!app.soon { drawing.code !in app.shown() }) fail("${drawing.code}: \"$label\" doesn't leave it")
     }
 
-    private companion object {
+    companion object {
         val OnPhone = System.getProperty("java.vm.name").orEmpty().contains("Dalvik")
     }
 }

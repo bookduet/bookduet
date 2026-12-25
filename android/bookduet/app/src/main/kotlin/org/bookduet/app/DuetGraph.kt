@@ -15,6 +15,7 @@ import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
 import org.bookduet.nav.Screens
 import org.bookduet.player.PlayerParts
+import org.bookduet.screen.reader.page.Pages
 import org.bookduet.screen.settings.AboutApp
 import org.bookduet.screen.stats.Reminder
 import org.bookduet.sources.Bare
@@ -63,7 +64,9 @@ interface DuetGraph {
             @Provides secrets: Secrets,
             @Provides about: AboutApp,
             /** For work that goes on when the screen that asked for it is gone. */
-            @Provides scope: CoroutineScope
+            @Provides scope: CoroutineScope,
+            /** What draws a book: a web view, which only a phone has. */
+            @Provides pages: Pages
         ): G
     }
 }

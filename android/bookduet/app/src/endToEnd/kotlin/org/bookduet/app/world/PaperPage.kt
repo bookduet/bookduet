@@ -1,0 +1,74 @@
+package org.bookduet.app.world
+
+import android.content.Context
+import android.view.View
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import org.bookduet.screen.reader.page.BookFiles
+import org.bookduet.screen.reader.page.FromPage
+import org.bookduet.screen.reader.page.Page
+import org.bookduet.screen.reader.page.ToPage
+
+/** What a book says about itself: its chapters and where they start, and where [found] words are. */
+class Paper(
+    val chapters: List<Triple<String, Int, Double>> = emptyList(),
+    val characters: Int = 0,
+    val found: Map<FromPage.Found.Hit, Double> = emptyMap()
+)
+
+/** Answers in place of the web view, which only a phone has: the same messages, about [paper], and nothing drawn. */
+class PaperPage(context: Context, private val paper: Paper) : Page {
+    private val said = Channel<FromPage>(Channel.UNLIMITED)
+    private var bookmarks = emptyList<String>()
+    private var at = 0.0
+
+    override val view = View(context)
+    override val says: Flow<FromPage> = said.receiveAsFlow()
+
+    init {
+        said.trySend(FromPage.Ready)
+    }
+
+    override fun tell(message: ToPage) {
+        when (message) {
+            is ToPage.Open -> {
+                val toc = paper.chapters.mapIndexed { index, (title, depth) ->
+                    FromPage.Opened.Entry(index, title, "$index", depth)
+                }
+                said.trySend(FromPage.Opened(toc))
+                move(message.fraction ?: 0.0)
+            }
+            is ToPage.GoTo -> move(message.fraction ?: message.href?.let { paper.chapters[it.toInt()].third } ?: at)
+            is ToPage.ShowFound -> move(where(message.cfi))
+            is ToPage.Bookmarks -> {
+                bookmarks = message.items.map { it.id }
+                move(at)
+            }
+            is ToPage.Search -> {
+                said.trySend(FromPage.Found(message.searchId, listOf(FromPage.Found.Group(paper.found.keys.toList()))))
+                said.trySend(FromPage.SearchDone(message.searchId, paper.found.size, false))
+            }
+            ToPage.Measure -> {
+                val places = paper.chapters.mapIndexed { index, chapter -> FromPage.Measured.At(index, chapter.third) }
+                said.trySend(FromPage.Measured(listOf(0.0, 1.0), places, paper.characters))
+            }
+            is ToPage.Where -> said.trySend(FromPage.Where(message.asked, message.cfis.associateWith(::where)))
+            else -> Unit
+        }
+    }
+
+    private fun where(cfi: String) = paper.found.entries.find { it.key.cfi == cfi }?.value ?: at
+
+    private fun move(to: Double) {
+        at = to
+        val here = paper.chapters.indexOfLast { it.third <= to }.takeIf { it >= 0 }
+        said.trySend(FromPage.Moved("epubcfi(/6/2!/$to)", to, 0, tocId = here, bookmarkIds = bookmarks))
+    }
+
+    override fun serve(book: BookFiles) = "/book/"
+
+    override fun close() {
+        said.close()
+    }
+}

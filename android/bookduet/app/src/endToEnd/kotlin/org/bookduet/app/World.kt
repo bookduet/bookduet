@@ -25,8 +25,12 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
+import org.bookduet.app.world.Paper
+import org.bookduet.app.world.PaperPage
 import org.bookduet.nav.Outside
 import org.bookduet.nav.PickedFile
+import org.bookduet.screen.reader.page.Pages
+import org.bookduet.screen.reader.page.WebPages
 import org.bookduet.screen.start.Started
 import org.bookduet.sources.Secrets
 import org.bookduet.sources.Source
@@ -37,11 +41,12 @@ import org.bookduet.store.Setting
  * Everything outside the app, as one test wants it: what is in the phone's database, what servers answer, what time it
  * is and what the reader picks in Android's own screens. The app itself is the real one, whole.
  */
-class World {
+class World(
     val database: DuetDatabase = Room.inMemoryDatabaseBuilder(
         ApplicationProvider.getApplicationContext<Context>(),
         DuetDatabase::class.java
     ).build()
+) {
     val clock = TestClock()
     val phone = TestPhone()
     val secrets = TestSecrets()
@@ -68,6 +73,12 @@ class World {
         if (offline) throw IOException("offline")
         chain.proceed(asked.newBuilder().url(here).build()).newBuilder().request(asked).build()
     }.build()
+
+    /** What draws a book: the real page on a phone, and [PaperPage] where there is none. */
+    var pages: Pages = if (Checks.OnPhone) WebPages else Pages { context, _ -> PaperPage(context, paper) }
+
+    /** What the book says that [PaperPage] shows. */
+    var paper = Paper()
 
     /** Adds to the world, in order. Each area of the app has its own parts: see the `world` folder. */
     fun with(parts: List<Part>) = apply {
@@ -146,6 +157,12 @@ class TestPhone : Outside {
         return shared.add(name to bytes)
     }
 
+    override fun share(text: String) {
+        asked += "share $text"
+    }
+
+    override fun translate(text: String) = asked.add("translate $text")
+
     override fun phoneSettings(action: String) = asked.add(action)
 
     override suspend fun allow(permission: String) = true
@@ -174,7 +191,7 @@ class TestDuet : DuetApplication() {
         get() = built?.takeIf { world === World.now } ?: World.now.let {
             world = it
             createGraphFactory<TestGraph.Factory>()
-                .with(it.database, it.http(), it.clock, it.secrets, version = "1.0", it.scope)
+                .with(it.database, it.http(), it.clock, it.secrets, version = "1.0", it.scope, it.pages)
                 .also { graph -> built = graph }
         }
 

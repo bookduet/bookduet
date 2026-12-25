@@ -1,0 +1,143 @@
+package org.bookduet.screen.reader
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.bookduet.nav.Go
+import org.bookduet.nav.To
+import org.bookduet.screen.reader.book.BookNow
+import org.bookduet.screen.reader.book.current
+import org.bookduet.screen.reader.book.endOf
+import org.bookduet.screen.reader.look.BottomLine
+import org.bookduet.screen.reader.look.Paper
+import org.bookduet.screen.reader.look.VolumeKeys
+import org.bookduet.screen.reader.look.paper
+import org.bookduet.ui.drawn
+
+/** E1, and E2 and E6 over it; E8 and E14 are sheets of its own. */
+@Composable
+internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
+    val now by model.now.collectAsStateWithLifecycle()
+    val habits by model.habits.collectAsStateWithLifecycle()
+    val paper = habits.paper.paper()
+    val stage = now.stage
+    val open = stage == BookNow.Stage.Open
+    val selected = model.selected
+    LaunchedEffect(model.ended) { if (model.ended) go.instead(To.Finished(work)) }
+    LifecycleResumeEffect(model) { onPauseOrDispose { model.book.places.rest() } }
+    KeepScreenOn(open && model.awake)
+    Brightness((model.brightness ?: habits.brightness).toFloat())
+    PhoneBars(open && !model.controls, if (model.controls) paperOfApp().dark else paper.dark)
+    VolumeKeysTurn(model::volumeKey.takeIf { open && habits.volume != VolumeKeys.Off })
+    WaysBack(model)
+    Box(Modifier.fillMaxSize().background(paper.ground).drawn(codeOf(model))) {
+        if (stage is BookNow.Stage.Failed) {
+            FailedToOpen(stage.why, now, go, onTry = model.book::tryAgain)
+            return@Box
+        }
+        PageAndLine(model, now, habits, paper)
+        if (!open) CircularProgressIndicator(Modifier.align(Alignment.Center))
+        AnimatedVisibility(model.controls, Modifier.fillMaxSize(), fadeIn(), fadeOut()) {
+            ReaderControls(model, now, work, go)
+        }
+        if (selected != null) SelectedWords(model, selected, go)
+    }
+    ReaderSheets(model, now, work, go)
+}
+
+/** Which drawing the screen is at the moment. */
+private fun codeOf(model: ReaderModel) = when {
+    model.selected != null -> "E6"
+    model.controls -> "E2"
+    else -> "E1"
+}
+
+/** What is over the page goes first. */
+@Composable
+private fun WaysBack(model: ReaderModel) {
+    BackHandler(model.controls) { model.showControls(false) }
+    BackHandler(model.selected != null, model::clearSelection)
+    BackHandler(model.noteOpen) { model.book.closeNote() }
+}
+
+@Composable
+private fun paperOfApp(): Paper = org.bookduet.screen.reader.look.PaperChoice.LikeApp.paper()
+
+@Composable
+private fun PageAndLine(model: ReaderModel, now: BookNow, habits: Habits, paper: Paper) {
+    val next = stringResource(R.string.next_page)
+    val back = stringResource(R.string.last_page)
+    val menu = stringResource(R.string.show_controls)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
+        Box(
+            Modifier.weight(1f).semantics {
+                // The page is read by a screen reader as a document; turning it needs no knowledge of the zones.
+                customActions = listOf(
+                    CustomAccessibilityAction(next) { model.book.next().let { true } },
+                    CustomAccessibilityAction(back) { model.book.back().let { true } },
+                    CustomAccessibilityAction(menu) { model.showControls(true).let { true } }
+                )
+            }
+        ) {
+            BookPage(model.book, paper, Modifier.fillMaxSize().enlarging(now.pictures))
+            if (now.columns == 2 && !now.pictures) {
+                VerticalDivider(
+                    Modifier.align(Alignment.Center).fillMaxHeight().padding(vertical = 32.dp),
+                    color = paper.soft.copy(alpha = DividerAlpha)
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(horizontal = 24.dp, vertical = 6.dp)) {
+            val (start, end) = bottomLine(now, habits)
+            Text(start, Modifier.weight(1f), color = paper.soft, style = MaterialTheme.typography.bodySmall)
+            Text(end, color = paper.soft, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private const val DividerAlpha = 0.3f
+
+@Composable
+private fun bottomLine(now: BookNow, habits: Habits): Pair<String, String> {
+    val spot = now.spot ?: return "" to ""
+    if (habits.bottom == BottomLine.Nothing) return "" to ""
+    val percent = stringResource(R.string.percent, percentOf(spot.end))
+    val page = now.page?.let { stringResource(R.string.page_of, it, now.length?.pages ?: 0) }.orEmpty()
+    if (habits.bottom == BottomLine.PageAndPercent) return page to percent
+    val minutes = now.chapters.current(spot)?.let(now.chapters::endOf)
+        ?.let { end -> now.length?.minutes(spot.start, end, habits.speed) }
+    return when {
+        minutes == null -> page
+        minutes < 1 -> stringResource(R.string.chapter_ends)
+        else -> stringResource(R.string.left_in_chapter, duration(minutes))
+    } to percent
+}

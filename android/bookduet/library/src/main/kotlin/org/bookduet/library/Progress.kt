@@ -25,7 +25,9 @@ data class Here(
     val fraction: Double,
     val at: String,
     val page: Int? = null,
-    val chapter: String? = null
+    val chapter: String? = null,
+    /** As in [Place.copy]. */
+    val copy: Long? = null
 )
 
 /** Remembers places and the time spent. The page and the player both report to it. */
@@ -75,6 +77,7 @@ class Progress(
         readings.put(before.copy(fraction = here.fraction, startedAt = before.startedAt ?: now, openedAt = now))
         places.put(
             Place(here.work, Place.ThisDevice, here.kind, here.fraction, here.at, here.page, here.chapter, null, now)
+                .copy(copy = here.copy)
         )
         val sitting = open?.takeIf { it.work == here.work && it.kind == here.kind && now - movedAt < LongestPause }
             ?: Sitting(

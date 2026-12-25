@@ -54,6 +54,8 @@ val licenceFiles by tasks.registering(Sync::class) {
     from("../../config/aboutlibraries") {
         include("licenses/Apache-2.0.json", "licenses/MIT.json", "licenses/BSD-3-Clause-protobuf.json")
         include("libraries/datastore-preferences-external-protobuf.json")
+        // The engine of the reader's page.
+        include("*/*foliate-js.json", "*/*fflate.json")
     }
     from("../config/aboutlibraries")
     into(layout.buildDirectory.dir("licences"))
@@ -72,7 +74,7 @@ aboutLibraries {
     license {
         // Only licences that may be combined with the GPL. Check one before adding it.
         strictMode = StrictMode.FAIL
-        allowedLicenses.addAll("Apache-2.0", "BSD-3-Clause", "GPL-3.0-or-later", "MIT")
+        allowedLicenses.addAll("Apache-2.0", "BSD-3-Clause", "GPL-3.0-or-later", "MIT", "OFL-1.1")
     }
 }
 

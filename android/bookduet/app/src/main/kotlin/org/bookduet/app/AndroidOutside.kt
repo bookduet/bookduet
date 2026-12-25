@@ -31,6 +31,7 @@ import org.bookduet.nav.Outside
 import org.bookduet.nav.PickedFile
 
 /** Android's own screens, and other apps. */
+@Suppress("TooManyFunctions") // One for each question of [Outside].
 internal class AndroidOutside(private val activity: ComponentActivity) : Outside {
 
     override fun open(address: String) = start(Intent(Intent.ACTION_VIEW, address.toUri()))
@@ -52,6 +53,18 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
         network.registerDefaultNetworkCallback(watch)
         awaitClose { network.unregisterNetworkCallback(watch) }
     }.distinctUntilChanged()
+    override fun share(text: String) {
+        start(Intent.createChooser(plain(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text), null))
+    }
+
+    /** Few phones have an app for the first, and those of the second offer themselves for selected words. */
+    override fun translate(text: String) = start(Intent(Intent.ACTION_TRANSLATE).putExtra(Intent.EXTRA_TEXT, text)) ||
+        start(
+            plain(Intent.ACTION_PROCESS_TEXT).putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+                .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        )
+
+    private fun plain(action: String) = Intent(action).setType("text/plain")
 
     override suspend fun folder(): String? = ask(OpenDocumentTree(), null)?.also {
         // Without this the folder is lost when the phone restarts.

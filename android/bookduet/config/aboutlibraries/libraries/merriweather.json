@@ -1,0 +1,15 @@
+{
+  "uniqueId": "bundled:merriweather",
+  "name": "Merriweather",
+  "description": "The font for books that is like Georgia.",
+  "website": "https://github.com/SorkinType/Merriweather",
+  "developers": [
+    {
+      "name": "The Merriweather Project Authors"
+    }
+  ],
+  "tag": "bundled",
+  "licenses": [
+    "OFL-1.1-merriweather"
+  ]
+}

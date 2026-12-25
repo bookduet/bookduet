@@ -1,0 +1,15 @@
+{
+  "uniqueId": "bundled:pt-serif",
+  "name": "PT Serif",
+  "description": "A serif font for books, made for Cyrillic.",
+  "website": "https://www.paratype.com/public",
+  "developers": [
+    {
+      "name": "ParaType"
+    }
+  ],
+  "tag": "bundled",
+  "licenses": [
+    "OFL-1.1-pt-serif"
+  ]
+}

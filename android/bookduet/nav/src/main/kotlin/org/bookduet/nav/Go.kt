@@ -46,6 +46,11 @@ interface Outside {
 
     /** How many bytes are free for books on this phone. */
     fun free(): Long
+    /** Hands [text] to another app of the reader's choice. */
+    fun share(text: String)
+
+    /** Has another app on the phone translate [text]. False when there is none that can. */
+    fun translate(text: String): Boolean
 
     /** Asks for a permission of Android's. */
     suspend fun allow(permission: String): Boolean

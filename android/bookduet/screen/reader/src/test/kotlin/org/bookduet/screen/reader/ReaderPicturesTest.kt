@@ -1,0 +1,234 @@
+package org.bookduet.screen.reader
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.test.core.app.ApplicationProvider
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import org.bookduet.library.Settings
+import org.bookduet.library.ShelfBook
+import org.bookduet.nav.ContentsPart
+import org.bookduet.nav.Go
+import org.bookduet.nav.To
+import org.bookduet.screen.reader.book.BookNow
+import org.bookduet.screen.reader.book.Chapter
+import org.bookduet.screen.reader.book.Finding
+import org.bookduet.screen.reader.book.Length
+import org.bookduet.screen.reader.book.Spot
+import org.bookduet.screen.reader.book.TwoPages
+import org.bookduet.screen.reader.file.Why
+import org.bookduet.screen.reader.look.BottomLine
+import org.bookduet.screen.reader.look.Fonts
+import org.bookduet.screen.reader.look.FontsScreen
+import org.bookduet.screen.reader.look.Margins
+import org.bookduet.screen.reader.look.PageFont
+import org.bookduet.screen.reader.look.PageLook
+import org.bookduet.screen.reader.look.PageSettings
+import org.bookduet.screen.reader.look.PageSettingsModel
+import org.bookduet.screen.reader.look.PageSettingsScreen
+import org.bookduet.screen.reader.look.PaperChoice
+import org.bookduet.screen.reader.look.TapZonesScreen
+import org.bookduet.screen.reader.look.VolumeKeys
+import org.bookduet.screen.reader.look.Zones
+import org.bookduet.screen.reader.words.DictionariesDo
+import org.bookduet.screen.reader.words.DictionariesNow
+import org.bookduet.screen.reader.words.DictionariesScreen
+import org.bookduet.screen.reader.words.Dictionary
+import org.bookduet.screen.reader.words.Offered
+import org.bookduet.store.Copy
+import org.bookduet.store.Mark
+import org.bookduet.store.MarkKind
+import org.bookduet.store.Place
+import org.bookduet.store.PlaceKind
+import org.bookduet.store.Setting
+import org.bookduet.store.SettingRows
+import org.bookduet.store.Work
+import org.bookduet.testing.checkPictures
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class ReaderPicturesTest {
+
+    private val today = ZonedDateTime.of(2026, 12, 24, 21, 5, 0, 0, ZoneId.of("Europe/London"))
+
+    private val book = ShelfBook(
+        Work(1, "Белая гвардия", "Михаил Булгаков", addedAt = 0, pages = 312),
+        listOf(Copy(1, 1, "phone", "a", "fb2", saved = "/a"), Copy(2, 1, "home", "b", "m4b")),
+        reading = null
+    )
+
+    private val now = BookNow(
+        book,
+        stage = BookNow.Stage.Open,
+        chapters = listOf(
+            Chapter(0, "Часть первая", "", 0, 0.0),
+            Chapter(1, "Глава 1", "", 1, 0.0),
+            Chapter(2, "Глава 2", "", 1, 0.3),
+            Chapter(3, "Часть вторая", "", 0, 0.6),
+            Chapter(4, "Глава 3, в которой всё становится ещё длиннее, чем было", "", 1, 0.6)
+        ),
+        spot = Spot("", 0.32, 0.33),
+        length = Length(560_000, 312)
+    )
+
+    private val highlight = Mark(
+        "1", 1, MarkKind.Highlight, at = "", fraction = 0.3, text = "звезда пастушеская — вечерняя Венера",
+        note = "Ask grandfather about this.", colour = 1, chapter = "Глава 1", page = 5, madeAt = 0
+    )
+    private val bookmark = Mark(
+        "2",
+        1,
+        MarkKind.Bookmark,
+        at = "",
+        fraction = 0.4,
+        chapter = "Глава 2",
+        page = 38,
+        madeAt = 0
+    )
+
+    private val act = ContentsDo({}, {}, {}, {}, {}, {})
+
+    private object NoRows : SettingRows {
+        override fun all(): Flow<List<Setting>> = flowOf(emptyList())
+
+        override suspend fun put(setting: Setting) = Unit
+
+        override suspend fun delete(name: String) = Unit
+    }
+
+    private val model by lazy {
+        PageSettingsModel(
+            Settings(NoRows),
+            Fonts(ApplicationProvider.getApplicationContext())
+        )
+    }
+
+    private val look = PageLook(
+        PaperChoice.LikeApp,
+        PageFont.Literata,
+        size = 18,
+        spacing = 1.5,
+        Margins.Medium,
+        scroll = false,
+        justify = true,
+        hyphens = true,
+        brightnessByEdge = true
+    )
+
+    /** As over the page, without the page. */
+    @Composable
+    private fun Sheet(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
+        Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow, content = content)
+    }
+
+    @Test
+    fun contents() = checkPictures("contents") { ContentsScreen(now, emptyList(), ContentsPart.Chapters, 1100.0, act) }
+
+    @Test
+    fun notes() = checkPictures("notes") {
+        ContentsScreen(now, listOf(highlight, bookmark), ContentsPart.Notes, 1100.0, act)
+    }
+
+    @Test
+    fun nothingNoted() = checkPictures("nothing_noted") {
+        ContentsScreen(now, emptyList(), ContentsPart.Notes, 1100.0, act)
+    }
+
+    @Test
+    fun search() = checkPictures("search") {
+        val hits = listOf(
+            Finding.Hit("a", "…в небе стояли две звезды: ", "звезда", " пастушеская…", 0.1),
+            Finding.Hit("b", "Одна ", "звезда", " висела над самым садом.", 0.7)
+        )
+        SearchScreen(now, Finding("звезда", hits, total = 2), {}, {}, {})
+    }
+
+    @Test
+    fun menu() = checkPictures("menu") { Sheet { ReaderMenuSheet(now, 1, checked = 2, {}, {}) } }
+
+    @Test
+    fun look() = checkPictures("look") {
+        Sheet { PageLookSheet(look, PageFont.Shipped, TwoPages(null, null, all = true), model, {}, 1) }
+    }
+
+    @Test
+    fun twoPages() = checkPictures("two_pages") { Sheet { TwoPagesSheet(TwoPages(null, true, true)) { _, _ -> } } }
+
+    @Test
+    fun twoDevices() = checkPictures("two_devices") {
+        val seen = today.minusDays(1).withHour(22).withMinute(10).toInstant().toEpochMilli()
+        Sheet {
+            TwoDevices(
+                Place(1, "t", PlaceKind.Text, 0.1, "", deviceName = "tablet", seenAt = seen),
+                41,
+                5,
+                today,
+                {},
+                {},
+                {}
+            )
+        }
+    }
+
+    @Test
+    fun note() = checkPictures("note") {
+        Sheet { NoteSheet(Writing(mark = highlight, colour = 1), { _, _ -> }, {}) }
+    }
+
+    @Test
+    fun cantOpen() = checkPictures("cant_open") { FailedToOpen(Why.Damaged, now, Nowhere) {} }
+
+    private object Nowhere : Go {
+        override fun to(place: To) = Unit
+
+        override fun instead(place: To) = Unit
+
+        override fun back() = Unit
+    }
+
+    @Test
+    fun pageSettings() = checkPictures("page_settings") {
+        val now = PageSettings(
+            look,
+            PageFont.Shipped.first(),
+            Zones.LeftMenuRight,
+            VolumeKeys.Off,
+            twoPages = true,
+            BottomLine.TimeAndPercent,
+            brightness = -1.0,
+            languages = 2
+        )
+        PageSettingsScreen(now, model, {}, {}, {})
+    }
+
+    @Test
+    fun fonts() = checkPictures("fonts") {
+        val own = PageFont("own", "My font", PageFont.Kind.Own("a"))
+        FontsScreen(PageFont.Shipped + own, own, { FontFamily.Serif }, {}, {}, {}, {})
+    }
+
+    @Test
+    fun tapZones() = checkPictures("tap_zones") { TapZonesScreen(Zones.LeftMenuRight, {}, {}) }
+
+    @Test
+    fun dictionaries() = checkPictures("dictionaries") {
+        val here = listOf(
+            Dictionary("a", null, "ru", "ru", 38_000_000, ""),
+            Dictionary("b", "Ожегов", null, null, 9_000_000, "")
+        )
+        val offered = Offered.All.take(4)
+        val now = DictionariesNow(here, offered, mapOf(offered[1].id to 0.4), "en", online = false)
+        DictionariesScreen(now, DictionariesDo({}, {}, {}, {}, {}), {})
+    }
+}

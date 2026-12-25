@@ -14,6 +14,8 @@ import okhttp3.OkHttpClient
 import org.bookduet.nav.Outside
 import org.bookduet.nav.To
 import org.bookduet.player.HasPlayer
+import org.bookduet.screen.reader.page.Pages
+import org.bookduet.screen.reader.page.WebPages
 import org.bookduet.screen.settings.AboutApp
 import org.bookduet.screen.stats.HasReminder
 import org.bookduet.sources.HasChores
@@ -61,7 +63,8 @@ open class DuetApplication :
         clock: Clock,
         secrets: Secrets,
         version: String = BuildConfig.VERSION_NAME,
-        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        pages: Pages = WebPages
     ): G = create(
         this@DuetApplication,
         database,
@@ -71,6 +74,7 @@ open class DuetApplication :
         AboutApp(version) {
             resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use { it.readText() }
         },
-        scope
+        scope,
+        pages
     ).also { graph -> graph.atStart.forEach { it.start() } }
 }

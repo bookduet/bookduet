@@ -36,7 +36,11 @@ internal class Trail(val stack: SnapshotStateList<To>) : Go {
     private val To.isAboutBook get() = this is To.Book || this is To.AboutBook || this is To.Editions ||
         this is To.Scores || this is To.Narrators
 
-    fun isSheet(entry: NavEntry<To>) = stack.lastOrNull() is To.Sheet && entry.contentKey == stack.last().toString()
+    fun isSheet(entry: NavEntry<To>): Boolean {
+        val top = stack.lastOrNull() as? To.Sheet ?: return false
+        // The library keeps to itself how it makes a key of a place.
+        return entry.contentKey == NavEntry<To>(top) {}.contentKey
+    }
 
     override fun to(place: To) {
         when {
