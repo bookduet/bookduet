@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lengths -->
+    <string name="hours_minutes">%1$d h %2$d min</string>
+    <string name="hours">%1$d h</string>
+    <string name="minutes">%1$d min</string>
+    <string name="time_left">\u2212%1$s</string>
+    <string name="speed">%1$s×</string>
+
+    <!-- E7, the player -->
+    <string name="more_options">More options</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="back_by">\u2212%1$d</string>
+    <string name="forward_by">+%1$d</string>
+    <string name="skip_back">Skip back</string>
+    <string name="skip_forward">Skip forward</string>
+    <string name="place_in_chapter">Place in the chapter</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="chapters">Chapters</string>
+    <string name="bookmark">Bookmark</string>
+    <string name="show_text">Show text</string>
+    <string name="bookmarked">Bookmark added at %1$s</string>
+    <string name="stops_in">Stops in %1$s</string>
+    <string name="stops_at_chapter_end">Stops at the end of the chapter</string>
+    <string name="getting_ready">Getting ready</string>
+    <string name="choose_voice">Choose who reads</string>
+
+    <!-- B13, the player while browsing -->
+    <string name="open_player">Open the player</string>
+    <string name="chapter_left">%1$s, %2$s left</string>
+    <string name="playing_now">%1$s, %2$s</string>
+
+    <!-- E12, speed -->
+    <string name="speed_title">Speed</string>
+    <string name="one_speed">Use for every book</string>
+
+    <!-- E13, sleep timer -->
+    <string name="stop_playing">Stop playing</string>
+    <string name="end_of_chapter">End of chapter</string>
+    <string name="in_time">in %1$s</string>
+    <plurals name="after_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="other_time">Other time</string>
+    <string name="no_timer">Don\'t stop</string>
+    <string name="fade_out">Fade out, step back on resume</string>
+    <string name="usual_timer_note">The moon on the lock screen starts this timer.</string>
+
+    <!-- H4, listening -->
+    <string name="listening">Listening</string>
+    <string name="seconds_short">%1$d s</string>
+    <plurals name="seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <string name="step_back">Step back after a pause</string>
+    <string name="read_aloud_with">No audiobook? Read aloud with</string>
+    <string name="ai_voice_on_server">AI voice on my server</string>
+    <string name="best_quality">Best quality, can be saved</string>
+    <string name="needs_server">Needs a server that makes voices. Tap to add one.</string>
+    <string name="phone_voice">This phone\'s voice</string>
+    <string name="works_offline">Works offline</string>
+    <string name="choose_voices">Choose voices</string>
+    <string name="hear_it">Hear it</string>
+    <string name="cant_hear">Can\'t play a sample now. Check the connection and try again.</string>
+
+    <!-- H11, voices -->
+    <string name="voices">Voices</string>
+    <string name="on_my_server">On my server</string>
+    <string name="on_this_phone">On this phone</string>
+    <string name="phone_voice_number">Phone voice %1$d</string>
+    <string name="offline">Offline</string>
+    <string name="needs_connection">Needs a connection</string>
+    <string name="more_phone_voices">More phone voices</string>
+    <string name="android_settings">Android settings</string>
+    <string name="no_phone_voice">This phone has no voice for this language yet.</string>
+    <string name="no_android_settings">This phone doesn\'t show its voices. Look for \"text-to-speech\" in its settings.</string>
+
+    <!-- D4, narrators -->
+    <string name="listen_with">Listen with</string>
+    <string name="audiobook">Audiobook</string>
+    <string name="your_server">your server</string>
+    <string name="this_phone">this phone</string>
+    <string name="length_where">%1$s, %2$s</string>
+    <string name="narration_ratings">narration, %1$s</string>
+    <string name="buy">Buy</string>
+    <string name="ai_voice">AI voice</string>
+    <string name="made_on_server">Made on your server, save by chapter</string>
+    <string name="try_it">Try</string>
+    <string name="always_offline">Always works offline</string>
+    <string name="narration_note">Narration never changes the book\'s own score.</string>
+    <string name="nobody_reads">Nothing here can be listened to. A book in EPUB or FB2 can be read aloud.</string>
+    <string name="open_failed">No app here can open %1$s</string>
+
+    <!-- D8, AI voice -->
+    <string name="voice">Voice</string>
+    <string name="save_offline">Save for offline</string>
+    <string name="saved">Saved</string>
+    <string name="waiting">Waiting for its turn</string>
+    <string name="being_made">Being made, %1$d%%</string>
+    <string name="not_saved">Couldn\'t be saved. Try again.</string>
+    <string name="save">Save</string>
+    <string name="stop">Stop</string>
+    <string name="listen_now">Listen now</string>
+    <string name="save_whole">Save the whole book</string>
+    <string name="remove_saved">Remove from this phone</string>
+    <string name="playing">Playing</string>
+    <string name="no_server_voice">None of your servers has the text of this book and a voice for its language.</string>
+    <string name="server_away">Your server can\'t be reached. Check the connection and open this again.</string>
+</resources>

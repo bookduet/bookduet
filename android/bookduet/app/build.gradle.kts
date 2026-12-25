@@ -1,4 +1,5 @@
 import com.mikepenz.aboutlibraries.plugin.StrictMode
+import java.util.regex.Pattern
 
 plugins {
     id("bookduet.app")
@@ -37,6 +38,7 @@ android {
         sourceSets.getByName(it).resources.directories +=
             listOf("$rootDir/../docs/bookduet/screens", "$rootDir/../docs/bookduet/api")
     }
+    sourceSets.getByName("androidTest").resources.directories += "$rootDir/bookduet/test-resources"
     // F-Droid refuses an app that carries this list, which only Google can read.
     dependenciesInfo { includeInApk = false }
     lint { checkDependencies = true }
@@ -48,7 +50,10 @@ val Joined = Regex("^:bookduet:(screen|source|history):[^:]+$")
 // (../../config) and ours (../config). The change that ships a font or another part Gradle doesn't know adds its entry
 // to ../config and its licence here.
 val licenceFiles by tasks.registering(Sync::class) {
-    from("../../config/aboutlibraries") { include("licenses/Apache-2.0.json") }
+    from("../../config/aboutlibraries") {
+        include("licenses/Apache-2.0.json", "licenses/MIT.json", "licenses/BSD-3-Clause-protobuf.json")
+        include("libraries/datastore-preferences-external-protobuf.json")
+    }
     from("../config/aboutlibraries")
     into(layout.buildDirectory.dir("licences"))
 }
@@ -58,11 +63,15 @@ aboutLibraries {
     offlineMode = true
     collect { configPath = layout.buildDirectory.dir("licences") }
     export { excludeFields.addAll("funding") }
-    library { requireLicense = true }
+    library {
+        requireLicense = true
+        // Its own entry, from Lirelle, has the copyright line that its licence asks for.
+        exclusionPatterns.add(Pattern.compile("androidx\\.datastore:datastore-preferences-external-protobuf"))
+    }
     license {
         // Only licences that may be combined with the GPL. Check one before adding it.
         strictMode = StrictMode.FAIL
-        allowedLicenses.addAll("Apache-2.0", "GPL-3.0-or-later")
+        allowedLicenses.addAll("Apache-2.0", "BSD-3-Clause", "GPL-3.0-or-later", "MIT")
     }
 }
 
