@@ -3,7 +3,6 @@ package org.bookduet.source.phone
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -55,10 +54,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.Implementation
-import org.robolectric.annotation.Implements
-import org.robolectric.shadows.ShadowParcelFileDescriptor
 
 /** From folders to books in the database, the way the app does it. */
 @RunWith(RobolectricTestRunner::class)
@@ -89,6 +84,7 @@ class PhoneSourceTest {
     fun close() {
         runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         database.close()
+        FilesOfTests.areInCloud = false
     }
 
     private fun sources(): ConnectedSources {
@@ -122,6 +118,8 @@ class PhoneSourceTest {
         val work = books.search("alice").single()
         assertThat(work.title to work.author).isEqualTo("Alice's Adventures in Wonderland" to "Lewis Carroll")
         assertThat(work.minutes to work.pages).isEqualTo(1 to 1)
+        // The file says "en-GB".
+        assertThat(work.language).isEqualTo("en")
         assertThat(File(work.cover!!).exists()).isTrue()
         val copies = books.copies(work.id)
         assertThat(copies.map { it.format }).containsExactly("epub", "m4b")
@@ -343,16 +341,9 @@ class PhoneSourceTest {
         assertThat(parts.map { it.size }).containsExactly(2, 2)
     }
 
-    /** A cloud sends a stream, whose length no one knows. */
-    @Implements(ParcelFileDescriptor::class)
-    class FromCloud : ShadowParcelFileDescriptor() {
-        @Implementation
-        public override fun getStatSize() = -1L
-    }
-
     @Test
-    @Config(shadows = [FromCloud::class])
     fun `a book in a cloud is only fetched by who reads it`() = runBlocking<Unit> {
+        FilesOfTests.areInCloud = true
         files.put("Books/alice.epub", sample("alice.epub"))
         pick("Books")
         assertThat(copies("alice")).hasSize(1)

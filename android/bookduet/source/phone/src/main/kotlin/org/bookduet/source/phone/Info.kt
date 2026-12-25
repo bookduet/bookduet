@@ -1,7 +1,6 @@
 package org.bookduet.source.phone
 
 import kotlinx.serialization.Serializable
-import org.bookduet.sources.Facts
 
 private const val MostName = 1_000
 private const val MostAbout = 20_000
@@ -25,15 +24,12 @@ internal data class Info(
     val millis: Long? = null,
     val isFilm: Boolean = false
 ) {
-    /**
-     * A file can say anything at any length, and the database can't show a row of megabytes. Its language is kept as
-     * that of every other source is.
-     */
+    /** A file can say anything at any length, and the database can't show a row of megabytes. */
     fun cut() = copy(
         title = title?.take(MostName),
         author = author?.take(MostName),
         series = series?.take(MostName),
-        language = Facts.language(language?.take(MostName)),
+        language = language?.take(MostName),
         about = about?.take(MostAbout),
         genres = genres.take(MostGenres).map { it.take(MostName) },
         narrator = narrator?.take(MostName),

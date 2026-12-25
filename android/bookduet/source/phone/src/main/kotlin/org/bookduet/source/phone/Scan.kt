@@ -9,6 +9,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.withContext
+import org.bookduet.sources.Facts
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.AudioFormats
 import org.bookduet.store.FolderFile
@@ -157,6 +158,6 @@ private fun FolderFile.isStill(doc: Doc) =
     changedAt == doc.changedAt && bytes == doc.bytes && name == doc.name && address == doc.address
 
 private fun Info.toBook(key: String, cover: String?, title: String, author: String?, file: FoundFile) = FoundBook(
-    key, title, author.orEmpty(), listOf(file), series, seriesNumber, language, about, genres, pages, null, year,
-    isbn, cover
+    key, title, author.orEmpty(), listOf(file), series, seriesNumber, Facts.language(language), about, genres, pages,
+    null, year, isbn, cover
 )

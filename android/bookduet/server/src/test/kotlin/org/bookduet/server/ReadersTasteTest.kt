@@ -62,6 +62,18 @@ class ReadersTasteTest {
     }
 
     @Test
+    fun `an author of an anthology isn't sent, as the server takes no such long name`() = runTest {
+        val twenty = List(20) { "Author Number $it of Many" }.joinToString()
+        listOf(true, false).forEach { liked ->
+            database.tastes().put(Taste(kind = TasteKind.Author, name = "$twenty $liked", liked = liked))
+            database.tastes().put(Taste(kind = TasteKind.Genre, name = "Genre $liked", liked = liked))
+        }
+        val sent = taste.asked("GB", listOf("en")).taste
+        assertThat(sent.likes.map { it.name }).containsExactly("Genre true")
+        assertThat(sent.never.map { it.name }).containsExactly("Genre false")
+    }
+
+    @Test
     fun `a book read here and elsewhere is one, and keeps what was said here`() = runTest {
         val emma = own("Emma", "Jane Austen", "en")
         database.readings().put(Reading(emma, 1.0, finishedAt = 5, stars = 2))

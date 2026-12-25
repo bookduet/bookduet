@@ -57,4 +57,12 @@ describe('What the server says to the app', () => {
     expect(spelled.status).toBe(200);
     expect(spelled.body).toEqual(plain.body);
   });
+
+  it('gives the scores of the others though one title has a zero character, as a PDF may', async () => {
+    const good = { title: 'Белая гвардия', author: 'Михаил Булгаков', language: 'ru' };
+    const plain = await world.ask('POST', 'scores', { books: [good] });
+    const answer = await world.ask('POST', 'scores', { books: [good, { title: 'Report\u0000', author: 'No\u0000body' }] });
+    expect(answer.status).toBe(200);
+    expect((answer.body as { scores: unknown[] }).scores[0]).toEqual((plain.body as { scores: unknown[] }).scores[0]);
+  });
 });

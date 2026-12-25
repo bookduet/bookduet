@@ -36,7 +36,7 @@ export class PlacesService {
     const off = now - Date.now();
     const ahead = Math.abs(off) > WRONG ? off : 0;
     // Nobody has read in the future.
-    const here = (time: number) => Math.max(0, Math.min(Date.now(), time - ahead));
+    const here = (time: number) => Math.min(Date.now(), time - ahead);
     const rows: Row[] = sent.map((place) => ({ ...place, seenAt: new Date(here(place.seenAt)) }));
     await this.keep(userId, work.id, finished ? [...rows, rowOf(finished, here)] : rows);
     const all = await this.of(userId, work.id);

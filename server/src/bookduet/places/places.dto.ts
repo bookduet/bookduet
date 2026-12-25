@@ -25,9 +25,10 @@ export interface Finished {
 }
 
 export class FinishedDto {
+  /** Before 1970 it is less than nothing. */
   @IsOptional()
   @IsInt()
-  @Min(0)
+  @Min(-LAST_TIME)
   @Max(LAST_TIME)
   at?: number | null;
 

@@ -20,11 +20,16 @@ import { languageOf } from '../works/names';
 
 export const COUNTRY = /^[a-z]{2}$/i;
 
+/** The title of a PDF may end in a zero character, which Postgres keeps in no text. */
+const WithoutZeros = () => Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.replaceAll('\0', '') : value));
+
 export class BookNameDto {
+  @WithoutZeros()
   @IsString()
   @MaxLength(1000)
   title: string;
 
+  @WithoutZeros()
   @IsString()
   @MaxLength(1000)
   author: string;

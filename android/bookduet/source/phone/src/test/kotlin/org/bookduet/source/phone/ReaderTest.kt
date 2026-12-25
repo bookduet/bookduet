@@ -56,7 +56,7 @@ class ReaderTest {
                 author = "Lewis Carroll",
                 series = "Alice",
                 seriesNumber = 1.0,
-                language = "en",
+                language = "en-GB",
                 about = "A girl follows a white rabbit.",
                 genres = listOf("Fantasy", "Children's books"),
                 pages = 1,

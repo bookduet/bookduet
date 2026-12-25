@@ -23,7 +23,8 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
 
     private suspend fun taste(): TasteSent {
         val chosen = settings.all().first().associate { it.name to it.value }
-        val (likes, never) = tastes.all().first().sortedBy { Order.indexOf(it.kind) }.partition { it.liked }
+        val (likes, never) = tastes.all().first().filter { it.name.length <= LongestTaste }
+            .sortedBy { Order.indexOf(it.kind) }.partition { it.liked }
         return TasteSent(
             words = chosen[Words].orEmpty(),
             likes = likes.map { TasteSent.Named(it.kind.name, it.name) },

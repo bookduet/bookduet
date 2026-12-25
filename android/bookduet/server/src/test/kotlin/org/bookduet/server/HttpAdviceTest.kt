@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -72,6 +73,48 @@ class HttpAdviceTest {
         assertThat(asked.url.queryParameter("text")).isEqualTo("пелевин")
         assertThat(asked.url.queryParameter("languages")).isEqualTo("ru,en")
         assertThat(asked.headers["Authorization"]).isEqualTo("Bearer x")
+    }
+
+    /** The server refuses a whole question for one name that is longer than any real one. */
+    @Test
+    fun `an odd book is asked about without what is odd in it`() = runTest {
+        val free = "free standardebooks j-j-connington/nemesis-at-raynham-parva"
+        val odd = BookName("Nemesis", "J. J. Connington, ".repeat(100), isbn = "9780380809066, ".repeat(3), key = free)
+        val asked = listOf<suspend () -> Unit>(
+            { advice.score(odd).toList() },
+            { advice.about(odd).toList() },
+            { advice.scores(listOf(odd)).toList() },
+            { advice.offers(OffersAsked(odd, "GB")).toList() },
+            { advice.match(listOf(odd)) }
+        )
+        asked.forEach { ask ->
+            server.enqueue(MockResponse(code = 500))
+            ask()
+            val request = server.takeRequest()
+            val sent = request.body!!.utf8()
+            assertWithMessage(request.url.encodedPath).that(sent).contains("Nemesis")
+            listOf("standardebooks", "9780380809066", "J. J. Connington, ".repeat(30)).forEach {
+                assertWithMessage(request.url.encodedPath).that(sent).doesNotContain(it)
+            }
+        }
+    }
+
+    @Test
+    fun `a text longer than the server takes is cut`() = runTest {
+        val long = "long ".repeat(200)
+        val asked = listOf<Triple<suspend () -> Unit, String, Int>>(
+            Triple({ advice.search(long, "GB", emptyList()).toList() }, "text", 200),
+            Triple({ advice.best(BestAsked(genre = long)).toList() }, "genre", 100),
+            Triple({ advice.authors(long).toList() }, "genre", 100),
+            Triple({ advice.author(long).toList() }, "name", 300),
+            Triple({ advice.series(long, long).toList() }, "author", 300),
+            Triple({ advice.series(long, long).toList() }, "name", 300)
+        )
+        asked.forEach { (ask, name, most) ->
+            server.enqueue(MockResponse(code = 500))
+            ask()
+            assertWithMessage(name).that(server.takeRequest().url.queryParameter(name)!!.length).isAtMost(most)
+        }
     }
 
     @Test

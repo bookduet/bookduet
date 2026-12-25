@@ -53,20 +53,24 @@ class HttpAdvice(
         sources.connected.map { all -> all.any { sources.source(it.id) is HasAdvice } }.distinctUntilChanged()
 
     override fun scores(books: List<BookName>): Flow<Told<Scores>> =
-        combine(books.chunked(MostBooks).map { post<_, Scores>("scores", ScoresAsked(it)) }) { told ->
+        combine(books.chunked(MostBooks).map { post<_, Scores>("scores", ScoresAsked(it.short())) }) { told ->
             Told(Scores(told.flatMap { it.what.scores }), told.minOf { it.at }, told.any { it.old })
         }
 
-    override fun score(book: BookName): Flow<Told<ScoreDetails>> = post("score", book)
+    override fun score(book: BookName): Flow<Told<ScoreDetails>> = post("score", book.short())
 
-    override fun about(book: BookName): Flow<Told<About>> = post("about", book)
+    override fun about(book: BookName): Flow<Told<About>> = post("about", book.short())
 
-    override fun search(text: String, country: String, languages: List<String>): Flow<Told<Found>> =
-        get("search", "text" to text, "country" to country, "languages" to languages.joinToString(","))
+    override fun search(text: String, country: String, languages: List<String>): Flow<Told<Found>> = get(
+        "search",
+        "text" to text.take(LongestText),
+        "country" to country,
+        "languages" to languages.joinToString(",")
+    )
 
     override fun best(ask: BestAsked): Flow<Told<BookList>> = get(
         "best",
-        "genre" to ask.genre,
+        "genre" to ask.genre?.take(LongestGenre),
         "order" to ask.order.name.lowercase(),
         "from" to ask.from,
         "languages" to ask.languages.joinToString(","),
@@ -75,22 +79,23 @@ class HttpAdvice(
         "skip" to ask.skip.takeIf { it > 0 }?.toString()
     )
 
-    override fun authors(genre: String?): Flow<Told<Authors>> = get("authors", "genre" to genre)
+    override fun authors(genre: String?): Flow<Told<Authors>> = get("authors", "genre" to genre?.take(LongestGenre))
 
-    override fun author(name: String): Flow<Told<AuthorBooks>> = get("author", "name" to name)
+    override fun author(name: String): Flow<Told<AuthorBooks>> = get("author", "name" to name.take(LongestTaste))
 
     override fun series(name: String, author: String): Flow<Told<SeriesBooks>> =
-        get("series", "name" to name, "author" to author)
+        get("series", "name" to name.take(LongestTaste), "author" to author.take(LongestTaste))
 
     override fun bestsellers(country: String): Flow<Told<BookLists>> = get("bestsellers", "country" to country)
 
-    override fun offers(ask: OffersAsked): Flow<Told<Offers>> = post("offers", ask)
+    override fun offers(ask: OffersAsked): Flow<Told<Offers>> = post("offers", ask.copy(book = ask.book.short()))
 
     override fun suggestions(ask: SuggestionsAsked): Flow<Told<Suggestions>> = post("suggestions", ask)
 
     override suspend fun match(books: List<BookName>): Matches? = Matches(
         books.chunked(MostBooks).flatMap { some ->
-            val answer = fetch("POST", "match", emptyList(), json.encodeToString(MatchAsked(some))) ?: return null
+            val answer =
+                fetch("POST", "match", emptyList(), json.encodeToString(MatchAsked(some.short()))) ?: return null
             read(serializer<Matches>(), answer)?.matches ?: return null
         }
     )
@@ -99,6 +104,8 @@ class HttpAdvice(
 
     override suspend fun change(source: String, change: SourceChange): Boolean =
         fetch("PUT", "sources/$source", emptyList(), json.encodeToString(change)) != null
+
+    private fun List<BookName>.short() = map { it.short() }
 
     private inline fun <reified T> get(path: String, vararg asked: Pair<String, String?>): Flow<Told<T>> =
         ask(serializer(), "GET", path, asked.filter { it.second != null }, null)
@@ -160,6 +167,8 @@ class HttpAdvice(
     private companion object {
         /** Our server takes no more in one question. */
         const val MostBooks = 2_000
+        const val LongestText = 200
+        const val LongestGenre = 100
 
         /** Our server waits for the sites it asks, for some answers twice. */
         val SitesTake = 30.seconds

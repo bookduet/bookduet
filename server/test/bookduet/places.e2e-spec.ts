@@ -126,6 +126,9 @@ describe('Places in books', () => {
     expect(there.saidAt).toBeLessThanOrEqual(Date.now());
     // By its other name too.
     expect(await said(undefined, now, { title: 'Belaya gvardiya', author: 'Mikhail Bulgakov' })).toEqual(there);
+    // Read long ago: such a day comes from a history.
+    const in1965 = { at: Date.UTC(1965, 0, 1), saidAt: now - MINUTE };
+    expect(await said(in1965, now, { title: 'Dune', author: 'Frank Herbert' })).toEqual(in1965);
     for (const wrong of [{}, { at: 'x', saidAt: 1 }, { at: 1.5, saidAt: 1 }, { saidAt: -1 }])
       expect((await world.ask('POST', 'places', { book: GUARD, now, finished: wrong })).status).toBe(400);
   });
