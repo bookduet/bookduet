@@ -143,6 +143,10 @@
     <string name="privacy_leaves">Leaves only when you use it</string>
     <string name="privacy_ratings">Rating sites</string>
     <string name="privacy_ratings_text">Get the title or its number</string>
+    <string name="privacy_free">Free libraries</string>
+    <string name="privacy_free_text">Get what you search for</string>
+    <string name="privacy_stars">Hardcover</string>
+    <string name="privacy_stars_text">Gets your stars if you send them there</string>
     <string name="privacy_shops">Shops</string>
     <string name="privacy_shops_text">Open in your browser</string>
     <string name="privacy_dictionary">Online dictionary</string>

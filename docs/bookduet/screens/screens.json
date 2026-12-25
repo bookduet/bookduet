@@ -6506,10 +6506,24 @@
     ]
    },
    {
+    "label": "Free libraries",
+    "leads": "screen",
+    "to": [
+     "I11"
+    ]
+   },
+   {
     "label": "Shops",
     "leads": "screen",
     "to": [
      "I11"
+    ]
+   },
+   {
+    "label": "Hardcover",
+    "leads": "screen",
+    "to": [
+     "G2"
     ]
    },
    {
@@ -6527,8 +6541,12 @@
    "Leaves only when you use it",
    "Rating sites",
    "Get the title or its number",
+   "Free libraries",
+   "Get what you search for",
    "Shops",
    "Open in your browser",
+   "Hardcover",
+   "Gets your stars if you send them there",
    "Online dictionary",
    "Gets the word",
    "Off unless you turn it on",

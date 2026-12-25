@@ -33,10 +33,22 @@ fun PrivacyScreen(
             icon = UiR.drawable.ic_star
         )
         GoRow(
+            stringResource(R.string.privacy_free),
+            { go(To.Shops) },
+            text = stringResource(R.string.privacy_free_text),
+            icon = UiR.drawable.ic_book
+        )
+        GoRow(
             stringResource(R.string.privacy_shops),
             { go(To.Shops) },
             text = stringResource(R.string.privacy_shops_text),
             icon = UiR.drawable.ic_shop
+        )
+        GoRow(
+            stringResource(R.string.privacy_stars),
+            { go(To.BringHistory) },
+            text = stringResource(R.string.privacy_stars_text),
+            icon = UiR.drawable.ic_import
         )
         GoRow(
             stringResource(R.string.privacy_dictionary),

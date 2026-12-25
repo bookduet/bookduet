@@ -131,7 +131,7 @@ GO = {
     "H2": {"In dark": "H13", "In light": "H13"},
     "H3": {"Tap zones": "H10", **dict.fromkeys(("Volume keys", "Two pages when unfolded", "Bottom line"), "H13"), "Font": "H9", "Add my own font": PHONE, "Dictionary": "H12"},
     "H4": {"Speed": "E12", "Skip back": "H13", "Skip forward": "H13", "Sleep timer": "E13", "Choose voices": "H11"},
-    "H6": {"United Kingdom": "H13", "Language": "H13", "Change": "H13", **dict.fromkeys(("Litres", "Amazon", "Audible"), "I12")}, "H7": {"Rating sites": "I8", "Shops": "I11", "Online dictionary": "H12"},
+    "H6": {"United Kingdom": "H13", "Language": "H13", "Change": "H13", **dict.fromkeys(("Litres", "Amazon", "Audible"), "I12")}, "H7": {"Rating sites": "I8", "Free libraries": "I11", "Shops": "I11", "Hardcover": "G2", "Online dictionary": "H12"},
     "H8": {"Save to a file": PHONE, "Restore from a file": "Android's file picker, then I17"}, "H9": {"Add my own font": PHONE}, "H10": here("Try it here"),
     "H11": {"English": HERE, "More phone voices": PHONE}, "H12": {**here("Русский толковый", "English", "English to Russian", "Deutsch", "Get"), "Remove": UNDO, "Add my own": PHONE, "Translate to": "H13"},
     "I1": {"This phone": "A2", "Home server": "I10", "Shops and free books": "I11", "3 sources on": "I8", "Add a source": "I2"},
