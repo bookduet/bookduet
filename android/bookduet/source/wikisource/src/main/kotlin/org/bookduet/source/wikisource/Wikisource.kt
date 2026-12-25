@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.bookduet.sources.FreeLibrary
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Opened
 import org.bookduet.sources.R as Shared
 import org.bookduet.sources.SourceKind
@@ -34,27 +35,40 @@ class Wikisource(private val http: OkHttpClient) : FreeLibrary(
     override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int): List<FoundBook> {
         val site = Site.entries.find { it.language == (language ?: guess(text)) }
         if (audio == true || site == null) return emptyList()
-        val web = Web(http, "https://${site.language}.wikisource.org/w".toHttpUrl(), Asker)
+        val found = if (text.isEmpty()) site.best(site.novels) else site.books(text)
+        return found.filter { hasWords("${it.title} ${it.author}", text) }.take(limit)
+    }
+
+    override suspend fun ofGenre(genre: Genre, language: String?, audio: Boolean?, limit: Int): List<FoundBook> {
+        val site = Site.entries.find { it.language == (language ?: guess("")) }
+        val category = site?.categories?.get(genre)
+        return if (audio == true || category == null) emptyList() else site.best(category).take(limit)
+    }
+
+    /** Those that most pages lead to come first. */
+    private suspend fun Site.best(category: String) = books("hastemplate:$header $category", "incoming_links_desc")
+
+    private suspend fun Site.books(search: String, order: String? = null): List<FoundBook> {
+        val web = Web(http, "https://$language.wikisource.org/w".toHttpUrl(), Asker)
         // A chapter is found more often than the page of its book, and is a page below it.
-        val titles = web.search(text, site).map { it.substringBefore('/') }.distinct().take(AtOnce)
+        val titles = web.search(search, order).map { it.substringBefore('/') }.distinct().take(AtOnce)
         if (titles.isEmpty()) return emptyList()
         val pages = web.pages(titles).associateBy { it.title }
-        return titles.mapNotNull { pages[it]?.asFound(site) }
-            .filter { hasWords("${it.title} ${it.author}", text) }.take(limit)
+        return titles.mapNotNull { pages[it]?.asFound(this) }
     }
 
     private fun guess(text: String) = if (text.isEmpty() || Cyrillic.containsMatchIn(text)) "ru" else "en"
 
     @Suppress("SpreadOperator") // A few words.
-    private suspend fun Web.search(text: String, site: Site): List<String> = get<Answer>(
+    private suspend fun Web.search(text: String, order: String?): List<String> = get<Answer>(
         "api.php",
         *Usual,
         "list" to "search",
         "srnamespace" to 0,
         "srlimit" to AtOnce,
         "srprop" to "",
-        "srsearch" to text.ifEmpty { site.novels },
-        "srsort" to if (text.isEmpty()) "incoming_links_desc" else null
+        "srsearch" to text,
+        "srsort" to order
     ).query?.search.orEmpty().map { it.title }
 
     /** The beginning of each page, where it says what it is, and its picture if that is free. */

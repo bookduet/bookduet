@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import java.net.URLDecoder
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Opened
 import org.bookduet.testing.FreeLibraryTest
 import org.junit.Test
@@ -78,6 +79,20 @@ class WikisourceTest : FreeLibraryTest() {
         assertThat(asked.first()).contains("srsort=incoming_links_desc")
         assertThat(find("", "fr")).isEmpty()
         assertThat(find("", "ru", audio = true)).isEmpty()
+    }
+
+    @Test
+    fun `books of a genre are in a category of the site, when it has one`() {
+        answers()
+        fun find(genre: Genre, language: String?) = runBlocking { library.ofGenre(genre, language, null, 30) }
+        assertThat(find(Genre.ScienceFiction, "ru")).isNotEmpty()
+        assertThat(asked.first()).contains("srsearch=hastemplate:Отексте incategory:\"Фантастика\"")
+        assertThat(asked.first()).contains("srsort=incoming_links_desc")
+        assertThat(find(Genre.Fantasy, "en")).isNotEmpty()
+        assertThat(asked.any { "srsearch=hastemplate:header deepcat:\"Fantasy\"" in it }).isTrue()
+        val before = asked.size
+        assertThat(find(Genre.Business, "ru") + find(Genre.Fantasy, "fr")).isEmpty()
+        assertThat(asked).hasSize(before)
     }
 
     @Test

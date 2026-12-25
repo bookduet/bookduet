@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import java.net.URLDecoder
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceProblem
 import org.bookduet.testing.FreeLibraryTest
@@ -43,6 +44,17 @@ class LibriVoxTest : FreeLibraryTest() {
         assertThat(found.first().files.single().narrator).isEqualTo("Moira Fogarty")
         assertThat(question).contains("language:(eng OR ")
         assertThat(question).contains("sort[]=downloads desc")
+    }
+
+    @Test
+    fun `books of a genre are asked for by what listeners call it`() {
+        answers()
+        assertThat(runBlocking { library.ofGenre(Genre.ScienceFiction, "en", null, 30) }).isNotEmpty()
+        assertThat(question).contains("""subject:("science fiction" OR "sci fi" OR """)
+        assertThat(question).contains("language:(eng OR ")
+        assertThat(question).contains("sort[]=downloads desc")
+        assertThat(runBlocking { library.ofGenre(Genre.Fantasy, null, audio = false, 30) }).isEmpty()
+        assertThat(server.asked).hasSize(1)
     }
 
     @Test

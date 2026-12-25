@@ -9,6 +9,7 @@ import mockwebserver3.MockResponse
 import okio.Buffer
 import org.bookduet.app.World
 import org.bookduet.sources.Catalogue
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Source
 import org.bookduet.sources.SourceProblem
@@ -43,6 +44,23 @@ val FreeLibraries = World.Part {
         MockResponse.Builder().body(Buffer().write(sample("alice.epub"))).build()
             .takeIf { request.target.startsWith("/free/") && request.target.endsWith("epub") }
     }
+}
+
+/** Two books without an author that share their title, both among the reader's own and in a free library. */
+val TwoOfOneName = World.Part {
+    val two = List(2) { text("Poems", "").copy(key = "poems $it") }
+    library("gutenberg", two)
+    database.books().add(Phone.Id, two.map { it.copy(pages = 90) }, day(3))
+}
+
+/** More free books of one name than are asked for at a time. */
+val ManyFree = World.Part { library("gutenberg", List(70) { text("Long story ${it + 1}.", "Someone") }) }
+
+/** Free books of a genre. Of two of them our server knows what readers think. */
+val FreeFantasy = World.Part {
+    val names = listOf("Known to nobody", "Loved by a few", "Loved by all")
+    library("gutenberg", names.map { text(it, "Someone").copy(genres = listOf("Fantasy")) })
+    library("standardebooks", listOf(text("Fantasy of another kind", "Someone")))
 }
 
 /** The free libraries don't answer. */
@@ -87,4 +105,11 @@ private class Library(private val world: World, private val all: List<FoundBook>
                 (words in it.title.lowercase(Locale.ROOT) || words in it.author.lowercase(Locale.ROOT))
         }.take(limit)
     }
+
+    override suspend fun ofGenre(genre: Genre, language: String?, audio: Boolean?, limit: Int) = find(
+        "",
+        language,
+        audio,
+        Int.MAX_VALUE
+    ).filter { book -> book.genres.any { Genre.of(it) == genre } }.take(limit)
 }
