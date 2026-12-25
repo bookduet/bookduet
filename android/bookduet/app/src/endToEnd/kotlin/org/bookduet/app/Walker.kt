@@ -18,6 +18,8 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.core.app.ApplicationProvider
+import org.bookduet.nav.To
 import org.junit.Assert.fail
 
 /** Looks at the app and taps on it as a reader would. A label is what the drawing says: a text, or an icon in []. */
@@ -41,9 +43,13 @@ class Walker(val app: ComposeTestRule, val world: World) {
     fun sees(code: String, label: String): Boolean = find(code, has(label)) != null
 
     fun tap(code: String, label: String, which: SemanticsMatcher = hasClickAction()) {
-        val target = find(code, has(label) and which)
-            ?: find(code, which and hasAnyDescendant(has(label)))
+        val named = hasText(label) and which
+        val alike = listOf(has(label) and which, which and hasAnyDescendant(has(label)))
+        soon { (alike + named).any { findNow(code, it) != null } }
+        // "Save" is the button of that name before it is a row that says "Saved".
+        val target = (listOf(named) + alike).firstNotNullOfOrNull { findNow(code, it) }
             ?: return fail("$code: \"$label\" isn't there, or can't be tapped")
+        scrollTo(target)
         target.performClick()
         app.waitForIdle()
     }
@@ -65,29 +71,43 @@ class Walker(val app: ComposeTestRule, val world: World) {
         app.waitForIdle()
     }
 
-    fun tabIsOpen(name: String): Boolean = exists(hasText(name) and isSelected())
+    fun tabIsOpen(name: String): Boolean =
+        app.onAllNodes(hasText(name) and isSelected()).fetchSemanticsNodes(false).isNotEmpty()
+
+    /** Goes where no built screen leads yet, as a tap on a notification does. */
+    fun open(place: To) {
+        val _ = ApplicationProvider.getApplicationContext<TestDuet>().asked.trySend(place)
+        app.waitForIdle()
+    }
 
     /** Finds a node on [code]. What a list hasn't laid out yet is scrolled to. */
     fun find(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
         val inside = matcher and hasAnyAncestor(hasTestTag("drawn:$code"))
-        fun now() = app.onAllNodes(inside, useUnmergedTree = false).let { nodes ->
-            if (nodes.fetchSemanticsNodes(false).isNotEmpty()) nodes[0] else null
-        } ?: app.onAllNodes(inside, useUnmergedTree = true).let { nodes ->
-            if (nodes.fetchSemanticsNodes(false).isNotEmpty()) nodes[0] else null
+        val found = findNow(code, matcher) ?: if (soon { exists(inside) }) now(code, matcher) else null
+        return found?.also(::scrollTo)
+    }
+
+    private fun findNow(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
+        now(code, matcher)?.let { return it }
+        val lists = app.onAllNodes(hasScrollToNodeAction() and hasAnyAncestor(hasTestTag("drawn:$code")))
+        return lists.fetchSemanticsNodes(false).indices.firstNotNullOfOrNull { index ->
+            val _ = runCatching { lists[index].performScrollToNode(matcher or hasAnyDescendant(matcher)) }
+            now(code, matcher)
         }
-        var found = now()
-        if (found == null) {
-            val lists = app.onAllNodes(hasScrollToNodeAction() and hasAnyAncestor(hasTestTag("drawn:$code")))
-            repeat(lists.fetchSemanticsNodes(false).size) { index ->
-                if (found == null) {
-                    val _ = runCatching { lists[index].performScrollToNode(matcher or hasAnyDescendant(matcher)) }
-                    found = now()
-                }
-            }
+    }
+
+    /** Fails for what is in no list, and that is as good. */
+    private fun scrollTo(node: SemanticsNodeInteraction) {
+        val _ = runCatching { node.performScrollTo() }
+        app.waitForIdle()
+    }
+
+    private fun now(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
+        val inside = matcher and hasAnyAncestor(hasTestTag("drawn:$code"))
+        return listOf(false, true).firstNotNullOfOrNull { unmerged ->
+            app.onAllNodes(inside, useUnmergedTree = unmerged)
+                .takeIf { it.fetchSemanticsNodes(false).isNotEmpty() }?.get(0)
         }
-        if (found == null && soon { exists(inside) }) found = now()
-        found?.let { val _ = runCatching { it.performScrollTo() } }
-        return found
     }
 
     /** Whether [label] is anywhere, on a drawing or not. */
