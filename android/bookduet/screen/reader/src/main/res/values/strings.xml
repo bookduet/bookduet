@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The page and what is around it -->
+    <string name="next_page">Next page</string>
+    <string name="last_page">Previous page</string>
+    <string name="show_controls">Show the controls</string>
+    <string name="look_letters">Aa</string>
+    <string name="search">Search</string>
+    <string name="more">More options</string>
+    <string name="play">Play</string>
+    <string name="listen">Listen</string>
+    <string name="left">%1$s left</string>
+    <string name="choose_narrator">Choose a narrator</string>
+    <string name="download">Download</string>
+    <string name="percent">%1$d%%</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="page_number">Page %1$d</string>
+    <string name="left_in_chapter">%1$s left in chapter</string>
+    <string name="chapter_ends">The chapter ends here</string>
+    <string name="back_to_page">Back to page %1$d</string>
+    <string name="moved">You are at another place now</string>
+    <string name="minutes">%1$d min</string>
+    <string name="hours">%1$d h</string>
+    <string name="hours_minutes">%1$d h %2$d min</string>
+    <string name="megabytes">%1$d MB</string>
+    <string name="under_a_megabyte">Under 1 MB</string>
+    <string name="today_at">today at %1$s</string>
+    <string name="yesterday_at">yesterday at %1$s</string>
+    <string name="day_at">%1$s at %2$s</string>
+    <string name="note_go">Go to the note</string>
+
+    <!-- Selected words -->
+    <string name="highlight">Highlight</string>
+    <string name="note">Note</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="translate">Translate</string>
+    <string name="share">Share</string>
+    <string name="no_translator">No app on this phone can translate it</string>
+    <string name="no_meaning">Your dictionaries don\'t know these words.</string>
+    <string name="wiktionary" translatable="false">Wiktionary</string>
+    <string name="note_hint">Your note</string>
+    <string name="save">Save</string>
+    <string name="remove_highlight">Remove highlight</string>
+    <string name="highlight_removed">Highlight removed</string>
+    <string name="teal">Teal</string>
+    <string name="amber">Amber</string>
+    <string name="pink">Pink</string>
+    <string name="blue">Blue</string>
+    <string name="leave_book">This link leads out of the book</string>
+    <string name="open_in_browser">Open in the browser</string>
+
+    <!-- Two devices -->
+    <string name="another_device">another device</string>
+    <string name="further_on">You were further on the %1$s</string>
+    <string name="pages_there_and_here" tools:ignore="PluralsCandidate">Page %1$d there, %2$s. Page %3$d here.</string>
+    <string name="go_to_page">Go to page %1$d</string>
+    <string name="stay_on_page">Stay on page %1$d</string>
+    <string name="see_devices">See all devices</string>
+
+    <!-- The menu, the contents and the search -->
+    <string name="contents">Contents</string>
+    <string name="notes">Notes</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="bookmark_page">Bookmark this page</string>
+    <string name="remove_bookmark">Remove the bookmark</string>
+    <string name="marked">Page bookmarked</string>
+    <string name="unmarked">Bookmark removed</string>
+    <string name="notes_and_bookmarks">Notes and bookmarks</string>
+    <string name="other_devices">Check other devices</string>
+    <string name="checked">Last checked %1$s ago</string>
+    <string name="checked_now">Checked just now</string>
+    <string name="listen_with">Listen with</string>
+    <string name="audiobook">Audiobook</string>
+    <string name="computer_voice">Computer voice</string>
+    <string name="page_settings">Page settings</string>
+    <string name="about_book">About this book</string>
+    <string name="you_are_here">You are here</string>
+    <string name="no_contents">No contents</string>
+    <string name="no_contents_text">This book doesn\'t list its chapters. You can still search in it and move along the line at the bottom of the page.</string>
+    <string name="no_marks">Nothing marked yet</string>
+    <string name="no_marks_text">Hold a word on the page to highlight it or to write a note. The menu of the page has bookmarks.</string>
+    <string name="share_notes">Share these notes</string>
+    <string name="remove">Remove</string>
+    <string name="removed">Removed</string>
+    <string name="remove_named">Remove %1$s</string>
+    <string name="search_in_book">Search in the book</string>
+    <string name="search_hint">Words in this book</string>
+    <string name="in_chapter_page">page %1$d</string>
+    <plurals name="places">
+        <item quantity="one">%1$d place</item>
+        <item quantity="other">%1$d places</item>
+    </plurals>
+
+    <!-- How the page looks -->
+    <string name="page">Page</string>
+    <string name="text_size">Text size</string>
+    <string name="smaller_text">Smaller text</string>
+    <string name="larger_text">Larger text</string>
+    <string name="line_spacing">Line spacing</string>
+    <string name="closer_lines">Lines closer together</string>
+    <string name="wider_lines">Lines further apart</string>
+    <string name="decimal" translatable="false">%1$.1f</string>
+    <string name="margins">Margins</string>
+    <string name="smaller_margins">Smaller margins</string>
+    <string name="larger_margins">Larger margins</string>
+    <string name="margins_small">S</string>
+    <string name="margins_medium">M</string>
+    <string name="margins_large">L</string>
+    <string name="when_unfolded">When unfolded</string>
+    <string name="two_pages">Two pages</string>
+    <string name="one_wide_page">One wide page</string>
+    <string name="use_for">Use for</string>
+    <string name="for_now">Now</string>
+    <string name="for_this_book">This book</string>
+    <string name="for_all_books">All books</string>
+    <string name="two_pages_note">A book\'s own choice wins over the general one.</string>
+    <string name="more_page_settings">More page settings</string>
+    <string name="paper_like_app">Like the app</string>
+    <string name="paper_white">White</string>
+    <string name="paper_sepia">Sepia</string>
+    <string name="paper_dark">Dark</string>
+    <string name="paper_black">Black</string>
+
+    <!-- Page settings -->
+    <string name="turning">Turning</string>
+    <string name="tap_zones">Tap zones</string>
+    <string name="zones_left_menu_right">Left, menu, right</string>
+    <string name="zones_both">Next on both sides</string>
+    <string name="zones_both_about">For one hand</string>
+    <string name="zones_right_to_left">Right to left</string>
+    <string name="zone_back">Back</string>
+    <string name="zone_menu">Menu</string>
+    <string name="zone_next">Next</string>
+    <string name="try_here">Try it here</string>
+    <string name="tried">A tap there: %1$s</string>
+    <string name="volume_keys">Volume keys</string>
+    <string name="volume_off">Off</string>
+    <string name="volume_down">Down is next</string>
+    <string name="volume_up">Up is next</string>
+    <string name="pages_or_scroll">Pages or scrolling</string>
+    <string name="page_by_page">Pages</string>
+    <string name="scrolling">Scrolling</string>
+    <string name="layout">Layout</string>
+    <string name="two_when_unfolded">Two pages when unfolded</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="bottom_line">Bottom line</string>
+    <string name="bottom_time">Time left, percent</string>
+    <string name="bottom_page">Page, percent</string>
+    <string name="bottom_nothing">Nothing</string>
+    <string name="justify">Straight right edge</string>
+    <string name="hyphens">Hyphenate words</string>
+    <string name="light">Light</string>
+    <string name="page_colours">Page colours</string>
+    <string name="bright_as_phone">As bright as the phone</string>
+    <string name="brightness">Brightness</string>
+    <string name="brightness_by_edge">Brightness by the left edge</string>
+    <string name="brightness_by_edge_text">Slide a finger up or down along it</string>
+    <string name="fonts">Fonts</string>
+    <string name="font">Font</string>
+    <string name="font_sans">Sans</string>
+    <string name="font_georgia">Georgia style</string>
+    <string name="font_sample" translatable="false">Велик был год и страшен</string>
+    <string name="add_font">Add my own font</string>
+    <string name="from_file">From a file</string>
+    <string name="not_a_font">This file isn\'t a font. BookDuet can use TTF and OTF files.</string>
+
+    <!-- Dictionaries -->
+    <string name="words">Words</string>
+    <string name="dictionary">Dictionary</string>
+    <string name="dictionaries">Dictionaries</string>
+    <string name="none">None</string>
+    <plurals name="languages">
+        <item quantity="one">%1$d language</item>
+        <item quantity="other">%1$d languages</item>
+    </plurals>
+    <string name="dictionary_ru" translatable="false">Русский толковый</string>
+    <string name="from_to">%1$s to %2$s</string>
+    <string name="on_phone">On this phone, %1$s</string>
+    <string name="get">Get</string>
+    <string name="more_languages">More languages</string>
+    <string name="offered_about">Made from Wiktionary and other free word lists by the koreader-dicts project. Free to use under CC BY-SA 4.0. It comes from GitHub.</string>
+    <string name="add_dictionary">Add my own</string>
+    <string name="stardict_file">StarDict file</string>
+    <string name="not_a_dictionary">This file isn\'t a StarDict dictionary. BookDuet takes one packed as a zip.</string>
+    <string name="did_not_come">The dictionary didn\'t come. Check your connection and try again.</string>
+    <string name="translate_to">Translate to</string>
+    <string name="ask_wiktionary">Ask Wiktionary</string>
+    <string name="ask_wiktionary_text">When your dictionaries don\'t know a word. Wiktionary then sees the word.</string>
+
+    <!-- When a book doesn't open -->
+    <string name="try_again">Try again</string>
+    <string name="other_copy">Choose another copy</string>
+    <string name="what_to_do">What you can do</string>
+    <string name="gone">The book isn\'t there any more</string>
+    <string name="gone_text">Its file was moved or deleted. Put it back, or look for the book in another of your sources.</string>
+    <string name="no_answer">The book didn\'t come</string>
+    <string name="no_answer_text">It is on a server that doesn\'t answer now. Check your connection. A book saved on the phone opens anywhere.</string>
+    <string name="is_protected">This book is locked</string>
+    <string name="is_protected_text">The shop it came from lets only its own app open it. BookDuet doesn\'t break such locks.</string>
+    <string name="damaged">The file is damaged</string>
+    <string name="damaged_text">A part of it is missing or isn\'t written as it should be. Download or copy the book again.</string>
+    <string name="unknown_kind">BookDuet can\'t open this kind of file</string>
+    <string name="unknown_kind_text">It opens EPUB, FB2, Kindle books, PDF, comics in CBZ and plain text. Calibre can turn most other books into an EPUB.</string>
+    <string name="rar_text">This comic is packed as RAR or 7z. Pack its pictures as a zip and call it CBZ: BookDuet opens those.</string>
+    <string name="kfx_text">This is Amazon\'s newest format, KFX. Get the book as AZW3 or EPUB instead.</string>
+    <string name="only_audio">There is only an audiobook</string>
+    <string name="only_audio_text">You have no text of this book. You can listen to it.</string>
+    <string name="old_web_view">Android\'s web view is too old</string>
+    <string name="old_web_view_text">BookDuet draws books with it. Update “Android System WebView” in the phone\'s app store, then open the book again.</string>
+</resources>

@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import org.bookduet.nav.Outside
+import org.bookduet.screen.reader.page.Pages
+import org.bookduet.screen.reader.page.WebPages
 import org.bookduet.screen.settings.AboutApp
 import org.bookduet.sources.KeystoreSecrets
 import org.bookduet.sources.Secrets
@@ -23,12 +25,14 @@ open class DuetApplication : Application() {
     /** Tests answer for the browser, the file picker and the rest of the phone. */
     internal open fun outside(activity: ComponentActivity): Outside = AndroidOutside(activity)
 
+    @Suppress("LongParameterList")
     protected fun graphWith(
         database: DuetDatabase,
         http: OkHttpClient,
         clock: Clock,
         secrets: Secrets,
-        version: String = BuildConfig.VERSION_NAME
+        version: String = BuildConfig.VERSION_NAME,
+        pages: Pages = WebPages
     ): DuetGraph = createGraphFactory<DuetGraph.Factory>().create(
         this,
         database,
@@ -38,6 +42,7 @@ open class DuetApplication : Application() {
         AboutApp(version) {
             resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use { it.readText() }
         },
-        CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        pages
     )
 }

@@ -37,6 +37,7 @@ android {
         sourceSets.getByName(it).resources.directories +=
             listOf("$rootDir/../docs/bookduet/screens", "$rootDir/../docs/bookduet/api")
     }
+    sourceSets.getByName("androidTest").resources.directories += "$rootDir/bookduet/screen/reader/src/test/resources"
     // F-Droid refuses an app that carries this list, which only Google can read.
     dependenciesInfo { includeInApk = false }
     lint { checkDependencies = true }
@@ -48,7 +49,11 @@ val Joined = Regex("^:bookduet:(screen|source|history):[^:]+$")
 // (../../config) and ours (../config). The change that ships a font or another part Gradle doesn't know adds its entry
 // to ../config and its licence here.
 val licenceFiles by tasks.registering(Sync::class) {
-    from("../../config/aboutlibraries") { include("licenses/Apache-2.0.json") }
+    from("../../config/aboutlibraries") {
+        include("licenses/Apache-2.0.json")
+        // The engine of the reader's page.
+        include("*/*foliate-js.json", "*/*fflate.json")
+    }
     from("../config/aboutlibraries")
     into(layout.buildDirectory.dir("licences"))
 }
@@ -62,7 +67,7 @@ aboutLibraries {
     license {
         // Only licences that may be combined with the GPL. Check one before adding it.
         strictMode = StrictMode.FAIL
-        allowedLicenses.addAll("Apache-2.0", "GPL-3.0-or-later")
+        allowedLicenses.addAll("Apache-2.0", "GPL-3.0-or-later", "MIT", "OFL-1.1")
     }
 }
 

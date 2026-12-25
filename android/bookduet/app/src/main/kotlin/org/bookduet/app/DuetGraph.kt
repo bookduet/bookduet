@@ -12,6 +12,7 @@ import okhttp3.OkHttpClient
 import org.bookduet.library.Listening
 import org.bookduet.library.Settings
 import org.bookduet.nav.Screens
+import org.bookduet.screen.reader.page.Pages
 import org.bookduet.screen.settings.AboutApp
 import org.bookduet.sources.Secrets
 import org.bookduet.sources.SourceKind
@@ -43,7 +44,9 @@ interface DuetGraph {
             @Provides secrets: Secrets,
             @Provides about: AboutApp,
             /** For work that goes on when the screen that asked for it is gone. */
-            @Provides scope: CoroutineScope
+            @Provides scope: CoroutineScope,
+            /** What draws a book: a web view, which only a phone has. */
+            @Provides pages: Pages
         ): DuetGraph
     }
 }
