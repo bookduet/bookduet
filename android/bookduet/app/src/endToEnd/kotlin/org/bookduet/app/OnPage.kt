@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.webkit.WebView
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
@@ -41,6 +42,10 @@ fun Walker.isBeingWritten(): Boolean = soon {
 
 fun copied(): String? = onMain {
     resumed()?.getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.text?.toString()
+}
+
+fun hasPhoneBars(): Boolean = onMain {
+    resumed()?.window?.decorView?.rootWindowInsets?.isVisible(WindowInsets.Type.systemBars()) == true
 }
 
 /** Taps the page at a part of its width and height. */

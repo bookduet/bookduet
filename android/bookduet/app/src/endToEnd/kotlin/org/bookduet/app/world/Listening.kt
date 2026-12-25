@@ -132,6 +132,20 @@ val DrawnPlace = listeningTo(13_872_000)
 /** A little over 12 minutes before the end of the chapter. */
 val NearTheEnd = listeningTo(14_294_000)
 
+/** Белая гвардия is heard too, from a file on the phone, a little over 12 minutes before the end of a chapter. */
+val GuardIsHeard = World.Part {
+    val narrated = FoundFile("m4b", narrator = "Первый чтец", minutes = 680)
+    val book = FoundBook("1", "Белая гвардия", "Михаил Булгаков", listOf(narrated), language = "ru")
+    database.books().add(HomeServer.Id, listOf(book), day(2))
+    val work = work("Белая гвардия")
+    val copy = database.books().copies(work).first { it.narrator != null }
+    database.books().setSaved(copy.id, audioFile("book.m4b").path)
+    val at = 14_294_000L
+    database.places().put(
+        Place(work, Place.ThisDevice, PlaceKind.Audio, at / 40_800_000.0, "$at", seenAt = clock.millis())
+    )
+}
+
 /** Two narrators of Белая гвардия: one on the server, one in a shop. */
 val DrawnNarrators = World.Part {
     database.books().add(

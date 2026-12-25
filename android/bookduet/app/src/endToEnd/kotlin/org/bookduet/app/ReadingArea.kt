@@ -1,5 +1,6 @@
 package org.bookduet.app
 
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.CheckedLately
@@ -8,6 +9,7 @@ import org.bookduet.app.world.DrawnPlace
 import org.bookduet.app.world.FurtherOnTablet
 import org.bookduet.app.world.Guard
 import org.bookduet.app.world.GuardDictionary
+import org.bookduet.app.world.GuardIsHeard
 import org.bookduet.app.world.GuardMarks
 import org.bookduet.app.world.NearTheEnd
 import org.bookduet.app.world.TwoPagesInGuard
@@ -20,12 +22,13 @@ import org.bookduet.nav.To
 import org.bookduet.screen.reader.look.Margins
 import org.bookduet.store.MarkKind
 
+private const val Skip = 15_000
 private const val Book = "Белая гвардия"
 private const val Quote = "звезда пастушеская — вечерняя Венера"
 
 object ReadingArea : Area('E') {
 
-    override val notBuilt = "E3 E9"
+    override val notBuilt = "E9"
 
     /** The page itself, which only a phone has, or what is over it. */
     private fun Walker.read() {
@@ -51,6 +54,11 @@ object ReadingArea : Area('E') {
     init {
         at("E1", DrawnLibrary, Guard, GuardDictionary) { read() }
         walkFrom("E1", "E2") { tapPage(x = 0.5f, y = 0.6f) }
+        at("E3", DrawnLibrary, Guard, GuardIsHeard) {
+            open(To.Read(book(), listen = true))
+            expect("E3")
+            sees("E3", "12 min left in chapter")
+        }
         from("E2", "E4", "Aa")
         over("E5") { To.Contents(it) }
         walkFrom("E1", "E6") { holdWord("пастушеская") }
@@ -136,6 +144,11 @@ object ReadingArea : Area('E') {
     }
 
     private fun listening() {
+        // The time on this drawing is in minutes: too coarse to tell.
+        tapping("E3", "−15", "go back 15 seconds", { heardAt() }) { before -> heardAt() < before as Long }
+        tapping("E3", "+15", "go forward 15 seconds", { heardAt() + Skip }) { after -> heardAt() >= after as Long }
+        tapping("E3", "[pause]", "stop") { sees("E3", "[play]") }
+
         at("E7", DrawnLibrary, DrawnPlace) { openPlayer() }
         tapping("E7", "−15", "go back 15 seconds") { sees("E7", "13:5") }
         tapping("E7", "+15", "go forward 15 seconds") { sees("E7", "14:2") }
@@ -159,6 +172,9 @@ object ReadingArea : Area('E') {
         tapping("E13", "30 minutes", "start the timer") { sees("E7", "Stops in 30 min") }
         tapping("E13", "Other time", "offer other times") { sees("E13", "45 min") }
     }
+
+    private fun heardAt(): Long =
+        ApplicationProvider.getApplicationContext<TestDuet>().graph.listening.now.value?.atMillis ?: 0
 
     /** The skipping and the marking are there once the file is open. */
     private fun Walker.openPlayer() {
