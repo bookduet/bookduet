@@ -23,8 +23,10 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.bookduet.nav.Outside
 import org.bookduet.nav.PickedFile
+import org.bookduet.screen.start.Started
 import org.bookduet.sources.Secrets
 import org.bookduet.store.DuetDatabase
+import org.bookduet.store.Setting
 
 /**
  * Everything outside the app, as one test wants it: what is in the phone's database, what servers answer, what time it
@@ -52,7 +54,16 @@ class World {
     }
 
     /** Adds to the world, in order. Each area of the app has its own parts: see the `world` folder. */
-    fun with(parts: List<Part>) = apply { runBlocking { parts.forEach { with(it) { add() } } } }
+    fun with(parts: List<Part>) = apply {
+        runBlocking {
+            // Someone who used the app before. The very first start is a part of its own.
+            database.settings().put(Setting(Started.name, "true"))
+            parts.forEach { with(it) { add() } }
+        }
+    }
+
+    /** The app that runs in this world. */
+    var app: DuetGraph? = null
 
     /** What the app does on its own time ends with this world. */
     private val job = SupervisorJob()

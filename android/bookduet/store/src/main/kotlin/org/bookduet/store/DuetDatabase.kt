@@ -13,7 +13,8 @@ import androidx.room.RoomDatabase
     entities = [
         Work::class, Copy::class, Words::class, Reading::class, Place::class, Mark::class, Sitting::class,
         Other::class, BookList::class, Listed::class, Taste::class, Import::class, Past::class, Hidden::class,
-        Connected::class, Refused::class, Saving::class, Answer::class, Setting::class
+        Connected::class, Refused::class, Saving::class, Answer::class, Setting::class,
+        FolderFile::class
     ],
     version = 1
 )
@@ -35,6 +36,7 @@ abstract class DuetDatabase : RoomDatabase() {
     abstract fun nexts(): Nexts
     abstract fun settings(): SettingRows
     abstract fun stats(): Stats
+    abstract fun folderFiles(): FolderFiles
 
     companion object {
         fun open(context: Context): DuetDatabase =

@@ -36,6 +36,7 @@ interface Source {
     val sync: Sync? get() = null
     val narration: Narration? get() = null
     val catalogue: Catalogue? get() = null
+    val folders: Folders? get() = null
 }
 
 sealed interface Opened {

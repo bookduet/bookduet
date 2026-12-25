@@ -10,6 +10,8 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.bookduet.store.Connected
 import org.bookduet.store.Copy
@@ -62,7 +64,6 @@ class ConnectedSourcesTest {
         val id = sources.connect("one", answers()).id
         one.has = listOf(book("1", "War"), book("2", "Peace"))
         sources.check()
-        now++
         one.has = listOf(book("2", "Peace"), book("3", "Rest"))
         sources.check(id)
         assertThat(
@@ -122,6 +123,51 @@ class ConnectedSourcesTest {
         assertThat(sources.source(id)).isNull()
     }
 
+    @Test
+    fun `what the reader changes while a source is asked stays changed`() = runTest {
+        val id = sources.connect("one", answers()).id
+        one.has = listOf(book("1", "War"))
+        one.meanwhile = { database.connections().setOptions(id, "new") }
+        sources.check(id)
+        assertThat(connected().options).isEqualTo("new")
+        assertThat(connected().checkedAt).isEqualTo(now)
+
+        one.meanwhile = { sources.remove(id) }
+        sources.check(id)
+        assertThat(sources.connected.first()).isEmpty()
+        assertThat(database.books().count()).isEqualTo(0)
+    }
+
+    @Test
+    fun `a source is asked once at a time, and says while it is`() = runTest {
+        val id = sources.connect("one", answers()).id
+        val seen = mutableListOf<Set<String>>()
+        var asked = 0
+        var most = 0
+        one.meanwhile = {
+            most = maxOf(most, ++asked)
+            seen += sources.checking.first()
+            kotlinx.coroutines.yield()
+            asked--
+        }
+        val both = List(2) { launch { sources.check(id) } }
+        both.joinAll()
+        assertThat(most).isEqualTo(1)
+        assertThat(seen).containsExactly(setOf(id), setOf(id))
+        assertThat(sources.checking.first()).isEmpty()
+    }
+
+    @Test
+    fun `what can't be opened stays listed during a check`() = runTest {
+        val id = sources.connect("one", answers()).id
+        one.refused = listOf(Refused(id, "x", "x.azw", Refused.Why.ProtectedByAmazon))
+        sources.check()
+        var listed = 0
+        one.atRefused = { listed = database.connections().refused().first().size }
+        sources.check()
+        assertThat(listed).isEqualTo(1)
+    }
+
     private suspend fun connected() = sources.connected.first().single()
 
     private fun book(key: String, title: String) = FoundBook(key, title, "Someone", listOf(FoundFile("epub")))
@@ -160,6 +206,8 @@ class ConnectedSourcesTest {
         var refused = emptyList<Refused>()
         var breaks: SourceProblem? = null
         var refuses: SourceProblem? = null
+        var meanwhile: suspend () -> Unit = {}
+        var atRefused: suspend () -> Unit = {}
 
         override suspend fun connect(answers: SourceKind.Answers): SourceKind.Connection {
             refuses?.let { throw it }
@@ -177,12 +225,13 @@ class ConnectedSourcesTest {
             opened += connected to secrets
             return object : Source {
                 override fun books(): Flow<List<FoundBook>> = flow {
+                    meanwhile()
                     emit(has)
                     breaks?.let { throw it }
                 }
 
                 override suspend fun open(copy: Copy): Opened = Opened.Here("/${copy.key}")
-                override suspend fun refused() = refused
+                override suspend fun refused() = refused.also { atRefused() }
 
                 override suspend fun cover(address: String) =
                     Opened.Here("/$id").takeIf { address.startsWith(connected.address.orEmpty()) }

@@ -2,6 +2,7 @@ package org.bookduet.sources
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import org.bookduet.store.Connected
 import org.bookduet.store.Copy
 
@@ -9,6 +10,9 @@ import org.bookduet.store.Copy
 interface Sources {
     val kinds: Set<SourceKind>
     val connected: Flow<List<Connected>>
+
+    /** Those that are being asked now what they have. */
+    val checking: Flow<Set<String>> get() = flowOf(emptySet())
 
     fun kind(id: String): SourceKind = kinds.first { it.id == id }
 
@@ -27,7 +31,11 @@ interface Sources {
 
 /** Where the bytes of [copy] are now: on the phone when it was saved, else where its source says. */
 suspend fun Sources.open(copy: Copy): Opened =
-    copy.saved?.let(Opened::Here) ?: source(copy.source)?.open(copy) ?: throw SourceProblem.NotFound()
+    copy.saved?.takeUnless { it.isElsewhere() }?.let(Opened::Here) ?: source(copy.source)?.open(copy)
+        ?: throw SourceProblem.NotFound()
+
+/** Whether this is in a folder of the reader's own, not a file of the app's. Only its source knows how to open it. */
+internal fun String.isElsewhere() = startsWith("content:")
 
 /** Where the picture at [address] is: the source that wrote the address knows, and says how to be let in. */
 suspend fun Sources.cover(address: String): Opened? =

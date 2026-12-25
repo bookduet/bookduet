@@ -19,9 +19,10 @@ import org.bookduet.app.world.work
 
 object LibraryArea : Area('B') {
 
-    override val notBuilt = "B6 B13"
+    override val notBuilt = "B13"
 
     init {
+        from("A4", "B6", "Dune.azw")
         at("B1", DrawnLibrary, ReadLately) {}
         at("B5", DrawnLibrary, ReadLately, InFlight) {}
         at("B2", DrawnLibrary) { tab("Library") }

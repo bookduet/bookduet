@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="start_about">Read and listen in one place.</string>
+    <string name="start_phone">Books on this phone</string>
+    <string name="start_phone_text">Pick a folder</string>
+    <string name="start_server">My server</string>
+    <string name="start_server_text">BookOrbit, Calibre and others</string>
+    <string name="start_free">Free books</string>
+    <string name="start_free_text">LibriVox, Gutenberg</string>
+    <string name="start_look">Look around first</string>
+    <string name="start_no_account">No account needed.</string>
+
+    <string name="folders">Folders</string>
+    <string name="folders_none">Pick the folders your books and audiobooks are in. They are read there: nothing is copied, moved or changed.</string>
+    <string name="folder_add">Add a folder</string>
+    <string name="folder_look">look for new books</string>
+    <string name="folder_out">Not there now. If it is on a memory card, put the card back in. Otherwise remove it and add it again.</string>
+    <string name="folder_remove">Remove</string>
+    <string name="folder_remove_one">Remove %1$s</string>
+    <string name="folder_removed">The folder %1$s was removed. Its files stay where they are.</string>
+    <string name="folder_done">Done</string>
+    <string name="looking">Looking for books…</string>
+    <string name="found_none">No books found</string>
+    <string name="found_none_text">Books can be EPUB, FB2, AZW3, MOBI or PDF. Audiobooks can be M4B, MP3, M4A, MP4, Opus, OGG, FLAC or AAC.</string>
+    <plurals name="found">
+        <item quantity="one">%1$s book found</item>
+        <item quantity="other">%1$s books found</item>
+    </plurals>
+    <plurals name="found_audio">
+        <item quantity="one">%1$s audiobook</item>
+        <item quantity="other">%1$s audiobooks</item>
+    </plurals>
+    <plurals name="refused">
+        <item quantity="one">%1$s can\'t be opened</item>
+        <item quantity="other">%1$s can\'t be opened</item>
+    </plurals>
+    <plurals name="refused_amazon">
+        <item quantity="one">Protected by Amazon. Read it in Kindle.</item>
+        <item quantity="other">Protected by Amazon. Read them in Kindle.</item>
+    </plurals>
+    <string name="refused_mixed">Protected or damaged</string>
+
+    <string name="unreadable">Can\'t be opened</string>
+    <string name="unreadable_note">These files stay where they are. They just aren\'t shown in your library.</string>
+    <string name="unreadable_none">Every file can be opened.</string>
+    <string name="why_amazon">Protected by Amazon</string>
+    <string name="why_adobe">Protected by Adobe</string>
+    <string name="why_protected">Protected by its shop or with a password</string>
+    <string name="why_damaged">The file is damaged</string>
+
+    <string name="unreadable_one">Can\'t open this book</string>
+    <string name="about_kindle">This %1$s file opens only in the Kindle app. AZW and AZW3 files without protection open here.</string>
+    <string name="about_audible">This %1$s file plays only in the Audible app. M4B and MP3 files without protection play here.</string>
+    <string name="about_adobe">This %1$s file opens only in apps that work with Adobe\'s protection, such as Adobe Digital Editions, with the account it was bought or borrowed with. %1$s files without protection open here.</string>
+    <string name="about_protected">This %1$s file opens only in the app of the shop or library it came from, or with its password. %1$s files without protection open here.</string>
+    <string name="about_damaged">A part of it is missing or was changed. Copy or download it again, and it will show in your library.</string>
+    <string name="open_kindle">Open in Kindle</string>
+    <string name="open_audible">Open in Audible</string>
+    <string name="open_adobe">Get Adobe Digital Editions</string>
+    <string name="find_elsewhere">Find it elsewhere</string>
+</resources>

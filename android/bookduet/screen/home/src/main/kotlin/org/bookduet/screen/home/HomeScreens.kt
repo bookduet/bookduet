@@ -25,8 +25,10 @@ class HomeScreens(private val parts: HomeParts) : Screens {
             val model = viewModel { HomeViewModel(parts, outside.online) }
             val state by model.state.collectAsStateWithLifecycle()
             val checking by model.checking.collectAsStateWithLifecycle()
+            val shown = state ?: return@entry
+            if (shown.noBooks) return@entry NoBooksYet(go::to)
             HomeScreen(
-                state ?: return@entry,
+                shown,
                 model.saved.collectAsLazyPagingItems(),
                 checking,
                 HomeTaps(

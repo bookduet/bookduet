@@ -1160,7 +1160,7 @@
       },
       {
         "tableName": "refused",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `key` TEXT NOT NULL, `name` TEXT NOT NULL, `why` TEXT NOT NULL, PRIMARY KEY(`source`, `key`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `key` TEXT NOT NULL, `name` TEXT NOT NULL, `why` TEXT NOT NULL, `title` TEXT, `author` TEXT, PRIMARY KEY(`source`, `key`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -1185,6 +1185,16 @@
             "columnName": "why",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "author",
+            "columnName": "author",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -1289,6 +1299,108 @@
           "autoGenerate": false,
           "columnNames": ["name"]
         }
+      },
+      {
+        "tableName": "folder_files",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `key` TEXT NOT NULL, `address` TEXT NOT NULL, `name` TEXT NOT NULL, `bytes` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, `info` TEXT NOT NULL, `cover` TEXT, `refused` TEXT, `book` TEXT, `part` INTEGER NOT NULL, PRIMARY KEY(`source`, `key`), FOREIGN KEY(`source`) REFERENCES `connected`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bytes",
+            "columnName": "bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "changedAt",
+            "columnName": "changedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "info",
+            "columnName": "info",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cover",
+            "columnName": "cover",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "refused",
+            "columnName": "refused",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "book",
+            "columnName": "book",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "part",
+            "columnName": "part",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source",
+            "key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_folder_files_source_book_part",
+            "unique": false,
+            "columnNames": [
+              "source",
+              "book",
+              "part"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_folder_files_source_book_part` ON `${TABLE_NAME}` (`source`, `book`, `part`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "connected",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "source"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [

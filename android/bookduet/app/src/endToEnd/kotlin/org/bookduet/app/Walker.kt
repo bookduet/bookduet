@@ -64,13 +64,17 @@ class Walker(val app: ComposeTestRule, val world: World) {
 
     /** Opens one of the four in the bar. */
     fun tab(name: String) {
-        app.onNode(hasText(name) and isSelectable() and !hasAnyAncestor(isDrawn)).performClick()
+        val tab = hasText(name) and isSelectable() and !hasAnyAncestor(isDrawn)
+        // At its start the app first asks its database where to begin.
+        val _ = soon { app.onAllNodes(tab).fetchSemanticsNodes(false).isNotEmpty() }
+        app.onNode(tab).performClick()
         app.waitForIdle()
     }
 
-    fun tabIsOpen(name: String): Boolean =
+    fun tabIsOpen(name: String): Boolean = soon {
         app.onAllNodes(hasText(name) and isSelected() and !hasAnyAncestor(isDrawn)).fetchSemanticsNodes(false)
             .isNotEmpty()
+    }
 
     /** Finds a node on [code]. What a list hasn't laid out yet is scrolled to. */
     fun find(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {

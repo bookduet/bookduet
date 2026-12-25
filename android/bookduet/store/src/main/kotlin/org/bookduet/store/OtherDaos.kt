@@ -134,6 +134,13 @@ interface Connections {
     @Upsert
     suspend fun put(connected: Connected)
 
+    /** Changes nothing else: the reader may have changed the source while it was asked. */
+    @Query("UPDATE connected SET checkedAt = :at, problem = :problem WHERE id = :id")
+    suspend fun setChecked(id: String, at: Long, problem: String?)
+
+    @Query("UPDATE connected SET options = :options WHERE id = :id")
+    suspend fun setOptions(id: String, options: String)
+
     @Query("DELETE FROM connected WHERE id = :id")
     suspend fun delete(id: String)
 
@@ -145,6 +152,13 @@ interface Connections {
 
     @Query("DELETE FROM refused WHERE source = :source")
     suspend fun forgetRefused(source: String)
+
+    /** At once: a screen that shows one of them would close if it were gone for a moment. */
+    @Transaction
+    suspend fun refuseOnly(source: String, files: List<Refused>) {
+        forgetRefused(source)
+        refuse(files)
+    }
 }
 
 @Dao

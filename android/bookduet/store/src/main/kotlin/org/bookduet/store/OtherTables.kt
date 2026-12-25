@@ -125,8 +125,23 @@ data class Connected(
 
 /** A file that was found but can't be opened, and why. */
 @Entity(tableName = "refused", primaryKeys = ["source", "key"])
-data class Refused(val source: String, val key: String, val name: String, val why: Why) {
-    enum class Why { ProtectedByAmazon, ProtectedByAdobe, Damaged }
+data class Refused(
+    val source: String,
+    val key: String,
+    val name: String,
+    val why: Why,
+    /** What could still be read of it, to look for the book elsewhere. */
+    val title: String? = null,
+    val author: String? = null
+) {
+    enum class Why {
+        ProtectedByAmazon,
+        ProtectedByAdobe,
+
+        /** By another shop, or with a password. */
+        Protected,
+        Damaged
+    }
 }
 
 enum class SavingState { Waiting, Running, Failed }

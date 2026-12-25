@@ -3,7 +3,6 @@ package org.bookduet.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,7 +67,8 @@ internal class Trail(val stack: SnapshotStateList<To>) : Go {
 }
 
 @Composable
-internal fun rememberTrail(): Trail = rememberSaveable(saver = Kept) { Trail(mutableStateListOf(To.Home)) }
+internal fun rememberTrail(atFirst: List<To>): Trail =
+    rememberSaveable(saver = Kept) { Trail(atFirst.toMutableStateList()) }
 
 private val Kept = listSaver<Trail, String>(
     save = { trail -> trail.stack.map { Json.encodeToString(To.serializer(), it) } },
