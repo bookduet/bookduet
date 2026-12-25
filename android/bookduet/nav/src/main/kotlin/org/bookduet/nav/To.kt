@@ -13,8 +13,11 @@ sealed interface To : NavKey {
     /** Shown at the bottom, over the screen it is opened from. */
     sealed interface Sheet : To
 
-    /** Reached from the bar. Every other place covers the bar. */
+    /** Reached from the bar. Every other place covers the bar, unless it is [InTab]. */
     sealed interface Tab : To
+
+    /** Opened from a tab, and keeps the bar. */
+    sealed interface InTab : To
 
     // A. First start
     /** A1 */ @Serializable data object Start : To
@@ -27,8 +30,8 @@ sealed interface To : NavKey {
     /** B2, B8, B9 and B10; B4 while books are ticked */
     @Serializable data class Library(val part: LibraryPart = LibraryPart.Books, val list: Long? = null) : Tab
     /** B7 */ @Serializable data object SortAndFilter : Sheet
-    /** B3 */ @Serializable data class Series(val name: String, val author: String) : To
-    /** B11 */ @Serializable data class Author(val name: String) : To
+    /** B3 */ @Serializable data class Series(val name: String, val author: String) : InTab
+    /** B11 */ @Serializable data class Author(val name: String) : InTab
     /** B12 */ @Serializable data class AddToList(val books: List<BookRef> = emptyList()) : Sheet
 
     // C. Discover

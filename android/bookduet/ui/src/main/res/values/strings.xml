@@ -6,4 +6,15 @@
     <string name="clear">Clear</string>
     <string name="keep_it">Keep it</string>
     <string name="undo">Undo</string>
+    <string name="length_hours_minutes">%1$d h %2$d min</string>
+    <string name="length_hours">%1$d h</string>
+    <string name="length_minutes">%1$d min</string>
+    <plurals name="ratings">
+        <item quantity="one">%1$s rating</item>
+        <item quantity="other">%1$s ratings</item>
+    </plurals>
+    <plurals name="stars">
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
+    </plurals>
 </resources>
