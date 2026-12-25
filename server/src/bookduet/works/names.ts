@@ -107,12 +107,15 @@ export function likeness(one: string, other: string): number {
 }
 
 const numbers = (text: string) => (text.match(/\d+/g) ?? []).join(' ');
+/** The number of a volume, wherever it stands. A year in brackets is that of an edition. */
+const volume = (title: string) => numbers(title.replace(/[([][^)\]]*[)\]]/g, (inside) => inside.replace(/\d{4,}/g, '')));
+const otherVolume = (one: string, other: string) => !!volume(one) && !!volume(other) && volume(one) !== volume(other);
 
 /** A subtitle may be missing and a letter may be wrong, but volume 2 isn't volume 3. */
-function titlesAlike(one: string, other: string): Likeness {
+export function titlesAlike(one: string, other: string): Likeness {
   const [a, b] = [titleKey(one), titleKey(other)];
   if (!a || !b) return 'no';
-  if (a === b) return 'sure';
+  if (a === b) return otherVolume(one, other) ? 'no' : 'sure';
   if (numbers(a) !== numbers(b)) return 'no';
   const [mainA, mainB] = [titleKey(mainTitlePart(one)), titleKey(mainTitlePart(other))];
   return mainA === b || mainB === a || likeness(one, other) >= 0.85 ? 'maybe' : 'no';
@@ -122,11 +125,26 @@ const RANK: Record<Likeness, number> = { no: 0, maybe: 1, sure: 2 };
 const weaker = (a: Likeness, b: Likeness) => (RANK[a] < RANK[b] ? a : b);
 const surest = (all: Likeness[]) => all.reduce<Likeness>((best, each) => (RANK[each] > RANK[best] ? each : best), 'no');
 
+const writers = (book: Recognisable) => [...book.names.map((name) => name.author), ...(book.authors ?? [])].filter(Boolean);
+const isCyrillic = (text: string) => /\p{Script=Cyrillic}/u.test(text);
+
+/** Whether a name in one script may be the other in the other: Желязны is Zelazny, though no letter table says so. */
+function soundsLike(one: string, other: string): boolean {
+  return isCyrillic(one) !== isCyrillic(other) && nameWords(one).some((a) => nameWords(other).some((b) => likeness(a, b) >= 0.5));
+}
+
+/** Whether a book found by its ISBN can be the one asked for. Files carry wrong numbers, and one is often printed on a whole set. */
+export function byNumber(asked: Recognisable, found: Recognisable): boolean {
+  const [askedFor, wrote] = [writers(asked), writers(found)];
+  const same = (one: string, other: string) => sameAuthor(one, other) !== 'no' || soundsLike(one, other);
+  const author = askedFor.length === 0 || wrote.length === 0 || askedFor.some((one) => wrote.some((other) => same(one, other)));
+  return author && asked.names.some((one) => found.names.some((other) => !otherVolume(one.title, other.title)));
+}
+
 /** Whether what a site found is the book that was asked for. Only "sure" may give it a score. */
 export function sameBook(asked: Recognisable, found: Recognisable): Likeness {
   const isbns = new Set(isbnsOf(asked.isbns));
-  if (isbnsOf(found.isbns).some((isbn) => isbns.has(isbn))) return 'sure';
-  const writers = (book: Recognisable) => [...book.names.map((name) => name.author), ...(book.authors ?? [])].filter(Boolean);
+  if (isbnsOf(found.isbns).some((isbn) => isbns.has(isbn)) && byNumber(asked, found)) return 'sure';
   const [askedFor, wrote] = [writers(asked), writers(found)];
   const nobody = askedFor.length === 0 || wrote.length === 0;
   const author = nobody ? 'maybe' : surest(askedFor.flatMap((one) => wrote.map((other) => sameAuthor(one, other))));

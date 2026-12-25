@@ -22,7 +22,8 @@ export class GooglePlay implements InfoSource {
   async offers(book: Wanted, ask: Ask): Promise<FoundOffer[]> {
     const offer = { shop: this.id, name: this.name, rights: 'KeptIfUnprotected' as const };
     const search = link('https://play.google.com/store/search', { q: shopWords(book), c: 'books', gl: ask.country });
-    const found = ask.token ? await this.forSale(book, ask.token, ask) : null;
+    // Without a price it is still the way there.
+    const found = ask.token ? await this.forSale(book, ask.token, ask).catch(() => null) : null;
     return [{ ...offer, address: search, ...found }];
   }
 

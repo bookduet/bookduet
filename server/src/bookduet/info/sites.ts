@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createGunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
@@ -34,20 +35,20 @@ export interface Asker {
 @Injectable()
 export class Sites {
   private readonly queues = new Map<string, Queue>();
+  private readonly refusedKeys = new Map<string, number>();
 
   constructor(@Inject(WEB) private readonly web: Web) {}
 
   ask(source: InfoSource, asker: Asker): Ask {
     const queue = this.queueOf(source);
     const fetched = async (address: string, options: AskOptions, limit: number) => {
+      if (!this.open(source, asker.token)) throw resting();
       await queue.turn(!!asker.urgent);
       try {
         return await this.fetch(address, options, limit);
       } catch (error) {
         const problem = error instanceof SiteProblem ? error : new SiteProblem('broken', error instanceof Error ? error.name : 'Error');
-        // What refuses once refuses again: a day of rest, not a way around it. A refused key is one reader's affair.
-        if (problem.kind === 'refused' && !asker.token) queue.pause(DAY);
-        if (problem.kind === 'busy') queue.pause(problem.waitMs ?? HOUR / 4);
+        this.heed(source, asker.token, problem);
         throw problem;
       }
     };
@@ -73,9 +74,18 @@ export class Sites {
     };
   }
 
-  /** Whether the site may be asked now. */
-  open(source: InfoSource): boolean {
-    return this.queueOf(source).open;
+  /** Whether the site may be asked now, with this key. */
+  open(source: InfoSource, token: string | null = null): boolean {
+    return this.queueOf(source).open && Date.now() >= (this.refusedKeys.get(keyed(source, token)) ?? 0);
+  }
+
+  /** Stays away for as long as this answer asks for. */
+  heed(source: InfoSource, token: string | null, problem: SiteProblem): void {
+    if (problem.kind === 'busy') this.queueOf(source).pause(problem.waitMs ?? HOUR / 4);
+    if (problem.kind !== 'refused') return;
+    // What refuses once refuses again: a day of rest, not a way around it. A refused key is one reader's affair.
+    if (token) this.refusedKeys.set(keyed(source, token), Date.now() + DAY);
+    else this.queueOf(source).pause(DAY);
   }
 
   private async *lines(open: () => Promise<Response | null>): AsyncIterable<string> {
@@ -104,7 +114,7 @@ export class Sites {
       void response.body?.cancel().catch(() => undefined);
       const target = new URL(to, next);
       // A key is for the site it belongs to.
-      if (target.host !== next.host) init = { signal, headers: HEADERS };
+      if (target.origin !== next.origin) init = { signal, headers: HEADERS };
       next = target;
     }
     throw new SiteProblem('broken', 'too many redirects');
@@ -191,5 +201,8 @@ interface Turn {
   no: (why: SiteProblem) => void;
 }
 
+/** The source, and which reader's key: its hash, so that no key stays about. */
+export const keyed = (source: InfoSource, token: string | null) =>
+  token ? `${source.id}|${createHash('sha256').update(token).digest('hex')}` : source.id;
 const day = () => Math.floor(Date.now() / DAY);
-const resting = () => new SiteProblem('busy', 'the site is given a rest');
+const resting = () => new SiteProblem('later', 'the site is given a rest');

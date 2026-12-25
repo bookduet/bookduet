@@ -6,11 +6,13 @@ import { BUILT_IN } from '../../src/bookduet/info/info-sources';
 import type { InfoSource } from '../../src/bookduet/info/info-source';
 import { Sites } from '../../src/bookduet/info/sites';
 import { closeE2EContext, createE2EContext, type E2EContext } from '../e2e/app-harness';
-import { fakeSites } from './sites';
+import { fakeSites, type Answer } from './sites';
 
 export interface World extends E2EContext {
   /** Every address the sites were asked for. */
   asked: string[];
+  /** What each host answers. A test may change it. */
+  sites: Record<string, Answer>;
   ask(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown, token?: string): Promise<{ status: number; body: unknown }>;
   /** Waits until Open Library's file, or another, is read. */
   fileRead(source: string): Promise<void>;
@@ -23,12 +25,13 @@ export async function createWorld(): Promise<World> {
   const context = await createE2EContext({ isolateAppData: true });
   const { app, db, adminToken } = context;
   await empty(db);
-  const { web, asked } = fakeSites();
+  const { web, asked, sites } = fakeSites();
   Object.assign(app.get(Sites, { strict: false }), { web });
   for (const source of app.get<InfoSource[]>(BUILT_IN, { strict: false })) Object.assign(source, { pace: { everyMs: 0 } });
   return {
     ...context,
     asked,
+    sites,
     ask: async (method, path, body, token = adminToken) => {
       const headers = token ? { authorization: `Bearer ${token}` } : {};
       const answer = await app.inject({

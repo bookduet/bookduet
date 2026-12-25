@@ -120,8 +120,8 @@ export interface InfoSource {
 /** Throw one when the site answers with something else than an answer. The caller waits, tries again later and logs it. */
 export class SiteProblem extends Error {
   constructor(
-    /** It wants a pause, it doesn't want us, or it can't be understood. */
-    readonly kind: 'busy' | 'refused' | 'broken',
+    /** It wants a pause, it doesn't want us, it can't be understood, or it isn't time to ask it yet. */
+    readonly kind: 'busy' | 'refused' | 'broken' | 'later',
     message: string,
     /** How long it asked us to stay away. */
     readonly waitMs?: number,

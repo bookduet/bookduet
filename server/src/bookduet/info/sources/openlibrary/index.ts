@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { DB } from '../../../../db/db.module';
 import type { Db } from '../../../db/db';
 import { openLibraryCounts } from '../../../db/schema';
-import { theBook } from '../../../works/names';
+import { byNumber, theBook } from '../../../works/names';
 import { SiteProblem, type Ask, type Found, type InfoSource, type Search, type Wanted } from '../../info-source';
 import { link } from '../../links';
 import { countDumps, type Counts } from './dumps';
@@ -48,7 +48,7 @@ export class OpenLibrary implements InfoSource {
 
   async find(book: Wanted, ask: Ask): Promise<Found | null> {
     // Its API still counts the ratings that `dumps.ts` leaves out, so there is no rating until the file is read.
-    if (!(await this.fileIsRead())) throw new SiteProblem('busy', 'its file is not read yet');
+    if (!(await this.fileIsRead())) throw new SiteProblem('later', 'its file is not read yet');
     const found = book.id && !ask.opened ? { id: book.id, names: book.names } : await this.lookUp(book, ask);
     if (!found) return null;
     const text = ask.opened ? await this.textOf(found.id, ask) : null;
@@ -65,7 +65,7 @@ export class OpenLibrary implements InfoSource {
     for (const isbn of book.isbns.slice(0, 1)) {
       const [found] = await this.docs({ q: `isbn:${isbn}`, limit: '1' }, ask);
       // The number says it is the same, but its answer doesn't always repeat the number.
-      if (found) return found;
+      if (found && byNumber(book, found)) return found;
     }
     for (const { title, author } of book.names.slice(0, 2)) {
       const found = theBook(book, await this.docs({ title, author, limit: '10' }, ask));

@@ -98,7 +98,7 @@ function asked(question: string, books = BOOKS): SiteBook[] {
 const stars = ([average, count]: [number, number]) =>
   Array.from({ length: count }, (_, at) => Math.floor(average) + (at < Math.round((average % 1) * count) ? 1 : 0));
 
-type Answer = (address: URL, init: RequestInit) => unknown;
+export type Answer = (address: URL, init: RequestInit) => unknown;
 
 const lines = (all: string[]) => new Response(new Uint8Array(gzipSync(all.join('\n'))));
 
@@ -253,16 +253,17 @@ const SITES: Record<string, Answer> = {
   'api.hardcover.app': () => ({ data: { search: { results: { hits: [] } } } }),
 };
 
-/** The sites, and every address they were asked for. */
+/** The sites, and every address they were asked for. A test may put another answer in [sites]. */
 export function fakeSites() {
   const asked: string[] = [];
+  const sites = { ...SITES };
   const web: Web = (address, init) => {
     asked.push(address);
     const url = new URL(address);
-    const site = SITES[url.host];
+    const site = sites[url.host];
     if (!site) return Promise.reject(new Error(`No test may ask ${url.host}`));
     const answer = site(url, init);
     return Promise.resolve(answer instanceof Response ? answer : Response.json(answer));
   };
-  return { web, asked };
+  return { web, asked, sites };
 }

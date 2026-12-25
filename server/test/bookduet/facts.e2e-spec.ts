@@ -5,6 +5,7 @@ import { migrateBookduet } from '../../src/bookduet/db/migrate';
 import { authors, choices, facts, works } from '../../src/bookduet/db/schema';
 import { InfoService } from '../../src/bookduet/info/info.service';
 import { authorScore, lovedOrder, scoreOf } from '../../src/bookduet/score/score';
+import { WorksRepository } from '../../src/bookduet/works/works.repository';
 import { WorksService } from '../../src/bookduet/works/works.service';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
 import type { KnownBook, ScoreDetails, Scores } from '../../src/bookduet/advice/messages';
@@ -273,6 +274,13 @@ describe('The lists over all books', () => {
     expect(first).toBeLessThan(5000);
     expect(await took(() => world.ask('GET', 'best?order=gems&genre=fantasy'))).toBeLessThan(2000);
     expect(await took(() => world.ask('GET', 'authors'))).toBeLessThan(2000);
+    // One letter is in most titles, more of them than fit in the memory a database gives one question.
+    const search = () =>
+      world.db.transaction(async (tx) => {
+        await tx.execute(sql`set local work_mem = '64kB'`);
+        expect(await new WorksRepository(tx as never).search(['b'], [1], ['en'], 50)).toHaveLength(50);
+      });
+    expect(await took(search)).toBeLessThan(1000);
   });
 
   it('brings a database up to date once, in a journal of its own, and leaves what is there', async () => {

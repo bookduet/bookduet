@@ -7,7 +7,7 @@ import { authorNames, authors, facts, isbns, narrations, workIds, workNames, wor
 import { authorKey, authorSound, titleKey, type Name } from './names';
 import type { Author, Work } from './work';
 
-/** One title of one work, with every spelling of who wrote it. */
+/** One title of one work, with every spelling of who wrote it: first the one that came with the title. */
 export interface Candidate {
   workId: number;
   key: string;
@@ -15,6 +15,20 @@ export interface Candidate {
   title: string;
   authors: string[];
 }
+
+const CANDIDATE = {
+  workId: workNames.workId,
+  key: workNames.key,
+  title: workNames.title,
+  author: workNames.author,
+  known: works.known,
+  spellings: sql<string[] | null>`(select array_agg(a.name) from ${authorNames} a where a.author_id = ${works.authorId})`,
+};
+
+const candidateOf = ({ author, spellings, ...row }: Omit<Candidate, 'authors'> & { author: string; spellings: string[] | null }): Candidate => ({
+  ...row,
+  authors: [author, ...(spellings ?? [])],
+});
 
 export type NewWork = typeof works.$inferInsert;
 
@@ -64,13 +78,16 @@ export class WorksRepository {
     return new Map(asked.flatMap((row) => (found.has(row.sameAs ?? row.id) ? [[row.id, found.get(row.sameAs ?? row.id)!]] : [])));
   }
 
-  async byIsbn(numbers: readonly string[], db: Tx = this.db): Promise<Map<string, number>> {
-    if (numbers.length === 0) return new Map();
+  /** By the number: every title of the work that has it. */
+  async withIsbns(numbers: readonly string[], db: Tx = this.db): Promise<Candidate[]> {
+    if (numbers.length === 0) return [];
     const rows = await db
-      .select()
+      .select({ ...CANDIDATE, key: isbns.isbn })
       .from(isbns)
-      .where(inArray(isbns.isbn, [...numbers]));
-    return new Map(rows.map((row) => [row.isbn, row.workId]));
+      .innerJoin(works, eq(works.id, isbns.workId))
+      .innerJoin(workNames, eq(workNames.workId, works.id))
+      .where(inArray(isbns.isbn, [...new Set(numbers)]));
+    return rows.map(candidateOf);
   }
 
   async bySiteId(source: string, id: string, db: Tx = this.db): Promise<number | null> {
@@ -84,20 +101,13 @@ export class WorksRepository {
   async withTitles(keys: readonly string[], db: Tx = this.db): Promise<Candidate[]> {
     if (keys.length === 0) return [];
     const rows = await db
-      .select({
-        workId: workNames.workId,
-        key: workNames.key,
-        title: workNames.title,
-        author: workNames.author,
-        known: works.known,
-        spellings: sql<string[] | null>`(select array_agg(a.name) from ${authorNames} a where a.author_id = ${works.authorId})`,
-      })
+      .select(CANDIDATE)
       .from(workNames)
       .innerJoin(works, eq(works.id, workNames.workId))
       .where(inArray(workNames.key, [...new Set(keys)]))
       // What a site knows before what only a file says, then the oldest.
       .orderBy(desc(works.known), asc(works.id));
-    return rows.map(({ author, spellings, ...row }) => ({ ...row, authors: [author, ...(spellings ?? [])] }));
+    return rows.map(candidateOf);
   }
 
   async create(work: NewWork, db: Tx = this.db): Promise<number> {
@@ -126,8 +136,22 @@ export class WorksRepository {
     await db.insert(workIds).values({ workId, source, id }).onConflictDoNothing();
   }
 
-  /** Makes one work of two. The key of the one that goes keeps working. */
+  /** Makes one work of two, of which nothing known is lost. The key of the one that goes keeps working. */
   async merge(keep: number, gone: number, db: Tx): Promise<void> {
+    // That a site didn't find the one says nothing when it knows the other.
+    await db.execute(sql`
+      delete from ${facts} k using ${facts} g where k.work_id = ${keep} and g.work_id = ${gone} and g.source = k.source and g.country = k.country
+        and k.value is null and (g.value is not null or (k.readers is null and g.readers is not null))`);
+    const both = (column: string) => sql`array(select distinct unnest(k.${sql.identifier(column)} || g.${sql.identifier(column)}))`;
+    const either = (column: string) => sql`${sql.identifier(column)} = coalesce(k.${sql.identifier(column)}, g.${sql.identifier(column)})`;
+    // What only a file says of a title gives way to what a site does.
+    const better = (column: string) => sql`case when g.known and not k.known then g.${sql.identifier(column)} else k.${sql.identifier(column)} end`;
+    await db.execute(sql`
+      update ${works} k set known = k.known or g.known, title = ${better('title')}, author = ${better('author')},
+        ${sql.join(['author_id', 'language', 'year', 'number', 'pages', 'cover', 'minutes', 'alike'].map(either), sql`, `)},
+        languages = ${both('languages')}, genres = (k.genres || array(select g1 from unnest(g.genres) g1 where g1 <> all (k.genres)))[1:5],
+        series = g.series || k.series, series_keys = ${both('series_keys')}, texts = g.texts || k.texts, audio = k.audio or g.audio
+      from ${works} g where k.id = ${keep} and g.id = ${gone}`);
     for (const [table, ...same] of [
       [workNames, 'key'],
       [isbns],
@@ -177,21 +201,18 @@ export class WorksRepository {
   /** Works with all these words in a title, or by this author; what most people read first. */
   async search(words: readonly string[], byAuthors: readonly number[], languages: readonly string[], most: number): Promise<number[]> {
     if (words.length === 0) return [];
-    const titled = this.db
-      .select({ id: workNames.workId })
-      .from(workNames)
-      .where(and(...words.map((word) => like(workNames.key, `%${escaped(word)}%`))));
+    const titled = sql`select distinct n.work_id as id from ${workNames} n where ${sql.join(
+      words.map((word) => sql`n.key like ${`%${escaped(word)}%`}`),
+      sql` and `,
+    )}`;
+    const wrote = byAuthors.length > 0 ? sql`union select a.id from ${works} a where a.author_id in (${sql.join([...byAuthors], sql`, `)})` : sql``;
     const whole = sql`exists (select 1 from ${workNames} n where n.work_id = ${works.id} and n.key = ${words.join(' ')})`;
     const rows = await this.db
       .select({ id: works.id })
       .from(works)
-      .where(
-        and(
-          works.known,
-          byAuthors.length > 0 ? sql`(${inArray(works.id, titled)} or ${inArray(works.authorId, [...byAuthors])})` : inArray(works.id, titled),
-          readableIn(languages),
-        ),
-      )
+      // Joined: asked with "or", the database goes through all titles again for each work once they don't fit in its memory.
+      .innerJoin(sql`(${titled} ${wrote}) as hit`, sql`hit.id = ${works.id}`)
+      .where(and(works.known, readableIn(languages)))
       .orderBy(desc(whole), sql`${readersOf} desc nulls last`, asc(works.id))
       .limit(most);
     return rows.map((row) => row.id);

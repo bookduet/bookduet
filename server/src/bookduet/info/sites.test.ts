@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 
-import type { InfoSource } from './info-source';
+import { SiteProblem, type InfoSource } from './info-source';
 import { Sites, web, type Web } from './sites';
 
 const source = (more: Partial<InfoSource> = {}): InfoSource => ({
@@ -56,7 +56,7 @@ describe('Sites', () => {
     const ask = sites.ask(few, reader);
     await after(Promise.all([ask.text(page), ask.text(page)]));
     expect(sites.open(few)).toBe(false);
-    await expect(after(ask.text(page))).rejects.toMatchObject({ kind: 'busy' });
+    await expect(after(ask.text(page))).rejects.toMatchObject({ kind: 'later' });
     expect(asked).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(86_400_000);
     expect(sites.open(few)).toBe(true);
@@ -66,7 +66,7 @@ describe('Sites', () => {
     const { sites, asked } = world(new Response('', { status: 429, headers: { 'retry-after': '3600' } }), new Response('', { status: 403 }));
     const ask = sites.ask(source(), reader);
     await expect(after(ask.text(page))).rejects.toMatchObject({ kind: 'busy', waitMs: 3_600_000 });
-    await expect(after(ask.text(page))).rejects.toMatchObject({ kind: 'busy' });
+    await expect(after(ask.text(page))).rejects.toMatchObject({ kind: 'later' });
     expect(asked).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(3_600_000);
     await expect(after(ask.text(page))).rejects.toMatchObject({ kind: 'refused' });
@@ -78,6 +78,27 @@ describe('Sites', () => {
     const { sites } = world(new Response('', { status: 401 }));
     await expect(after(sites.ask(source(), { ...reader, token: 'k' }).text(page))).rejects.toMatchObject({ kind: 'refused' });
     expect(sites.open(source())).toBe(true);
+  });
+
+  it("doesn't try a refused key again for a day, and goes on with the keys of others", async () => {
+    const { sites, asked } = world(new Response('', { status: 401 }));
+    const [wrong, right] = ['wrong', 'right'].map((token) => sites.ask(source(), { ...reader, token }));
+    for (let time = 0; time < 3; time++) await expect(after(wrong.text(page))).rejects.toMatchObject({ kind: time === 0 ? 'refused' : 'later' });
+    expect(asked).toHaveLength(1);
+    expect(sites.open(source(), 'wrong')).toBe(false);
+    expect(await after(right.text(page))).toBe('ok');
+    await vi.advanceTimersByTimeAsync(86_400_000);
+    expect(await after(wrong.text(page))).toBe('ok');
+  });
+
+  it('gives a site a rest when its answer turns out to be a puzzle', async () => {
+    const { sites } = world();
+    sites.heed(source(), null, new SiteProblem('later', 'its file is not read yet'));
+    sites.heed(source(), null, new SiteProblem('broken', 'not JSON'));
+    expect(sites.open(source())).toBe(true);
+    sites.heed(source(), null, new SiteProblem('refused', 'a puzzle'));
+    await vi.advanceTimersByTimeAsync(80_000_000);
+    expect(sites.open(source())).toBe(false);
   });
 
   it('gives nothing for a missing page, and a problem for what is no answer', async () => {
@@ -100,6 +121,12 @@ describe('Sites', () => {
     expect(await after(sites.ask(source(), reader).text(page, { headers: { authorization: 'Bearer secret' } }))).toBe('there');
     expect(asked.map((each) => each.address)).toEqual([page, 'https://site.test/b', 'https://elsewhere.test/c']);
     expect(asked.map((each) => (each.init.headers as Record<string, string>).authorization)).toEqual(['Bearer secret', 'Bearer secret', undefined]);
+  });
+
+  it('takes no key from a safe address to one anybody can listen to', async () => {
+    const { sites, asked } = world(new Response('', { status: 302, headers: { location: 'http://site.test/a' } }));
+    await after(sites.ask(source(), reader).text(page, { headers: { authorization: 'Bearer secret' } }));
+    expect((asked[1].init.headers as Record<string, string>).authorization).toBeUndefined();
   });
 
   it('gives up on a site that sends it round in circles', async () => {

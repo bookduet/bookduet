@@ -17,6 +17,8 @@ describe('Every source', () => {
     // Whatever asks a site has a pace, and goes easy where it isn't welcome.
     if (source.find || source.lists) expect(source.pace.everyMs).toBeGreaterThanOrEqual(source.askFirst ? 5000 : 500);
     if (source.askFirst) expect(source.pace.perDay).toBeLessThanOrEqual(500);
+    const said = /at most ([\d,]+) a day/i.exec(source.about)?.[1];
+    if (said) expect(source.pace.perDay).toBe(Number(said.replace(',', '')));
     if (source.kind === 'Shop') expect(source.offers).toBeDefined();
   });
 

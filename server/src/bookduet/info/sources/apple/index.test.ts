@@ -1,4 +1,5 @@
 import { fakeAsk, wanted } from '../../../../../test/bookduet/fake-ask';
+import { SiteProblem } from '../../info-source';
 import { AppleBooks } from '.';
 
 const chart = (name: string) => ({
@@ -47,5 +48,9 @@ describe('Apple Books', () => {
       { address: 'https://books.apple.com/2', price: '£7.99', audio: true },
     ]);
     expect(await apple.offers(wanted('Towers', 'John Green'), fakeAsk(answers).ask)).toEqual([]);
+    const broken = new SiteProblem('broken', 'status 500');
+    const [only, ...others] = await apple.offers(wanted('The Fifth Kingdom', 'John Green'), fakeAsk({ ...answers, 'entity=audiobook': broken }).ask);
+    expect([only.price, others]).toEqual(['£4.99', []]);
+    await expect(apple.offers(wanted('Towers', 'John Green'), fakeAsk({ entity: broken }).ask)).rejects.toBe(broken);
   });
 });

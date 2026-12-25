@@ -1,5 +1,6 @@
 import { isbn10FromIsbn13 } from '../../../../common/text-match/isbn-normalize';
 import { parseBookPage } from '../../../../modules/metadata-fetch/providers/amazon/amazon.scraper';
+import { byNumber } from '../../../works/names';
 import { amazonSite } from '../../countries';
 import { SiteProblem, type Ask, type Found, type InfoSource, type Wanted } from '../../info-source';
 
@@ -25,14 +26,8 @@ export class Amazon implements InfoSource {
     if (html === null) return null;
     const page = parseBookPage(html);
     if (!page.title) throw new SiteProblem('refused', 'a puzzle instead of the page');
-    return {
-      id: number,
-      names: [{ title: page.title, author: page.authors?.join('; ') ?? '' }],
-      isbns: [number],
-      value: page.communityRating,
-      outOf: 5,
-      ratings: page.communityRatingCount,
-      address,
-    };
+    const names = [{ title: page.title, author: page.authors?.join('; ') ?? '' }];
+    if (!byNumber(book, { names })) return null;
+    return { id: number, names, isbns: [number], value: page.communityRating, outOf: 5, ratings: page.communityRatingCount, address };
   }
 }

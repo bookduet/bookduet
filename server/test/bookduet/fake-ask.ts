@@ -7,6 +7,7 @@ export function fakeAsk(answers: Record<string, unknown>, how: Partial<Pick<Ask,
     asked.push({ address, options });
     const known = Object.entries(answers).find(([part]) => decodeURIComponent(address.replaceAll('+', ' ')).includes(part));
     if (!known) throw new Error(`Nothing prepared for ${address}`);
+    if (known[1] instanceof Error) throw known[1];
     return known[1];
   };
   const ask: Ask = {
@@ -14,8 +15,8 @@ export function fakeAsk(answers: Record<string, unknown>, how: Partial<Pick<Ask,
     token: null,
     opened: false,
     ...how,
-    text: (address, options) => Promise.resolve(answer(address, options) as string | null),
-    json: <T>(address: string, options?: AskOptions) => Promise.resolve(answer(address, options) as T | null),
+    text: async (address, options) => Promise.resolve(answer(address, options) as string | null),
+    json: async <T>(address: string, options?: AskOptions) => Promise.resolve(answer(address, options) as T | null),
     // eslint-disable-next-line @typescript-eslint/require-await
     lines: async function* (address) {
       yield* answer(address) as string[];

@@ -1,4 +1,5 @@
 import { fakeAsk, wanted } from '../../../../../test/bookduet/fake-ask';
+import { SiteProblem } from '../../info-source';
 import { GooglePlay } from '.';
 
 const book = wanted('The Fifth Kingdom', 'John Green');
@@ -31,6 +32,12 @@ describe('Google Play Books', () => {
 
   it('stays a search when the book is not for sale there', async () => {
     const [offer] = await google.offers(book, fakeAsk({ volumes: {} }, { token: 'secret' }).ask);
+    expect(offer).not.toHaveProperty('price');
+    expect(offer.address).toContain('/store/search');
+  });
+
+  it('stays a search when the key is refused or the API is down', async () => {
+    const [offer] = await google.offers(book, fakeAsk({ volumes: new SiteProblem('broken', 'status 400') }, { token: 'wrong' }).ask);
     expect(offer).not.toHaveProperty('price');
     expect(offer.address).toContain('/store/search');
   });

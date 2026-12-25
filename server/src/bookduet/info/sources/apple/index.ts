@@ -55,8 +55,10 @@ export class AppleBooks implements InfoSource {
   }
 
   async offers(book: Wanted, ask: Ask): Promise<FoundOffer[]> {
-    const offers = [await this.offer(book, 'ebook', ask), await this.offer(book, 'audiobook', ask)];
-    return offers.flatMap((offer) => offer ?? []);
+    const asked = await Promise.allSettled([this.offer(book, 'ebook', ask), this.offer(book, 'audiobook', ask)]);
+    const [failed, ...more] = asked.flatMap((each) => (each.status === 'rejected' ? [each.reason as Error] : []));
+    if (failed && more.length > 0) throw failed;
+    return asked.flatMap((each) => (each.status === 'fulfilled' && each.value) || []);
   }
 
   private async offer(book: Wanted, entity: 'ebook' | 'audiobook', ask: Ask): Promise<FoundOffer | null> {

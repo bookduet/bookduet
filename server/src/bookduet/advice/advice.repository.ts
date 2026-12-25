@@ -57,11 +57,11 @@ export class AdviceRepository {
   private async scored(counted: readonly Counted[], which: SQL, most: number): Promise<(RankedAuthor & { id: number })[]> {
     // The same as `authorScore`.
     const { rows } = await this.db.execute<{ id: number; name: string; books: number; score: number }>(sql`
-      with ${ranked(counted)}
+      with ${ranked(counted, which)}
       select a.id, a.name, (select count(*)::int from ${works} w where w.author_id = a.id and w.known) as books,
         round(least(5, greatest(1, ${TYPICAL}::float8 + ${STEP}::float8 * sum(r.above) / (count(*) + ${USUAL_BOOKS}::int)))::numeric, 2)::float8 as score
       from ranked r join ${works} on ${works.id} = r.work_id join ${authors} a on a.id = ${works.authorId}
-      where ${which} group by a.id order by score desc, sum(r.ratings) desc, a.id limit ${most}`);
+      group by a.id order by score desc, sum(r.ratings) desc, a.id limit ${most}`);
     return rows;
   }
 }

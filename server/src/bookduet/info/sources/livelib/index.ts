@@ -32,7 +32,7 @@ export class LiveLib implements InfoSource {
     'No API. Its robots.txt closes the search and leaves the pages of books open, and it lists them all in a sitemap. So a book is found in that list, and only its own page is opened. At most 300 a day.';
   readonly askFirst =
     "LiveLib has no way in for other apps. Your server would load its public list of pages, some 45 MB once in three months, and open the page of a book you open. LiveLib may block your server's address.";
-  readonly pace = { everyMs: 6000, perDay: 400 };
+  readonly pace = { everyMs: 6000, perDay: 300 };
   readonly keepsDays = 60;
   readonly file = { everyDays: 90, read: (ask: Ask) => this.readPages(ask) };
 
@@ -48,7 +48,7 @@ export class LiveLib implements InfoSource {
   }
 
   private async lookUp(book: Wanted): Promise<string | null> {
-    if ((await this.db.$count(liveLibPages)) === 0) throw new SiteProblem('busy', 'its list is not read yet');
+    if ((await this.db.$count(liveLibPages)) === 0) throw new SiteProblem('later', 'its list is not read yet');
     const keys = book.names.flatMap(({ title, author }) => [pageKey(`${title} ${author}`), pageKey(`${author} ${title}`)]);
     if (keys.length === 0) return null;
     const pages = await this.db.select().from(liveLibPages).where(inArray(liveLibPages.key, keys)).orderBy(liveLibPages.id).limit(1);

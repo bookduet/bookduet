@@ -56,11 +56,12 @@ export class AdviceService {
   /** From what is known now. The rest is looked up after the answer. */
   async scores(userId: number, books: readonly Asked[]): Promise<Scores> {
     const [works, used] = await Promise.all([this.works.of(books), this.info.usedBy(userId)]);
-    const facts = await this.info.facts(works, used);
-    this.later(works, used);
+    const there = works.flatMap((work) => work ?? []);
+    const facts = await this.info.facts(there, used);
+    this.later(there, used);
     return {
       scores: works.map((work) => {
-        const score = scoreOf(marksOf(facts.get(work.id)));
+        const score = work && scoreOf(marksOf(facts.get(work.id)));
         return score && { key: keyOf(work.id), score: score.score, ratings: score.ratings };
       }),
     };
@@ -190,6 +191,7 @@ export class AdviceService {
   async offers(userId: number, book: Asked, country: string, shops: readonly string[]): Promise<{ books: Offer[]; audiobooks: Offer[] }> {
     const used = await this.info.usedBy(userId, country);
     const [work] = await this.works.of([book]);
+    if (!work) return { books: [], audiobooks: [] };
     // The shops are searched for the title the reader sees.
     const mine = { ...withIsbn(work, book), title: book.title, author: book.author || work.author, language: languageOf(book.language) };
     const all = await this.info.offers(mine, used, shops);
@@ -204,7 +206,10 @@ export class AdviceService {
     const unknown = books.filter((_, at) => found[at].length === 0);
     if (unknown.length > 0) {
       await Promise.all(unknown.slice(0, LOOKED_UP_AT_ONCE).map(({ title, author }) => this.info.search({ text: `${title} ${author}` }, used)));
-      this.later(await this.works.of(unknown.slice(LOOKED_UP_AT_ONCE)), used);
+      this.later(
+        (await this.works.of(unknown.slice(LOOKED_UP_AT_ONCE))).flatMap((work) => work ?? []),
+        used,
+      );
       found = await this.works.match(books);
     }
     const best = found.map((likely) => likely.at(0));
@@ -235,6 +240,7 @@ export class AdviceService {
   /** The work of the book a reader has open, once the sites had time to say something about it. */
   private async opened(book: Asked, used: readonly Used[]): Promise<Work> {
     const [work] = await this.works.of([book]);
+    if (!work) throw new NotFoundException('No book is called that');
     await this.info.open(withIsbn(work, book), used);
     return (await this.works.get([work.id])).get(work.id)!;
   }

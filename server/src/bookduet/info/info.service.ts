@@ -9,7 +9,7 @@ import { ChoicesService, type Change, type Used } from './choices.service';
 import { SiteProblem, type Found, type FoundOffer, type InfoSource, type Search, type Wanted } from './info-source';
 import { InfoSources } from './info-sources';
 import { InfoRepository, type Fact, type FactNarration, type List } from './info.repository';
-import { Sites } from './sites';
+import { keyed, Sites } from './sites';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -97,7 +97,7 @@ export class InfoService {
     const asking = used
       .filter((each) => answers(each) && each.source.search && !each.source.askFirst)
       .map((each) =>
-        this.once(`search|${each.source.id}|${question}`, each.source, async () => {
+        this.once(`search|${each.source.id}|${question}`, each, async () => {
           if (Date.now() - (await this.repository.askedAt(each.source.id, question)) < SEARCH_KEEPS) return;
           await this.take(each, await each.source.search!(search, this.ask(each, { urgent: true })));
           await this.repository.setAsked(each.source.id, question);
@@ -112,7 +112,7 @@ export class InfoService {
       const asking = used.flatMap((each) => {
         const id = work.ids.find((one) => one.source === each.source.id)?.id;
         if (!answers(each) || !each.source.alike || !id) return [];
-        return this.once(`alike|${each.source.id}|${id}`, each.source, async () => {
+        return this.once(`alike|${each.source.id}|${id}`, each, async () => {
           const works = await this.take(each, await each.source.alike!(id, this.ask(each, { urgent: true })));
           await this.works.setAlike(work.id, works);
         });
@@ -130,7 +130,7 @@ export class InfoService {
         .map(async (each) => {
           const there = await this.repository.lists(each.source.id, each.country);
           if (there.length > 0 && Date.now() - there[0].at.getTime() < LISTS_KEEP) return there;
-          const reading = this.once(`lists|${each.source.id}|${each.country}`, each.source, async () => {
+          const reading = this.once(`lists|${each.source.id}|${each.country}`, each, async () => {
             const lists = await each.source.lists!(this.ask(each, { urgent: true }));
             const now: { id: string; name: string; works: number[] }[] = [];
             for (const { id, name, books } of lists) now.push({ id, name, works: await this.take(each, books) });
@@ -152,7 +152,7 @@ export class InfoService {
         .filter((each) => each.on && each.source.offers && sellsIn(each.source, each.country))
         .map(async (each) => {
           let offers: FoundOffer[] = [];
-          const asking = this.quietly(each.source, 'offers', async () => {
+          const asking = this.quietly(each, 'offers', async () => {
             offers = await each.source.offers!(wantedOf(work, each.source), this.ask(each, { urgent: true }));
           });
           await patiently([asking]);
@@ -171,7 +171,7 @@ export class InfoService {
   /** Whether a site has said anything new about a book since. */
   private async look(work: Work, used: Used, how: { opened: boolean }): Promise<void> {
     const { source } = used;
-    await this.once(`find|${source.id}|${countryOf(used)}|${work.id}`, source, async () => {
+    await this.once(`find|${source.id}|${countryOf(used)}|${work.id}`, used, async () => {
       const found = await source.find!(wantedOf(work, source), this.ask(used, { opened: how.opened, urgent: how.opened }));
       const id = found ? await this.works.told(work.id, source.id, found) : work.id;
       await this.repository.tell(id, source.id, countryOf(used), found, how.opened ? 2 : 1);
@@ -214,11 +214,14 @@ export class InfoService {
   }
 
   /** Runs the same question once at a time, and not again for a while after it failed. */
-  private once(question: string, source: InfoSource, run: () => Promise<void>): Promise<void> {
+  private once(asked: string, used: Pick<Used, 'source' | 'token'>, run: () => Promise<void>): Promise<void> {
+    const { source, token } = used;
+    // What goes wrong with one reader's key says nothing about another's.
+    const question = source.needsLogin ? `${asked}|${keyed(source, token)}` : asked;
     const already = this.running.get(question);
     if (already) return already;
-    if (Date.now() < (this.failed.get(question) ?? 0) || !this.sites.open(source)) return Promise.resolve();
-    const running = this.quietly(source, question.split('|')[0], run)
+    if (Date.now() < (this.failed.get(question) ?? 0) || !this.sites.open(source, token)) return Promise.resolve();
+    const running = this.quietly(used, question.split('|')[0], run)
       .then((well) => {
         if (well) return;
         if (this.failed.size > MOST_WAITING) this.failed.clear();
@@ -231,12 +234,13 @@ export class InfoService {
   }
 
   /** Never throws: a silent site is no reason to stop. False when it failed. */
-  private async quietly(source: InfoSource, what: string, run: () => Promise<void>): Promise<boolean> {
+  private async quietly({ source, token }: Pick<Used, 'source' | 'token'>, what: string, run: () => Promise<void>): Promise<boolean> {
     const startedAt = Date.now();
     try {
       await run();
       return true;
     } catch (error) {
+      if (error instanceof SiteProblem) this.sites.heed(source, token, error);
       // Neither the address nor the question: they say what someone reads.
       const why = error instanceof SiteProblem ? `${error.kind}: ${error.message}` : classOf(error);
       this.logger.warn(
@@ -250,7 +254,8 @@ export class InfoService {
   private readFiles(): void {
     if (Date.now() - this.filesCheckedAt < HOUR) return;
     this.filesCheckedAt = Date.now();
-    for (const source of this.sources.all()) if (source.file) void this.once(`file|${source.id}`, source, () => this.readFile(source, source.file!));
+    for (const source of this.sources.all())
+      if (source.file) void this.once(`file|${source.id}`, { source, token: null }, () => this.readFile(source, source.file!));
   }
 
   private async readFile(source: InfoSource, file: NonNullable<InfoSource['file']>): Promise<void> {

@@ -3,7 +3,19 @@ import { Injectable } from '@nestjs/common';
 import { mainTitlePart } from '../../common/text-match/title-match';
 import type { Tx } from '../db/db';
 import { genresOf } from './genres';
-import { authorKey, authorSound, isbnsOf, languageOf, likeness, plainWords, sameBook, titleKey, type Likeness, type Name, type Named } from './names';
+import {
+  authorSound,
+  isbnsOf,
+  languageOf,
+  likeness,
+  plainWords,
+  sameBook,
+  titleKey,
+  titlesAlike,
+  type Likeness,
+  type Name,
+  type Named,
+} from './names';
 import { idOf, type Author, type Told, type Work } from './work';
 import { WorksRepository, type Candidate, type NewWork } from './works.repository';
 
@@ -22,27 +34,34 @@ const MOST_ISBNS = 300;
 export class WorksService {
   constructor(private readonly repository: WorksRepository) {}
 
-  /** The work of each book, in the same order. A book nobody asked about before becomes one, so that sites can be asked. */
-  async of(books: readonly Asked[]): Promise<Work[]> {
+  /**
+   * The work of each book, in the same order. A book nobody asked about before becomes one, so that sites can be asked.
+   * Null for a title without a letter or a number in it, which nobody could find again.
+   */
+  async of(books: readonly Asked[]): Promise<(Work | null)[]> {
     const found = await this.look(books);
-    if (found.some((id) => id === null)) {
+    const isMissing = (at: number) => found[at] === null && titleKey(books[at].title) !== '';
+    if (books.some((_, at) => isMissing(at))) {
       await this.repository.alone(async (tx) => {
         // Someone else may have added them while this waited.
-        const missing = [...found.keys()].filter((at) => found[at] === null);
+        const missing = [...found.keys()].filter(isMissing);
         const now = await this.look(
           missing.map((at) => books[at]),
           tx,
         );
-        const made = new Map<string, number>();
+        const made = new Map<string, { book: Asked; id: number }[]>();
         for (const [order, at] of missing.entries()) {
-          const [book, same] = [books[at], `${titleKey(books[at].title)}|${authorKey(books[at].author)}`];
-          found[at] = now[order] ?? made.get(same) ?? (await this.create(book, tx));
-          made.set(same, found[at]);
+          const book = books[at];
+          const keys = [titleKey(book.title), ...isbnsOf([book.isbn])];
+          const same = keys.flatMap((key) => made.get(key) ?? []).find((each) => sameFile(book, each.book) === 'sure');
+          const id = now[order] ?? same?.id ?? (await this.create(book, tx));
+          found[at] = id;
+          for (const key of keys) made.set(key, [...(made.get(key) ?? []), { book, id }]);
         }
       });
     }
-    const works = await this.repository.byId(found as number[]);
-    return (found as number[]).map((id) => works.get(id)!);
+    const works = await this.repository.byId(found.flatMap((id) => id ?? []));
+    return found.map((id) => works.get(id ?? 0) ?? null);
   }
 
   /** The works sites know by these names, and how sure that is. Nothing is added. */
@@ -128,26 +147,29 @@ export class WorksService {
   }
 
   private async candidates(books: readonly Asked[], tx?: Tx): Promise<{ workId: number; like: Likeness }[][]> {
-    const numbers = await this.repository.byIsbn(
-      books.flatMap((book) => isbnsOf([book.isbn])),
-      tx,
+    const numbered = byKey(
+      await this.repository.withIsbns(
+        books.flatMap((book) => isbnsOf([book.isbn])),
+        tx,
+      ),
     );
-    const titled = new Map<string, Candidate[]>();
-    for (const row of await this.repository.withTitles(
-      books.flatMap((book) => titleKeys(book.title)),
-      tx,
-    ))
-      titled.set(row.key, [...(titled.get(row.key) ?? []), row]);
+    const titled = byKey(
+      await this.repository.withTitles(
+        books.flatMap((book) => titleKeys(book.title)),
+        tx,
+      ),
+    );
     return books.map((book) => {
-      const byNumber = numbers.get(isbnsOf([book.isbn])[0] ?? '');
-      const asked = { names: [book] };
-      const named = titleKeys(book.title)
+      const [isbn] = isbnsOf([book.isbn]);
+      const byNumber = (numbered.get(isbn) ?? []).map((row) => ({ row, like: sameFile(book, { ...nameOf(row), isbn }, row.authors) }));
+      const byTitle = titleKeys(book.title)
         .flatMap((key) => titled.get(key) ?? [])
+        // What only a file said is found again by the same words, even when they don't say whose book it is.
         .map((row) => ({
-          workId: row.workId,
-          like: sameBook(asked, { names: [{ title: row.title, author: '' }], authors: row.authors }),
+          row,
+          like: row.known ? sameBook({ names: [book] }, { names: [nameOf(row)], authors: row.authors }) : sameFile(book, nameOf(row), row.authors),
         }));
-      return [...(byNumber ? [{ workId: byNumber, like: 'sure' as const }] : []), ...named];
+      return [...byNumber.filter(({ like }) => like === 'sure'), ...byTitle].map(({ row, like }) => ({ workId: row.workId, like }));
     });
   }
 
@@ -211,6 +233,20 @@ function inSeries(work: Work, series: Told['series']): Partial<NewWork> {
     seriesKeys: [...new Set([...work.seriesKeys, ...names.map(titleKey)])],
     number: work.number ?? series!.number ?? null,
   };
+}
+
+const nameOf = (row: Candidate): Name => ({ title: row.title, author: row.authors[0] });
+
+/** Whether two files are the same book: surely so when they say the same, even if that isn't enough to know a book by. */
+function sameFile(one: Named, other: Named, spellings: string[] = []): Likeness {
+  if (one.author.trim() === other.author.trim() && titlesAlike(one.title, other.title) === 'sure') return 'sure';
+  return sameBook({ names: [one], isbns: isbnsOf([one.isbn]) }, { names: [other], authors: spellings, isbns: isbnsOf([other.isbn]) });
+}
+
+function byKey(rows: readonly Candidate[]): Map<string, Candidate[]> {
+  const groups = new Map<string, Candidate[]>();
+  for (const row of rows) groups.set(row.key, [...(groups.get(row.key) ?? []), row]);
+  return groups;
 }
 
 /** The whole title and the one without its subtitle. */

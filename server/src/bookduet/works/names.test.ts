@@ -60,7 +60,41 @@ describe('names', () => {
     ['the same title by another', book('Избранное', 'Михаил Булгаков'), book('Избранное', 'Антон Чехов'), 'no'],
     ['no author', book('Белая гвардия', ''), book('Белая гвардия', 'Михаил Булгаков'), 'maybe'],
     ['a title that is not one', book('', 'Антон Чехов'), book('', 'Антон Чехов'), 'no'],
-    ['the same ISBN, long and short', book('Amber', 'Z', { isbns: ['0-380-80906-0'] }), book('Янтарь', 'Ж', { isbns: ['9780380809066'] }), 'sure'],
+    ['volumes numbered in brackets', book('War and Peace (Volume 1)', 'Leo Tolstoy'), book('War and Peace (Volume 2)', 'Leo Tolstoy'), 'no'],
+    ['volumes numbered in square brackets', book('Naruto [Vol. 3]', 'M. Kishimoto'), book('Naruto [Vol. 4]', 'M. Kishimoto'), 'no'],
+    ['Russian volumes', book('Дозор (том 2)', 'Сергей Лукьяненко'), book('Дозор (том 3)', 'Сергей Лукьяненко'), 'no'],
+    [
+      'a number in brackets on one side',
+      book('Nine Princes in Amber (Amber, #1)', 'Roger Zelazny'),
+      book('Nine Princes in Amber', 'Roger Zelazny'),
+      'sure',
+    ],
+    ['editions of two years', book('Emma (1815)', 'Jane Austen'), book('Emma (2003)', 'Jane Austen'), 'sure'],
+    [
+      'the same ISBN, long and short, of a translation',
+      book('Amber', 'Roger Zelazny', { isbns: ['0-380-80906-0'] }),
+      book('Янтарь', 'Роджер Желязны', { isbns: ['9780380809066'] }),
+      'sure',
+    ],
+    ['an ISBN and no author', book('Amber', '', { isbns: ['9780380809066'] }), book('Tales', 'Roger Zelazny', { isbns: ['9780380809066'] }), 'sure'],
+    [
+      "another author's ISBN",
+      book('Dune', 'Frank Herbert', { isbns: ['9780380809066'] }),
+      book('Foundation', 'Isaac Asimov', { isbns: ['9780380809066'], authors: ['Isaac Asimov', 'Айзек Азимов'] }),
+      'no',
+    ],
+    [
+      "another author's ISBN, in another script",
+      book('Dune', 'Frank Herbert', { isbns: ['9780380809066'] }),
+      book('Основание', 'Айзек Азимов', { isbns: ['9780380809066'] }),
+      'no',
+    ],
+    [
+      'one ISBN on two volumes',
+      book('Amber 2', 'Roger Zelazny', { isbns: ['9780380809066'] }),
+      book('Amber 3', 'Roger Zelazny', { isbns: ['9780380809066'] }),
+      'no',
+    ],
   ])('%s', (_, asked, found, answer) => expect(sameBook(asked, found)).toBe(answer));
 
   it('keeps only real ISBNs, in their long form', () => expect(isbnsOf(['0380809060', '9780380809066', '123', null])).toEqual(['9780380809066']));

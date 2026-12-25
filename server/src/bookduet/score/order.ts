@@ -15,9 +15,10 @@ export type Order = 'loved' | 'highest' | 'gems';
 
 /**
  * The same sums as in `score.ts`, for all works at once: a `with` list whose last part, `ranked`, has a row for each
- * work somebody rated: `work_id`, `ratings`, `above`, `safe` and `step`.
+ * work somebody rated: `work_id`, `ratings`, `above`, `safe` and `step`. With [which], only those works are looked at,
+ * and `step` compares them with each other instead of with all.
  */
-export function ranked(counted: readonly Counted[]): SQL {
+export function ranked(counted: readonly Counted[], which: SQL = sql`true`): SQL {
   const scales = counted.map(({ source, country }) => {
     const scale = scaleOf(source, 5);
     const numbers = [scale.usual, scale.apart, scale.voters, scale.floor, scale.trust].map((number) => sql`${number}::float8`);
@@ -29,13 +30,13 @@ export function ranked(counted: readonly Counted[]): SQL {
   return sql`
     scales (source, country, measured, usual, apart, voters, floor, trust) as (values ${scales.length > 0 ? sql.join(scales, sql`, `) : none}),
     marks as (
-      select f.work_id, f.source, coalesce(w.language, '') as language, f.ratings,
+      select f.work_id, f.source, coalesce(${works.language}, '') as language, f.ratings,
         nullif(coalesce(f.readers, f.ratings), 0) as readers,
         (f.value - s.usual * ${share}) / (s.apart * ${share}) as above,
         s.trust * (s.apart * ${share}) ^ 2 / ((s.voters * ${share}) ^ 2 / nullif(f.ratings, 0) + (s.floor * ${share}) ^ 2) as weight
       from ${facts} f
       join scales s on s.source = f.source and s.country = f.country
-      join ${works} w on w.id = f.work_id and w.known
+      join ${works} on ${works.id} = f.work_id and ${works.known} and ${which}
     ),
     crowds as (
       select source, language, avg(ln(readers)) as usual, stddev_pop(ln(readers)) as apart from marks where readers > 0 group by source, language

@@ -1,0 +1,152 @@
+import { count, eq } from 'drizzle-orm';
+
+import type { About, KnownBook, ScoreDetails } from '../../src/bookduet/advice/messages';
+import { facts, works } from '../../src/bookduet/db/schema';
+import { WorksService, type Asked } from '../../src/bookduet/works/works.service';
+import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
+import { createWorld, type World } from './world';
+
+describe('Which book is which', () => {
+  let world: World;
+  let service: WorksService;
+
+  const ids = async (...books: Asked[]) => (await service.of(books)).map((work) => work?.id);
+  const someone = async () => (await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext)).accessToken;
+  const score = (title: string, author: string, token?: string) => world.ask('POST', 'score', { title, author }, token);
+
+  beforeAll(async () => {
+    world = await createWorld();
+    service = world.app.get(WorksService, { strict: false });
+  }, 60_000);
+
+  afterAll(() => world?.close());
+
+  it('keeps all that was known of either when two works turn out to be one', async () => {
+    const [mine] = await ids({ title: 'Мастер и Маргарита', author: 'Булгаков М. А.' });
+    await world.db.insert(facts).values({ workId: mine!, source: 'openlibrary', depth: 1 });
+    const known = await service.take('openlibrary', {
+      ...{ id: 'OL1W', names: [{ title: 'The Master and Margarita', author: 'Mikhail Bulgakov', language: 'en' }], languages: ['en', 'fr'] },
+      ...{ year: 1967, genres: ['Fantasy'], pages: 480, cover: 'https://covers.test/1.jpg', series: { name: 'Moscow', number: 1 } },
+    });
+    await world.db.insert(facts).values({ workId: known, source: 'openlibrary', value: 4.2, outOf: 5, ratings: 3000, readers: 9000, depth: 0 });
+    await world.db
+      .update(works)
+      .set({ alike: [known] })
+      .where(eq(works.id, known));
+    expect(mine).toBeLessThan(known);
+
+    await service.told(known, 'fantlab', { id: '777', names: [{ title: 'The Master and Margarita', author: 'Mikhail Bulgakov' }] });
+    const told = { id: '777', names: [{ title: 'Мастер и Маргарита', author: 'Михаил Булгаков', language: 'ru' }], language: 'ru' };
+    expect(await service.told(mine!, 'fantlab', told)).toBe(mine);
+
+    const [work] = await service.of([{ title: 'Master and Margarita', author: 'Mikhail Bulgakov' }]);
+    expect(work).toMatchObject({ id: mine, known: true, genres: ['fantasy'], year: 1967, pages: 480, cover: 'https://covers.test/1.jpg', number: 1 });
+    expect(work).toMatchObject({ series: { en: 'Moscow' }, seriesKeys: ['moscov'], alike: [known] });
+    expect(work!.languages.sort()).toEqual(['en', 'fr', 'ru']);
+    const about = (await world.ask('POST', 'about', { title: 'Мастер и Маргарита', author: 'Михаил Булгаков' })).body as About;
+    expect(about.genres).toEqual(['Фэнтези']);
+    const kept = await world.db.select().from(facts).where(eq(facts.workId, mine!));
+    expect(kept.find((fact) => fact.source === 'openlibrary')).toMatchObject({ value: expect.closeTo(4.2, 3) as number, ratings: 3000 });
+  });
+
+  it('keeps the volumes of a set apart', async () => {
+    const volumes = [
+      ['War and Peace (Volume 1)', 'War and Peace (Volume 2)', 'Leo Tolstoy'],
+      ['Naruto [Vol. 3]', 'Naruto [Vol. 4]', 'Masashi Kishimoto'],
+      ['Дозор (том 2)', 'Дозор (том 3)', 'Сергей Лукьяненко'],
+    ].flatMap(([one, other, author]) => [one, other].map((title) => ({ title, author })));
+    const made = await ids(...volumes);
+    expect(new Set(made).size).toBe(6);
+    expect(await ids(...volumes)).toEqual(made);
+  });
+
+  it('finds the same book again when nobody says who wrote it, and makes none of a title without a letter', async () => {
+    const books = [
+      { title: 'Scanned report', author: '' },
+      { title: 'Ulysses', author: '42' },
+      { title: '???', author: 'Somebody' },
+      { title: 'Scanned report', author: '' },
+    ];
+    const [report, ulysses, none, again] = await ids(...books);
+    const before = await world.db.select({ n: count() }).from(works);
+    for (let time = 0; time < 2; time++) expect(await ids(...books)).toEqual([report, ulysses, undefined, report]);
+    expect(again).toBe(report);
+    expect(none).toBeUndefined();
+    expect(await world.db.select({ n: count() }).from(works)).toEqual(before);
+    // Someone's scan isn't surely the book a site knows by that name.
+    await service.take('test', { id: 'u', names: [{ title: 'Ulysses', author: 'James Joyce' }] });
+    expect((await ids({ title: 'Ulysses', author: '' }))[0]).not.toBe((await ids({ title: 'Ulysses', author: 'James Joyce' }))[0]);
+    for (const path of ['scores', 'match'])
+      expect((await world.ask('POST', path, { books: [books[2]] })).body).toEqual(
+        path === 'scores' ? { scores: [null] } : { matches: [{ sure: false }] },
+      );
+    for (const path of ['score', 'about']) expect((await world.ask('POST', path, books[2])).status).toBe(404);
+    expect((await world.ask('POST', 'offers', { book: books[2], country: 'GB' })).status).toBe(200);
+  });
+
+  it("doesn't let a wrong ISBN in one file make two books one", async () => {
+    const isbn = '9780553293357';
+    const [dune, foundation, russian] = await ids(
+      { title: 'Dune', author: 'Frank Herbert', isbn },
+      { title: 'Foundation', author: 'Isaac Asimov', isbn },
+      { title: 'Дюна', author: 'Фрэнк Герберт', isbn },
+    );
+    expect(foundation).not.toBe(dune);
+    expect(russian).toBe(dune);
+    expect(await ids({ title: 'Foundation', author: 'Isaac Asimov', isbn })).toEqual([foundation]);
+    // Open Library finds something else by the number, so it is asked by name.
+    world.sites['openlibrary.org'] = ({ searchParams }) => ({
+      docs: [searchParams.get('q')?.startsWith('isbn:') ? ['OL90W', 'Foundation', 'Isaac Asimov'] : ['OL91W', 'Emma', 'Jane Austen']].map(
+        ([key, title, author]) => ({ key: `/works/${key}`, title, author_name: [author] }),
+      ),
+    });
+    await world.fileRead('openlibrary');
+    await world.ask('POST', 'about', { title: 'Emma', author: 'Jane Austen', isbn: '9780141439587' });
+    const [emma] = await service.of([{ title: 'Emma', author: 'Jane Austen' }]);
+    expect(emma!.ids.find((each) => each.source === 'openlibrary')?.id).toBe('OL91W');
+  });
+
+  it("asks Hardcover for one reader when another's key is wrong, and doesn't try that key again", async () => {
+    const hits = [
+      { document: { id: 1, title: 'Persuasion', author_names: ['Jane Austen'], rating: 4.1, ratings_count: 900 } },
+      { document: { id: 2, title: 'Emma', author_names: ['Jane Austen'], rating: 4.0, ratings_count: 800 } },
+    ];
+    const keys: string[] = [];
+    world.sites['api.hardcover.app'] = (_, init) => {
+      keys.push((init.headers as Record<string, string>).authorization);
+      return keys.at(-1) === 'Bearer good' ? { data: { search: { results: { hits } } } } : new Response('', { status: 401 });
+    };
+    const [wrong, right] = [await someone(), await someone()];
+    await world.ask('PUT', 'sources/hardcover', { token: 'bad' }, wrong);
+    await world.ask('PUT', 'sources/hardcover', { token: 'good' }, right);
+    for (const title of ['Persuasion', 'Emma', 'Persuasion']) await score(title, 'Jane Austen', wrong);
+    expect(keys).toEqual(['Bearer bad']);
+    const { sources } = (await score('Persuasion', 'Jane Austen', right)).body as ScoreDetails;
+    expect(sources.map((source) => source.id)).toContain('hardcover');
+  });
+
+  it('asks a site that answers with a puzzle once, and not for every book', async () => {
+    const puzzled = ['books.yandex.ru', 'www.amazon.co.uk'];
+    for (const host of puzzled) world.sites[host] = () => new Response('<html>Are you a robot?</html>');
+    const reader = await someone();
+    for (const source of ['yandexbooks', 'amazon']) await world.ask('PUT', `sources/${source}`, { on: true }, reader);
+    const books = ['9780141439518', '9780141439587', '9780141439600'].map((isbn, at) => ({
+      title: `Книга ${'абв'[at]}`,
+      author: 'Иван Петров',
+      isbn,
+    }));
+    for (const book of books) await world.ask('POST', 'score', book, reader);
+    for (const host of puzzled) expect(world.asked.filter((address) => new URL(address).host === host)).toHaveLength(1);
+  });
+
+  it('gives an author the same score in a search as in the list of all', async () => {
+    const { books, authors } = (await world.ask('GET', encodeURI('search?text=Bulgakov&country=GB'))).body as {
+      books: KnownBook[];
+      authors: { name: string; score?: number }[];
+    };
+    expect(books.map((book) => book.title)).toContain('Мастер и Маргарита');
+    const listed = (await world.ask('GET', 'authors')).body as { authors: { name: string; score: number }[] };
+    expect(authors[0].score).toBeDefined();
+    expect(listed.authors.map((author) => author.score)).toContain(authors[0].score);
+  });
+});
