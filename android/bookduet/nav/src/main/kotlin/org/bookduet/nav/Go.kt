@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.flowOf
 
 /** Moves between places. */
 interface Go {
+    /** Where [back] leads. Null when it leads out of the app. */
+    val below: To?
+
     /** Opens [place] over what is shown. A [To.Tab] is switched to instead. */
     fun to(place: To)
 

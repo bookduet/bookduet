@@ -270,12 +270,13 @@ class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTool
                     book.voice.readFrom(inText)
                 }
             }
+            // The reader chose a chapter in the player: the voice goes there with the page.
+            place.inSound == null && book.isGoing ->
+                viewModelScope.launch { book.arrive()?.let { book.voice.readFrom(it.cfi) } }
             place.inSound != null || now?.work != work || now.finished -> {
                 book.voice.start()
                 tools.listening.play(work, place.soundCopy?.let(Voice::Narrator), place.inSound)
             }
-            // The reader chose a chapter while the player covered the page: the voice goes there with it.
-            book.isGoing -> viewModelScope.launch { book.arrive()?.let { book.voice.readFrom(it.cfi) } }
             else -> book.voice.comeBack()
         }
     }

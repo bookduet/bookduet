@@ -116,7 +116,7 @@ internal class DevicesModel(
     }
 
     /** Goes to [place] in the text. When that is done, the page can be shown. */
-    fun goTo(place: Place, then: (OpenBook) -> Unit) {
+    fun goTo(place: Place, then: () -> Unit) {
         val mine = now.value?.mine?.takeIf { it.kind == PlaceKind.Text }
         viewModelScope.launch {
             val open = held
@@ -126,7 +126,7 @@ internal class DevicesModel(
             if (open != null) book.leap(to)
             // The page isn't there yet to say where the reader was.
             else book.leap(to, mine)
-            then(book)
+            then()
         }
     }
 

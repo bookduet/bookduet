@@ -232,6 +232,7 @@ class ReaderPicturesTest {
     fun cantOpen() = checkPictures("cant_open") { FailedToOpen(Why.Damaged, now, Nowhere) {} }
 
     private object Nowhere : Go {
+        override val below = null
         override fun to(place: To) = Unit
 
         override fun instead(place: To) = Unit

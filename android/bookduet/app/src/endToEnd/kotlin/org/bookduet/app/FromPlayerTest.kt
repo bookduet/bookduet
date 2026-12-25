@@ -5,6 +5,7 @@ package org.bookduet.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import org.bookduet.app.world.Guard
 import org.bookduet.app.world.GuardIsHeard
@@ -33,14 +34,60 @@ class FromPlayerTest : Checks() {
         expect("E7")
     }
 
+    /** How far into the book the voice is. */
+    private fun heard() = listening.now.value!!.run { atMillis.toDouble() / ofMillis!! }
+
+    private fun onMain(what: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(what)
+
     @Test
     fun `a chapter chosen in the player is read aloud from its start`() = walk("E7", Guard, GuardIsHeard) {
         openPlayerOfGuard()
         tap("E7", "Chapters")
         tap("E5", "Глава 8")
         expect("E3")
-        assertThat(soon { listening.now.value!!.run { atMillis.toDouble() / ofMillis!! } in 0.41..0.43 }).isTrue()
+        assertThat(soon { heard() in EighthChapter }).isTrue()
         assertThat(listening.now.value!!.paused).isFalse()
+    }
+
+    @Test
+    fun `a chapter chosen in the player over the page is read aloud from its start`() =
+        walk("E7", Guard, GuardIsHeard) {
+            open(To.Read(now { work(Guarded) }, listen = true))
+            expect("E3")
+            openPlayerOfGuard()
+            tap("E7", "Chapters")
+            tap("E5", "Глава 8")
+            expect("E3")
+            assertThat(soon { heard() in EighthChapter }).isTrue()
+            // The chapter was chosen once: later the text only shows what is heard.
+            openPlayerOfGuard()
+            onMain { listening.seek(0) }
+            tap("E7", "Show text")
+            expect("E3")
+            assertThat(soon { heard() > 0.01 }).isFalse()
+        }
+
+    @Test
+    fun `a chapter chosen while the player is paused is read aloud too`() = walk("E7", Guard, GuardIsHeard) {
+        openPlayerOfGuard()
+        tap("E7", "[pause]")
+        tap("E7", "Chapters")
+        tap("E5", "Глава 8")
+        expect("E3")
+        assertThat(soon { heard() in EighthChapter && !listening.now.value!!.paused }).isTrue()
+    }
+
+    @Test
+    fun `a chapter chosen on the page leaves the voice where it is`() = walk("E7", Guard, GuardIsHeard) {
+        open(To.Read(now { work(Guarded) }, listen = true))
+        openPlayerOfGuard()
+        tap("E7", "Show text")
+        expect("E3")
+        open(To.Contents(now { work(Guarded) }))
+        tap("E5", "Глава 8")
+        expect("E3")
+        assertThat(soon { exists("Back to the voice") }).isTrue()
+        assertThat(heard()).isLessThan(0.4)
     }
 
     @Test
@@ -58,6 +105,9 @@ class FromPlayerTest : Checks() {
 
     private companion object {
         const val Guarded = "Белая гвардия"
+
+        /** From its start, or a little further when it was heard for a while. */
+        val EighthChapter = 0.41..0.43
         const val Another = "Второй чтец"
 
         /** A second recording of Белая гвардия, with a bookmark in it. */

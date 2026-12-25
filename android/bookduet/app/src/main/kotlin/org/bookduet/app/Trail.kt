@@ -22,6 +22,8 @@ internal class Trail(val stack: SnapshotStateList<To>) : Go {
     /** The tab that is shown, or that the shown screen was opened from. */
     val tab: To.Tab get() = stack.last { it is To.Tab } as To.Tab
 
+    override val below: To? get() = stack.getOrNull(stack.lastIndex - 1)
+
     /** Set while a book is shown beside the list it was opened from. */
     var wide by mutableStateOf(false)
 

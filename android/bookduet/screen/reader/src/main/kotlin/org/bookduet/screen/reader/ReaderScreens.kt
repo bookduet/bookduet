@@ -185,7 +185,6 @@ class ReaderScreens(
         val messages = LocalMessages.current
         val moved = stringResource(R.string.moved)
         val back = stringResource(R.string.back_to_last_place)
-        val read = { book: OpenBook -> if (book.isBeingRead) go.back() else go.instead(To.Read(work)) }
         val shown = now ?: return
         DevicesScreen(
             shown,
@@ -197,7 +196,8 @@ class ReaderScreens(
                     when {
                         place == null && shown.reading -> go.back()
                         place == null -> go.instead(if (shown.isHeard) To.Player(work) else To.Read(work))
-                        place.kind == PlaceKind.Text && shown.hasText || !shown.hasAudio -> model.goTo(place, read)
+                        place.kind == PlaceKind.Text && shown.hasText || !shown.hasAudio ->
+                            model.goTo(place) { showPage(work, go) }
                         else -> {
                             val before = shown.heardAt
                             val at = shown.timeOf(place)
@@ -345,11 +345,15 @@ private fun placeOf(mark: Mark, now: BookNow): OpenBook.To = if (isCfi(mark.at) 
     (mark.copy == null || mark.copy == now.copy?.id)
 ) OpenBook.To.Cfi(mark.at) else OpenBook.To.Fraction(mark.fraction)
 
-/** Goes to a place in the book and back to the page. From the player, a voice that reads goes there too. */
+/** Goes to a place in the book and to the page. From the player, the voice goes there too. */
 private fun leap(book: OpenBook, go: Go): (OpenBook.To) -> Unit = { to ->
     book.leap(to)
-    if (book.isBeingRead) go.back() else go.instead(To.Read(book.work, listen = book.voice.reads))
+    showPage(book.work, go, listen = go.below is To.Player)
 }
+
+/** The player may lie between the page and a screen about its book. */
+private fun showPage(work: Long, go: Go, listen: Boolean = false) =
+    if (go.below is To.Read) go.back() else go.instead(To.Read(work, listen = listen))
 
 /**
  * When Android brings the app back to one of these screens, the book isn't open yet, and the page only opens where it
