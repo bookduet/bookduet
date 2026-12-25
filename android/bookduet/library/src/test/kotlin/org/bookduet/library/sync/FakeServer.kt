@@ -59,6 +59,9 @@ class FakeServer(override val eachDevice: Boolean = false) :
     /** Audiobookshelf and Calibre have no room for a note with a bookmark. */
     var keepsNotes = true
 
+    /** Kavita has only the start of the page or of the file that a place is in. */
+    var isCoarse = false
+
     /** BookOrbit and Kavita date a place by when they were told of it, not by when it was made. */
     var hearsAt: (() -> Long)? = null
 
@@ -94,7 +97,8 @@ class FakeServer(override val eachDevice: Boolean = false) :
         val name = place.deviceName.takeIf { eachDevice }
         val at = hearsAt?.invoke() ?: place.seenAt
         val told = with(place) { RemotePlace(whose, name, kind, fraction, this.at.ifEmpty { null }, null, at) }
-        put(told)
+        put(if (isCoarse) told.copy(fraction = place.fraction - Within, at = null) else told)
+        cut()
         // Only our own server is told apart from the place that a book is finished. Elsewhere it is begun anew.
         if (!eachDevice && place.fraction < 1) finish = null
         if (!aligned) return
@@ -177,6 +181,7 @@ class FakeServer(override val eachDevice: Boolean = false) :
         /** The recording begins with a word of the publisher. */
         const val Shift = 0.02
         private const val Second = 1_000
+        private const val Within = 0.003
 
         fun wordAt(millis: Long) = "epubcfi(/6/4!/$millis)"
 

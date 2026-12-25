@@ -26,7 +26,7 @@ internal class PlacesExchange(
 
     suspend fun run() {
         last = server.sync.places(server.key)
-        ofOthers = last.filterNot(::isOwn)
+        ofOthers = last.filterNot { isOwn(it) || isUnseen(it) }
         val there = last.filter { it.device != phone.id && it.device != Place.ThisDevice }
         learn(there.filterNot(::isOwn))
         val mine = rows.places(work).filter { it.device == Place.ThisDevice }
@@ -82,6 +82,10 @@ internal class PlacesExchange(
         val last = agreed[whatOf(there.kind)]?.takeUnless { server.sync.eachDevice } ?: return false
         return last.there == there.inShort() || last.here == "${there.fraction} ${there.at.orEmpty()}"
     }
+
+    /** Something was sent, but the line was cut before the server showed what it made of it. */
+    private fun isUnseen(there: RemotePlace) =
+        agreed[whatOf(there.kind)]?.let { it.here.isNotEmpty() && it.there == null } == true
 
     /**
      * Another of the reader's phones tells its place to its source and to our server. The source doesn't say whose the
@@ -176,13 +180,14 @@ internal class PlacesExchange(
 
     /**
      * Whether the book is read again after a finish [said] at that time. Our own server says so itself. Many others
-     * date a place by when they were told, so this phone's own count by when they were made.
+     * date a place by when they were told, so this phone's own count by when they were made, and not when the book
+     * [isAtItsEnd] here: the day it was finished may be that of its first reading.
      */
-    suspend fun goesOnAfter(said: Long): Boolean {
+    suspend fun goesOnAfter(said: Long, isAtItsEnd: Boolean): Boolean {
         if (server.sync.eachDevice) return false
         val there = ofOthers.filter { it.fraction < 1 }
             .map { it.seenAt - server.ahead() }.filterNot(::isInFuture)
-        val here = rows.places(work)
+        val here = rows.places(work).takeUnless { isAtItsEnd }.orEmpty()
             .filter { it.device == Place.ThisDevice && it.fraction < 1 && server.has(it.kind) }.map { it.seenAt }
         return (there + here).any { it > said + SoonAfter }
     }

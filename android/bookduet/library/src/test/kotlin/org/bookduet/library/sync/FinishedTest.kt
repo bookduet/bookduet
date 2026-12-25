@@ -435,6 +435,49 @@ class FinishedTest {
     }
 
     @Test
+    fun `a server that comes later hears of a finish dated before the last page`() = runBlocking<Unit> {
+        // Read twice, the book keeps its first day. BookOrbit knows only the day, and that is its noon.
+        for (isTwice in listOf(false, true)) {
+            val (old, new) = List(2) { FakeServer().apply { hearsAt = now } }
+            val phone = phone("$isTwice", mapOf("home" to old, "new" to new))
+            val war = phone.has()
+            if (isTwice) phone.finishes(war)
+            phone.syncing.all()
+            time.pass(24 * 60)
+            phone.reads(war, 0.97)
+            phone.syncing.all()
+            time.pass(1)
+            if (isTwice) phone.finishes(war) else old.finish = Finish(now() - 8 * 3_600_000, now())
+            repeat(2) { phone.syncing.all() }
+            assertWithMessage("$isTwice").that(phone.isFinished(war)).isTrue()
+            assertWithMessage("$isTwice").that(phone.reading(war)!!.finishSaidAt).isNull()
+            time.pass(24 * 60)
+            phone.has(from = "new")
+            phone.database.connections().tellAll()
+            repeat(2) { phone.syncing.all() }
+            assertWithMessage("$isTwice").that(new.finish).isNotNull()
+        }
+    }
+
+    @Test
+    fun `a line cut after the place was told doesn't lose the finish`() = runBlocking<Unit> {
+        // Of a place it knows only the file or the page, and says so in its own way.
+        home.hearsAt = now
+        home.isCoarse = true
+        val phone = phone()
+        val war = phone.has()
+        phone.reads(war, 0.97)
+        phone.finishes(war)
+        time.pass(10)
+        home.offlineAfter = 1
+        phone.syncing.all()
+        assertThat(home.places.single().fraction).isLessThan(0.97)
+        home.offline = false
+        repeat(2) { phone.syncing.all() }
+        assertThat(home.finish).isNotNull()
+    }
+
+    @Test
     fun `a book read again here isn't ended on a server that comes later`() = runBlocking<Unit> {
         val (old, new) = List(2) { FakeServer().apply { hearsAt = now } }
         val phone = phone(servers = mapOf("home" to old, "new" to new))
