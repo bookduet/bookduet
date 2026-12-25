@@ -225,12 +225,14 @@ class TestDuet : DuetApplication(), Configuration.Provider {
 
     override fun outside(activity: ComponentActivity): Outside = World.now.phone
 
-    /** Lets the app of [world] end what it still does, before its database is closed. */
+    /**
+     * Lets the app of [world] end what it still does, before its database is closed. The app itself stays until the
+     * next world: Android ends the player's service only a little later, and that must not make another one.
+     */
     fun leave(world: World) {
         built?.takeIf { this.world === world }?.let { graph ->
             InstrumentationRegistry.getInstrumentation().runOnMainSync { graph.listening.stop() }
         }
         runBlocking { world.scope.coroutineContext.job.cancelAndJoin() }
-        built = null
     }
 }

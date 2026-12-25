@@ -175,6 +175,11 @@ object ReadingArea : Area('E') {
         tapping("E3", "[pause]", "stop") { sees("E3", "[play]") }
 
         at("E7", DrawnLibrary, DrawnPlace) { openPlayer() }
+        if (Checks.OnPhone) {
+            val real = "a real voice goes on while the test looks"
+            differs("E7", "14:05", "14:0", real)
+            differs("E7", "−19:32", "−19:", real)
+        }
         tapping("E7", "−15", "go back 15 seconds") { sees("E7", "13:5") }
         tapping("E7", "+15", "go forward 15 seconds") { sees("E7", "14:2") }
         tapping("E7", "[pause]", "stop") { sees("E7", "[play]") }

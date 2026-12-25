@@ -1,6 +1,7 @@
 package org.bookduet.screen.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -26,6 +31,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
+import kotlinx.coroutines.flow.takeWhile
 import org.bookduet.library.ShelfBook
 import org.bookduet.nav.CoverBar
 import org.bookduet.ui.ActionRow
@@ -56,6 +62,7 @@ fun SelectScreen(
 ) {
     CoverBar()
     BackHandler(onBack = actions.onClose)
+    KeepInSight(books, ticked, grid)
     Column(Modifier.fillMaxSize().drawn("B4")) {
         TopAppBar(
             title = {
@@ -79,6 +86,27 @@ fun SelectScreen(
                     BookGrid(books, ticked, taps, Modifier.weight(1f), grid)
                     Panel(toSave, actions, Modifier.fillMaxWidth().heightIn(max = most))
                 }
+            }
+        }
+    }
+}
+
+/** The actions take room from the books, which may push away the one that was just ticked. */
+@Composable
+private fun KeepInSight(books: LazyPagingItems<ShelfBook>, ticked: Set<Long>, grid: LazyGridState) {
+    val now by rememberUpdatedState(ticked)
+    LaunchedEffect(grid) {
+        val first = now
+        val book = first.singleOrNull() ?: return@LaunchedEffect
+        // Until the reader goes on ticking.
+        snapshotFlow { grid.layoutInfo.viewportSize.takeIf { now == first } }.takeWhile { it != null }.collect {
+            val shown = grid.layoutInfo.visibleItemsInfo.find { it.key == book }
+            if (shown == null) {
+                val index = books.itemSnapshotList.indexOfFirst { it?.work?.id == book }
+                if (index >= 0) grid.scrollToItem(index)
+            } else {
+                val hidden = shown.offset.y + shown.size.height - grid.layoutInfo.viewportEndOffset
+                if (hidden > 0) grid.scrollBy(hidden.toFloat())
             }
         }
     }

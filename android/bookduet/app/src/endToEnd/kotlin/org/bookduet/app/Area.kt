@@ -25,9 +25,9 @@ abstract class Area(val letter: Char) {
         ways[code] = Way(null, parts.toList(), place) {}
     }
 
-    /** [code] is what the drawing [from] leads to when [labels] are tapped, one after the other. */
-    protected fun from(from: String, code: String, vararg labels: String, parts: List<World.Part> = emptyList()) {
-        ways[code] = Way(from, parts) { labels.forEach { tap(shown().single(), it) } }
+    /** [code] is what the drawing [from] leads to when [label] is tapped. */
+    protected fun from(from: String, code: String, label: String, parts: List<World.Part> = emptyList()) {
+        ways[code] = Way(from, parts) { tap(from, label) }
     }
 
     /** Like the other, for a way that takes more than taps on labels. */

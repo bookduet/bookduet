@@ -1,14 +1,23 @@
 package org.bookduet.app
 
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
+import org.bookduet.app.Walker.Companion.has
 import org.bookduet.app.world.DrawnLibrary
+import org.bookduet.app.world.FourHundredBooks
 import org.bookduet.app.world.ReadLately
 import org.bookduet.app.world.TwoLists
 import org.junit.After
@@ -95,6 +104,25 @@ class UnfoldedTest {
             assertThat(exists("Summer holiday")).isTrue()
             goBack()
             expect("B10")
+        }
+    }
+
+    private fun SemanticsNode.isWhole() = boundsInRoot.height >= size.height
+
+    @Test
+    fun `a book that is ticked stays in sight when the actions come beside the books`() {
+        runBlocking { with(FourHundredBooks) { World.now.add() } }
+        walk {
+            tab("Library")
+            assertThat(soon { exists("Белая гвардия") }).isTrue()
+            find("B2", has("Том 367"))
+            val books = app.onAllNodes(hasContentDescription("Том ", substring = true) and hasClickAction())
+            val whole = books.fetchSemanticsNodes().withIndex().filter { it.value.isWhole() }
+            val lowest = whole.maxBy { it.value.boundsInRoot.bottom }
+            books[lowest.index].performTouchInput { longClick() }
+            expect("B4")
+            val ticked = SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On)
+            assertThat(app.onAllNodes(ticked).fetchSemanticsNodes(false).singleOrNull()?.isWhole()).isTrue()
         }
     }
 
