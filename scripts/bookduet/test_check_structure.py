@@ -47,6 +47,12 @@ class StructureTest(unittest.TestCase):
         self.write("android/bookduet/store/build.gradle.kts", '// implementation(project(":bookduet:ui"))')
         self.assertEqual(app_problems(self.root), [])
 
+    def test_the_app_joins_what_is_there_and_makes_the_one_client(self):
+        self.write("android/bookduet/app/build.gradle.kts", 'listOf("ui").forEach { implementation(project(":bookduet:$it")) }')
+        self.write("android/bookduet/app/src/main/kotlin/DuetApplication.kt", "val http = OkHttpClient()")
+        self.write("android/bookduet/screen/home/src/main/kotlin/Home.kt", "val http = OkHttpClient()")
+        self.assertEqual(app_problems(self.root), ["screen/home/src/main/kotlin/Home.kt: use the shared HTTP client"])
+
     def test_a_source_is_not_named_by_its_key(self):
         self.write("android/bookduet/source/calibre/src/main/kotlin/A.kt", 'val key = "calibre"')
         self.write("android/bookduet/library/src/main/kotlin/A.kt", 'if (source.key == "calibre") sort()')
@@ -54,7 +60,7 @@ class StructureTest(unittest.TestCase):
 
     def test_every_way_to_write_text_or_open_a_connection_is_seen(self):
         path = "android/bookduet/ui/src/main/kotlin/A.kt"
-        for code in ('SoftText("Hello")', 'TopBar("More")', 'ListRow("About")', 'EmptyScreen(icon, "No books", why)',
+        for code in ('SoftText("Hello")', 'TopBar("More")', 'GoRow("About")', 'EmptyScreen(icon, "No books", why)',
                      "DefaultHttpDataSource.Factory()", "OkHttpNetworkFetcherFactory()"):
             self.write(path, code)
             self.assertEqual(len(app_problems(self.root)), 1, code)

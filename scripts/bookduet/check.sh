@@ -18,6 +18,7 @@ part_docs() {
   python3 scripts/bookduet/check_docs.py
   python3 scripts/bookduet/check_structure.py
   python3 -m unittest discover -s scripts/bookduet -p 'test_*.py'
+  python3 docs/bookduet/screens/build.py --check
 }
 
 part_app-static() {

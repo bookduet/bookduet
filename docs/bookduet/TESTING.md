@@ -14,10 +14,27 @@ GitHub runs the parts a pull request touches, and looks for secrets and missing 
 
 ## Write tests
 
+- The test comes first. See it fail for the right reason, then write the code.
 - Every change in behaviour comes with a test.
+- Every screen has a drawing in [screens](screens/), and one end-to-end test compares the two: see below.
 - Every screen has a picture test: `checkPictures("name") { Screen() }`. It compares dark, light, unfolded and large text with the approved pictures in the module's `src/test/screens/`.
 - After an intended change, run `./gradlew recordRoborazziDebug` in `android/`, look at each changed picture, and commit it.
 - Tests never call a live site. They use recorded answers without personal data.
+
+## The drawings are the test
+
+[screens](screens/) has a drawing of every screen, with a code such as `B2`. `screens.json` lists every element of each. `DrawingsTest` in [endToEnd](../../android/bookduet/app/src/endToEnd/) starts the whole app and checks that every text, cover, field, switch and choice is there, and that each tap does what the drawing says.
+
+To build a screen:
+
+1. Take its code out of `notBuilt` in its area's file, such as `LibraryArea`. Say there how to get to it, and what each tap that leads nowhere does.
+2. Run it: `./gradlew :bookduet:app:testDebugUnitTest --tests '*.B2'` in `android/`. It lists what is missing.
+3. Build the screen, its outermost part marked with `Modifier.drawn("B2")`, until the test passes.
+
+- What a test finds in the phone or on the network is a `World`. The parts the drawings share are in [world](../../android/bookduet/app/src/endToEnd/kotlin/org/bookduet/app/world/).
+- `differs` says where the app is right and the drawing isn't. It needs a good reason.
+- The same tests run on a phone or an emulator, where the page and the player are real: `./gradlew :bookduet:app:connectedDebugAndroidTest`.
+- To change a drawing, edit `screens.py` or `screens_more.py` and run `python3 build.py` there.
 
 ## Review
 

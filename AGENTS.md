@@ -3,7 +3,8 @@
 This repository is BookDuet, a fork of BookOrbit (the server, at the root) and Lirelle (the Android app, in `android/`). The rest of this page is BookOrbit's and applies to the server and website.
 
 - [docs/bookduet/ARCHITECTURE.md](docs/bookduet/ARCHITECTURE.md): where code goes and what may use what. Read it before adding a file.
-- [docs/bookduet/TESTING.md](docs/bookduet/TESTING.md): how to run the checks, and the review every change gets.
+- [docs/bookduet/TESTING.md](docs/bookduet/TESTING.md): how to run the checks, the drawings as tests, and the review every change gets.
+- [docs/bookduet/ADDING_A_SOURCE.md](docs/bookduet/ADDING_A_SOURCE.md): for a new place with books, ratings or a reading history.
 - [FORK.md](FORK.md): what we changed upstream, and how to take updates.
 - New code goes in the `bookduet` folders. Edit upstream files only when unavoidable, and list each edit in `FORK.md`.
 - Android only: no iOS code in our modules.

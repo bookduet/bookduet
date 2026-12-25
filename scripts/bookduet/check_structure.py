@@ -11,14 +11,18 @@ SERVER = "server/src/bookduet"
 
 # What a module may use of ours. "screen" stands for every module in screen/, and so on.
 MAY_USE = {
-    "app": {"ui", "store", "sources", "library", "source", "history", "screen"},
+    "app": {"ui", "nav", "store", "sources", "library", "server", "player", "source", "history", "screen"},
     "ui": set(),
+    "nav": set(),
     "store": set(),
     "sources": {"store"},
     "library": {"store", "sources"},
-    "source": {"sources"},
+    "server": {"store", "sources"},
+    "player": {"library", "sources", "store"},
+    # "server" for our own: it says where the app's other half is.
+    "source": {"sources", "server"},
     "history": {"store"},
-    "screen": {"ui", "library", "sources", "store"},
+    "screen": {"ui", "nav", "library", "server", "sources", "store"},
     "testing": {"ui"},
 }
 # Any module named in a build file, however it is written: project(":x"), project(path = ":x"), over several lines.
@@ -27,7 +31,7 @@ NAMED = re.compile(r'project\(\s*(?:path\s*=\s*)?":')
 SOURCE_PACKAGE = re.compile(r"\borg\.bookduet\.(source|history)\.(\w+)")
 # Our parts and Material's that show their first text, or a named one.
 TEXT = re.compile(
-    r'\b(?:Text|SoftText|TopBar|ListRow)\(\s*"|\bEmptyScreen\([^")]*"'
+    r'\b(?:Text|SoftText|TopBar|PlainRow|GoRow|SwitchRow|RadioRow|TickRow|ValueRow|LinkText|Heading|Note|MainButton|SoftButton)\(\s*"|\bEmptyScreen\([^")]*"'
     r'|\b(?:text|title|placeholder|contentDescription)\s*=\s*"'
 )
 # As android/scripts/check-single-http-client.sh does for Lirelle's folders.
@@ -57,7 +61,8 @@ def build_problems(build: Path, ours: Path) -> list[str]:
     text = uncommented(build)
     used = MODULE.findall(text)
     found = []
-    if len(used) != len(NAMED.findall(text)):
+    # The app joins every area, source and format there is, without naming them.
+    if module[0] != "app" and len(used) != len(NAMED.findall(text)):
         found.append(f"{'/'.join(module)}: name modules as implementation(project(\":name\"))")
     for how, path in used:
         area, _, name = path.partition(":")
@@ -80,7 +85,8 @@ def code_problems(file: Path, ours: Path, names: set[tuple[str, str]]) -> list[s
     found = []
     if TEXT.search(code):
         found.append(f"{inside}: text on screen belongs in strings.xml")
-    if CLIENT.search(code):
+    # The shared client is made in one place.
+    if CLIENT.search(code) and file.name != "DuetApplication.kt":
         found.append(f"{inside}: use the shared HTTP client")
     quoted = {(kind, name) for kind, name in names if f'"{name}"' in code}
     for kind, name in sorted(quoted | set(SOURCE_PACKAGE.findall(code))):
