@@ -19,7 +19,7 @@ import okhttp3.RequestBody
 import okio.BufferedSink
 import org.bookduet.sources.Sources
 
-/** The last copy of what the reader made, on their own server. The server keeps it and never looks inside. */
+/** The last copy of what the reader made, on their own server. The server keeps it and never reads it. */
 interface ServerCopy {
     /** Sends a copy made [at], read from [open]. False when there is no server or it doesn't take it. */
     suspend fun keep(at: Long, open: () -> InputStream): Boolean

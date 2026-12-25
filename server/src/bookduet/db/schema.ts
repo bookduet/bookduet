@@ -15,6 +15,8 @@ import {
   timestamp,
 } from 'drizzle-orm/pg-core';
 
+import { bytea } from '../../db/schema/columns';
+
 // BookDuet's own tables, in a schema of their own. After a change: `pnpm exec drizzle-kit generate --config src/bookduet/db/drizzle.config.ts --name <what>`.
 export const bookduet = pgSchema('bookduet');
 
@@ -234,6 +236,22 @@ export const places = bookduet.table(
     seenAt: at('seen_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.workId, t.device, t.kind] }), index('places_work_idx').on(t.workId)],
+);
+
+/** What a reader's app gave to keep: the last copy, and an older one for when the last has next to nothing in it. */
+export const copies = bookduet.table(
+  'copies',
+  {
+    userId: integer('user_id').notNull(),
+    older: boolean('older').notNull(),
+    /** When the app made it, by its own clock, in milliseconds. */
+    madeAt: bigint('made_at', { mode: 'number' }).notNull(),
+    keptAt: at('kept_at').notNull(),
+    /** How many bytes are in it, once unpacked. */
+    holds: bigint('holds', { mode: 'number' }).notNull(),
+    body: bytea('body').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.older] })],
 );
 
 /** Open Library's monthly files, counted. */

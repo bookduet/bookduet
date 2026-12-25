@@ -16,7 +16,7 @@ import { DEFAULT_FORMAT_PRIORITY } from '@bookorbit/types';
 
 import { AppModule } from '../../src/app.module';
 import { GlobalExceptionFilter } from '../../src/common/filters/http-exception.filter';
-import { registerDeclaredCompressionOptOuts } from '../../src/common/utils/bootstrap.utils';
+import { registerDeclaredBodyLimits, registerDeclaredCompressionOptOuts } from '../../src/common/utils/bootstrap.utils';
 import { DB } from '../../src/db';
 import * as schema from '../../src/db/schema';
 import { books, bookFiles, libraries, libraryFolders, scanJobs } from '../../src/db/schema';
@@ -164,6 +164,7 @@ export async function createE2EContext(
     }),
   );
   app.useGlobalFilters(new GlobalExceptionFilter());
+  registerDeclaredBodyLimits(app.getHttpAdapter().getInstance());
   if (options.compress) {
     registerDeclaredCompressionOptOuts(app.getHttpAdapter().getInstance());
     await app.register(fastifyCompress as never, { encodings: ['gzip', 'br'] });

@@ -108,7 +108,7 @@ class HttpAdviceTest {
     @Test
     fun `a server without a copy, or that can't keep one, is no error`() = runTest {
         val copy = HttpServerCopy(Ours(), OkHttpClient())
-        listOf(MockResponse(code = 404), MockResponse(body = "<html>"), MockResponse(body = sample("backup")))
+        listOf(MockResponse(code = 404), MockResponse(body = "<html>"), MockResponse(body = """{"at":9,"body":"{}"}"""))
             .forEach {
                 server.enqueue(it)
                 assertThat(copy.kept()).isNull()
