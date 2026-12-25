@@ -120,7 +120,7 @@ internal object InRequest : CoroutineContext.Element, CoroutineContext.Key<InReq
 }
 
 /** The answer, without a thread waiting for it. Leaving the screen ends the call. */
-private suspend fun Call.answer(): Response = if (currentCoroutineContext()[InRequest] != null) {
+suspend fun Call.answer(): Response = if (currentCoroutineContext()[InRequest] != null) {
     execute()
 } else {
     suspendCancellableCoroutine { waiting ->
