@@ -32,14 +32,16 @@ data class Shown(
     val notMyTaste: Boolean = false,
     /** Empty for all of them. */
     val sources: Set<String> = emptySet(),
-    val list: Long? = null
+    val list: Long? = null,
+    /** Only the books of this author. */
+    val author: String? = null
 )
 
 data class SeriesOnShelf(
     val name: String,
     val author: String,
-    /** The picture of its first book. */
-    val cover: String?,
+    /** The book that stands for it: the next one to read, or its first when all are read. */
+    val face: Work?,
     val read: Int,
     val yours: Int
 )
@@ -51,6 +53,9 @@ interface Shelf {
     fun books(shown: Shown): Flow<PagingData<ShelfBook>>
 
     fun count(shown: Shown): Flow<Int>
+
+    /** Only their numbers, to do something with all of them. */
+    suspend fun ids(shown: Shown): List<Long>
 
     fun series(text: String): Flow<PagingData<SeriesOnShelf>>
 
@@ -65,13 +70,16 @@ interface Shelf {
 
     suspend fun search(text: String, limit: Int = 50): List<ShelfBook>
 
-    /** What was opened last and isn't finished. */
-    fun lastOpened(): Flow<ShelfBook?>
+    /** What was opened last and isn't finished. [saved] looks only at what is on the phone. */
+    fun lastOpened(saved: Boolean = false): Flow<ShelfBook?>
 }
 
 /** What the reader says about a book. Each returns what undoes it. */
 interface Opinions {
     suspend fun finish(works: List<Long>): Undo
+
+    /** Takes back that [works] are finished, whenever that was said. */
+    suspend fun notFinished(works: List<Long>): Undo
 
     suspend fun notMyTaste(works: List<Long>, not: Boolean = true): Undo
 

@@ -11,6 +11,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.map
 import org.bookduet.store.Books
 import org.bookduet.store.Readings
 import org.bookduet.store.ShelfQuery
+import org.bookduet.store.Work
 import org.bookduet.store.WorkOnShelf
 
 /** The [Shelf] in the phone's database. */
@@ -32,9 +34,11 @@ class RoomShelf(private val books: Books, private val readings: Readings) : Shel
 
     override fun count(shown: Shown): Flow<Int> = books.shelfCount(queryOf(shown))
 
+    override suspend fun ids(shown: Shown): List<Long> = books.shelfIds(queryOf(shown))
+
     override fun series(text: String): Flow<PagingData<SeriesOnShelf>> =
-        Pager(Pages) { books.series(ShelfQuery.startOf(text)) }.flow.map { page ->
-            page.map { SeriesOnShelf(it.series, it.author, books.cover(it.oldest), it.read, it.yours) }
+        Pager(Pages) { books.series(ShelfQuery.wordsOf(text)) }.flow.map { page ->
+            page.map { SeriesOnShelf(it.series, it.author, books.faceOf(it.series, it.author), it.read, it.yours) }
         }
 
     override fun authors(text: String): Flow<PagingData<AuthorOnShelf>> =
@@ -46,18 +50,19 @@ class RoomShelf(private val books: Books, private val readings: Readings) : Shel
         books.inSeries(name, author).map { all -> all.map { it.toShelfBook() } }
 
     override fun byAuthor(name: String): Flow<List<ShelfBook>> =
-        books.ofAuthor(name).map { all -> all.map { it.toShelfBook() } }
+        books.ofAuthor(ShelfQuery.startOf(name)).map { all -> all.map { it.toShelfBook() } }
 
     override fun book(work: Long): Flow<ShelfBook?> =
         combine(books.work(work), books.copiesNow(work), readings.of(work)) { found, copies, reading ->
-            found?.let { ShelfBook(it, copies, reading) }
+            found?.let { ShelfBook(it, copies, reading, it.ourScore()) }
         }
 
     override suspend fun search(text: String, limit: Int): List<ShelfBook> =
-        books.search(text, limit).map { ShelfBook(it, books.copies(it.id), readings.of(it.id).first()) }
+        books.search(text, limit).map { ShelfBook(it, books.copies(it.id), readings.of(it.id).first(), it.ourScore()) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun lastOpened(): Flow<ShelfBook?> = books.lastOpened().flatMapLatest { it?.let(::book) ?: flowOf(null) }
+    override fun lastOpened(saved: Boolean): Flow<ShelfBook?> =
+        books.lastOpened(saved).distinctUntilChanged().flatMapLatest { it?.let(::book) ?: flowOf(null) }
 
     private fun queryOf(shown: Shown) = ShelfQuery.of(
         order = when (shown.order) {
@@ -76,13 +81,15 @@ class RoomShelf(private val books: Books, private val readings: Readings) : Shel
         ),
         notMyTaste = shown.notMyTaste,
         sources = shown.sources,
-        list = shown.list
+        list = shown.list,
+        author = shown.author
     )
-
-    private fun WorkOnShelf.toShelfBook() =
-        ShelfBook(work, copies, reading, work.score?.let { Score(it, work.ratings) })
 
     private companion object {
         val Pages = PagingConfig(pageSize = 60, enablePlaceholders = true)
     }
 }
+
+internal fun WorkOnShelf.toShelfBook() = ShelfBook(work, copies, reading, work.ourScore())
+
+private fun Work.ourScore() = score?.let { Score(it, ratings) }

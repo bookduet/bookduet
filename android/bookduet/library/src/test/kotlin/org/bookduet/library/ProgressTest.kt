@@ -113,6 +113,14 @@ class ProgressTest {
     }
 
     @Test
+    fun `a book finished by mistake can be opened as new`() = runTest {
+        two()
+        opinions.finish(listOf(1))
+        opinions.notFinished(listOf(1))
+        assertThat(shelf.count(Shown(unread = true)).first()).isEqualTo(2)
+    }
+
+    @Test
     fun `book and narrator are rated apart, and a rating can be taken back`() = runTest {
         two()
         opinions.rate(1, 4)

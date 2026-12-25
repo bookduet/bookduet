@@ -32,7 +32,8 @@ class ConnectedSources(
 
     override suspend fun source(id: String): Source? {
         val connected = connections.all().first().find { it.id == id } ?: return null
-        return open[id] ?: kind(connected.kind).open(connected, secrets.of(id)).also { open[id] = it }
+        val kind = kinds.find { it.id == connected.kind } ?: return null
+        return open[id] ?: kind.open(connected, secrets.of(id)).also { open[id] = it }
     }
 
     override suspend fun connect(kind: String, answers: SourceKind.Answers, change: String?): Connected {
@@ -90,5 +91,5 @@ class ConnectedSources(
     }
 
     /** What was downloaded is the reader's to keep. A file in one of their folders is only listed here. */
-    private fun isElsewhere(kind: String) = kind(kind).shown.group != SourceKind.Group.Phone
+    private fun isElsewhere(kind: String) = kinds.find { it.id == kind }?.shown?.group != SourceKind.Group.Phone
 }
