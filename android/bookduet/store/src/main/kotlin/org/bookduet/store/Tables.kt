@@ -23,7 +23,9 @@ import androidx.room.PrimaryKey
             "sortTitle"
         ), Index("gone", "addedAt"), Index("gone", "series", "author", "openedAt"),
         Index("gone", "openedAt", "sortTitle", orders = [Direction.ASC, Direction.DESC, Direction.ASC]),
-        Index("gone", "score", "ratings", orders = [Direction.ASC, Direction.DESC, Direction.DESC])
+        Index("gone", "score", "ratings", orders = [Direction.ASC, Direction.DESC, Direction.DESC]),
+        // All that looking for books with the same genres reads: see [NearQuery].
+        Index("gone", "genres", "score", "ratings", "language")
     ]
 )
 data class Work(

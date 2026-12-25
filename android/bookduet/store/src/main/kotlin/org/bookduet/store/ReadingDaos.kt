@@ -15,6 +15,19 @@ interface Readings {
 
     @Upsert
     suspend fun put(reading: Reading)
+
+    @Query("SELECT count(*) FROM readings JOIN works ON works.id = work WHERE notMyTaste = 1 AND gone = 0")
+    fun notMyTaste(): Flow<Int>
+
+    @Query("SELECT * FROM readings WHERE work IN (:works)")
+    suspend fun ofSome(works: List<Long>): List<Reading>
+
+    /** At once, so that a list of the books changes once. */
+    @Upsert
+    suspend fun putAll(readings: List<Reading>)
+
+    @Query("DELETE FROM readings WHERE work IN (:works)")
+    suspend fun delete(works: List<Long>)
 }
 
 @Dao

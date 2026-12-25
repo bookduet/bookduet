@@ -32,6 +32,7 @@ abstract class DuetDatabase : RoomDatabase() {
     abstract fun connections(): Connections
     abstract fun savings(): Savings
     abstract fun answers(): Answers
+    abstract fun nexts(): Nexts
     abstract fun settings(): SettingRows
 
     companion object {

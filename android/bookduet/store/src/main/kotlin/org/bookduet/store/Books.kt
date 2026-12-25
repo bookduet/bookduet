@@ -143,9 +143,11 @@ abstract class Books {
     }
 
     /** The library's list; [ShelfQuery] writes the question. */
-    fun shelf(query: Pair<RoomRawQuery, RoomRawQuery>): PagingSource<Int, WorkOnShelf> = shelfOf(query.first)
+    fun shelf(query: ShelfQuery.Question): PagingSource<Int, WorkOnShelf> = shelfOf(query.works)
 
-    fun shelfCount(query: Pair<RoomRawQuery, RoomRawQuery>): Flow<Int> = countOf(query.second)
+    fun shelfCount(query: ShelfQuery.Question): Flow<Int> = countOf(query.count)
+
+    suspend fun shelfIds(query: ShelfQuery.Question): List<Long> = idsOf(query.ids)
 
     @Transaction
     @RawQuery(observedEntities = [Work::class, Copy::class, Reading::class, Listed::class])
@@ -154,13 +156,25 @@ abstract class Books {
     @RawQuery(observedEntities = [Work::class, Copy::class, Reading::class, Listed::class])
     protected abstract fun countOf(query: RoomRawQuery): Flow<Int>
 
+    @RawQuery
+    protected abstract suspend fun idsOf(query: RoomRawQuery): List<Long>
+
     @Query(
-        "SELECT series, works.author, min(works.id) AS oldest, count(readings.finishedAt) AS `read`, " +
+        "SELECT series, works.author, count(readings.finishedAt) AS `read`, " +
             "count(*) AS yours FROM works LEFT JOIN readings ON readings.work = works.id " +
-            "WHERE gone = 0 AND series IS NOT NULL AND (:start = '' OR series LIKE '%' || :start || '%') " +
-            "GROUP BY series, author ORDER BY max(works.openedAt) DESC, series"
+            "WHERE gone = 0 AND series IS NOT NULL GROUP BY series, author " +
+            "HAVING :match IS NULL OR max(works.id IN (SELECT rowid FROM words WHERE words MATCH :match)) " +
+            "ORDER BY max(works.openedAt) DESC, series"
     )
-    abstract fun series(start: String): PagingSource<Int, SeriesRow>
+    abstract fun series(match: String?): PagingSource<Int, SeriesRow>
+
+    /** The part that stands for a series: the first one not finished, or the first of all. */
+    @Query(
+        "SELECT works.* FROM works LEFT JOIN readings ON readings.work = works.id WHERE gone = 0 " +
+            "AND series = :series AND author = :author " +
+            "ORDER BY finishedAt IS NOT NULL, seriesNumber IS NULL, seriesNumber, works.id LIMIT 1"
+    )
+    abstract suspend fun faceOf(series: String, author: String): Work?
 
     @Query(
         "SELECT author, count(*) AS books FROM works WHERE gone = 0 " +
@@ -176,20 +190,25 @@ abstract class Books {
     abstract fun inSeries(name: String, author: String): Flow<List<WorkOnShelf>>
 
     @Transaction
-    @Query("SELECT * FROM works WHERE gone = 0 AND author = :name ORDER BY sortTitle")
-    abstract fun ofAuthor(name: String): Flow<List<WorkOnShelf>>
+    @Query("SELECT * FROM works WHERE gone = 0 AND sortAuthor = :sortAuthor ORDER BY sortTitle")
+    abstract fun ofAuthor(sortAuthor: String): Flow<List<WorkOnShelf>>
 
-    @Query("SELECT work FROM readings WHERE finishedAt IS NULL AND fraction > 0 ORDER BY openedAt DESC LIMIT 1")
-    abstract fun lastOpened(): Flow<Long?>
-
-    @Query("SELECT cover FROM works WHERE id = :work")
-    abstract suspend fun cover(work: Long): String?
+    @Query(
+        "SELECT work FROM readings JOIN works ON works.id = work WHERE gone = 0 AND finishedAt IS NULL " +
+            "AND fraction > 0 AND (NOT :saved OR work IN (SELECT work FROM copies WHERE saved IS NOT NULL)) " +
+            "ORDER BY readings.openedAt DESC LIMIT 1"
+    )
+    abstract fun lastOpened(saved: Boolean): Flow<Long?>
 
     @Query("UPDATE works SET openedAt = :now WHERE id = :work")
     abstract suspend fun setOpened(work: Long, now: Long)
 
     @Query("UPDATE works SET score = :score, ratings = :ratings WHERE id = :work")
     abstract suspend fun setScore(work: Long, score: Double?, ratings: Int)
+
+    @Transaction
+    open suspend fun setScores(scores: Map<Long, Pair<Double, Int>>) =
+        scores.forEach { (work, score) -> setScore(work, score.first, score.second) }
 
     @Query("SELECT * FROM works WHERE id = :work")
     abstract fun work(work: Long): Flow<Work?>
@@ -202,6 +221,12 @@ abstract class Books {
 
     @Query("SELECT * FROM copies WHERE work = :work")
     abstract suspend fun copies(work: Long): List<Copy>
+
+    /** The copies of many works. */
+    suspend fun copiesOfAll(works: List<Long>): List<Copy> = works.chunked(MaxVariables).flatMap { copiesIn(it) }
+
+    @Query("SELECT * FROM copies WHERE work IN (:works)")
+    protected abstract suspend fun copiesIn(works: List<Long>): List<Copy>
 
     @Query("SELECT count(*) FROM works WHERE gone = 0")
     abstract suspend fun count(): Int

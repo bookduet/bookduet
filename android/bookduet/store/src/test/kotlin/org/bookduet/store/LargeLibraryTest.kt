@@ -3,6 +3,7 @@ package org.bookduet.store
 import android.content.Context
 import androidx.paging.PagingSource
 import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.random.Random
 import kotlin.system.measureNanoTime
@@ -35,12 +36,26 @@ class LargeLibraryTest {
             println("Page 2,500 by $order: $taken ms")
             assertWithMessage("milliseconds to jump to the end of a list").that(taken).isLessThan(MostMillis)
         }
-        assertWithMessage(
-            "milliseconds for the series"
-        ).that(millis { firstOf(books.series("")) }).isLessThan(MostMillis)
-        assertWithMessage(
-            "milliseconds for the authors"
-        ).that(millis { firstOf(books.authors("")) }).isLessThan(MostMillis)
+        mapOf(
+            "the series" to suspend { firstOf(books.series(null)) },
+            "the authors" to suspend { firstOf(books.authors("")) },
+            "a series by name" to suspend { firstOf(books.series(ShelfQuery.wordsOf("война"))) }
+        ).forEach { (what, ask) ->
+            val taken = List(5) { millis { ask() } }.min()
+            println("$what: $taken ms")
+            assertWithMessage("milliseconds for $what").that(taken).isLessThan(MostMillis)
+        }
+        val all = List(5) { millis { firstOf(books.series(ShelfQuery.wordsOf("книга"))) } }.min()
+        assertWithMessage("milliseconds for a word that every book has").that(all).isLessThan(MostMillis * 2)
+        val nexts = database.nexts()
+        val genres = listOf("Genre 1", "Genre 2", "Genre 3", "Genre 40", "Genre 299")
+        assertThat(nexts.nearest(genres.associateWith { 1.0 }, 200)).hasSize(200)
+        val near = millis {
+            nexts.countGenres(genres)
+            nexts.nearest(genres.associateWith { 1.0 }, 200)
+        }
+        println("Books with five genres: $near ms")
+        assertWithMessage("milliseconds to find books with the same genres").that(near).isLessThan(MostMillis * 2)
         // 3 is a search in the index of words; 0 would be reading them all.
         assertWithMessage("the plan of a search").that(plan(database, Books.Search)).contains("VIRTUAL TABLE INDEX 3:")
         database.close()
@@ -66,7 +81,17 @@ class LargeLibraryTest {
         return generateSequence(0) { it + 1 }.take(155_000).map { number ->
             val author = if (number % 500 == 0) "Лев Толстой" else some(2).joinToString(" ")
             val title = if (number % 5_000 == 0) "Война и мир" else some(random.nextInt(1, 6)).joinToString(" ")
-            FoundBook("$number", "$title. Книга $number", author, files, series = some(1).single())
+            val genres = List(3) { "Genre ${(random.nextDouble().let { it * it } * 300).toInt()}" }.distinct()
+            val about = some(60).joinToString(" ")
+            FoundBook(
+                "$number",
+                "$title. Книга $number",
+                author,
+                files,
+                series = some(1).single(),
+                about = about,
+                genres = genres
+            )
         }
     }
 

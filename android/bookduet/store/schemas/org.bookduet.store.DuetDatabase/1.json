@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "5312b2b41387affd979b97c24a8bd7de",
+    "identityHash": "7cdfe5f1fa69bd452bd608ad78493f04",
     "entities": [
       {
         "tableName": "works",
@@ -210,6 +210,19 @@
               "DESC"
             ],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_works_gone_score_ratings` ON `${TABLE_NAME}` (`gone` ASC, `score` DESC, `ratings` DESC)"
+          },
+          {
+            "name": "index_works_gone_genres_score_ratings_language",
+            "unique": false,
+            "columnNames": [
+              "gone",
+              "genres",
+              "score",
+              "ratings",
+              "language"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_works_gone_genres_score_ratings_language` ON `${TABLE_NAME}` (`gone`, `genres`, `score`, `ratings`, `language`)"
           }
         ]
       },
@@ -1432,7 +1445,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5312b2b41387affd979b97c24a8bd7de')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7cdfe5f1fa69bd452bd608ad78493f04')"
     ]
   }
 }

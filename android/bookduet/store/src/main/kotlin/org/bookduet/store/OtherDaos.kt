@@ -2,6 +2,7 @@ package org.bookduet.store
 
 import androidx.room.Dao
 import androidx.room.Delete
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -41,6 +42,33 @@ interface Lists {
     @Query("SELECT * FROM listed WHERE list = :list ORDER BY addedAt DESC")
     fun on(list: Long): Flow<List<Listed>>
 
+    /** Every list with the number of its books. A book that no source has any more isn't counted. */
+    @Query(
+        "SELECT lists.*, count(works.id) AS yours, count(listed.other) AS notYours FROM lists " +
+            "LEFT JOIN listed ON listed.list = lists.id LEFT JOIN works ON works.id = listed.work AND works.gone = 0 " +
+            "GROUP BY lists.id ORDER BY wanted DESC, madeAt"
+    )
+    fun counted(): Flow<List<CountedList>>
+
+    @Query("SELECT id FROM lists WHERE wanted = 1 LIMIT 1")
+    suspend fun wanted(): Long?
+
+    /** The lists that have every one of [works], which are [count]. */
+    @Query("SELECT list FROM listed WHERE work IN (:works) GROUP BY list HAVING count(*) = :count")
+    fun withWorks(works: List<Long>, count: Int = works.size): Flow<List<Long>>
+
+    @Query("SELECT list FROM listed WHERE other IN (:others) GROUP BY list HAVING count(*) = :count")
+    fun withOthers(others: List<Long>, count: Int = others.size): Flow<List<Long>>
+
+    @Query("SELECT elsewhere.* FROM listed JOIN elsewhere ON elsewhere.id = other WHERE list = :list ORDER BY addedAt")
+    fun othersOn(list: Long): Flow<List<Other>>
+
+    @Query("DELETE FROM listed WHERE list = :list AND (work IN (:works) OR other IN (:others))")
+    suspend fun take(list: Long, works: List<Long>, others: List<Long>)
+
+    @Query("UPDATE lists SET name = :name WHERE id = :list")
+    suspend fun rename(list: Long, name: String)
+
     @Insert
     suspend fun make(list: BookList): Long
 
@@ -53,6 +81,8 @@ interface Lists {
     @Query("DELETE FROM lists WHERE id = :list AND wanted = 0")
     suspend fun delete(list: Long)
 }
+
+data class CountedList(@Embedded val list: BookList, val yours: Int, val notYours: Int)
 
 @Dao
 interface Tastes {
