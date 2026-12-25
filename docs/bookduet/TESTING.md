@@ -9,6 +9,7 @@
 | `scripts/bookduet/check.sh app-static app-lint app-test`     | The app: style, lint, tests, pictures of screens   |
 | `scripts/bookduet/check.sh reader-page`                      | The reader's page in a browser                     |
 | `scripts/bookduet/check.sh server-static server-test client` | The server and its website                         |
+| `scripts/bookduet/check.sh server-database`                  | Our part of the server with a real database, in Docker |
 
 GitHub runs the parts a pull request touches, and looks for secrets and missing licences.
 
@@ -35,6 +36,10 @@ To build a screen:
 - `differs` says where the app is right and the drawing isn't. It needs a good reason.
 - The same tests run on a phone or an emulator, where the page and the player are real: `./gradlew :bookduet:app:connectedDebugAndroidTest`.
 - To change a drawing, edit `screens.py` or `screens_more.py` and run `python3 build.py` there.
+
+## The samples are the contract
+
+[api](api/) has a sample of what the app and the server say to each other. The app's tests read them. On the server, `api.e2e-spec.ts` in [bookduet](../../server/test/bookduet/) compares each answer with its sample and with the app's own `Messages.kt`: no field missing, none unknown. The sites it asks are in `sites.ts` there, with made-up books.
 
 ## Review
 

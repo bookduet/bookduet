@@ -15,6 +15,10 @@ describe('redactUrlCredentials', () => {
     expect(redactUrlCredentials('/api/v1/opds/9/cover?t=9.abcdef&width=300')).toBe('/api/v1/opds/9/cover?t=[REDACTED]&width=300');
   });
 
+  it('leaves out what a reader asks BookDuet', () => {
+    expect(redactUrlCredentials('/api/v1/bookduet/search?text=War%20and%20Peace')).toBe('/api/v1/bookduet/search');
+  });
+
   it('matches sensitive keys case insensitively', () => {
     expect(redactUrlCredentials('/stream?Ticket=secret')).toBe('/stream?Ticket=[REDACTED]');
   });

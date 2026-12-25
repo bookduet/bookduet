@@ -42,11 +42,14 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `works`                                | Knows that editions and translations are the same work                    |
 | `info`                                 | Ratings, bestsellers and prices: contract, list of sources, cache, limits |
 | `info/sources/<name>`                  | One such source                                                           |
-| `score`                                | Our score and the orders. Pure functions                                  |
+| `score`                                | Our score and the orders. Pure functions, and the same sums in SQL        |
+| `advice`                               | Answers the app's questions from the three above                          |
 | `taste`                                | History, likes, suggestions                                               |
 | `places`                               | One place per device in each book                                         |
 
-Our tables have their own database schema, migration folder and journal. BookOrbit's migration tool skips every migration older than the last one applied, so mixing ours in could make it skip theirs without an error.
+What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else.
+
+Our tables have their own database schema, migration folder and journal in `db`, and are brought up to date at start. BookOrbit's migration tool skips every migration older than the last one applied, so mixing ours in could make it skip theirs without an error.
 
 ## Rules
 

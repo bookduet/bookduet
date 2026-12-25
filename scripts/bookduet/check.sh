@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs BookDuet's checks: `check.sh` for all of these, or `check.sh <part>...`.
-# Parts: docs app-static app-lint app-test reader-page server-static server-test client
+# Parts: docs app-static app-lint app-test reader-page server-static server-test server-database client
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD
@@ -63,6 +63,23 @@ part_server-test() {
   pnpm --filter @bookorbit/read-aloud-worker test
 }
 
+part_server-database() {
+  pnpm --filter @bookorbit/types build
+  pnpm --filter @bookorbit/plugin-api build
+  # A database for this run only, on a free port.
+  database=bookduet-check-$$
+  docker run --detach --rm --name "$database" --publish 127.0.0.1::5432 \
+    --env POSTGRES_USER=bookorbit --env POSTGRES_PASSWORD=bookorbit --env POSTGRES_DB=postgres \
+    pgvector/pgvector:pg18-trixie > /dev/null
+  trap 'docker rm --force "$database" > /dev/null' EXIT
+  export E2E_DATABASE_URL="postgres://bookorbit:bookorbit@$(docker port "$database" 5432/tcp)/bookorbit_e2e"
+  # One file at a time, as all share the database.
+  export VITEST_MAX_WORKERS=1 JWT_SECRET=only-for-tests-only-for-tests-only-for-tests NODE_ENV=test
+  pnpm --filter server e2e:db:prepare
+  DATABASE_URL=$E2E_DATABASE_URL pnpm --filter server db:migrate
+  pnpm --filter server exec vitest run --config vitest.config.e2e.ts test/bookduet
+}
+
 part_client() {
   pnpm --filter @bookorbit/types build
   pnpm --filter client lint:check
@@ -72,7 +89,7 @@ part_client() {
   LC_ALL=en_US.UTF-8 pnpm --filter client test:unit --run --exclude scripts/sync-crowdin-translations.spec.mjs
 }
 
-all=(docs app-static app-lint app-test reader-page server-static server-test client)
+all=(docs app-static app-lint app-test reader-page server-static server-test server-database client)
 for part in "${@:-${all[@]}}"; do
   if ! declare -F "part_$part" > /dev/null; then
     echo "Unknown part: $part. Parts: ${all[*]}" >&2

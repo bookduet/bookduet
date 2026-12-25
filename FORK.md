@@ -28,6 +28,10 @@ The server stays at the root so upstream updates merge without moving files. Kee
 - `AGENTS.md`, `CLAUDE.md`: a BookDuet section at the top.
 - `android/settings.gradle.kts`, `android/build.gradle.kts`: a line for the modules and three for the plugins of `android/bookduet/`.
 - `android/REUSE.toml`: the licence of `android/bookduet/`.
+- `server/src/app.module.ts`: an import and a line for `BookduetModule`.
+- `server/nest-cli.json`, `server/nest-cli.dev.json`: a line that copies our migrations into the build.
+- `server/src/common/utils/log-url.utils.ts` and its test: what a reader asks `/api/v1/bookduet/` stays out of the log.
+- `server/test/authorization-matrix.e2e-spec.ts`: leaves out our addresses, which our own tests cover.
 - `.github/README.md`: BookDuet's front page. GitHub shows it instead of the root `README.md`, which stays BookOrbit's so updates merge cleanly.
 
 Add every change here, with its date once released.

@@ -1,0 +1,261 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, arrayOverlaps, asc, desc, eq, inArray, like, sql, type SQL } from 'drizzle-orm';
+
+import { DB } from '../../db/db.module';
+import type { Db, Tx } from '../db/db';
+import { authorNames, authors, facts, isbns, narrations, workIds, workNames, works } from '../db/schema';
+import { authorKey, authorSound, titleKey, type Name } from './names';
+import type { Author, Work } from './work';
+
+/** One title of one work, with every spelling of who wrote it. */
+export interface Candidate {
+  workId: number;
+  key: string;
+  known: boolean;
+  title: string;
+  authors: string[];
+}
+
+export type NewWork = typeof works.$inferInsert;
+
+const escaped = (word: string) => word.replace(/[\\%_]/g, '\\$&');
+
+/** How many read or rated a work, on the site where most did. */
+const readersOf = sql`(select max(coalesce(f.readers, f.ratings)) from ${facts} f where f.work_id = ${works.id})`;
+
+@Injectable()
+export class WorksRepository {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  /** One at a time across the server, so that two readers with the same new book make one work of it. */
+  alone<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bookduet.works'))`);
+      return run(tx);
+    });
+  }
+
+  /** The works with these ids, by the id that was asked: one that turned out to be another gives that other. */
+  async byId(ids: readonly number[], db: Tx = this.db): Promise<Map<number, Work>> {
+    if (ids.length === 0) return new Map();
+    const asked = await db
+      .select({ id: works.id, sameAs: works.sameAs })
+      .from(works)
+      .where(inArray(works.id, [...new Set(ids)]));
+    const real = [...new Set(asked.map((row) => row.sameAs ?? row.id))];
+    if (real.length === 0) return new Map();
+    // One after the other, as a transaction has only one connection.
+    const rows = await db.select().from(works).where(inArray(works.id, real));
+    const names = await db.select().from(workNames).where(inArray(workNames.workId, real));
+    const numbers = await db.select().from(isbns).where(inArray(isbns.workId, real));
+    const sites = await db.select().from(workIds).where(inArray(workIds.workId, real));
+    const [namesOf, isbnsOf, idsOf] = [grouped(names), grouped(numbers), grouped(sites)];
+    const found = new Map(
+      rows.map((row): [number, Work] => [
+        row.id,
+        {
+          ...row,
+          names: namesOf.get(row.id) ?? [],
+          isbns: (isbnsOf.get(row.id) ?? []).map((each) => each.isbn),
+          ids: idsOf.get(row.id) ?? [],
+        },
+      ]),
+    );
+    return new Map(asked.flatMap((row) => (found.has(row.sameAs ?? row.id) ? [[row.id, found.get(row.sameAs ?? row.id)!]] : [])));
+  }
+
+  async byIsbn(numbers: readonly string[], db: Tx = this.db): Promise<Map<string, number>> {
+    if (numbers.length === 0) return new Map();
+    const rows = await db
+      .select()
+      .from(isbns)
+      .where(inArray(isbns.isbn, [...numbers]));
+    return new Map(rows.map((row) => [row.isbn, row.workId]));
+  }
+
+  async bySiteId(source: string, id: string, db: Tx = this.db): Promise<number | null> {
+    const [row] = await db
+      .select()
+      .from(workIds)
+      .where(and(eq(workIds.source, source), eq(workIds.id, id)));
+    return row?.workId ?? null;
+  }
+
+  async withTitles(keys: readonly string[], db: Tx = this.db): Promise<Candidate[]> {
+    if (keys.length === 0) return [];
+    const rows = await db
+      .select({
+        workId: workNames.workId,
+        key: workNames.key,
+        title: workNames.title,
+        author: workNames.author,
+        known: works.known,
+        spellings: sql<string[] | null>`(select array_agg(a.name) from ${authorNames} a where a.author_id = ${works.authorId})`,
+      })
+      .from(workNames)
+      .innerJoin(works, eq(works.id, workNames.workId))
+      .where(inArray(workNames.key, [...new Set(keys)]))
+      // What a site knows before what only a file says, then the oldest.
+      .orderBy(desc(works.known), asc(works.id));
+    return rows.map(({ author, spellings, ...row }) => ({ ...row, authors: [author, ...(spellings ?? [])] }));
+  }
+
+  async create(work: NewWork, db: Tx = this.db): Promise<number> {
+    const [row] = await db.insert(works).values(work).returning({ id: works.id });
+    return row.id;
+  }
+
+  async change(id: number, change: Partial<NewWork>, db: Tx = this.db): Promise<void> {
+    if (Object.keys(change).length > 0) await db.update(works).set(change).where(eq(works.id, id));
+  }
+
+  async addNames(workId: number, names: readonly Name[], db: Tx = this.db): Promise<void> {
+    const rows = names.map((name) => ({ workId, key: titleKey(name.title), ...name })).filter((row) => row.key);
+    if (rows.length > 0) await db.insert(workNames).values(rows).onConflictDoNothing();
+  }
+
+  async addIsbns(workId: number, numbers: readonly string[], db: Tx = this.db): Promise<void> {
+    if (numbers.length > 0)
+      await db
+        .insert(isbns)
+        .values(numbers.map((isbn) => ({ isbn, workId })))
+        .onConflictDoNothing();
+  }
+
+  async addSiteId(workId: number, source: string, id: string, db: Tx = this.db): Promise<void> {
+    await db.insert(workIds).values({ workId, source, id }).onConflictDoNothing();
+  }
+
+  /** Makes one work of two. The key of the one that goes keeps working. */
+  async merge(keep: number, gone: number, db: Tx): Promise<void> {
+    for (const [table, ...same] of [
+      [workNames, 'key'],
+      [isbns],
+      [workIds],
+      [facts, 'source', 'country'],
+      [narrations, 'source', 'country', 'id'],
+    ] as const) {
+      // What both have stays as the kept one has it.
+      const clash = same.map((column) => sql` and k.${sql.identifier(column)} = t.${sql.identifier(column)}`);
+      const free = same.length > 0 ? sql`and not exists (select 1 from ${table} k where k.work_id = ${keep}${sql.join(clash)})` : sql``;
+      await db.execute(sql`update ${table} t set work_id = ${keep} where t.work_id = ${gone} ${free}`);
+      await db.execute(sql`delete from ${table} t where t.work_id = ${gone}`);
+    }
+    await db.update(works).set({ sameAs: keep }).where(eq(works.sameAs, gone));
+    await db.update(works).set({ sameAs: keep, known: false }).where(eq(works.id, gone));
+  }
+
+  /** The author with this name. Names written in several ways, or in two scripts, become one author. */
+  async author(names: readonly string[], alsoWritten: readonly string[], db: Tx): Promise<number | null> {
+    const spelt = new Map(names.map((name) => [authorKey(name), name]));
+    // An initial and a surname, or a surname alone, could be anybody.
+    const full = (name: string) => authorKey(name).includes(' ');
+    const sure = [...spelt].filter(([key, name]) => key && (full(name) || !names.some(full)));
+    if (sure.length === 0) return null;
+    const there = await db
+      .select()
+      .from(authorNames)
+      .where(
+        inArray(
+          authorNames.key,
+          sure.map(([key]) => key),
+        ),
+      );
+    const ids = [...new Set(there.map((row) => row.authorId))].sort((a, b) => a - b);
+    const id = ids[0] ?? (await db.insert(authors).values({ name: sure[0][1] }).returning({ id: authors.id }))[0].id;
+    for (const other of ids.slice(1)) {
+      await db.update(works).set({ authorId: id }).where(eq(works.authorId, other));
+      await db.update(authorNames).set({ authorId: id }).where(eq(authorNames.authorId, other));
+      await db.delete(authors).where(eq(authors.id, other));
+    }
+    const also = new Map(alsoWritten.filter(full).map((name) => [authorKey(name), name]));
+    const rows = [...new Map([...also, ...sure])].map(([key, name]) => ({ key, name, authorId: id, sound: authorSound(name) }));
+    await db.insert(authorNames).values(rows).onConflictDoNothing();
+    return id;
+  }
+
+  /** Works with all these words in a title, or by this author; what most people read first. */
+  async search(words: readonly string[], byAuthors: readonly number[], languages: readonly string[], most: number): Promise<number[]> {
+    if (words.length === 0) return [];
+    const titled = this.db
+      .select({ id: workNames.workId })
+      .from(workNames)
+      .where(and(...words.map((word) => like(workNames.key, `%${escaped(word)}%`))));
+    const whole = sql`exists (select 1 from ${workNames} n where n.work_id = ${works.id} and n.key = ${words.join(' ')})`;
+    const rows = await this.db
+      .select({ id: works.id })
+      .from(works)
+      .where(
+        and(
+          works.known,
+          byAuthors.length > 0 ? sql`(${inArray(works.id, titled)} or ${inArray(works.authorId, [...byAuthors])})` : inArray(works.id, titled),
+          readableIn(languages),
+        ),
+      )
+      .orderBy(desc(whole), sql`${readersOf} desc nulls last`, asc(works.id))
+      .limit(most);
+    return rows.map((row) => row.id);
+  }
+
+  async byAuthor(authorId: number, most: number): Promise<number[]> {
+    const rows = await this.db
+      .select({ id: works.id })
+      .from(works)
+      .where(and(eq(works.authorId, authorId), works.known))
+      .orderBy(sql`${readersOf} desc nulls last`, asc(works.id))
+      .limit(most);
+    return rows.map((row) => row.id);
+  }
+
+  async inSeries(seriesKey: string, authorId: number | null): Promise<number[]> {
+    const rows = await this.db
+      .select({ id: works.id })
+      .from(works)
+      .where(and(sql`${works.seriesKeys} @> array[${seriesKey}]::text[]`, authorId === null ? undefined : eq(works.authorId, authorId), works.known))
+      .orderBy(sql`${works.number} nulls last`, sql`${works.year} nulls last`, asc(works.id))
+      .limit(200);
+    return rows.map((row) => row.id);
+  }
+
+  async authorNamed(name: string): Promise<number | null> {
+    const [row] = await this.db
+      .select()
+      .from(authorNames)
+      .where(eq(authorNames.key, authorKey(name)));
+    return row?.authorId ?? null;
+  }
+
+  /** Authors with all these words in a name, in the spelling that has them. */
+  authorsWith(words: readonly string[], most: number): Promise<Author[]> {
+    return words.length === 0
+      ? Promise.resolve([])
+      : this.authorsWhere(and(...words.map((word) => like(authorNames.key, `%${escaped(word)}%`)))!, most);
+  }
+
+  authorsSounding(sound: string, most: number): Promise<Author[]> {
+    // One sound says nothing: half of all names would fit.
+    return sound.length < 2 ? Promise.resolve([]) : this.authorsWhere(eq(authorNames.sound, sound), most);
+  }
+
+  private authorsWhere(which: SQL, most: number): Promise<Author[]> {
+    const books = sql<number>`(select count(*)::int from ${works} w where w.author_id = ${authorNames.authorId} and w.known)`;
+    return this.db
+      .select({ id: authorNames.authorId, name: authorNames.name, books })
+      .from(authorNames)
+      .where(and(which, sql`${books} > 0`))
+      .orderBy(desc(books), sql`length(${authorNames.name})`)
+      .limit(most);
+  }
+}
+
+/** Books that can be read in one of these languages, or of which nobody says in which they can. */
+export function readableIn(languages: readonly string[]): SQL | undefined {
+  if (languages.length === 0) return undefined;
+  return sql`(${arrayOverlaps(works.languages, [...languages])} or cardinality(${works.languages}) = 0)`;
+}
+
+function grouped<T extends { workId: number }>(rows: readonly T[]): Map<number, T[]> {
+  const groups = new Map<number, T[]>();
+  for (const row of rows) groups.set(row.workId, [...(groups.get(row.workId) ?? []), row]);
+  return groups;
+}

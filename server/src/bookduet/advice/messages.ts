@@ -1,0 +1,88 @@
+import type { FoundOffer } from '../info/info-source';
+
+// What the server answers to the app: the other half of `Messages.kt`. docs/bookduet/api has a sample of each, which the
+// tests of both sides read. A field without a value is left out.
+
+export interface ScoreOf {
+  key: string;
+  score: number;
+  ratings: number;
+}
+
+export interface Scores {
+  scores: (ScoreOf | null)[];
+}
+
+export interface ScoreDetails extends ScoreOf {
+  typical: number;
+  sources: { id: string; name: string; value: number; outOf: number; ratings: number; ours: number; address?: string }[];
+  narrations: { narrator: string; score: number; ratings: number; minutes?: number; shop?: string }[];
+}
+
+export interface KnownBook {
+  key: string;
+  title: string;
+  author: string;
+  series?: string;
+  number?: number;
+  language?: string;
+  year?: number;
+  cover?: string;
+  score?: number;
+  ratings?: number;
+  audio?: boolean;
+  minutes?: number;
+  shops?: string[];
+}
+
+export interface KnownAuthor {
+  name: string;
+  books: number;
+  score?: number;
+}
+
+export interface Found {
+  books: KnownBook[];
+  authors: KnownAuthor[];
+  meant: KnownAuthor[];
+}
+
+export interface BookList {
+  id: string;
+  name: string;
+  books: KnownBook[];
+  updatedAt?: number;
+  count: number;
+}
+
+export interface About {
+  key: string;
+  text?: string;
+  genres: string[];
+  pages?: number;
+  year?: number;
+  language?: string;
+  alike: KnownBook[];
+}
+
+export type Offer = Omit<FoundOffer, 'audio'>;
+
+export interface InfoSourceShown {
+  id: string;
+  name: string;
+  kind: 'Ratings' | 'Shop';
+  on: boolean;
+  unofficial?: boolean;
+  narration?: boolean;
+  reactionsOnly?: boolean;
+  needsLogin?: boolean;
+  signedIn?: boolean;
+  countries?: string[];
+}
+
+type Said<T> = { [K in keyof T]?: T[K] | null };
+
+/** Without the fields that say nothing. */
+export function said<T extends object>(fields: Said<T>): T {
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null && value !== undefined)) as T;
+}

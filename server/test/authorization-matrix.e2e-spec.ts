@@ -666,7 +666,8 @@ describe('Authorization matrix (e2e)', () => {
     it('keeps every route the application serves either inventoried or in the frozen gap baseline', () => {
       const inventoryLabels = new Set(routeInventory.routes.filter((route) => isSupportedMethod(route.httpMethod)).map(routeLabel));
       const baseline = new Set(uncoveredRoutes);
-      const live = liveRouteLabels(ctx.app);
+      // BookDuet's have their own test, in test/bookduet.
+      const live = liveRouteLabels(ctx.app).filter((label) => !label.includes(' /bookduet/'));
       const liveLabels = new Set(live);
 
       // Fastify combines parameter aliases at shared trie nodes, such as :id|:libraryId.

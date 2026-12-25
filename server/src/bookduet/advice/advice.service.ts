@@ -1,0 +1,302 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+
+import type { Change, Used } from '../info/choices.service';
+import { answers, countryOf, InfoService } from '../info/info.service';
+import type { Fact } from '../info/info.repository';
+import type { FoundOffer } from '../info/info-source';
+import type { Counted, Order } from '../score/order';
+import { narrationScore, onOurScale, scoreOf, TYPICAL, type Mark } from '../score/score';
+import { genreName, genreOf } from '../works/genres';
+import { isbnsOf, languageOf } from '../works/names';
+import { keyOf, seriesOf, shownName, type Author, type Work } from '../works/work';
+import { WorksService, type Asked } from '../works/works.service';
+import { AdviceRepository } from './advice.repository';
+import {
+  said,
+  type About,
+  type BookList,
+  type Found,
+  type InfoSourceShown,
+  type KnownAuthor,
+  type KnownBook,
+  type Offer,
+  type ScoreDetails,
+  type Scores,
+} from './messages';
+
+const MOST_BEST = 100;
+const MOST_AUTHORS = 100;
+/** So many titles of a history are looked up while the reader waits; the others are known the next time. */
+const LOOKED_UP_AT_ONCE = 5;
+/** Lists over all books take the database a while, and change slowly. */
+const LISTS_KEEP = 10 * 60_000;
+const MOST_LISTS = 200;
+
+export interface BestAsked {
+  genre?: string;
+  order: Order;
+  from?: string;
+  languages: string[];
+  atLeast: number;
+  audio: boolean;
+}
+
+/** Answers the app from what is known of books: whose work it is, what the sites say, and our score of that. */
+@Injectable()
+export class AdviceService {
+  private readonly logger = new Logger(AdviceService.name);
+  private readonly kept = new Map<string, { until: number; what: Promise<unknown> }>();
+
+  constructor(
+    private readonly works: WorksService,
+    private readonly info: InfoService,
+    private readonly repository: AdviceRepository,
+  ) {}
+
+  /** From what is known now. The rest is looked up after the answer. */
+  async scores(userId: number, books: readonly Asked[]): Promise<Scores> {
+    const [works, used] = await Promise.all([this.works.of(books), this.info.usedBy(userId)]);
+    const facts = await this.info.facts(works, used);
+    this.later(works, used);
+    return {
+      scores: works.map((work) => {
+        const score = scoreOf(marksOf(facts.get(work.id)));
+        return score && { key: keyOf(work.id), score: score.score, ratings: score.ratings };
+      }),
+    };
+  }
+
+  async score(userId: number, book: Asked): Promise<ScoreDetails> {
+    const used = await this.info.usedBy(userId);
+    const work = await this.opened(book, used);
+    const [facts, narrations] = await Promise.all([this.info.facts([work], used), this.info.narrations(work.id, used)]);
+    const rated = facts.get(work.id)!.filter((fact) => fact.value !== null);
+    const score = scoreOf(marksOf(rated));
+    if (!score) throw new NotFoundException('Nobody rated this book yet');
+    const names = new Map(used.map(({ source }) => [source.id, source.name]));
+    return {
+      key: keyOf(work.id),
+      score: score.score,
+      ratings: score.ratings,
+      typical: TYPICAL,
+      sources: rated
+        .sort((a, b) => b.ratings - a.ratings)
+        .map((fact) => {
+          const [mark] = marksOf([fact]);
+          const { value, outOf, ratings } = mark;
+          return said({
+            id: fact.source,
+            name: names.get(fact.source),
+            value: hundredths(value),
+            outOf,
+            ratings,
+            ours: onOurScale(mark),
+            address: fact.address,
+          });
+        }),
+      narrations: narrations
+        .sort((a, b) => b.ratings - a.ratings)
+        .flatMap((each) => {
+          const { narrator, ratings, minutes, shop } = each;
+          const heard = narrationScore(each);
+          return heard === null ? [] : [said({ narrator, score: heard, ratings, minutes, shop })];
+        }),
+    };
+  }
+
+  async about(userId: number, book: Asked): Promise<About> {
+    const used = await this.info.usedBy(userId);
+    const work = await this.opened(book, used);
+    const alike = await this.info.alike(work, used);
+    const language = languageOf(book.language) ?? work.language;
+    return said({
+      key: keyOf(work.id),
+      text: work.texts[language ?? ''] ?? work.texts[work.language ?? ''] ?? Object.values(work.texts)[0],
+      genres: work.genres.map((genre) => genreName(genre, language)),
+      pages: work.pages,
+      year: work.year,
+      language: work.language,
+      alike: await this.known(alike, used, language ? [language] : []),
+    });
+  }
+
+  async search(userId: number, text: string, country: string | undefined, languages: readonly string[]): Promise<Found> {
+    const used = await this.info.usedBy(userId, country);
+    await this.info.search({ text }, used);
+    const { works, authors } = await this.works.search(text, languages);
+    const nothing = works.length === 0 && authors.length === 0;
+    this.later(works, used);
+    return {
+      books: await this.known(works, used, languages),
+      authors: await this.knownAuthors(authors, used),
+      meant: nothing ? await this.knownAuthors(await this.works.meant(text), used) : [],
+    };
+  }
+
+  async best(userId: number, asked: BestAsked): Promise<BookList> {
+    const used = await this.info.usedBy(userId);
+    const counted = countedOf(used).filter((each) => !asked.from || each.source === asked.from);
+    const genre = asked.genre ? genreOf(asked.genre) : null;
+    const { order, languages, atLeast, audio } = asked;
+    // A genre nobody has heard of has no books, rather than those of all.
+    const none = asked.genre && !genre;
+    const wish = { order, genre, languages, atLeast, audio };
+    const { ids, count } = none
+      ? { ids: [], count: 0 }
+      : await this.keep(['best', counted, wish], () => this.repository.best(counted, wish, MOST_BEST));
+    const books = await this.known(await this.works.inOrder(ids), used, languages, counted);
+    return { id: order, name: asked.genre ?? '', books, count };
+  }
+
+  async authors(userId: number, asked: string | undefined): Promise<{ authors: KnownAuthor[] }> {
+    const counted = countedOf(await this.info.usedBy(userId));
+    const genre = asked ? genreOf(asked) : null;
+    if (asked && !genre) return { authors: [] };
+    return { authors: await this.keep(['authors', counted, genre], () => this.repository.authors(counted, genre, MOST_AUTHORS)) };
+  }
+
+  async author(userId: number, name: string): Promise<{ name: string; books: KnownBook[] }> {
+    const used = await this.info.usedBy(userId);
+    await this.info.search({ author: name }, used);
+    const works = await this.works.byAuthor(name);
+    this.later(works, used);
+    return { name, books: await this.known(works, used, languagesOf(name)) };
+  }
+
+  async series(userId: number, name: string, author: string): Promise<{ name: string; author: string; books: KnownBook[] }> {
+    const used = await this.info.usedBy(userId);
+    await this.info.search({ text: `${name} ${author}` }, used);
+    // Few sites tell a series before they are asked for the book itself.
+    this.later(await this.works.byAuthor(author), used);
+    const works = await this.works.inSeries(name, author);
+    return { name, author, books: await this.known(works, used, languagesOf(name)) };
+  }
+
+  async bestsellers(userId: number, country: string): Promise<{ lists: BookList[] }> {
+    const used = await this.info.usedBy(userId, country);
+    const lists = await this.info.lists(used);
+    const works = await this.works.get(lists.flatMap((list) => list.works));
+    this.later([...new Set(works.values())], used);
+    return {
+      lists: await Promise.all(
+        lists.map(async ({ source, id, name, at, works: ids }) => {
+          const books = await this.known([...new Set(ids.flatMap((each) => works.get(each) ?? []))], used, []);
+          return { id: `${source}-${id}`, name, updatedAt: at.getTime(), count: books.length, books };
+        }),
+      ),
+    };
+  }
+
+  async offers(userId: number, book: Asked, country: string, shops: readonly string[]): Promise<{ books: Offer[]; audiobooks: Offer[] }> {
+    const used = await this.info.usedBy(userId, country);
+    const [work] = await this.works.of([book]);
+    // The shops are searched for the title the reader sees.
+    const mine = { ...withIsbn(work, book), title: book.title, author: book.author || work.author, language: languageOf(book.language) };
+    const all = await this.info.offers(mine, used, shops);
+    const those = (audio: boolean) => all.filter((offer) => !!offer.audio === audio).map((offer) => said<FoundOffer>({ ...offer, audio: undefined }));
+    return { books: those(false), audiobooks: those(true) };
+  }
+
+  /** Which works the books of a reading history are. */
+  async match(userId: number, books: readonly Asked[]): Promise<{ matches: { book?: KnownBook; sure: boolean }[] }> {
+    const used = await this.info.usedBy(userId);
+    let found = await this.works.match(books);
+    const unknown = books.filter((_, at) => found[at].length === 0);
+    if (unknown.length > 0) {
+      await Promise.all(unknown.slice(0, LOOKED_UP_AT_ONCE).map(({ title, author }) => this.info.search({ text: `${title} ${author}` }, used)));
+      this.later(await this.works.of(unknown.slice(LOOKED_UP_AT_ONCE)), used);
+      found = await this.works.match(books);
+    }
+    const best = found.map((likely) => likely.at(0));
+    const works = best.flatMap((each) => each?.work ?? []);
+    const known = new Map((await this.known(works, used, [])).map((book, at) => [works[at].id, book]));
+    return { matches: best.map((each) => (each ? { book: known.get(each.work.id), sure: each.like === 'sure' } : { sure: false })) };
+  }
+
+  async sources(userId: number): Promise<{ sources: InfoSourceShown[] }> {
+    const used = await this.info.usedBy(userId);
+    return {
+      sources: used.flatMap(({ source, on, signedIn }) => {
+        const { id, name, kind, askFirst, narration, reactionsOnly, needsLogin, countries } = source;
+        if (kind === 'Facts') return [];
+        const yes = (is: unknown) => (is ? true : undefined);
+        return said<InfoSourceShown>({
+          ...{ id, name, kind, on, unofficial: yes(askFirst), narration: yes(narration), reactionsOnly: yes(reactionsOnly) },
+          ...{ needsLogin: yes(needsLogin), signedIn: yes(signedIn), countries: countries && [...countries] },
+        });
+      }),
+    };
+  }
+
+  async change(userId: number, source: string, change: Change): Promise<void> {
+    if (!(await this.info.change(userId, source, change))) throw new NotFoundException('No such source');
+  }
+
+  /** The work of the book a reader has open, once the sites had time to say something about it. */
+  private async opened(book: Asked, used: readonly Used[]): Promise<Work> {
+    const [work] = await this.works.of([book]);
+    await this.info.open(withIsbn(work, book), used);
+    return (await this.works.get([work.id])).get(work.id)!;
+  }
+
+  private async known(works: readonly Work[], used: readonly Used[], languages: readonly string[], only?: readonly Counted[]): Promise<KnownBook[]> {
+    const facts = await this.info.facts(works, used);
+    const shops = used.filter(({ source }) => source.kind === 'Shop').map(({ source }) => source);
+    return works.map((work) => {
+      const counted = facts.get(work.id)!.filter((fact) => !only || only.some((each) => each.source === fact.source));
+      const score = scoreOf(marksOf(counted));
+      const { title, author, language } = shownName(work, languages);
+      const sold = shops.filter((shop) => work.ids.some((each) => each.source === shop.id)).map((shop) => shop.name);
+      const { number, year, cover, minutes } = work;
+      return said<KnownBook>({
+        ...{ key: keyOf(work.id), title, author, series: seriesOf(work, language), number, language: language ?? work.language, year, cover },
+        ...{ score: score?.score, ratings: score?.ratings, audio: work.audio || undefined, minutes, shops: sold.length > 0 ? sold : undefined },
+      });
+    });
+  }
+
+  private async knownAuthors(authors: readonly Author[], used: readonly Used[]): Promise<KnownAuthor[]> {
+    const scores = await this.repository.authorScores(
+      countedOf(used),
+      authors.map((author) => author.id),
+    );
+    return authors.map(({ id, name, books }) => said<KnownAuthor>({ name, books, score: scores.get(id) }));
+  }
+
+  private later(works: readonly Work[], used: readonly Used[]): void {
+    this.info.later(works, used).catch((error: unknown) => {
+      this.logger.warn(`[bookduet.background] [fail] errorClass=${error instanceof Error ? error.name : 'UnknownError'} - not started`);
+    });
+  }
+
+  private keep<T>(question: unknown, ask: () => Promise<T>): Promise<T> {
+    const key = JSON.stringify(question);
+    const there = this.kept.get(key);
+    if (there && there.until > Date.now()) return there.what as Promise<T>;
+    this.kept.delete(key);
+    const [oldest] = this.kept.keys();
+    if (this.kept.size >= MOST_LISTS) this.kept.delete(oldest);
+    const what = ask();
+    this.kept.set(key, { until: Date.now() + LISTS_KEEP, what });
+    what.catch(() => this.kept.delete(key));
+    return what;
+  }
+}
+
+function marksOf(facts: readonly Fact[] = []): Mark[] {
+  return facts.flatMap(({ source, value, outOf, ratings }) => (value === null || outOf === null ? [] : [{ source, value, outOf, ratings }]));
+}
+
+/** Whose ratings make this reader's scores. */
+function countedOf(used: readonly Used[]): Counted[] {
+  return used.filter(answers).map((each) => ({ source: each.source.id, country: countryOf(each) }));
+}
+
+/** The number of the reader's own edition first: some sites are asked for one only. */
+function withIsbn(work: Work, book: Asked): Work {
+  return { ...work, isbns: [...new Set([...isbnsOf([book.isbn]), ...work.isbns])] };
+}
+
+/** Who writes a name in Russian letters reads Russian titles. */
+const languagesOf = (name: string) => (/\p{Script=Cyrillic}/u.test(name) ? ['ru'] : []);
+const hundredths = (value: number) => Math.round(value * 100) / 100;

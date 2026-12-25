@@ -1,0 +1,75 @@
+import type { Name, Recognisable } from './names';
+
+/** What a site tells about a book, apart from its ratings. The first of [names] is the book's own title and author. */
+export interface Told extends Recognisable {
+  /** What the site calls it. */
+  id: string;
+  /** The language it was written in. */
+  language?: string | null;
+  /** The languages it can be read in. */
+  languages?: string[];
+  year?: number | null;
+  series?: { name: string; /** The same in the language of the book. */ original?: string; number?: number | null } | null;
+  /** In the site's own words, the weightiest first. */
+  genres?: string[];
+  text?: { language: string; text: string } | null;
+  pages?: number | null;
+  cover?: string | null;
+  audio?: boolean;
+  minutes?: number | null;
+}
+
+export interface Work {
+  id: number;
+  known: boolean;
+  title: string;
+  author: string;
+  authorId: number | null;
+  language: string | null;
+  languages: string[];
+  year: number | null;
+  /** By language. */
+  series: Record<string, string>;
+  seriesKeys: string[];
+  number: number | null;
+  genres: string[];
+  texts: Record<string, string>;
+  pages: number | null;
+  cover: string | null;
+  audio: boolean;
+  minutes: number | null;
+  alike: number[] | null;
+  names: Name[];
+  isbns: string[];
+  /** What each site calls it. */
+  ids: { source: string; id: string }[];
+}
+
+export interface Author {
+  id: number;
+  name: string;
+  books: number;
+}
+
+export const keyOf = (id: number) => `w${id}`;
+
+export function idOf(key: string | null | undefined): number | null {
+  const id = /^w(\d{1,9})$/.exec(key ?? '')?.[1];
+  return id ? Number(id) : null;
+}
+
+/** The name of its series beside a title in this language. */
+export function seriesOf(work: Work, language: string | null | undefined): string | undefined {
+  return work.series[language ?? ''] ?? work.series[work.language ?? ''] ?? Object.values(work.series)[0];
+}
+
+/** The title and author to show a reader of these languages: the book's own when they read it, else a translation. */
+export function shownName(work: Work, languages: readonly string[]): Name {
+  const own = { title: work.title, author: work.author, language: work.language };
+  if (languages.length === 0 || !work.language || languages.includes(work.language)) return own;
+  for (const language of languages) {
+    const name = work.names.find((each) => each.language === language);
+    if (name) return { ...name, author: name.author || work.author };
+  }
+  return own;
+}

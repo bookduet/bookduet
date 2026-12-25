@@ -1,0 +1,171 @@
+import { distance } from 'fastest-levenshtein';
+
+import { canonicalIsbn13 } from '../../common/text-match/isbn-normalize';
+import { mainTitlePart, normalizeTitleText } from '../../common/text-match/title-match';
+
+// How two ways of writing a title or a name are told to be the same, in Latin and Cyrillic letters alike.
+
+/** A book as someone names it. The more is known, the surer the match. */
+export interface Named {
+  title: string;
+  author: string;
+  isbn?: string | null;
+  language?: string | null;
+}
+
+export interface Name {
+  title: string;
+  author: string;
+  language?: string | null;
+}
+
+/** What a site tells to recognise a book by. */
+export interface Recognisable {
+  names: Name[];
+  /** Other spellings of the author's name. */
+  authors?: string[];
+  isbns?: string[];
+}
+
+export type Likeness = 'sure' | 'maybe' | 'no';
+
+const LATIN: Record<string, string> = Object.fromEntries(
+  (
+    'а a б b в v г g д d е e ж zh з z и i к k л l м m н n о o п p р r с s т t у u ф f х h ц ts ч ch ш sh щ sch ъ  ы i ь  э e ю iu я ia ' +
+    'і i є e ґ g ў u'
+  )
+    .split(/ (?=\p{Script=Cyrillic} )/u)
+    .map((pair) => pair.split(' ') as [string, string]),
+);
+
+/** A Russian name has several Latin spellings, such as Dostoevsky, Dostoyevsky and Dostoevskii. These make them one. */
+const SPELLINGS: [RegExp, string][] = [
+  [/[yj]/g, 'i'],
+  [/kh/g, 'h'],
+  [/shch/g, 'sch'],
+  [/ph/g, 'f'],
+  [/ck/g, 'k'],
+  [/w/g, 'v'],
+  [/x/g, 'ks'],
+  [/ie/g, 'e'],
+  [/(.)\1+/g, '$1'],
+];
+
+/** The words of a text in plain Latin letters, spelt one way. */
+export function plainWords(text: string): string[] {
+  return normalizeTitleText(text)
+    .replace(/\p{Script=Cyrillic}/gu, (letter) => LATIN[letter] ?? letter)
+    .split(' ')
+    .map((word) => SPELLINGS.reduce((spelt, [from, to]) => spelt.replace(from, to), word))
+    .filter(Boolean);
+}
+
+const ARTICLES = new Set(['the', 'a', 'an']);
+
+/** The same for every way to write a title: without case, accents, script, brackets or a leading article. */
+export function titleKey(title: string): string {
+  const bare = title.replace(/\s*[([][^)\]]*[)\]]/g, ' ');
+  const words = plainWords(bare.trim() ? bare : title);
+  return (words.length > 1 && ARTICLES.has(words[0]) ? words.slice(1) : words).join(' ');
+}
+
+/** The first of several authors. "Bulgakov, Mikhail" is one. */
+function firstAuthor(author: string): string {
+  const [first, ...others] = author.split(/\s*[;&/]\s*|\s+(?:and|и)\s+/u);
+  const parts = first.split(/\s*,\s*/);
+  return others.length === 0 && parts.length === 2 && plainWords(parts[0]).length === 1 ? first : parts[0];
+}
+
+function nameWords(author: string): string[] {
+  const words = plainWords(firstAuthor(author)).filter((word) => !/^\d+$/.test(word));
+  const long = words.filter((word) => word.length > 1);
+  return [...new Set(long.length > 0 ? long : words)].sort();
+}
+
+/** The same for "Михаил Булгаков", "Mikhail Bulgakov" and "Bulgakov, Mikhail". */
+export function authorKey(author: string): string {
+  return nameWords(author).join(' ');
+}
+
+/** What is left of a name when its vowels are taken away, as they are what people misspell. */
+export function authorSound(author: string): string {
+  const words = plainWords(firstAuthor(author));
+  return (words.at(-1) ?? '').replace(/[aeiou]/g, '');
+}
+
+export function sameAuthor(one: string, other: string): Likeness {
+  const [few, many] = [nameWords(one), nameWords(other)].sort((a, b) => a.length - b.length);
+  if (few.length === 0) return 'maybe';
+  if (!few.every((word) => many.includes(word))) return 'no';
+  return few.length > 1 || many.length === 1 ? 'sure' : 'maybe';
+}
+
+/** From 0 to 1: how alike two short texts are written. */
+export function likeness(one: string, other: string): number {
+  const [a, b] = [plainWords(one).join(' '), plainWords(other).join(' ')];
+  return 1 - distance(a, b) / Math.max(a.length, b.length, 1);
+}
+
+const numbers = (text: string) => (text.match(/\d+/g) ?? []).join(' ');
+
+/** A subtitle may be missing and a letter may be wrong, but volume 2 isn't volume 3. */
+function titlesAlike(one: string, other: string): Likeness {
+  const [a, b] = [titleKey(one), titleKey(other)];
+  if (!a || !b) return 'no';
+  if (a === b) return 'sure';
+  if (numbers(a) !== numbers(b)) return 'no';
+  const [mainA, mainB] = [titleKey(mainTitlePart(one)), titleKey(mainTitlePart(other))];
+  return mainA === b || mainB === a || likeness(one, other) >= 0.85 ? 'maybe' : 'no';
+}
+
+const RANK: Record<Likeness, number> = { no: 0, maybe: 1, sure: 2 };
+const weaker = (a: Likeness, b: Likeness) => (RANK[a] < RANK[b] ? a : b);
+const surest = (all: Likeness[]) => all.reduce<Likeness>((best, each) => (RANK[each] > RANK[best] ? each : best), 'no');
+
+/** Whether what a site found is the book that was asked for. Only "sure" may give it a score. */
+export function sameBook(asked: Recognisable, found: Recognisable): Likeness {
+  const isbns = new Set(isbnsOf(asked.isbns));
+  if (isbnsOf(found.isbns).some((isbn) => isbns.has(isbn))) return 'sure';
+  const writers = (book: Recognisable) => [...book.names.map((name) => name.author), ...(book.authors ?? [])].filter(Boolean);
+  const [askedFor, wrote] = [writers(asked), writers(found)];
+  const nobody = askedFor.length === 0 || wrote.length === 0;
+  const author = nobody ? 'maybe' : surest(askedFor.flatMap((one) => wrote.map((other) => sameAuthor(one, other))));
+  if (author === 'no') return 'no';
+  return weaker(author, surest(asked.names.flatMap((one) => found.names.map((other) => titlesAlike(one.title, other.title)))));
+}
+
+/** The first of what a site found that surely is the book. */
+export function theBook<T extends Recognisable>(asked: Recognisable, found: T[]): T | undefined {
+  return found.find((each) => sameBook(asked, each) === 'sure');
+}
+
+export function isbnsOf(isbns: readonly (string | null | undefined)[] = []): string[] {
+  return [...new Set(isbns.flatMap((isbn) => canonicalIsbn13(isbn) ?? []))];
+}
+
+/** Two letters for a language, from "eng", "ru-RU", "English" or "русский". Null when it isn't one. */
+export function languageOf(language: string | null | undefined): string | null {
+  const given = language?.trim().toLowerCase();
+  if (!given) return null;
+  const named = languageNames().get(given);
+  if (named) return named;
+  try {
+    const code = new Intl.Locale(given).language;
+    return code.length === 2 ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+let names: Map<string, string> | undefined;
+
+function languageNames(): Map<string, string> {
+  const codes = 'ar be bg cs da de el en es et fi fr he hi hr hu hy it ja ka kk ko lt lv nl no pl pt ro ru sk sl sr sv tr uk zh'.split(' ');
+  names ??= new Map(
+    ['en', 'ru'].flatMap((shown) => {
+      const name = new Intl.DisplayNames([shown], { type: 'language' });
+      return codes.map((code) => [(name.of(code) ?? code).toLowerCase(), code] as [string, string]);
+    }),
+  );
+  return names;
+}

@@ -27,6 +27,17 @@ One site can be two kinds. Write two; they don't know each other.
 
 The contracts explain themselves: `Source.kt` and `SourceKind.kt` in [sources](../../android/bookduet/sources/src/main/kotlin/org/bookduet/sources/).
 
+## A source on the server
+
+1. Make the folder with an `index.ts`: a class that `implements InfoSource`. The contract explains itself: [info-source.ts](../../server/src/bookduet/info/info-source.ts). A shop with only a link is the shortest example (`librofm`), FantLab a full one.
+2. Add the class to the list in [sources/index.ts](../../server/src/bookduet/info/sources/index.ts). Its place there is the order in which sites are asked: the first to know a book names it.
+3. Say in `about` what the site allows, with the address of its terms and when you read them in a comment above. If it doesn't want programs, give `askFirst`: what turning it on means for the reader. It is then off until they agree, and never asked in the background. If it forbids them outright, make it a link.
+4. Ask the site only through the `Ask` you are given. It keeps your `pace`, stops when the site is busy or refuses, and never opens a private address. Say it is no answer with a `SiteProblem`; give null when the book isn't there.
+5. Give the site's own numbers. For a site with many ratings, measure how they are spread and add a line in [scales.ts](../../server/src/bookduet/score/scales.ts); until then it counts half.
+6. Test it with `fakeAsk` and answers you made up in the site's shape: the book, another book, nothing, and a page that is no answer. `sources.test.ts` checks the rest by itself.
+
+It needs no table: answers are kept for `keepsDays`. A site that offers a file of everything can have one, see `openlibrary`; add it to `schema.ts` in `db` and run the command written there.
+
 ## A history format
 
 Same steps in `history/<name>`, with the contract `HistoryFormat`.
@@ -42,4 +53,4 @@ Same steps in `history/<name>`, with the contract `HistoryFormat`.
 | Return nothing when unsure it is the same book | A wrong rating is worse than none                         |
 | Never log addresses, titles or keys         | They are private                                             |
 
-**Finished when** its tests pass and the change touches only the new folder. If you had to change anything else, the contract has a gap: fix it there, in a change of its own.
+**Finished when** its tests pass and the change touches only the new folder, and for the server the line in the list. If you had to change anything else, the contract has a gap: fix it there, in a change of its own.
