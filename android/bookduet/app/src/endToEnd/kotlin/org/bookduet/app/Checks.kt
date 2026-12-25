@@ -1,7 +1,11 @@
 package org.bookduet.app
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import org.bookduet.nav.arrivingAt
 import org.junit.After
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
@@ -18,7 +22,7 @@ abstract class Checks {
     @get:Rule
     val app = createEmptyComposeRule()
 
-    private val problems = mutableListOf<String>()
+    protected val problems = mutableListOf<String>()
 
     private var running = false
 
@@ -30,7 +34,7 @@ abstract class Checks {
 
     protected fun drawing(code: String) {
         assumeTrue("$code isn't built yet", Area.isBuilt(code))
-        val drawing = Drawing.all.getValue(code)
+        val drawing = Area.drawing(code)
         assumeTrue("Only a phone can draw a page", !drawing.page || OnPhone)
         inApp(code) { looks(drawing, it) }
         // When there is no way to it, every tap on it would fail for the same reason.
@@ -40,13 +44,18 @@ abstract class Checks {
         if (problems.isNotEmpty()) fail(problems.joinToString("\n", "$code ${drawing.title}\n"))
     }
 
-    /** Runs [check] on [code] in a new app in a new world. What goes wrong is collected, so that one run tells all. */
-    private fun inApp(code: String, check: (Walker) -> Unit) {
+    /**
+     * Runs [check] on [code] in a new app in a new world, with [more] in it. What goes wrong is collected in
+     * [problems], so that one run tells all.
+     */
+    protected fun inApp(code: String, vararg more: World.Part, check: (Walker) -> Unit) {
         try {
             val ways = Area.wayTo(code)
-            World.now = World().with(ways.flatMap { (_, way) -> way.world })
+            World.now = World().with(ways.flatMap { (_, way) -> way.world } + more)
             running = true
-            ActivityScenario.launch(MainActivity::class.java).use {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val start = ways.first().second.place?.let(context::arrivingAt) ?: Intent(context, MainActivity::class.java)
+            ActivityScenario.launch<MainActivity>(start).use {
                 val walker = Walker(app, World.now)
                 ways.forEach { (there, way) ->
                     way.walk(walker)
@@ -110,11 +119,14 @@ abstract class Checks {
         }
     }
 
-    /** While a screen isn't built, a tap that leads to it only has to leave. */
+    /** While a screen isn't built, a tap that leads to it only has to leave, or to open what covers this one. */
     private fun arrives(code: String, tap: Drawing.Tap, app: Walker) {
         val built = tap.to.filter(Area::isBuilt)
         if (built.isNotEmpty()) return app.expect(built)
-        if (!app.soon { code !in app.shown() }) fail("$code: \"${tap.label}\" leads nowhere")
+        if (!app.soon {
+                code !in app.shown() || tap.to.any { it in app.shown() }
+            }
+        ) fail("$code: \"${tap.label}\" leads nowhere")
     }
 
     private fun back(drawing: Drawing, app: Walker) {
@@ -123,7 +135,7 @@ abstract class Checks {
         if (!app.soon { drawing.code !in app.shown() }) fail("${drawing.code}: \"$label\" doesn't leave it")
     }
 
-    private companion object {
+    protected companion object {
         val OnPhone = System.getProperty("java.vm.name").orEmpty().contains("Dalvik")
     }
 }

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
@@ -13,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.core.net.toUri
+import java.io.OutputStream
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +28,8 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
 
     override fun open(address: String) = start(Intent(Intent.ACTION_VIEW, address.toUri()))
 
-    override fun phoneSettings(action: String) = start(Intent(action))
+    override fun phoneSettings(action: String) = 
+        start(Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
 
     override suspend fun folder(): String? = ask(OpenDocumentTree(), null)?.also {
         // Without this the folder is lost when the phone restarts.
@@ -36,10 +39,14 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
     override suspend fun file(vararg types: String): PickedFile? =
         ask(OpenDocument(), types.toList().toTypedArray())?.let { PickedFile(it.toString(), nameOf(it)) }
 
-    override suspend fun save(name: String, type: String, bytes: ByteArray): Boolean {
+    override suspend fun save(name: String, type: String, bytes: ByteArray): Boolean =
+        save(name, type) { it.write(bytes) }
+
+    override suspend fun save(name: String, type: String, write: suspend (OutputStream) -> Unit): Boolean {
         val file = ask(CreateDocument(type), name) ?: return false
         return withContext(Dispatchers.IO) {
-            activity.contentResolver.openOutputStream(file)?.use { it.write(bytes) } != null
+            // "t": a file that is written over leaves nothing of its old end.
+            activity.contentResolver.openOutputStream(file, "wt")?.use { write(it) } != null
         }
     }
 

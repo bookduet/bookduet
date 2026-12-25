@@ -13,6 +13,10 @@ import org.bookduet.library.Listening
 import org.bookduet.library.Settings
 import org.bookduet.nav.Screens
 import org.bookduet.screen.settings.AboutApp
+import org.bookduet.screen.settings.look.Appearance
+import org.bookduet.screen.settings.notices.Rounds
+import org.bookduet.screen.settings.notices.WhenReady
+import org.bookduet.screen.settings.privacy.Crashes
 import org.bookduet.sources.Secrets
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.Sources
@@ -21,10 +25,14 @@ import org.bookduet.store.DuetDatabase
 /** The whole app, joined. A module adds to it by itself: see `@ContributesBinding` and `@ContributesIntoSet` there. */
 @DependencyGraph(AppScope::class)
 interface DuetGraph {
+    val appearance: Appearance
+    val crashes: Crashes
     val listening: Listening
+    val rounds: Rounds
     val sources: Sources
     val screens: Set<Screens>
     val settings: Settings
+    val whenReady: WhenReady
 
     /** Empty until the first kind of source joins by itself. */
     @Multibinds(allowEmpty = true) fun kinds(): Set<SourceKind>

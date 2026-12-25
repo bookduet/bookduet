@@ -14,6 +14,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -25,6 +26,8 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import org.bookduet.nav.LocalOutside
 import org.bookduet.nav.Outside
 import org.bookduet.nav.Screens
@@ -46,13 +49,22 @@ private enum class Tab(val place: To.Tab, @param:StringRes val title: Int, @para
     More(To.More, R.string.tab_more, UiR.drawable.ic_more)
 }
 
-/** Every screen, joined. Which one leads where is each area's own: they name each other only as [To]. */
+/**
+ * Every screen, joined. Which one leads where is each area's own: they name each other only as [To]. [arriving] is
+ * where something outside the app leads, such as a notification. [over] can say something at the bottom.
+ */
 @Composable
-fun DuetApp(areas: Set<Screens>, outside: Outside) {
+fun DuetApp(
+    areas: Set<Screens>,
+    outside: Outside,
+    arriving: Flow<To> = emptyFlow(),
+    over: @Composable () -> Unit = {}
+) {
     val trail = rememberTrail()
     val scope = rememberCoroutineScope()
     val messages = remember { Messages(scope) }
     val entries = entryProvider<To>(fallback = ::notBuiltYet) { areas.forEach { with(it) { screens(trail) } } }
+    LaunchedEffect(arriving) { arriving.collect { trail.to(it) } }
     CompositionLocalProvider(LocalOutside provides outside, LocalMessages provides messages) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             WithBar(trail) {
@@ -68,6 +80,7 @@ fun DuetApp(areas: Set<Screens>, outside: Outside) {
                         entryProvider = entries
                     )
                     MessageHost(messages, Modifier.align(Alignment.BottomCenter))
+                    over()
                 }
             }
         }

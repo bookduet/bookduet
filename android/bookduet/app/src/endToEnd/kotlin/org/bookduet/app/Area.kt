@@ -1,5 +1,7 @@
 package org.bookduet.app
 
+import org.bookduet.nav.To
+
 /**
  * What the drawings of one letter can't say themselves: how to get there, what a tap changes when it leads nowhere,
  * and where the app is right to differ. Each area has its own file.
@@ -8,6 +10,7 @@ abstract class Area(val letter: Char) {
     private val ways = mutableMapOf<String, Way>()
     private val effects = mutableMapOf<String, Effect>()
     private val differences = mutableMapOf<String, Difference>()
+    private val covered = mutableMapOf<String, String>()
 
     /** The drawings no code exists for yet. A step of the plan is done when its areas have none. */
     open val notBuilt: String = ""
@@ -15,6 +18,14 @@ abstract class Area(val letter: Char) {
     /** [code] is what the app shows after [walk], started in a world with [parts]. */
     protected fun at(code: String, vararg parts: World.Part, walk: Walker.() -> Unit) {
         ways[code] = Way(null, parts.toList(), walk)
+    }
+
+    /**
+     * [code] is what the app shows when something outside it leads to [place], as a notification does. For an area that
+     * is reached from another one: that the row there leads here is tested with the row.
+     */
+    protected fun arriving(code: String, place: To, vararg parts: World.Part) {
+        ways[code] = Way(null, parts.toList(), place) {}
     }
 
     /** [code] is what the drawing [from] leads to when [labels] are tapped, one after the other. */
@@ -46,7 +57,14 @@ abstract class Area(val letter: Char) {
         differences["$code $drawn"] = Difference(app)
     }
 
-    class Way(val from: String?, val world: List<World.Part>, val walk: Walker.() -> Unit)
+    /** [code] lies over any screen. What its drawing shows of [under] is left to the test of [under]. */
+    protected fun over(code: String, under: String) {
+        covered[code] = under
+    }
+
+    class Way(val from: String?, val world: List<World.Part>, val place: To?, val walk: Walker.() -> Unit) {
+        constructor(from: String?, world: List<World.Part>, walk: Walker.() -> Unit) : this(from, world, null, walk)
+    }
 
     class Effect(val does: String, val before: Walker.() -> Any?, val after: Walker.(Any?) -> Boolean)
 
@@ -60,6 +78,12 @@ abstract class Area(val letter: Char) {
         fun of(code: String): Area = all.getValue(code.first())
 
         fun isBuilt(code: String) = code !in of(code).notBuilt.split(' ', '\n')
+
+        /** The drawing [code], as far as it is the test of [code] to look at. */
+        fun drawing(code: String): Drawing {
+            val drawing = Drawing.all.getValue(code)
+            return of(code).covered[code]?.let { drawing.without(Drawing.all.getValue(it)) } ?: drawing
+        }
 
         /** The ways to [code], the first one from the start of the app. */
         fun wayTo(code: String): List<Pair<String, Way>> {

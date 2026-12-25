@@ -43,6 +43,7 @@ class World {
             override fun dispatch(request: RecordedRequest): MockResponse =
                 network.takeUnless { offline }?.firstNotNullOfOrNull { it(request) } ?: MockResponse(code = NotFound)
         }
+        start()
     }
 
     /** Adds to the world, in order. Each area of the app has its own parts: see the `world` folder. */
@@ -130,6 +131,10 @@ class TestDuet : DuetApplication() {
                 version = "1.0"
             ).also { graph -> built = graph }
         }
+
+    override val holdsFirstFrame get() = false
+
+    override fun begin() = Unit
 
     override fun outside(activity: ComponentActivity): Outside = World.now.phone
 }

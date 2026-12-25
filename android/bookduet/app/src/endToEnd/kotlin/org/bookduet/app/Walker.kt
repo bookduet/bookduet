@@ -61,7 +61,10 @@ class Walker(val app: ComposeTestRule, val world: World) {
 
     /** Opens one of the four in the bar. */
     fun tab(name: String) {
-        app.onNode(hasText(name) and isSelectable() and !hasAnyAncestor(isDrawn)).performClick()
+        val inBar = hasText(name) and isSelectable() and !hasAnyAncestor(isDrawn)
+        // The app shows nothing until it knows its look.
+        soon { exists(inBar) }
+        app.onNode(inBar).performClick()
         app.waitForIdle()
     }
 

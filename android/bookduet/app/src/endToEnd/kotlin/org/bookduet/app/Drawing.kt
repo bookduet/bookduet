@@ -23,6 +23,17 @@ data class Drawing(
     val page: Boolean,
     val sheet: Boolean
 ) {
+    /** What is only on this one. */
+    fun without(under: Drawing) = copy(
+        taps = taps - under.taps.toSet(),
+        texts = texts - under.texts.toSet(),
+        switches = switches - under.switches.toSet(),
+        choices = choices - under.choices.toSet(),
+        fields = fields - under.fields.toSet(),
+        covers = covers - under.covers.toSet(),
+        tab = tab.takeIf { it != under.tab }
+    )
+
     /** [leads]: to a screen, here, undo, browser or android; [to] says which screens. */
     @Serializable
     data class Tap(val label: String, val leads: String, val to: List<String>)

@@ -33,6 +33,7 @@ To build a screen:
 
 - What a test finds in the phone or on the network is a `World`. The parts the drawings share are in [world](../../android/bookduet/app/src/endToEnd/kotlin/org/bookduet/app/world/).
 - `differs` says where the app is right and the drawing isn't. It needs a good reason.
+- `LightTest` goes through every built drawing in the light look and checks the contrast of its texts. It takes long, so it runs only when asked: `./gradlew :bookduet:app:testDebugUnitTest -Plight --tests '*LightTest'`.
 - The same tests run on a phone or an emulator, where the page and the player are real: `./gradlew :bookduet:app:connectedDebugAndroidTest`.
 - To change a drawing, edit `screens.py` or `screens_more.py` and run `python3 build.py` there.
 
