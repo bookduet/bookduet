@@ -28,7 +28,10 @@ export class InfoRepository {
     return this.db.select().from(narrations).where(eq(narrations.workId, work));
   }
 
-  /** Null when the site doesn't have it, which is worth remembering too. [depth] is as in the table. */
+  /**
+   * Null when the site doesn't have it, which is worth remembering too. [depth] is as in the table. A search may find
+   * another entry of the same book: that one's ratings count only when there are more of them.
+   */
   async tell(workId: number, source: string, country: string, found: Found | null, depth: number): Promise<void> {
     const rated = found?.value && found.ratings && found.ratings > 0;
     const told = {
@@ -37,9 +40,11 @@ export class InfoRepository {
       ratings: rated ? found.ratings! : 0,
       readers: found?.readers ?? null,
       address: found?.address ?? null,
+      entry: rated ? found.id : null,
       depth,
       at: new Date(),
     };
+    const isMeant = sql`${facts.entry} is null or ${facts.entry} = ${told.entry} or ${facts.ratings} < ${told.ratings}`;
     await this.db.transaction(async (tx) => {
       await tx
         .insert(facts)
@@ -47,6 +52,7 @@ export class InfoRepository {
         .onConflictDoUpdate({
           target: [facts.workId, facts.source, facts.country],
           set: { ...told, depth: sql`greatest(${facts.depth}, ${depth})` },
+          setWhere: depth > 0 ? undefined : isMeant,
         });
       if (!found?.narrations) return;
       await tx.delete(narrations).where(and(eq(narrations.workId, workId), eq(narrations.source, source), eq(narrations.country, country)));

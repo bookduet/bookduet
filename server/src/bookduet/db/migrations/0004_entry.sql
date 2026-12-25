@@ -1,0 +1,1 @@
+ALTER TABLE "bookduet_own"."facts" ADD COLUMN "entry" text;

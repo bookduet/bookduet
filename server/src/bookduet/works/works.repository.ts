@@ -4,7 +4,7 @@ import { and, arrayOverlaps, asc, desc, eq, inArray, like, sql, type SQL } from 
 import { DB } from '../../db/db.module';
 import type { Db, Tx } from '../db/db';
 import { authorNames, authors, facts, isbns, narrations, workIds, workNames, works } from '../db/schema';
-import { authorKey, authorSound, titleKey, type Name } from './names';
+import { authorKey, authorSound, tellingWords, titleKey, type Name } from './names';
 import type { Author, Work } from './work';
 
 /** One title of one work, with every spelling of who wrote it: first the one that came with the title. */
@@ -216,11 +216,12 @@ export class WorksRepository {
       sql` and `,
     )}`;
     // A name counts only as a whole word: "of" is in many surnames.
+    const telling = tellingWords(words);
     const both =
-      words.length > 1
+      telling.length > 1
         ? sql`union select n.work_id from ${authorNames} a join ${works} w on w.author_id = a.author_id join ${workNames} n on n.work_id = w.id
-            where string_to_array(a.key, ' ') && ${sql.param([...words])}::text[] and ${sql.join(
-              words.map((word) => sql`(n.key like ${`%${escaped(word)}%`} or ${word} = any (string_to_array(a.key, ' ')))`),
+            where string_to_array(a.key, ' ') && ${sql.param(telling)}::text[] and ${sql.join(
+              telling.map((word) => sql`(n.key like ${`%${escaped(word)}%`} or ${word} = any (string_to_array(a.key, ' ')))`),
               sql` and `,
             )}`
         : sql``;

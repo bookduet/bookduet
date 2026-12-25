@@ -143,6 +143,8 @@ export const facts = bookduet.table(
     ratings: integer('ratings').notNull().default(0),
     readers: integer('readers'),
     address: text('address'),
+    /** Which of the site's entries of the book the ratings are of. */
+    entry: text('entry'),
     /** 0 from a search or a list, 1 when asked for this book, 2 when it was asked for all it knows. */
     depth: smallint('depth').notNull(),
     at: at('at').notNull().defaultNow(),

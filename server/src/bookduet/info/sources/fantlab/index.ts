@@ -154,14 +154,15 @@ export class FantLab implements InfoSource {
   }
 }
 
-/** The series of a book, and its place among the main ones there. Null when the cycle has no name. */
+/** The series of a book, and its place among the main ones there. Null when the cycle has no name at all. */
 function seriesIn(saga: Work, work: Number_): Found['series'] {
   const all = mainBooksOf(saga);
   const cycle = all.find((each) => Number(each.id) === Number(work))?.cycle;
   const nearest = cycle && isUniverse(all) ? cycle : null;
   const { work_name: name, work_name_orig: original } = nearest ?? saga;
   const place = all.filter((each) => !nearest || each.cycle === nearest).findIndex((each) => Number(each.id) === Number(work));
-  return name ? { name, original, number: place + 1 || null } : null;
+  // Many cycles have no Russian name.
+  return name || original ? { name: name || original!, original, number: place + 1 || null } : null;
 }
 
 /** The books of one series stand in the order they came out. One may have been added later; more mean several series together. */

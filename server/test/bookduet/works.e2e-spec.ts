@@ -54,10 +54,16 @@ describe('Which book is which', () => {
     const guns = await book('OL71W', 'The Guns of Avalon', 'Roger Zelazny');
     await book('OL72W', 'The Doors of His Face', 'Roger Zelazny');
     await book('OL73W', 'Guns of the Navarone', 'Alistair MacLean');
+    const worlds = await book('OL74W', 'The War of the Worlds', 'H. G. Wells');
     const found = async (text: string) => (await service.search(text, [])).works.map((work) => work.id);
-    for (const text of ['The Guns of Avalon', 'guns of avalon', 'the guns of avalon zelazny', 'Roger Zelazny Guns'])
+    for (const text of ['The Guns of Avalon', 'guns of avalon', 'the guns of avalon zelazny', 'Roger Zelazny Guns', 'Zelazny The Guns of Avalon'])
       expect([text, await found(text)]).toEqual([text, [guns]]);
+    for (const text of ['the war of the worlds h. g. wells', 'H.G. Wells The War of the Worlds', 'wells a war'])
+      expect([text, await found(text)]).toEqual([text, [worlds]]);
     expect(await found('guns')).toHaveLength(2);
+    // One letter is a word like any other when there is nothing else.
+    expect(await found('V')).toContain(worlds);
+    expect(await found('the a')).toEqual(await found('a'));
     expect(await found('guns lem')).toEqual([]);
   });
 
@@ -137,12 +143,15 @@ describe('Which book is which', () => {
     expect(sources.map((source) => source.id)).toContain('hardcover');
   });
 
-  it('keeps the ratings of the entry most have rated when a site has a book twice', async () => {
-    const marks: Record<string, number> = { 9001: 1, 9002: 11_900, 9003: 2 };
+  it('keeps to the entry most have rated when a site has a book several times', async () => {
+    const marks: Record<string, number> = { 9001: 1, 9002: 3, 9003: 0, 9004: 2, 9005: 11_900 };
     const names = { rusname: 'Записки покойника', all_autor_rusname: 'Михаил Булгаков' };
+    const { 'api.fantlab.ru': usual } = world.sites;
+    let shown = Object.keys(marks);
+    world.asked.length = 0;
     world.sites['api.fantlab.ru'] = ({ pathname }) => {
       if (pathname === '/search-works')
-        return Object.entries(marks).map(([id, count]) => ({ work_id: id, ...names, name_eng: 'novel', midmark_by_weight: [8], markcount: count }));
+        return shown.map((id) => ({ work_id: id, ...names, name_eng: 'novel', midmark_by_weight: [8], markcount: marks[id] }));
       const id = pathname.split('/')[2];
       return {
         work_id: id,
@@ -151,21 +160,29 @@ describe('Which book is which', () => {
         rating: { rating: 8, voters: marks[id] },
       };
     };
-    const { books } = (await world.ask('GET', encodeURI('search?text=записки покойника&country=GB'))).body as { books: KnownBook[] };
-    expect(books.map((book) => book.ratings)).toEqual([11_900]);
-    // Opened, the site is asked again, about the book itself.
+    const ratings = async (text: string) => {
+      const { books } = (await world.ask('GET', encodeURI(`search?text=${text}&country=GB`))).body as { books: KnownBook[] };
+      return books.filter((book) => book.title === names.rusname).map((book) => book.ratings);
+    };
+    expect(await ratings('записки покойника')).toEqual([11_900]);
+    // Another search shows only one that few know.
+    shown = ['9001'];
+    expect(await ratings('покойника')).toEqual([11_900]);
+    // Asked for the book itself, in the background or now, the site is asked about that entry alone.
     const opened = (await score(names.rusname, names.all_autor_rusname)).body as ScoreDetails;
     expect(opened.sources.map((source) => source.ratings)).toEqual([11_900]);
+    expect(world.asked.filter((address) => address.includes('api.fantlab.ru/work/'))).toEqual(['https://api.fantlab.ru/work/9005/extended']);
+    world.sites['api.fantlab.ru'] = usual;
   });
 
   it('waits for a slow site when the others have nothing', async () => {
-    const { 'openlibrary.org': usual } = world.sites;
+    const { 'openlibrary.org': usual, 'api.fantlab.ru': others } = world.sites;
     const slow = { key: '/works/OL95W', title: 'Roadside Picnic', author_name: ['Arkady Strugatsky'] };
     world.sites['api.fantlab.ru'] = () => [];
     world.sites['openlibrary.org'] = () => new Promise((answer) => setTimeout(() => answer({ docs: [slow] }), 7000));
     const { books } = (await world.ask('GET', encodeURI('search?text=roadside picnic&country=GB'))).body as { books: KnownBook[] };
     expect(books.map((book) => book.title)).toEqual(['Roadside Picnic']);
-    world.sites['openlibrary.org'] = usual;
+    Object.assign(world.sites, { 'openlibrary.org': usual, 'api.fantlab.ru': others });
   }, 20_000);
 
   it('asks a site that answers with a puzzle once, and not for every book', async () => {

@@ -74,6 +74,12 @@ export function titleWords(text: string): string[] {
   return words.length > 1 && ARTICLES.has(words[0]) ? words.slice(1) : words;
 }
 
+/** The words that keys of titles and of authors both keep wherever they stand: no articles, no initials. */
+export function tellingWords(words: readonly string[]): string[] {
+  const telling = words.filter((word) => word.length > 1 && !ARTICLES.has(word));
+  return telling.length > 0 ? telling : [...words];
+}
+
 /** The first of several authors. "Bulgakov, Mikhail" is one. */
 function firstAuthor(author: string): string {
   const [first, ...others] = author.split(/\s*[;&/]\s*|\s+(?:and|и)\s+/u);

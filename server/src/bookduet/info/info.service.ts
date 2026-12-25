@@ -21,8 +21,6 @@ const SEARCH_KEEPS = 7 * DAY;
 const MOST_WAITING = 5000;
 /** Each site has its own pace, so several books at a time keep them all busy. */
 const AT_ONCE = 6;
-/** So many entries of one book at one site are looked at. */
-const MOST_ENTRIES = 3;
 
 /** Asks the sites a reader uses, and remembers what they say. */
 @Injectable()
@@ -74,7 +72,7 @@ export class InfoService {
   /** For a book the reader has open: asks every site that is due, and waits a little for them. */
   async open(work: Work, used: readonly Used[]): Promise<void> {
     const known = await this.repository.facts([work.id]);
-    const asking = used.filter((each) => due(each, known, true)).map((each) => this.look(work, each, { opened: true }));
+    const asking = used.filter((each) => due(each, known, true)).map((each) => this.look(work, each, { known, opened: true }));
     await patiently(asking);
   }
 
@@ -157,7 +155,7 @@ export class InfoService {
         .map(async (each) => {
           let offers: FoundOffer[] = [];
           const asking = this.quietly(each, 'offers', async () => {
-            offers = await each.source.offers!(wantedOf(work, each.source)[0], this.ask(each, { urgent: true }));
+            offers = await each.source.offers!(wantedOf(work, each.source), this.ask(each, { urgent: true }));
           });
           await patiently([asking]);
           return offers.filter((offer) => wanted(each.source.id) || wanted(offer.shop));
@@ -173,15 +171,10 @@ export class InfoService {
   }
 
   /** Whether a site has said anything new about a book since. */
-  private async look(work: Work, used: Used, how: { opened: boolean }): Promise<void> {
+  private async look(work: Work, used: Used, how: { known: readonly Fact[]; opened: boolean }): Promise<void> {
     const { source } = used;
     await this.once(`find|${source.id}|${countryOf(used)}|${work.id}`, used, async () => {
-      let found: Found | null = null;
-      // A site may have a book twice: what most people rated is the one meant.
-      for (const wanted of wantedOf(work, source)) {
-        const one = await source.find!(wanted, this.ask(used, { opened: how.opened, urgent: how.opened }));
-        if (one && (!found || ratingsOf(one) > ratingsOf(found))) found = one;
-      }
+      const found = await source.find!(wantedOf(work, source, how.known), this.ask(used, { opened: how.opened, urgent: how.opened }));
       const id = found ? await this.works.told(work.id, source.id, found) : work.id;
       await this.repository.tell(id, source.id, countryOf(used), found, how.opened ? 2 : 1);
     });
@@ -197,7 +190,7 @@ export class InfoService {
         if (!work) continue;
         const known = await this.repository.facts([work.id]);
         // One after the other: what the first site tells, such as an ISBN or another title, helps the next to find it.
-        for (const each of used) if (due(each, known, false)) await this.look(work, each, { opened: false });
+        for (const each of used) if (due(each, known, false)) await this.look(work, each, { known, opened: false });
       }
     } catch (error) {
       // Not its message: one from the database has the titles in it.
@@ -208,16 +201,14 @@ export class InfoService {
   }
 
   private async take(used: Used, books: readonly Found[]): Promise<number[]> {
-    const taken = new Map<number, Found>();
+    const ids: number[] = [];
     for (const book of books) {
       const id = await this.works.take(used.source.id, book);
-      const other = taken.get(id);
-      if (other && ratingsOf(other) >= ratingsOf(book)) continue;
-      taken.set(id, book);
       // A search or a list often names a book without its ratings; those are for `find`.
       if (book.ratings) await this.repository.tell(id, used.source.id, countryOf(used), book, 0);
+      ids.push(id);
     }
-    return [...taken.keys()];
+    return [...new Set(ids)];
   }
 
   private ask(used: Used, how: { opened?: boolean; urgent?: boolean }) {
@@ -301,15 +292,16 @@ function due(used: Used, known: readonly Fact[], opened: boolean): boolean {
 
 const sellsIn = (source: InfoSource, country: string) => !source.countries || source.countries.includes(country);
 
-const ratingsOf = (found: Found) => found.ratings ?? 0;
-
-/** What to ask a site for: every entry it is known to have of this book, or the book by its names. */
-function wantedOf(work: Work, source: InfoSource): [Wanted, ...Wanted[]] {
+/** A site may have a book several times: it is asked for the entry of which the ratings are [known]. */
+function wantedOf(work: Work, source: InfoSource, known: readonly Fact[] = []): Wanted {
   const own = { title: work.title, author: work.author, language: work.language };
-  const names = [own, ...work.names.filter((name) => name.title !== work.title)];
-  const [first = null, ...others] = work.ids.filter((each) => each.source === source.id).map((each) => each.id);
-  const wanted = (id: string | null): Wanted => ({ names, isbns: work.isbns, language: work.language, id });
-  return [wanted(first), ...others.slice(0, MOST_ENTRIES - 1).map(wanted)];
+  const entry = known.find((each) => each.source === source.id)?.entry;
+  return {
+    names: [own, ...work.names.filter((name) => name.title !== work.title)],
+    isbns: work.isbns,
+    language: work.language,
+    id: entry ?? work.ids.find((each) => each.source === source.id)?.id ?? null,
+  };
 }
 
 /** Waits for all of them, but not longer than a reader would. False when some are not done. */

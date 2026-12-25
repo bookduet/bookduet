@@ -106,7 +106,7 @@ describe('FantLab', () => {
     const novel = (work_id: number, work_year: number, deep = 2) => ({ work_id, deep, plus: null, work_type_name: 'novel', work_year });
     const inside = async (id: number, children: object[]) =>
       (
-        await fantlab.find(
+        await new FantLab().find(
           wanted('', '', { id: String(id) }),
           fakeAsk({
             [`work/${id}/`]: { ...WORK, work_id: id, work_root_saga: [{ work_id: 600 + id }] },
@@ -119,6 +119,8 @@ describe('FantLab', () => {
       ...[cycle(3, 'Хроники'), novel(75, 1965), novel(76, 1969), novel(77, 2006, 1)],
     ];
     expect(await inside(76, universe)).toEqual({ name: 'Хроники', original: 'Хроники!', number: 2 });
+    const untranslated = universe.map((child) => ('work_name' in child && child.work_id === 3 ? { ...child, work_name: '' } : child));
+    expect(await inside(76, untranslated)).toMatchObject({ name: 'Хроники!', number: 2 });
     expect(await inside(77, universe)).toEqual({ name: 'Вселенная', original: 'Universe', number: 7 });
     // One series in parts, with a book added later: it is numbered through.
     const parts = [cycle(1, 'Первая часть'), novel(81, 1970), novel(82, 1972), cycle(2, 'Вторая часть'), novel(83, 1985), novel(84, 1980)];
