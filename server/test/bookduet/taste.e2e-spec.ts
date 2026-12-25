@@ -1,4 +1,7 @@
+import { eq } from 'drizzle-orm';
+
 import type { KnownBook, Row, Suggestions } from '../../src/bookduet/advice/messages';
+import { works } from '../../src/bookduet/db/schema';
 import { InfoRepository } from '../../src/bookduet/info/info.repository';
 import { keyOf } from '../../src/bookduet/works/work';
 import { WorksService } from '../../src/bookduet/works/works.service';
@@ -109,6 +112,12 @@ describe('Suggestions', () => {
     expect(allIn(await suggested({ past }))).toContain('Dragon Song');
   });
 
+  it('tells which books that wait can be heard, but not of what the reader left out', async () => {
+    const past = [read('Dragon Song', {}, 'Dan Song')];
+    expect(titles(row(await suggested({ past }), 'NowAsAudio')?.books)).toEqual(['Dragon Song']);
+    expect(row(await suggested({ past, never: ['dragon'] }), 'NowAsAudio')).toBeUndefined();
+  });
+
   it('takes a hidden book for no sign of taste', async () => {
     const past = [read('Horror One'), read('Fantasy One')];
     const rows = await suggested({ past, hidden: [keys.get('Horror One')] });
@@ -138,6 +147,22 @@ describe('Suggestions', () => {
     expect(titles(row(rows, 'Short')?.books)).toEqual(['FANTASY TWO (epub)']);
     expect(titles(row(rows, 'NowAsAudio')?.books)).toEqual(['Dragon Song']);
     expect(await suggested({}, { among: [] })).toEqual([]);
+  });
+
+  it('says what readers of a site liked too only to who uses that site', async () => {
+    const [liked, like] = ['Horror One', 'Немецкая One'].map((title) => Number(keys.get(title)!.slice(1)));
+    await world.db
+      .update(works)
+      .set({ alike: [liked] })
+      .where(eq(works.id, like));
+    const { accessToken } = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);
+    const alike = async () => {
+      const rows = await suggested({ past: [read('Horror One')] }, { languages: ['de'] }, accessToken);
+      return rows.flatMap((each) => each.books).filter((book) => book.title === 'Немецкая One' && book.because?.includes('Horror One'));
+    };
+    expect(await alike()).not.toEqual([]);
+    await world.ask('PUT', 'sources/fantlab', { on: false }, accessToken);
+    expect(await alike()).toEqual([]);
   });
 
   it('counts only the sites the reader uses', async () => {

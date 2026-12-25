@@ -4,7 +4,7 @@ import { AdviceService, countedOf, marksOf } from '../advice/advice.service';
 import { Kept } from '../advice/kept';
 import { said, type KnownBook, type Row, type Suggestions } from '../advice/messages';
 import type { Used } from '../info/choices.service';
-import { InfoService } from '../info/info.service';
+import { answers, InfoService } from '../info/info.service';
 import { CAUTION, scoreOf, stepsOf } from '../score/score';
 import { genreOf } from '../works/genres';
 import { authorKey, languageOf, plainWords, sameAuthor, titleKey } from '../works/names';
@@ -92,7 +92,10 @@ export class TasteService {
         there,
         past.filter(isRead).map(({ work }) => all.get(work.id)!),
       ),
-      waiting: past.filter((each) => !isRead(each)).map(({ work }) => all.get(work.id)!),
+      waiting: past
+        .filter((each) => !isRead(each))
+        .map(({ work }) => all.get(work.id)!)
+        .filter(wanted({ gone: [], hidden, never, languages: [] })),
       readAt: new Map(past.map(({ work, at }) => [work.id, at ?? 0])),
       own: !!own,
     });
@@ -157,6 +160,8 @@ export class TasteService {
       this.works.authorsNamed(works.flatMap((work) => (work.authorId ? [] : work.author))),
     ]);
     const series = oneNamePerSeries(works);
+    // What one site's readers liked too is only for those who use that site.
+    const knowsAlike = used.some((each) => answers(each) && !!each.source.alike);
     return new Map(
       works.map((work) => {
         const told = facts.get(work.id) ?? [];
@@ -169,7 +174,15 @@ export class TasteService {
         const author = String(work.authorId ?? authors.get(authorKey(work.author)) ?? authorKey(work.author));
         const words = themes.size > 0 ? textOf(work) : [];
         const book: Book = {
-          ...{ id: work.id, work, called: called.get(work.id) ?? null, author, number: work.number, genres: work.genres, alike: work.alike ?? [] },
+          ...{
+            id: work.id,
+            work,
+            called: called.get(work.id) ?? null,
+            author,
+            number: work.number,
+            genres: work.genres,
+            alike: (knowsAlike && work.alike) || [],
+          },
           series: work.seriesKeys.length > 0 ? `${series.get(work.seriesKeys[0])}|${author}` : null,
           themes: [...themes].filter((theme) => hasTheme(theme, words)),
           readers: listed?.has(work.id) ? Math.max(step, 1) : step,
