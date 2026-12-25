@@ -32,10 +32,7 @@
       "compositePrimaryKeys": {
         "asked_source_question_pk": {
           "name": "asked_source_question_pk",
-          "columns": [
-            "source",
-            "question"
-          ]
+          "columns": ["source", "question"]
         }
       },
       "uniqueConstraints": {},
@@ -110,12 +107,8 @@
           "tableFrom": "author_names",
           "tableTo": "authors",
           "schemaTo": "bookduet",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -191,10 +184,7 @@
       "compositePrimaryKeys": {
         "choices_user_id_source_pk": {
           "name": "choices_user_id_source_pk",
-          "columns": [
-            "user_id",
-            "source"
-          ]
+          "columns": ["user_id", "source"]
         }
       },
       "uniqueConstraints": {},
@@ -255,10 +245,7 @@
       "compositePrimaryKeys": {
         "copies_user_id_older_pk": {
           "name": "copies_user_id_older_pk",
-          "columns": [
-            "user_id",
-            "older"
-          ]
+          "columns": ["user_id", "older"]
         }
       },
       "uniqueConstraints": {},
@@ -363,12 +350,8 @@
           "tableFrom": "facts",
           "tableTo": "works",
           "schemaTo": "bookduet",
-          "columnsFrom": [
-            "work_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["work_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -376,11 +359,7 @@
       "compositePrimaryKeys": {
         "facts_work_id_source_country_pk": {
           "name": "facts_work_id_source_country_pk",
-          "columns": [
-            "work_id",
-            "source",
-            "country"
-          ]
+          "columns": ["work_id", "source", "country"]
         }
       },
       "uniqueConstraints": {},
@@ -428,12 +407,8 @@
           "tableFrom": "isbns",
           "tableTo": "works",
           "schemaTo": "bookduet",
-          "columnsFrom": [
-            "work_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["work_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -496,11 +471,7 @@
       "compositePrimaryKeys": {
         "lists_source_country_id_pk": {
           "name": "lists_source_country_id_pk",
-          "columns": [
-            "source",
-            "country",
-            "id"
-          ]
+          "columns": ["source", "country", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -606,12 +577,8 @@
           "tableFrom": "narrations",
           "tableTo": "works",
           "schemaTo": "bookduet",
-          "columnsFrom": [
-            "work_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["work_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -619,12 +586,7 @@
       "compositePrimaryKeys": {
         "narrations_work_id_source_country_id_pk": {
           "name": "narrations_work_id_source_country_id_pk",
-          "columns": [
-            "work_id",
-            "source",
-            "country",
-            "id"
-          ]
+          "columns": ["work_id", "source", "country", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -757,12 +719,8 @@
           "tableFrom": "places",
           "tableTo": "works",
           "schemaTo": "bookduet",
-          "columnsFrom": [
-            "work_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["work_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -770,12 +728,7 @@
       "compositePrimaryKeys": {
         "places_user_id_work_id_device_kind_pk": {
           "name": "places_user_id_work_id_device_kind_pk",
-          "columns": [
-            "user_id",
-            "work_id",
-            "device",
-            "kind"
-          ]
+          "columns": ["user_id", "work_id", "device", "kind"]
         }
       },
       "uniqueConstraints": {},
@@ -854,12 +807,8 @@
           "tableFrom": "work_ids",
           "tableTo": "works",
           "schemaTo": "bookduet",
-          "columnsFrom": [
-            "work_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["work_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -867,10 +816,7 @@
       "compositePrimaryKeys": {
         "work_ids_source_id_pk": {
           "name": "work_ids_source_id_pk",
-          "columns": [
-            "source",
-            "id"
-          ]
+          "columns": ["source", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -952,12 +898,8 @@
           "tableFrom": "work_names",
           "tableTo": "works",
           "schemaTo": "bookduet",
-          "columnsFrom": [
-            "work_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["work_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -965,10 +907,7 @@
       "compositePrimaryKeys": {
         "work_names_work_id_key_pk": {
           "name": "work_names_work_id_key_pk",
-          "columns": [
-            "work_id",
-            "key"
-          ]
+          "columns": ["work_id", "key"]
         }
       },
       "uniqueConstraints": {},
@@ -1170,12 +1109,8 @@
           "tableFrom": "works",
           "tableTo": "authors",
           "schemaTo": "bookduet",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
