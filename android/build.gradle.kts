@@ -10,6 +10,8 @@ plugins {
     alias(libs.plugins.aboutLibraries) apply false
     alias(libs.plugins.aboutLibraries.android) apply false
     alias(libs.plugins.detekt)
+    alias(duet.plugins.ksp) apply false
+    alias(duet.plugins.room) apply false
     alias(duet.plugins.roborazzi) apply false
 }
 

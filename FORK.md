@@ -26,7 +26,7 @@ The server stays at the root so upstream updates merge without moving files. Kee
 - `.gitignore`, `.dockerignore`: make room for `android/`.
 - `.github/`: BookOrbit's workflows, issue forms, code owners, funding link and dependency updates are removed. Ours are the `bookduet-` files there.
 - `AGENTS.md`, `CLAUDE.md`: a BookDuet section at the top.
-- `android/settings.gradle.kts`, `android/build.gradle.kts`: one line each, for the modules and the plugin of `android/bookduet/`.
+- `android/settings.gradle.kts`, `android/build.gradle.kts`: a line for the modules and three for the plugins of `android/bookduet/`.
 - `android/REUSE.toml`: the licence of `android/bookduet/`.
 - `.github/README.md`: BookDuet's front page. GitHub shows it instead of the root `README.md`, which stays BookOrbit's so updates merge cleanly.
 

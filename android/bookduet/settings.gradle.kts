@@ -9,5 +9,6 @@ dependencyResolutionManagement {
 
 include(":bookduet:app")
 include(":bookduet:screen:settings")
+include(":bookduet:store")
 include(":bookduet:testing")
 include(":bookduet:ui")

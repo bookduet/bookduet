@@ -1,0 +1,42 @@
+package org.bookduet.store
+
+import java.text.Normalizer
+
+private val Marks = Regex("\\p{Mn}+")
+private val NotWords = Regex("(?:[^\\p{L}\\p{N}]|ʼ)+")
+
+// The last one, U+02BC, is a letter to Unicode. Ukrainian texts use it as an apostrophe.
+private val Apostrophes = Regex("(?<=\\p{L})['‘’ʼ](?=\\p{L})")
+private val OneLetterWords = Regex("[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}]")
+
+/** More words than this are a pasted page, which SQLite refuses. */
+private const val MostWords = 20
+
+/**
+ * Text as it is stored for sorting and compared in a search: small letters, no accents, no punctuation.
+ *
+ * "Ёлка" and "елка", "Brontë" and "bronte" become the same. So do "й" and "и", which are the same letter with and
+ * without a mark; as both the books and the search go through here, "Толстой" is still found by its own name.
+ *
+ * The database keeps the result of this and of [wordsOf]. A change here needs a migration that writes `sortTitle`,
+ * `sortAuthor` and `words` anew, which Room doesn't ask for: no table changes.
+ */
+internal fun plainText(text: String): String =
+    Normalizer.normalize(text.replace(Apostrophes, " "), Normalizer.Form.NFD)
+        .replace(Marks, "").lowercase().replace(NotWords, " ").trim()
+
+/**
+ * The words a book is found by. "O'Brien" is found as "brien" and as "obrien". Chinese and Japanese don't separate
+ * words, so there each letter counts as one.
+ */
+internal fun wordsOf(text: String): String {
+    val joined = text.split(' ').filter { Apostrophes.containsMatchIn(it) }.map { it.replace(Apostrophes, "") }
+    return separated((listOf(text) + joined).joinToString(" "))
+}
+
+/** What SQLite looks for: books with a word starting with each word of [text]. Null when it has no words. */
+internal fun matchOf(text: String): String? =
+    separated(text).split(' ').filter { it.isNotEmpty() }.take(MostWords).joinToString(" ") { "\"$it*\"" }
+        .ifEmpty { null }
+
+private fun separated(text: String) = plainText(text).replace(OneLetterWords, " $0 ").replace(NotWords, " ").trim()
