@@ -72,6 +72,58 @@ class WaitingTest {
     }
 
     @Test
+    fun `an ISBN is found however it is written`() = runTest {
+        books.add("s", listOf(FoundBook("1", "Nine Princes", "Roger Zelazny", epub, isbn = "978-0-380-01430-0")), 1)
+        val found = copying.worksOf(listOf(Named("Nine Princes", "R. Zelazny", isbn = "0380014300")), now = 5)
+        assertThat(found).containsExactly(1L)
+    }
+
+    @Test
+    fun `an ISBN that another copy brought later is found too`() = runTest {
+        books.add("s", listOf(FoundBook("1", "Emma", "Jane Austen", epub)), 1)
+        books.add("t", listOf(FoundBook("1", "Emma", "Jane Austen", epub, isbn = "9780141439587")), 1)
+        val found = copying.worksOf(listOf(Named("Emma", "J. Austen", isbn = "0-14-143958-0")), now = 5)
+        assertThat(found).containsExactly(1L)
+    }
+
+    @Test
+    fun `volumes that share an ISBN stay apart`() = runTest {
+        val isbn = "9780140444179"
+        books.add("s", listOf(FoundBook("1", "War and Peace. Volume 1", "Leo Tolstoy", epub, isbn = isbn)), 1)
+        val named = listOf(
+            Named("War and Peace. Volume 1", "Leo Tolstoy", isbn),
+            // The first is named itself, so the one ISBN can't be a sign for the other.
+            Named("War and Peace. Second half", "Leo Tolstoy", isbn),
+            Named("War and Peace. Volume 2", "Leo Tolstoy", isbn),
+            Named("War and Peace. Volume III", "Leo Tolstoy", isbn)
+        )
+        assertThat(copying.worksOf(named, now = 5).distinct()).hasSize(4)
+        // Nor when it comes alone, with a number of its own.
+        assertThat(copying.worksOf(listOf(Named("War and Peace. Vol. 4", "L. Tolstoy", isbn)), now = 5))
+            .containsNoneOf(1L, 2L, 3L, 4L)
+    }
+
+    @Test
+    fun `a waiting volume isn't taken for another one with its ISBN`() = runTest {
+        val isbn = "9780140444179"
+        val second = waitsFor(Named("War and Peace. Volume 2", "Leo Tolstoy", isbn))
+        fun volume(number: Int) = FoundBook("$number", "War and Peace. Volume $number", "Tolstoy", epub, isbn = isbn)
+        books.add("s", listOf(volume(1), volume(2).copy(author = "Leo Tolstoy")), 10)
+        assertThat(books.copies(second).map { it.key }).containsExactly("2")
+    }
+
+    @Test
+    fun `two books with the ISBN of one that waits leave it waiting`() = runTest {
+        val id = waitsFor(Named("War and Peace", "L. Tolstoy", "9780140444179"))
+        val halves = listOf("First half", "Second half").map {
+            FoundBook(it, "War and Peace. $it", "Leo Tolstoy", epub, isbn = "9780140444179")
+        }
+        books.add("s", halves, 10)
+        assertThat(books.copies(id)).isEmpty()
+        assertThat(books.count()).isEqualTo(2)
+    }
+
+    @Test
     fun `the same new book twice in one copy waits once`() = runTest {
         val twice = copying.worksOf(listOf(Named("Emma", "Jane Austen"), Named("Emma", "Austen, Jane")), now = 5)
         assertThat(twice.distinct()).hasSize(1)

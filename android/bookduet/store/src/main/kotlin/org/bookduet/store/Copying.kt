@@ -106,22 +106,24 @@ abstract class Copying {
     abstract suspend fun addHidden(hidden: List<Hidden>)
 
     /**
-     * The work each of [books] is on this phone. One that isn't here yet gets a work that waits: no list shows it, and
-     * [Books.add] joins it to the book when a source brings it.
+     * The work each of [books] is on this phone: the one of that name, else what is [known] of it from elsewhere, else
+     * the only one with its ISBN. One that isn't here yet gets a work that waits: no list shows it, and [Books.add]
+     * joins it to the book when a source brings it.
      */
     @Transaction
-    open suspend fun worksOf(books: List<Named>, now: Long): List<Long> {
+    open suspend fun worksOf(books: List<Named>, now: Long, known: Map<Named, Long> = emptyMap()): List<Long> {
         val names = books.map { samenessOf(it.title, it.author) }
-        val byName = names.filterNotNull().distinct().chunked(
-            MaxVariables
-        ).flatMap { named(it) }.associateBy { it.same }
-        val isbns = books.mapNotNull { it.isbn }.distinct().chunked(MaxVariables).flatMap { withIsbn(it) }
-            .associateBy { isbnKey(it.isbn) }
+        val byName = names.filterNotNull().distinct().chunked(MaxVariables).flatMap { named(it) }
+            .associate { it.same to it.id }
+        val taken = byName.values.toSet() + known.values
+        val byIsbn = books.mapNotNull { isbnKey(it.isbn) }.distinct().chunked(MaxVariables).flatMap { withIsbn(it) }
+            .filter { it.id !in taken }.groupBy { it.isbnKey }
         val made = mutableMapOf<String, Long>()
         return books.zip(names).map { (book, name) ->
-            val known = name?.let(byName::get) ?: isbnKey(book.isbn)?.let(isbns::get)
-                ?: if (name == null) withoutAuthor(plainText(book.title)) else null
-            known?.id ?: made.getOrPut(name ?: "|${book.title}") { insert(book.waiting(now)) }
+            name?.let(byName::get) ?: known[book]
+                ?: isbnKey(book.isbn)?.let(byIsbn::get)?.singleOrNull { !differInNumber(it.title, book.title) }?.id
+                ?: (if (name == null) withoutAuthor(plainText(book.title)) else null)?.id
+                ?: made.getOrPut(name ?: "|${book.title}") { insert(book.waiting(now)) }
         }
     }
 
@@ -132,8 +134,8 @@ abstract class Copying {
     @Query("SELECT * FROM works WHERE same IN (:names)")
     protected abstract suspend fun named(names: List<String>): List<Work>
 
-    @Query("SELECT * FROM works WHERE isbn IN (:isbns)")
-    protected abstract suspend fun withIsbn(isbns: List<String>): List<Work>
+    @Query("SELECT * FROM works WHERE isbnKey IN (:keys)")
+    protected abstract suspend fun withIsbn(keys: List<String>): List<Work>
 
     @Query("SELECT * FROM works WHERE gone IN (0, 1) AND sortTitle = :title AND same IS NULL LIMIT 1")
     protected abstract suspend fun withoutAuthor(title: String): Work?

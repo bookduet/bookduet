@@ -62,7 +62,7 @@ private fun Work.filledFrom(book: FoundBook) = copy(
     series = series ?: book.series, seriesNumber = seriesNumber ?: book.seriesNumber,
     language = language ?: book.language, about = about ?: book.about, genres = genres ?: book.genresText(),
     pages = pages ?: book.pages, minutes = minutes ?: book.minutes, year = year ?: book.year,
-    isbn = isbn ?: book.isbn, cover = cover ?: book.cover, gone = false
+    isbn = isbn ?: book.isbn, isbnKey = isbnKey ?: isbnKey(book.isbn), cover = cover ?: book.cover, gone = false
 )
 
 /** What the only source of a book says of it now. */
@@ -74,7 +74,7 @@ private fun Work.words() = Words(id, wordsOf(listOfNotNull(title, author, series
 private fun FoundFile.toCopy(work: Long, source: String, key: String, now: Long) =
     Copy(0, work, source, key, format, bytes, narrator, minutes, pages, edition, saved, now)
 
-internal data class Waiting(val id: Long, val isbn: String?, val sortTitle: String, val same: String?)
+internal data class Waiting(val id: Long, val isbnKey: String?, val sortTitle: String, val same: String?)
 
 @Dao
 @Suppress("TooManyFunctions") // One function per question to the database.
@@ -111,7 +111,10 @@ abstract class Books {
             .associateBy { it.work.id }
         val names = books.filter { it.key !in stored }.mapNotNull { samenessOf(it.title, it.author) }.distinct()
         val byName = names.chunked(MaxVariables).flatMap { sameAs(it) }.associateBy { it.same }
-        val waiting = waitingFor(books.filter { it.key !in stored && samenessOf(it.title, it.author) !in byName })
+        val waiting = waitingFor(
+            books.filter { it.key !in stored && samenessOf(it.title, it.author) !in byName },
+            byName.values.map { it.id }.toSet()
+        )
         val changed = mutableMapOf<Long, Work>()
         val known = books.mapNotNull { book ->
             val own = stored[book.key]?.let { byId.getValue(it.first().work) }
@@ -136,18 +139,20 @@ abstract class Books {
 
     /**
      * The works without a copy that [books] are, by the key of the book, when only their ISBN says so or neither has an
-     * author. Such works wait for their book: they came with a copy of what the reader made on another phone.
+     * author. Such works wait for their book: they came with a copy of what the reader made on another phone. An ISBN
+     * says nothing of a work in [taken], which has a book of its own name, nor when two books have it.
      */
-    private suspend fun waitingFor(books: List<FoundBook>): Map<String, Work> {
+    private suspend fun waitingFor(books: List<FoundBook>, taken: Set<Long>): Map<String, Work> {
         val waiting = if (books.isEmpty()) emptyList() else waiting()
         if (waiting.isEmpty()) return emptyMap()
-        val byIsbn = waiting.filter { it.isbn != null }.associateBy { isbnKey(it.isbn) }
+        val byIsbn = waiting.filter { it.isbnKey != null && it.id !in taken }.groupBy { it.isbnKey }
         val byTitle = waiting.filter { it.same == null }.associateBy { it.sortTitle }
-        val found = books.mapNotNull { book ->
-            val one = isbnKey(book.isbn)?.let(byIsbn::get)
-                ?: byTitle[plainText(book.title)].takeIf { samenessOf(book.title, book.author) == null }
-            one?.let { book.key to it.id }
-        }.toMap()
+        val sameIsbn = books.groupBy { book ->
+            byIsbn[isbnKey(book.isbn)]?.singleOrNull { !differInNumber(it.sortTitle, book.title) }?.id
+        }.filterValues { same -> same.distinctBy { samenessOf(it.title, it.author) ?: it.key }.size == 1 }
+            .flatMap { (id, same) -> same.mapNotNull { book -> id?.let { book.key to it } } }.toMap()
+        val found = sameIsbn + books.filter { it.key !in sameIsbn && samenessOf(it.title, it.author) == null }
+            .mapNotNull { book -> byTitle[plainText(book.title)]?.let { book.key to it.id } }
         val works = found.values.distinct().chunked(MaxVariables).flatMap { works(it) }.associate {
             it.work.id to
                 it.work
@@ -341,7 +346,7 @@ abstract class Books {
     @Query("SELECT * FROM works WHERE same IN (:names)")
     protected abstract suspend fun sameAs(names: List<String>): List<Work>
 
-    @Query("SELECT id, isbn, sortTitle, same FROM works WHERE gone = 1")
+    @Query("SELECT id, isbnKey, sortTitle, same FROM works WHERE gone = 1")
     internal abstract suspend fun waiting(): List<Waiting>
 
     @Query(Search)
