@@ -107,9 +107,20 @@ export function likeness(one: string, other: string): number {
 }
 
 const numbers = (text: string) => (text.match(/\d+/g) ?? []).join(' ');
-/** The number of a volume, wherever it stands. A year in brackets is that of an edition. */
-const volume = (title: string) => numbers(title.replace(/[([][^)\]]*[)\]]/g, (inside) => inside.replace(/\d{4,}/g, '')));
-const otherVolume = (one: string, other: string) => !!volume(one) && !!volume(other) && volume(one) !== volume(other);
+const BRACKETS = /[([][^)\]]*[)\]]/g;
+/** In brackets, the year or the count of an edition says nothing of the volume. */
+const EDITION = /\d{4,}|\d+(?:st|nd|rd|th|-?\p{L}{1,2})\s+(?:\p{L}+\s+)?(?:edition|ed\b|anniversary|издани)/giu;
+
+/** Whether two titles have different numbers of a volume. "Catch-22 (Catch-22, #1)" and "Catch-22" don't: one only says less. */
+function otherVolume(one: string, other: string): boolean {
+  const [[bareA, insideA], [bareB, insideB]] = [one, other].map((title) => [
+    numbers(title.replace(BRACKETS, ' ')),
+    numbers((title.match(BRACKETS) ?? []).join(' ').replace(EDITION, ' ')),
+  ]);
+  const differ = (a: string, b: string) => !!a && !!b && a !== b;
+  if ((bareA && bareB) || (insideA && insideB)) return differ(bareA, bareB) || differ(insideA, insideB);
+  return differ(bareA || insideA, bareB || insideB);
+}
 
 /** A subtitle may be missing and a letter may be wrong, but volume 2 isn't volume 3. */
 export function titlesAlike(one: string, other: string): Likeness {
