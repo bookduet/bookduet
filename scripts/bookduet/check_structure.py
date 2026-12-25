@@ -41,6 +41,8 @@ CLIENT = re.compile(
     r"|OkHttpNetworkFetcherFactory\s*\(\s*\)|DefaultHttpDataSource|DefaultDataSourceFactory"
     r"|DefaultDataSource\.Factory\([^,()]*\)|\.openConnection\(|\.openStream\("
 )
+# Android runs tests whose names have only letters, digits, spaces and these.
+PHONE_NAME = re.compile(r"fun `([^`\n]*[^\w $`\n-][^`\n]*)`")
 IMPORT = re.compile(r"""(?:from|import|require\(|import\()\s*['"]([^'"]+)['"]""")
 
 
@@ -81,6 +83,8 @@ def build_problems(build: Path, ours: Path) -> list[str]:
 
 def code_problems(file: Path, ours: Path, names: set[tuple[str, str]]) -> list[str]:
     inside = file.relative_to(ours)
+    if {"androidTest", "endToEnd"} & set(inside.parts):
+        return [f"{inside}: a phone can't run a test named {name}" for name in PHONE_NAME.findall(uncommented(file))]
     if "main" not in inside.parts or inside.parts[0] in ("build-logic", "testing"):
         return []
     code = uncommented(file)

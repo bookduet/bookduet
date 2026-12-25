@@ -29,7 +29,7 @@ class ScoresAndShopsTest : Checks() {
     }
 
     @Test
-    fun `one that is on is turned off without a question, and counted`() = walk("I9") {
+    fun `one that is on is turned off without a question and counted`() = walk("I9") {
         tap("I9", "Turn on")
         assertThat(soon { isOn("I8", "Goodreads") == true }).isTrue()
         tap("I8", "Goodreads")
@@ -40,7 +40,7 @@ class ScoresAndShopsTest : Checks() {
     }
 
     @Test
-    fun `a switch goes back when the server doesn't take it`() = walk("I8") {
+    fun `a switch goes back when the server refuses it`() = walk("I8") {
         world.answer("PUT /books/api/v1/bookduet/sources", "", 500)
         tap("I8", "FantLab")
         assertThat(soon { exists("Your server didn't take it, so nothing changed.") }).isTrue()
@@ -77,7 +77,7 @@ class ScoresAndShopsTest : Checks() {
         }
 
     @Test
-    fun `without our server Hardcover still brings shelves, and says what its scores need`() = walk("I7") {
+    fun `without our server Hardcover still brings shelves and says what its scores need`() = walk("I7") {
         runBlocking { world.database.connections().delete(HomeServer.Id) }
         see("I7", "Your own server does this. Add it first.")
         tap("I7", "Sign in with the browser")
@@ -86,7 +86,7 @@ class ScoresAndShopsTest : Checks() {
     }
 
     @Test
-    fun `without our server the free libraries are there, and the rest says what it needs`() = walk("I11") {
+    fun `without our server the free libraries are there and the rest says what it needs`() = walk("I11") {
         runBlocking { world.database.connections().delete(HomeServer.Id) }
         see("I11", "Your server knows the shops", "Add a source")
         assertThat(isOn("I11", "LibriVox")).isTrue()
@@ -127,7 +127,7 @@ class ScoresAndShopsTest : Checks() {
     }
 
     @Test
-    fun `Hardcover signs in, and the server and the history get what the reader chose`() = walk("I7") {
+    fun `Hardcover signs in and the server and the history get what the reader chose`() = walk("I7") {
         tap("I7", "Sign in with the browser")
         expect("G3")
         assertThat(world.phone.opened).containsExactly("https://hardcover.app/link?user_code=KXPD-42")
@@ -142,7 +142,7 @@ class ScoresAndShopsTest : Checks() {
     }
 
     @Test
-    fun `without its shelves one stays, and is signed in`() = walk("I7") {
+    fun `without its shelves one stays and is signed in`() = walk("I7") {
         tap("I7", "Bring my shelves")
         tap("I7", "Sign in with the browser")
         see("I7", "Signed in")

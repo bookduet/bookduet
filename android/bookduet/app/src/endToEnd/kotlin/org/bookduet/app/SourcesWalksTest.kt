@@ -49,7 +49,7 @@ class SourcesWalksTest : Checks() {
     }
 
     @Test
-    fun `a cover comes from its server, with the login`() = walk("I1") {
+    fun `a cover comes from its server with the login`() = walk("I1") {
         val seen = CopyOnWriteArrayList<String?>()
         world.network.add(0) { request ->
             if (request.target.endsWith("/cover")) seen += request.headers["Authorization"]

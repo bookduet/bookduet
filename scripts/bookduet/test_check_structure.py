@@ -42,6 +42,11 @@ class StructureTest(unittest.TestCase):
             self.write("android/bookduet/screen/home/build.gradle.kts", written)
             self.assertEqual(len(app_problems(self.root)), 1, written)
 
+    def test_names_of_tests_for_a_phone_are_what_a_phone_can_run(self):
+        self.write("android/bookduet/app/src/endToEnd/kotlin/A.kt", "@Test fun `it's here`() = 1\n@Test fun `it is here`() = 1\n@Test fun `gone`() = 1")
+        self.write("android/bookduet/app/src/test/kotlin/B.kt", "@Test fun `it's here`() = 1")
+        self.assertEqual(len(app_problems(self.root)), 1)
+
     def test_test_support_and_comments_pass(self):
         self.module("ui", "testing", how="androidTestImplementation")
         self.write("android/bookduet/store/build.gradle.kts", '// implementation(project(":bookduet:ui"))')

@@ -35,7 +35,7 @@ import org.junit.runner.RunWith
 class DiscoverWalksTest : Checks() {
 
     @Test
-    fun `a book that isn't for the reader leaves every row and list, until it is brought back`() = walk("C2") {
+    fun `a book that is not for the reader leaves every row and list until it is brought back`() = walk("C2") {
         hold("C2", "The Courts of Chaos")
         tap("C6", "Not for me")
         expect("C2")
@@ -58,7 +58,7 @@ class DiscoverWalksTest : Checks() {
     }
 
     @Test
-    fun `a book of the reader's own that isn't for them leaves its rows, and undo brings it back`() = walk("C1") {
+    fun `an own book that is not for the reader leaves its rows and undo brings it back`() = walk("C1") {
         hold("C1", "Ампир «В»")
         tap("C6", "Not for me")
         expect("C1")
@@ -88,7 +88,7 @@ class DiscoverWalksTest : Checks() {
     }
 
     @Test
-    fun `a book read elsewhere can be rated, and isn't suggested any more`() = walk("C2") {
+    fun `a book read elsewhere can be rated and is suggested no more`() = walk("C2") {
         hold("C2", "The Courts of Chaos")
         tap("C6", "Already read")
         expect("D3")
@@ -117,7 +117,7 @@ class DiscoverWalksTest : Checks() {
     }
 
     @Test
-    fun `without a network there is what was there before, and how old it is`() = walk("C2") {
+    fun `without a network there is what was there before and how old it is`() = walk("C2") {
         see("C2", "The Courts of Chaos")
         tap("C2", "Free")
         see("C7", "Alice in Wonderland")
@@ -135,14 +135,14 @@ class DiscoverWalksTest : Checks() {
     }
 
     @Test
-    fun `free libraries that don't answer say so`() = walk("C7", FreeLibrariesSilent) {
+    fun `free libraries that stay silent say so`() = walk("C7", FreeLibrariesSilent) {
         see("C7", "Some free libraries don't answer now.", "From 4 free libraries")
         write("C7", "alice")
         see("C7", "Some free libraries don't answer now.")
     }
 
     @Test
-    fun `a free book is searched, fetched and opened, and is in the library from then on`() = walk("C7", AnyNetwork) {
+    fun `a free book is searched and fetched and opened and is in the library from then on`() = walk("C7", AnyNetwork) {
         write("C7", "alice")
         tap("C7", "Alice in Wonderland")
         expect("D9")
@@ -157,7 +157,7 @@ class DiscoverWalksTest : Checks() {
     }
 
     @Test
-    fun `readings that were only looked at don't stay in the library`() = walk("D9") {
+    fun `readings that were only looked at leave the library again`() = walk("D9") {
         tap("D9", "LibriVox audiobook")
         see("D4", "Reader 1", "Reader 6")
         tap("D4", "Back")
@@ -185,7 +185,7 @@ class DiscoverWalksTest : Checks() {
     }
 
     @Test
-    fun `what is remembered is looked for again, and said when it is there`() = walk("C13") {
+    fun `what is remembered is looked for again and said when it is there`() = walk("C13") {
         tap("C13", "Remember it for later")
         expect("C12")
         type("C13", "пилевен", "")
@@ -208,7 +208,7 @@ class DiscoverWalksTest : Checks() {
     }
 
     @Test
-    fun `a book another app shares opens, and is in the library`() = walk("B1", phoneIsSetUp) {
+    fun `a book another app shares opens and is in the library`() = walk("B1", phoneIsSetUp) {
         val file = picked("courts.fb2", fictionBook("The Courts of Chaos", "Roger", "Zelazny"))
         val share = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, Uri.parse(file.address))
         app.runOnIdle {
@@ -227,7 +227,7 @@ class DiscoverWalksTest : Checks() {
     }
 
     @Test
-    fun `prices are asked for the reader's country, and without prices the shops are still there`() = walk("D2") {
+    fun `prices are asked for the own country and without prices the shops are still there`() = walk("D2") {
         val asked = asked()
         tap("D2", "United Kingdom")
         tap("H6", "Change")

@@ -36,7 +36,7 @@ To build a screen:
 - `World.files` are folders of files as Android gives them. Small books to put there, one of each format, are in [samples](../../android/bookduet/test-resources/samples/). On a phone, tests that need such folders are skipped.
 - `differs` says where the app is right and the drawing isn't. It needs a good reason.
 - `LightTest` goes through every drawing in the light look and checks the contrast of its texts. It takes long, so it runs only when asked: `./gradlew :bookduet:app:testDebugUnitTest -Plight --tests '*LightTest'`.
-- The same tests run on a phone or an emulator, where the page and the player are real: `./gradlew :bookduet:app:connectedDebugAndroidTest`. Set it to British English, as the drawings are.
+- The same tests run on a phone or an emulator, where the page and the player are real: `./gradlew :bookduet:app:connectedDebugAndroidTest`. Set it to British English, as the drawings are. Names of these tests have no commas or apostrophes: Android can't run them.
 - To change a drawing, edit `screens.py` or `screens_more.py` and run `python3 build.py` there.
 
 ## The samples are the contract
