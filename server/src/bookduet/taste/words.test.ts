@@ -22,6 +22,9 @@ describe('What a reader wrote about their taste', () => {
     ['Не только фэнтези, но и детективы', ['fantasy', 'crime'], []],
     ["I don't mind horror and can't get enough of fantasy", ['fantasy', 'horror'], []],
     ['Something kind and slow', [], []],
+    ['something funny', ['humour'], []],
+    ['что-нибудь смешное, но не страшное', ['humour'], ['horror']],
+    ['a scary love story', ['horror', 'romance'], []],
     ['', [], []],
   ])('"%s"', (words, likes, never) => {
     const said = genresSaid(words);

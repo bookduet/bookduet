@@ -53,9 +53,15 @@ class BookorbitKind(
         web.check()
         val user = when (answers.way) {
             Way.Browser -> OpenId(web).finish(answers.back ?: throw SourceProblem.WrongLogin())
-            else -> web.post("auth/login", SignIn(answers.user.orEmpty(), answers.password.orEmpty()))
+            else -> web.post("auth/login", answers.signIn())
         }
         return Connection(address.host, answers.address, user.user.username, secrets = user.tokens().asSecrets())
+    }
+
+    /** The server refuses one with nothing in it as a wrong question, not as a wrong login. */
+    private fun Answers.signIn(): SignIn {
+        if (user.isNullOrBlank() || password.isNullOrEmpty()) throw SourceProblem.WrongLogin()
+        return SignIn(user.orEmpty(), password.orEmpty())
     }
 
     override suspend fun browse(answers: Answers): Browse {

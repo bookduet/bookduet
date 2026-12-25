@@ -69,6 +69,8 @@ export interface About {
 
 export interface Suggestions {
   rows: Row[];
+  /** The genres found in the words that were sent. */
+  genres?: string[];
 }
 
 export interface Row {

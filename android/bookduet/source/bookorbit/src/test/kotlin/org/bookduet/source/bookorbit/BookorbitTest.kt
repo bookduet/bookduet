@@ -82,6 +82,15 @@ class BookorbitTest : KindTest() {
     }
 
     @Test
+    fun `with nothing typed it is the login that is wrong, not the server`() {
+        answers()
+        // It refuses these before it looks at them.
+        server.answer("POST /books/api/v1/auth/login", """{"message":["username should not be empty"]}""", 400)
+        assertThrows(SourceProblem.WrongLogin::class.java) { connect(user = "") }
+        assertThrows(SourceProblem.WrongLogin::class.java) { connect(key = "") }
+    }
+
+    @Test
     fun `it signs in with the browser`() = runBlocking<Unit> {
         answers()
         val asked = Answers(Way.Browser, address)

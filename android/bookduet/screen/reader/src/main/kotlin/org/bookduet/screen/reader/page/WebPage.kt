@@ -80,6 +80,10 @@ private class WebPage(context: Context, fonts: OwnFonts) : Page {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             server.answer(request.url, request.method)
 
+        /** What a screen reader calls it. The page itself has the name of another app. */
+        override fun onPageFinished(view: WebView, url: String) =
+            view.evaluateJavascript("document.title='BookDuet'", null)
+
         /** The page never leaves; the one thing that opens in it is a chapter that the page itself has made. */
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             request.isForMainFrame || !request.url.toString().startsWith("blob:$PageOrigin/")

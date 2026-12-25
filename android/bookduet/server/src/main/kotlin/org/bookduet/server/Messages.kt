@@ -187,7 +187,11 @@ data class TasteSent(
 data class PastSent(val book: BookName, val stars: Double? = null, val finished: Boolean = false, val at: Long? = null)
 
 @Serializable
-data class Suggestions(val rows: List<Row>) {
+data class Suggestions(
+    val rows: List<Row>,
+    /** The genres it found in the words that were sent. */
+    val genres: List<String> = emptyList()
+) {
     @Serializable
     data class Row(
         val id: String,

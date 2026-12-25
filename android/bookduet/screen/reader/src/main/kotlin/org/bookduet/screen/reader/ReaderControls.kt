@@ -106,25 +106,26 @@ private fun Sound(model: ReaderModel, now: BookNow, work: Long, go: Go) {
     val first = audio.firstOrNull()
     val left = first?.minutes?.let { all -> now.spot?.let { (all * (1 - it.start)).toInt() } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        val choose = { go.to(To.Narrators(work)) }
-        Surface(
-            Modifier.clip(CircleShape).combinedClickable(
+        Row(
+            Modifier.weight(1f).clip(CircleShape).combinedClickable(
                 role = Role.Button,
                 onLongClickLabel = stringResource(R.string.choose_narrator),
-                onLongClick = choose
+                onLongClick = { go.to(To.Narrators(work)) }
             ) { if (copies.any { it.isAudio || it.canBeSaid }) model.listen() else go.to(To.AiVoice(work)) },
-            CircleShape,
-            MaterialTheme.colorScheme.primary
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically
         ) {
-            Icon(
-                painterResource(UiR.drawable.ic_play),
-                stringResource(R.string.play),
-                Modifier.padding(12.dp).size(24.dp)
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.listen), style = MaterialTheme.typography.titleSmall)
-            if (left != null) SoftText(stringResource(R.string.left, roughly(left)))
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                Icon(
+                    painterResource(UiR.drawable.ic_play),
+                    stringResource(R.string.play),
+                    Modifier.padding(12.dp).size(24.dp)
+                )
+            }
+            Column {
+                Text(stringResource(R.string.listen), style = MaterialTheme.typography.titleSmall)
+                if (left != null) SoftText(stringResource(R.string.left, roughly(left)))
+            }
         }
         first?.takeIf { audio.all { it.saved == null } }?.bytes?.let { bytes ->
             Download(bytes) {

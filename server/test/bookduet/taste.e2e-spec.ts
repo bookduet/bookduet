@@ -124,6 +124,15 @@ describe('Suggestions', () => {
     expect(allIn(await suggested({ past }))).toContain('Dragon Song');
   });
 
+  it('says which genres it found in the words, so that a title is taken for no mood', async () => {
+    const genres = async (words: string) =>
+      ((await world.ask('POST', 'suggestions', { taste: { words }, country: 'GB', languages: ['en'] })).body as Suggestions).genres;
+    expect(await genres('dune herbert')).toBeUndefined();
+    expect(await genres('a horror or a crime, no fantasy')).toEqual(['horror', 'crime']);
+    const rows = await suggested({ words: 'a horror or a crime' });
+    expect(rows.map((each) => each.id)).toEqual(expect.arrayContaining(['genre:horror', 'genre:crime']));
+  });
+
   it('tells which books that wait can be heard, but not of what the reader left out', async () => {
     const past = [read('Dragon Song', {}, 'Dan Song')];
     expect(titles(row(await suggested({ past }), 'NowAsAudio')?.books)).toEqual(['Dragon Song']);

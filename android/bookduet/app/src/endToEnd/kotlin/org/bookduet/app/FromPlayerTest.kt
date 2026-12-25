@@ -3,6 +3,11 @@
 
 package org.bookduet.app
 
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,10 +23,11 @@ import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
 import org.bookduet.store.Mark
 import org.bookduet.store.MarkKind
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** From the player to the contents of its book, and on to the page with its voice. */
+/** Between the page of a book and its player: by the contents, and by the button below the page. */
 @RunWith(AndroidJUnit4::class)
 class FromPlayerTest : Checks() {
     private val listening get() = ApplicationProvider.getApplicationContext<TestDuet>().graph.listening
@@ -38,6 +44,16 @@ class FromPlayerTest : Checks() {
     private fun heard() = listening.now.value!!.run { atMillis.toDouble() / ofMillis!! }
 
     private fun onMain(what: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(what)
+
+    @Test
+    fun `the word beside the button that starts the voice starts it too`() {
+        assumeTrue("Only a phone has a page to tap", OnPhone)
+        walk("E2", Guard, GuardIsHeard) {
+            val word = hasText("Listen") and hasAnyAncestor(hasTestTag("drawn:E2"))
+            app.onNode(word, useUnmergedTree = true).performTouchInput { click() }
+            assertThat(soon { listening.now.value != null }).isTrue()
+        }
+    }
 
     @Test
     fun `a chapter chosen in the player is read aloud from its start`() = walk("E7", Guard, GuardIsHeard) {

@@ -31,6 +31,8 @@ import org.bookduet.library.Undo
 import org.bookduet.server.Advice
 import org.bookduet.server.Found
 import org.bookduet.server.KnownAuthor
+import org.bookduet.server.KnownBook
+import org.bookduet.server.Suggestions
 import org.bookduet.server.SuggestionsAsked
 import org.bookduet.server.TasteSent
 import org.bookduet.server.asked
@@ -142,7 +144,7 @@ class SearchModel(private val parts: SearchParts, start: String) : ViewModel() {
         val ways = parts.ways
         val question = SuggestionsAsked(TasteSent(words = text), ways.country.first(), ways.languages.first())
         parts.advice.suggestions(question).asked().collect { asked ->
-            val books = asked.what?.rows.orEmpty().flatMap { it.books }.distinctBy { it.key }.take(InMood)
+            val books = asked.what?.asAsked().orEmpty().take(InMood)
             if (books.isNotEmpty() || !asked.busy) emit(parts.hand.eachOnce(books))
         }
     }
@@ -161,3 +163,8 @@ class SearchModel(private val parts: SearchParts, start: String) : ViewModel() {
         const val MostAuthors = 5
     }
 }
+
+/** The books of the genres named in the words, first those of most of them. None when the words name no genre. */
+internal fun Suggestions.asAsked(): List<KnownBook> =
+    rows.filter { it.kind == Suggestions.Kind.Genre && it.id.substringAfter(':') in genres }
+        .flatMap { it.books }.groupBy { it.key }.values.sortedByDescending { it.size }.map { it.first() }

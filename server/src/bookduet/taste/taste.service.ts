@@ -104,7 +104,7 @@ export class TasteService {
     });
     const shown = await this.shown(rows, used, languages);
     this.advice.later([...new Set([...known, ...works.filter((work) => own || shown.ids.has(work.id))])], used);
-    return { rows: shown.rows };
+    return { rows: shown.rows, ...(written.likes.length > 0 ? { genres: written.likes } : {}) };
   }
 
   private async ownOf(books: readonly PastDto[]): Promise<Own[]> {
