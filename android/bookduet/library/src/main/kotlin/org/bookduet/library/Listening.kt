@@ -14,13 +14,17 @@ data class Playing(
     val chapters: List<Chapter>,
     /** Since the start of the book. */
     val atMillis: Long,
-    /** Null while the length isn't known, as with a phone's voice. */
+    /** A guess when a voice made by a machine reads. */
     val ofMillis: Long?,
     val speed: Float,
     val sleep: Sleep?,
     /** The sentence being read, as a place in the text, when the voice and the text are known to match. */
     val sentence: String? = null,
-    val problem: String? = null
+    /** Why nothing is heard, in words for the reader. The place is kept. */
+    val problem: String? = null,
+    val voice: Voice? = null,
+    /** The last word was said. */
+    val finished: Boolean = false
 ) {
     data class Chapter(val title: String, val atMillis: Long)
 }
@@ -50,6 +54,12 @@ interface Listening {
 
     /** Plays [work] from [atMillis], or from the reader's place, with [voice], or the one used last. */
     fun play(work: Long, voice: Voice? = null, atMillis: Long? = null)
+
+    /**
+     * Plays [work] from [place], as the reader's page writes places. [fraction] is where that is in the whole text, for
+     * a voice that doesn't know the text.
+     */
+    fun playFrom(work: Long, place: String, fraction: Double)
 
     fun pause()
 

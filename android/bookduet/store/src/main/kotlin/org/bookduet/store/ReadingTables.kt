@@ -41,7 +41,10 @@ data class Place(
     val device: String,
     val kind: PlaceKind,
     val fraction: Double,
-    /** Where exactly: a CFI in a text, milliseconds from the start in an audiobook. */
+    /**
+     * Where exactly: a CFI in a text, milliseconds from the start in an audiobook. Empty when only [fraction] is known,
+     * as where a narrator has left the text.
+     */
     val at: String,
     val page: Int? = null,
     val chapter: String? = null,

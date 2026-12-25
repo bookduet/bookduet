@@ -65,4 +65,9 @@ internal class Texts(private val context: Context, private val saver: Saver) {
             file.delete()
         }
     }
+
+    companion object {
+        /** What can be read aloud, as in [Copy.format]. */
+        val Formats = setOf("epub", "fb2", "fb2.zip", "fbz")
+    }
 }

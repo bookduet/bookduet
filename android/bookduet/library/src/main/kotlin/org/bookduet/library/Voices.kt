@@ -1,0 +1,101 @@
+package org.bookduet.library
+
+import kotlinx.coroutines.flow.Flow
+
+/** A voice made by a machine. */
+sealed interface ReadingVoice {
+    /** Names it in the reader's choices. */
+    val id: String
+
+    /** Whether one can hear it before choosing. */
+    val hasSample: Boolean
+
+    data class OnServer(
+        val source: String,
+        val voice: String,
+        val name: String,
+        val about: String?,
+        override val hasSample: Boolean
+    ) : ReadingVoice {
+        override val id get() = "server $source $voice"
+    }
+
+    /** Phones name theirs in a way only a machine can read: the screens number them. */
+    data class OnPhone(val name: String, val offline: Boolean) : ReadingVoice {
+        override val id get() = "phone $name"
+        override val hasSample get() = true
+    }
+}
+
+/**
+ * The voices for one language. [chosen] reads its books: null when there is none, or while that isn't known, before
+ * [all] have been asked.
+ */
+data class VoicesFor(
+    val onServer: List<ReadingVoice.OnServer>,
+    val onPhone: List<ReadingVoice.OnPhone>,
+    val chosen: ReadingVoice?,
+    val all: Boolean
+) {
+    fun chosenIn(reader: ListenChoices.Reader): ReadingVoice? = when (reader) {
+        ListenChoices.Reader.Server -> chosen as? ReadingVoice.OnServer ?: onServer.firstOrNull()
+        ListenChoices.Reader.Phone -> chosen as? ReadingVoice.OnPhone ?: onPhone.firstOrNull()
+    }
+}
+
+/** The voices that can read a book aloud when nobody has. */
+interface Voices {
+    /** Whether the reader has a server that makes them. */
+    val fromServer: Flow<Boolean>
+
+    /** First the voices known from before, then also those a server names now. */
+    fun of(language: String): Flow<VoicesFor>
+
+    suspend fun choose(language: String, voice: ReadingVoice)
+
+    /** Who reads from now on in every language, whatever was chosen for one. */
+    suspend fun choose(reader: ListenChoices.Reader)
+
+    /** Says a few words in [language]. Throws what [org.bookduet.sources.SourceProblem] says when it can't. */
+    suspend fun hear(language: String, voice: ReadingVoice)
+}
+
+/** What a server's voice has read of a book, chapter by chapter, and what of it is on the phone. */
+data class Narrated(val source: String, val voices: List<ReadingVoice.OnServer>, val voice: String, val chapters: List<Chapter>) {
+
+    /** [atMillis] is where it starts when this voice plays the book. */
+    data class Chapter(val number: Int, val title: String, val minutes: Int?, val atMillis: Long, val state: State)
+
+    sealed interface State {
+        data object OnServer : State
+        data object Waiting : State
+
+        /** [made] from 0 to 1. */
+        data class Coming(val made: Double) : State
+        data object Saved : State
+
+        /** It was asked for, and something went wrong. */
+        data object Failed : State
+    }
+
+    val allSaved: Boolean get() = chapters.isNotEmpty() && chapters.all { it.state == State.Saved }
+}
+
+interface Narrations {
+    /**
+     * Null when no server of the reader's has the text of [work] and a voice for its language. It ends with a
+     * [org.bookduet.sources.SourceProblem] when the server can't be reached and nothing is known from before.
+     */
+    fun of(work: Long): Flow<Narrated?>
+
+    /** Lets another voice read [work] from now on. */
+    suspend fun choose(work: Long, voice: ReadingVoice.OnServer)
+
+    /** Has [chapters] made and brings them to the phone, one after the other, also when the screen is left. */
+    suspend fun save(work: Long, chapters: List<Int>)
+
+    suspend fun stop(work: Long, chapter: Int)
+
+    /** Takes what was saved of [work] from the phone. */
+    suspend fun remove(work: Long)
+}

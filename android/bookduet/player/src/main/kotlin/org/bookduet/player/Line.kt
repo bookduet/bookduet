@@ -23,6 +23,8 @@ internal class Line(private val lengths: List<Long>, chapters: List<Chapter>) {
 
     fun startOf(piece: Int): Long = starts[piece]
 
+    fun lengthOf(piece: Int): Long = lengths[piece]
+
     /**
      * Since the start of the book, for a spot in a piece that turned out to last [really]. A sentence never lasts just
      * as long as was guessed: what counts is how far it is.

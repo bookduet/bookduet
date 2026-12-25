@@ -1,29 +1,497 @@
 package org.bookduet.player
 
+import android.content.Context
+import android.os.SystemClock
+import androidx.media3.common.PlaybackException
+import app.tfdn.lirelle.core.audio.timer.ResumeRewind
+import app.tfdn.lirelle.core.audio.timer.SleepChoice
+import app.tfdn.lirelle.core.audio.timer.SleepTimer
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import java.io.IOException
+import java.time.Clock
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import org.bookduet.library.Here
+import org.bookduet.library.ListenChoices
 import org.bookduet.library.Listening
+import org.bookduet.library.Opinions
 import org.bookduet.library.Playing
+import org.bookduet.library.Progress
+import org.bookduet.library.Settings
+import org.bookduet.library.Shelf
+import org.bookduet.library.ShelfBook
 import org.bookduet.library.Sleep
 import org.bookduet.library.Voice
+import org.bookduet.library.setSpeed
+import org.bookduet.library.speedOf
+import org.bookduet.sources.SourceProblem
+import org.bookduet.store.Place
+import org.bookduet.store.PlaceKind
+import org.bookduet.store.Places
 
-/** Holds the place of the player until step 2 builds it. */
+/** What a listener likes, as the player needs it at once. */
+internal data class Likes(
+    val stepBack: Boolean = true,
+    val fade: Boolean = true,
+    val back: Int = 15,
+    val forward: Int = 15,
+    val sleep: Int = ListenChoices.EndOfChapter
+)
+
+/**
+ * The one player of the app: opens a book with a voice, keeps the place, and says what is heard. The service in the
+ * background only shows it to the phone. Everything in it happens on the main thread.
+ */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
-class Player : Listening {
-    override val now: StateFlow<Playing?> = MutableStateFlow(null)
+@Suppress("TooManyFunctions", "LongParameterList") // One for each button.
+internal class Player(
+    private val context: Context,
+    http: OkHttpClient,
+    private val shelf: Shelf,
+    private val places: Places,
+    private val reels: Reels,
+    private val settings: Settings,
+    private val progress: Progress,
+    private val opinions: Opinions,
+    private val lastBook: LastBook,
+    private val online: Online,
+    private val clock: Clock,
+    /** For what must be written down even when nobody listens any more. */
+    private val scope: CoroutineScope
+) : Listening {
+    private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val state = MutableStateFlow<Playing?>(null)
+    override val now: StateFlow<Playing?> = state
 
-    override fun play(work: Long, voice: Voice?, atMillis: Long?) = Unit
-    override fun pause() = Unit
-    override fun resume() = Unit
-    override fun skip(seconds: Int) = Unit
-    override fun seek(atMillis: Long) = Unit
-    override fun speed(speed: Float) = Unit
-    override fun sleep(sleep: Sleep?) = Unit
-    override fun stop() = Unit
+    val likes: StateFlow<Likes> = combine(
+        settings.of(ListenChoices.StepBack),
+        settings.of(ListenChoices.FadeOut),
+        settings.of(ListenChoices.SkipBack),
+        settings.of(ListenChoices.SkipForward),
+        settings.of(ListenChoices.Sleep),
+        ::Likes
+    ).stateIn(scope, SharingStarted.Eagerly, Likes())
+
+    /** Made when something is first played. */
+    val deck: Deck by lazy { Deck(context, http, Heard()) }
+    private val background = Background(context)
+
+    private var book: ShelfBook? = null
+    private var voice: Voice? = null
+    private var reel: Reel? = null
+
+    private var opening: Job? = null
+    private var following: Job? = null
+    private var ticking: Job? = null
+    private var waiting: Job? = null
+
+    private val snooze = SleepTimer { SystemClock.elapsedRealtime() }
+    private val retries = Retries()
+    private var askedAgain = false
+    private var problem: String? = null
+    private var finished = false
+
+    /** Whether the reader wants to hear it, also while it is being opened. */
+    private var wanted = false
+    private var pausedAt: Long? = null
+    private var savedAt = 0L
+    private var saving: Job? = null
+
+    /** Where to start. */
+    private sealed interface From {
+        data object LastPlace : From
+
+        data class Time(val millis: Long) : From
+
+        data class Text(val place: String, val fraction: Double) : From
+    }
+
+    override fun play(work: Long, voice: Voice?, atMillis: Long?) =
+        open(work, voice, atMillis?.let(From::Time) ?: From.LastPlace)
+
+    override fun playFrom(work: Long, place: String, fraction: Double) = open(work, null, From.Text(place, fraction))
+
+    private fun open(work: Long, asked: Voice?, from: From) {
+        val reel = reel
+        if (reel != null && book?.work?.id == work && (asked == null || asked == voice)) {
+            if (from != From.LastPlace) seek(reel.timeOf(from))
+            return resume()
+        }
+        // The voice that reads now hands over where it is.
+        leave()
+        wanted = true
+        opening = main.launch {
+            try {
+                load(shelf.book(work).first() ?: return@launch clear(), asked, from)
+            } catch (trouble: SourceProblem) {
+                fail(troubleOf(trouble))
+            } catch (trouble: IOException) {
+                fail(troubleOf(trouble))
+            } catch (_: NoText) {
+                fail(Trouble.VoiceFormat)
+            } catch (trouble: NoVoice) {
+                fail(troubleOf(trouble))
+            }
+        }
+    }
+
+    private suspend fun load(book: ShelfBook, asked: Voice?, from: From) {
+        // Another voice of the same book goes on where the one before it stopped.
+        saving?.join()
+        this.book = book
+        publish()
+        background.start()
+        val before = settings.of(ListenChoices.voiceOf(book.work.id)).first()
+        val voice = reels.voiceFor(book, asked)
+        this.voice = voice
+        settings.set(ListenChoices.voiceOf(book.work.id), voice)
+        lastBook.work = book.work.id
+        val reel = reels.open(book, voice)
+        val at = if (from == From.LastPlace) reel.lastPlace(book.work.id, voice == before) else reel.timeOf(from)
+        this.reel = reel
+        deck.load(reel, at)
+        follow(book.work.id, reel)
+        if (wanted) resume() else publish()
+    }
+
+    private fun follow(work: Long, reel: Reel) {
+        following = main.launch {
+            launch { settings.speedOf(work).collect { deck.player.setPlaybackSpeed(it.toFloat()) } }
+            launch { reel.made.collect { publish() } }
+        }
+    }
+
+    private fun Reel.timeOf(from: From): Long = when (from) {
+        From.LastPlace -> deck.at
+        is From.Time -> from.millis
+        is From.Text -> timeOf(from.place, from.fraction)
+    }
+
+    /** The page and the voice count a book differently, but never by much. A place far off is of another copy. */
+    private fun Reel.timeOf(place: String, fraction: Double): Long {
+        val told = pieceAt(place)?.let(line::startOf)
+        return told?.takeIf { abs(line.fractionAt(it) - fraction) < AnotherCopy } ?: line.atFraction(fraction)
+    }
+
+    /** Where the reader was, by ear or by eye, whichever was later. */
+    private suspend fun Reel.lastPlace(work: Long, sameVoice: Boolean): Long {
+        val own = places.of(work).first().filter { it.device == Place.ThisDevice }
+        val heard = own.find { it.kind == PlaceKind.Audio }
+        val read = own.find { it.kind == PlaceKind.Text }
+        pausedAt = own.maxOfOrNull { it.seenAt }
+        val readOn = read != null &&
+            (heard == null || read.seenAt > heard.seenAt && abs(read.fraction - heard.fraction) > Progress.SamePage)
+        val at = when {
+            readOn -> timeOf(read.at, read.fraction)
+            heard == null -> line.atFraction(shelf.book(work).first()?.reading?.fraction ?: 0.0)
+            else -> heard.at.toLongOrNull()?.takeIf { sameVoice } ?: line.atFraction(heard.fraction)
+        }
+        // A book that is over starts again.
+        return at.takeIf { it < line.total - AlmostOver } ?: 0
+    }
+
+    override fun resume() {
+        val reel = reel
+        if (reel == null) {
+            val work = book?.work?.id ?: return
+            if (opening?.isActive == true) wanted = true else open(work, voice, From.LastPlace)
+            return publish()
+        }
+        wanted = true
+        if (finished) deck.seek(0) else stepBack()
+        finished = false
+        pausedAt = null
+        problem = null
+        waiting?.cancel()
+        background.start()
+        if (deck.player.playerError != null) deck.again()
+        deck.player.play()
+        publish()
+    }
+
+    private fun stepBack() {
+        val pause = clock.millis() - (pausedAt ?: return)
+        if (pause < ShortPause) return
+        val at = ResumeRewind.resumeAt(deck.at, pause, likes.value.stepBack)
+        if (at != deck.at) deck.seek(at)
+    }
+
+    override fun pause() {
+        if (book == null) return
+        wanted = false
+        waiting?.cancel()
+        if (reel != null) deck.player.pause()
+        paused()
+    }
+
+    private fun paused() {
+        wanted = false
+        pausedAt = clock.millis()
+        deck.player.volume = 1f
+        save(over = true)
+        publish()
+    }
+
+    override fun skip(seconds: Int) = seek(deck.at + seconds * MillisPerSecond)
+
+    override fun seek(atMillis: Long) {
+        val line = reel?.line ?: return
+        val at = atMillis.coerceIn(0, line.total)
+        finished = false
+        deck.seek(at)
+        // Not a pause any more: the reader has said where to go on.
+        pausedAt = null
+        snooze.moved(line.chapterEnd(at))
+        save(over = !wanted)
+        publish()
+    }
+
+    override fun speed(speed: Float) {
+        val work = book?.work?.id ?: return
+        // Written as a person would: 1.2, not 1.2000000476837158.
+        scope.launch { settings.setSpeed(work, speed.toString().toDouble()) }
+    }
+
+    override fun sleep(sleep: Sleep?) {
+        val line = reel?.line ?: return
+        deck.player.volume = 1f
+        val choice = when (sleep) {
+            null -> null
+            Sleep.EndOfChapter -> SleepChoice.EndOfChapter
+            is Sleep.At -> SleepChoice.Minutes(
+                ceil((sleep.until - clock.millis()) / MillisPerMinute).toInt().coerceAtLeast(1)
+            )
+        }
+        if (choice == null) snooze.cancel() else snooze.start(choice, deck.at, line.chapterEnd(deck.at), likes.value.fade)
+        publish()
+    }
+
+    /** Starts the timer the reader likes, or stops the one that runs: one button, for the phone's own controls. */
+    fun sleepOrNot() {
+        val minutes = likes.value.sleep
+        when {
+            snooze.state.value != null -> sleep(null)
+            minutes == ListenChoices.EndOfChapter -> sleep(Sleep.EndOfChapter)
+            else -> sleep(Sleep.At(clock.millis() + (minutes * MillisPerMinute).toLong()))
+        }
+    }
+
+    override fun stop() {
+        leave()
+        clear()
+    }
+
+    /** The app was swiped away, or Android ends it. */
+    fun saveNow() = save()
+
+    private fun leave() {
+        opening?.cancel()
+        following?.cancel()
+        ticking?.cancel()
+        waiting?.cancel()
+        if (reel != null) {
+            save(over = true)
+            deck.clear()
+        }
+        snooze.cancel()
+        reel = null
+        book = null
+        voice = null
+        problem = null
+        finished = false
+        askedAgain = false
+        pausedAt = null
+        retries.reset()
+    }
+
+    private fun clear() {
+        wanted = false
+        state.value = null
+        background.stop()
+    }
+
+    private fun fail(trouble: Trouble) {
+        problem = context.say(trouble)
+        if (reel != null) deck.player.pause()
+        paused()
+    }
+
+    /** Nothing came in time, or it can't be played. What may pass is waited for. */
+    private fun broke(error: PlaybackException) {
+        val trouble = troubleOf(error)
+        val wait = if (trouble == Trouble.Connection && wanted) retries.next() else null
+        when {
+            wait != null -> {
+                problem = context.getString(R.string.waiting_for_connection)
+                waiting = main.launch {
+                    online.waitForChange(wait)
+                    deck.again()
+                }
+                publish()
+            }
+            // A way to a file may hold only for a while: a new one is asked for, once.
+            trouble == Trouble.Login && !askedAgain -> openAgain()
+            else -> fail(trouble)
+        }
+    }
+
+    private fun openAgain() {
+        val book = book ?: return
+        val voice = voice ?: return
+        val at = deck.at
+        askedAgain = true
+        opening = main.launch {
+            try {
+                val reel = reels.open(book, voice)
+                this@Player.reel = reel
+                deck.load(reel, at)
+            } catch (trouble: SourceProblem) {
+                fail(troubleOf(trouble))
+            }
+        }
+    }
+
+    private fun tick() {
+        val line = reel?.line ?: return
+        val at = deck.at
+        val asked = snooze.onTick(at, line.chapterEnd(at))
+        deck.player.volume = asked.volume
+        if (asked.pauseNow) {
+            deck.player.pause()
+            snooze.consumeResumePoint()?.takeIf { likes.value.fade }?.let(deck::seek)
+            paused()
+            // It has gone back already.
+            pausedAt = null
+        } else if (clock.millis() - savedAt >= SaveEvery) {
+            save()
+        }
+        publish()
+    }
+
+    private fun Line.chapterEnd(at: Long) = endOf(chapterAt(at))
+
+    /** Writes the place down. [over] when the voice stops here. */
+    private fun save(over: Boolean = false) {
+        val work = book?.work?.id ?: return
+        val reel = reel ?: return
+        val at = deck.at
+        val fraction = reel.line.fractionAt(at)
+        val here = Here(work, PlaceKind.Audio, fraction, "$at", chapter = titleOf(reel.line, reel.line.chapterAt(at)))
+        val text = reel.sentence(deck.piece)?.at
+        savedAt = clock.millis()
+        saving = scope.launch {
+            progress.heard(here, text)
+            if (over) progress.stopped()
+        }
+    }
+
+    private fun titleOf(line: Line, chapter: Int) =
+        line.chapters[chapter].title ?: context.getString(R.string.chapter_number, chapter + 1)
+
+    private fun publish() {
+        val book = book ?: return
+        val line = reel?.line
+        val at = if (line == null) 0 else deck.at
+        val chapter = line?.chapterAt(at) ?: 0
+        val before = state.value?.takeIf { it.work == book.work.id && line != null && it.ofMillis == line.total }
+        state.value = Playing(
+            book.work.id,
+            book.work.title,
+            book.work.author,
+            book.work.cover,
+            !wanted,
+            line?.let { titleOf(it, chapter) },
+            chapter,
+            // The same list as long as it is the same book: a book may have hundreds, and this is said twice a second.
+            before?.chapters?.takeIf { it.size == line?.chapters?.size }
+                ?: line?.chapters?.mapIndexed { index, one -> Playing.Chapter(titleOf(line, index), one.at) }.orEmpty(),
+            at,
+            line?.total,
+            if (line == null) 1f else deck.player.playbackParameters.speed,
+            snooze.state.value?.let { timer -> timer.remainingMs?.let { Sleep.At(clock.millis() + it) } ?: Sleep.EndOfChapter },
+            line?.let { reel?.sentence(deck.piece)?.let { it.range ?: it.at } },
+            problem ?: making(),
+            voice,
+            finished
+        )
+    }
+
+    private fun making(): String? = reel?.made?.value?.takeIf { !deck.player.isPlaying && wanted }
+        ?.let { context.getString(R.string.being_made, (it * Percent).toInt()) }
+
+    private inner class Heard : Deck.Listener {
+        override fun changed() {
+            val playing = deck.player.isPlaying
+            if (playing) {
+                problem = null
+                askedAgain = false
+                retries.reset()
+            }
+            if (playing && ticking?.isActive != true) {
+                ticking = main.launch {
+                    while (deck.player.isPlaying) {
+                        tick()
+                        delay(untilNextTick())
+                    }
+                }
+            }
+            publish()
+        }
+
+        override fun stoppedByPhone() = paused()
+
+        override fun ended() {
+            val work = book?.work?.id ?: return
+            finished = true
+            deck.player.pause()
+            snooze.cancel()
+            paused()
+            scope.launch { opinions.finish(listOf(work)) }
+        }
+
+        override fun broke(problem: PlaybackException) = this@Player.broke(problem)
+    }
+
+    /** Twice a second, or just when the timer runs out. */
+    private fun untilNextTick(): Long {
+        val left = snooze.msUntilPause(deck.at) ?: return Tick
+        val speed = if (snooze.state.value?.choice == SleepChoice.EndOfChapter) {
+            deck.player.playbackParameters.speed
+        } else {
+            1f
+        }
+        return (left / speed).toLong().coerceIn(ShortTick, Tick)
+    }
+
+    private companion object {
+        const val Tick = 500L
+        const val ShortTick = 20L
+        const val SaveEvery = 5_000L
+
+        /** After a pause as short as this one still knows what was said. */
+        const val ShortPause = 60_000L
+        const val AlmostOver = 2_000L
+        const val AnotherCopy = 0.1
+        const val MillisPerSecond = 1_000L
+        const val MillisPerMinute = 60_000.0
+        const val Percent = 100
+    }
 }

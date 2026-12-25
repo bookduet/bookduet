@@ -130,4 +130,28 @@ class ProgressTest {
         opinions.notMyTaste(listOf(2))
         assertThat(shelf.books(Shown(notMyTaste = true)).asSnapshot().single().work.title).isEqualTo("Emma")
     }
+
+    private suspend fun page() = database.places().of(1).first().find { it.kind == PlaceKind.Text }
+
+    @Test
+    fun `a voice that knows the text moves the page with it`() = runTest {
+        two()
+        progress.heard(Here(1, PlaceKind.Audio, 0.5, "1000", chapter = "Two"), "epubcfi(/6/4)")
+
+        assertThat(page()!!.at).isEqualTo("epubcfi(/6/4)")
+        assertThat(page()!!.fraction).isEqualTo(0.5)
+        assertThat(page()!!.chapter).isEqualTo("Two")
+    }
+
+    @Test
+    fun `a narrator moves the page as far, but not off the page it is on`() = runTest {
+        two()
+        turn(0.5)
+        progress.heard(Here(1, PlaceKind.Audio, 0.502, "1000"))
+        assertThat(page()!!.at).isEqualTo("at 0.5")
+
+        progress.heard(Here(1, PlaceKind.Audio, 0.51, "1100"))
+        assertThat(page()!!.at).isEmpty()
+        assertThat(page()!!.fraction).isEqualTo(0.51)
+    }
 }

@@ -15,6 +15,8 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.bookduet.player.text.Sentence
@@ -28,6 +30,12 @@ internal interface Reel {
     /** How many pieces to get ready while one is heard. */
     val ahead: Int
 
+    /** Whether the lengths in [line] are guesses, as before a voice has said a sentence. */
+    val guessed: Boolean get() = false
+
+    /** How far a server is with the piece that is waited for, from 0 to 1. */
+    val made: StateFlow<Double?> get() = Nothing
+
     /** Where the sound of [piece] is. It may take a while: a voice says it first. */
     suspend fun open(piece: Int): Opened
 
@@ -38,6 +46,10 @@ internal interface Reel {
     fun pieceAt(place: String): Int? = null
 
     fun close() = Unit
+
+    private companion object {
+        val Nothing = MutableStateFlow<Double?>(null)
+    }
 }
 
 /** Why a piece can't be heard, on its way through the player, which only knows failures of files. */
