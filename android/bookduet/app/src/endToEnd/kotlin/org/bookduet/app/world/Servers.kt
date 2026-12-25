@@ -5,11 +5,14 @@ package org.bookduet.app.world
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import okhttp3.Headers.Companion.headersOf
 import org.bookduet.app.DuetApplication
 import org.bookduet.app.Walker
 import org.bookduet.app.World
+import org.bookduet.server.InfoSources
+import org.bookduet.server.SourceChange
 import org.bookduet.store.Connected
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
@@ -34,13 +37,27 @@ val HomeServerAnswers = World.Part {
     )
     answer("GET $Books/libraries", libraries("Books" to 187, "Read and listen" to 2))
     answer("POST $Books/libraries/", """{"items":[],"total":0}""")
-    answer("GET /books$Shop", World::class.java.getResource("/sources.json")!!.readText())
+    scores(World::class.java.getResource("/sources.json")!!.readText())
     network.add(0) { request ->
         if (request.method != "PUT" || !request.target.startsWith("/books$Shop/")) null
         else MockResponse(code = 204).also {
             serverTold += request.target.substringAfterLast('/') to request.body?.utf8().orEmpty()
         }
     }
+}
+
+/** Our server gets scores and shops from [sources], as the reader has changed them since. */
+fun World.scores(sources: String) = network.add(0) { request ->
+    if (request.method != "GET" || request.target != "/books$Shop") return@add null
+    val changes = serverTold.groupBy({ it.first }, { Json.decodeFromString<SourceChange>(it.second) })
+    val all = Json.decodeFromString<InfoSources>(sources).sources.map { source ->
+        val told = changes[source.id].orEmpty()
+        source.copy(
+            on = told.mapNotNull { it.on }.lastOrNull() ?: source.on,
+            signedIn = told.mapNotNull { it.token }.lastOrNull()?.isNotEmpty() ?: source.signedIn
+        )
+    }
+    MockResponse(body = Json.encodeToString(InfoSources(all)))
 }
 
 /** One more library there, which the reader has hidden. */

@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import org.bookduet.app.SourcesArea.told
 import org.bookduet.app.world.HomeServer
 import org.bookduet.app.world.answer
+import org.bookduet.app.world.scores
 import org.bookduet.app.world.type
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,10 +52,7 @@ class ScoresAndShopsTest : Checks() {
     private fun knows(name: String, needsLogin: Boolean, signedIn: Boolean) = World.Part {
         val site = """{"id":"more","name":"$name","kind":"Ratings","on":true,"needsLogin":$needsLogin},"""
         val sample = World::class.java.getResource("/sources.json")!!.readText()
-        answer(
-            "GET /books/api/v1/bookduet/sources",
-            sample.replaceFirst("[", "[$site").replace(""""signedIn": true""", """"signedIn": $signedIn""")
-        )
+        scores(sample.replaceFirst("[", "[$site").replace(""""signedIn": true""", """"signedIn": $signedIn"""))
     }
 
     @Test
