@@ -88,7 +88,9 @@ class PlayerService : MediaLibraryService() {
         const val Show = "org.bookduet.SHOW_PLAYER"
 
         private fun openPlayer(context: Context): PendingIntent {
-            val app = checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName)).setAction(Show)
+            val app = checkNotNull(
+                context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ).setAction(Show)
             return PendingIntent.getActivity(
                 context,
                 0,

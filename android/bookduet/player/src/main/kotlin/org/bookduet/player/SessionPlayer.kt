@@ -19,6 +19,7 @@ import org.bookduet.library.Playing
  * files or sentences are behind them.
  */
 @OptIn(UnstableApi::class)
+@Suppress("TooManyFunctions") // One for each button.
 internal class SessionPlayer(private val player: Player) : ForwardingSimpleBasePlayer(player.deck.player) {
     private var chapters: List<Playing.Chapter> = emptyList()
     private var items: List<MediaItemData> = emptyList()
@@ -49,7 +50,7 @@ internal class SessionPlayer(private val player: Player) : ForwardingSimpleBaseP
             .build()
     }
 
-    /** While the book waits for the network or is being opened it is still played: the phone must not end the service. */
+    /** A book that waits for the network or is being opened is still played: the phone must not end the service. */
     private fun stateOf(now: Playing) = when {
         now.finished -> SoundPlayer.STATE_ENDED
         now.paused || player.deck.player.isPlaying -> SoundPlayer.STATE_READY
@@ -116,9 +117,13 @@ internal class SessionPlayer(private val player: Player) : ForwardingSimpleBaseP
         const val Unknown = C.TIME_UNSET
 
         val ToStart: SoundPlayer.Commands = SoundPlayer.Commands.Builder().addAll(
-            SoundPlayer.COMMAND_PLAY_PAUSE, SoundPlayer.COMMAND_PREPARE, SoundPlayer.COMMAND_SET_MEDIA_ITEM,
-            SoundPlayer.COMMAND_GET_CURRENT_MEDIA_ITEM, SoundPlayer.COMMAND_GET_TIMELINE,
-            SoundPlayer.COMMAND_GET_METADATA, SoundPlayer.COMMAND_RELEASE
+            SoundPlayer.COMMAND_PLAY_PAUSE,
+            SoundPlayer.COMMAND_PREPARE,
+            SoundPlayer.COMMAND_SET_MEDIA_ITEM,
+            SoundPlayer.COMMAND_GET_CURRENT_MEDIA_ITEM,
+            SoundPlayer.COMMAND_GET_TIMELINE,
+            SoundPlayer.COMMAND_GET_METADATA,
+            SoundPlayer.COMMAND_RELEASE
         ).build()
 
         val Commands: SoundPlayer.Commands = ToStart.buildUpon().addAll(

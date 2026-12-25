@@ -56,7 +56,13 @@ class ServerNarrationsTest {
 
     @Test
     fun `a book only the phone has can't be read by the server`() {
-        waitFor { listener.database.books().add("phone", listOf(foundBook("Mine", FoundFile("epub", saved = "/a"))), 1) }
+        waitFor {
+            listener.database.books().add(
+                "phone",
+                listOf(foundBook("Mine", FoundFile("epub", saved = "/a"))),
+                1
+            )
+        }
         val work = waitFor { listener.database.books().search("Mine").single().id }
         assertThat(of(work)).isNull()
     }
@@ -77,10 +83,5 @@ class ServerNarrationsTest {
         assertThat(all("en").chosen).isInstanceOf(ReadingVoice.OnServer::class.java)
         waitFor { listener.voices.choose(Reader.Phone) }
         assertThat(all("ru").chosen).isInstanceOf(ReadingVoice.OnPhone::class.java)
-    }
-
-    @Test
-    fun `languages are the same however they are written`() {
-        assertThat(listOf("ru", "ru-RU", "rus", "RU").map(::shortOf).toSet()).containsExactly("ru")
     }
 }

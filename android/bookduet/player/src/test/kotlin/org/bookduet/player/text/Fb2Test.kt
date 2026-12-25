@@ -69,7 +69,9 @@ class Fb2Test {
 
     @Test
     fun `lines of a poem are read one by one`() {
-        val text = read("<body><section><poem><stanza><v>Мело, мело</v><v>Во все пределы</v></stanza></poem></section></body>")
+        val text = read(
+            "<body><section><poem><stanza><v>Мело, мело</v><v>Во все пределы</v></stanza></poem></section></body>"
+        )
 
         assertThat(text.said().single()).containsExactly("Мело, мело", "Во все пределы").inOrder()
         // The section, the poem and the stanza, then a line break between the texts.

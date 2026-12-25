@@ -17,7 +17,8 @@ internal class Background(private val context: Context) {
     }
 
     fun start() {
-        if (!bound) bound = context.bindService(Intent(context, PlayerService::class.java), connection, Context.BIND_AUTO_CREATE)
+        if (!bound) bound =
+            context.bindService(Intent(context, PlayerService::class.java), connection, Context.BIND_AUTO_CREATE)
     }
 
     fun stop() {

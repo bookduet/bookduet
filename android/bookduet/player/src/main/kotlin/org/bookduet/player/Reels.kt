@@ -10,6 +10,7 @@ import org.bookduet.library.ReadingVoice
 import org.bookduet.library.Settings
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Voice
+import org.bookduet.library.canBeSaid
 import org.bookduet.player.text.Texts
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Copy
@@ -68,5 +69,5 @@ internal class Reels(
     }
 
     private fun List<Copy>.toSay() =
-        filter { it.format in Texts.Formats }.minWithOrNull(compareBy({ it.saved == null }, { it.format != "epub" }))
+        filter { it.canBeSaid }.minWithOrNull(compareBy({ it.saved == null }, { it.format != "epub" }))
 }

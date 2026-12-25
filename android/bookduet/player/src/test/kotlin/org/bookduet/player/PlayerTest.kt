@@ -3,6 +3,7 @@ package org.bookduet.player
 import androidx.media3.common.Player as SoundPlayer
 import com.google.common.truth.Truth.assertThat
 import java.io.File
+import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import org.bookduet.library.Here
 import org.bookduet.library.ListenChoices
@@ -66,7 +67,9 @@ class PlayerTest {
         assertThat(now.paused).isTrue()
         assertThat(place.at.toLong()).isEqualTo(now.atMillis)
         assertThat(place.chapter).isEqualTo("Середина")
-        assertThat(listener.place(work, PlaceKind.Text)!!.fraction).isWithin(0.01).of(now.atMillis / 30_000.0)
+        soon("the place in the text") {
+            abs(listener.place(work, PlaceKind.Text)!!.fraction - now.atMillis / 30_000.0) < 0.01
+        }
         assertThat(listener.lastBook.work).isEqualTo(work)
     }
 
@@ -101,7 +104,10 @@ class PlayerTest {
     @Test
     fun `parts are one book`() {
         val folder = File(listener.context.cacheDir, "parts").apply { mkdirs() }
-        listOf("short.m4a", "short.mp3").forEachIndexed { index, name -> audio(name).copyTo(folder.resolve("000$index")) }
+        listOf(
+            "short.m4a",
+            "short.mp3"
+        ).forEachIndexed { index, name -> audio(name).copyTo(folder.resolve("000$index")) }
         play(listener.book(FoundFile("mp3", saved = folder.path)), atMillis = 29_000)
         assertThat(now.ofMillis!!).isGreaterThan(59_000)
         assertThat(now.chapters).hasSize(6)
@@ -167,6 +173,9 @@ class PlayerTest {
         player.stop()
         play(work)
         soon("the speed") { now.speed == 1.2f }
+        player.pause()
+        player.speed(1.5f)
+        soon("the speed, though nothing moves") { now.speed == 1.5f }
     }
 
     @Test
@@ -182,19 +191,21 @@ class PlayerTest {
         }
         val said = listener.speech.said.toList()
         assertThat(said).containsAtLeast("Word 0.", "Word 1.", "Word 2.").inOrder()
-        val place = pause(work, PlaceKind.Text).at
-        assertThat(checkNotNull(now.sentence).replace("/4,/", "/4/").substringBefore(',')).isEqualTo(place.dropLast(1))
+        player.pause()
+        val start = checkNotNull(now.sentence).replace("/4,/", "/4/").substringBefore(',')
+        soon("the place in the text") { listener.place(work, PlaceKind.Text)?.at?.dropLast(1) == start }
     }
 
     @Test
     fun `a voice starts at a place in the text`() {
         val work = listener.book(text(words(40)), source = "phone")
         player.playFrom(work, "epubcfi(/6/4!/4/2/6,/1:2,/1:5)", 0.55)
+        soon("the book") { listener.now?.ofMillis != null }
+        assertThat(now.sentence).isEqualTo("epubcfi(/6/4!/4,/2/6/1:0,/2/6/1:8)")
         soon("the sound") {
             listener.hear(20)
             player.deck.player.isPlaying
         }
-        assertThat(now.sentence).isEqualTo("epubcfi(/6/4!/4,/2/6/1:0,/2/6/1:8)")
 
         // The same book is not opened again.
         player.playFrom(work, "epubcfi(/6/2!/4/2/4/1:3)", 0.03)
@@ -226,6 +237,18 @@ class PlayerTest {
     }
 
     @Test
+    fun `follows the voice chosen for its book, and stays paused`() {
+        val copies = arrayOf(FoundFile("m4b", saved = audio("short.m4a").path), text(words(40)))
+        val work = listener.book(*copies, source = "phone")
+        play(work, atMillis = 15_000)
+        pause(work)
+        waitFor { listener.settings.set(ListenChoices.voiceOf(work), Voice.Phone) }
+        soon("the other voice") { now.voice == Voice.Phone && now.sentence != null }
+        assertThat(now.paused).isTrue()
+        assertThat(player.deck.player.playWhenReady).isFalse()
+    }
+
+    @Test
     fun `says what to do when a book can't be heard`() {
         fun problemWith(work: Long): String {
             player.play(work)
@@ -239,11 +262,17 @@ class PlayerTest {
         val broken = File(listener.context.cacheDir, "broken.mp3").apply { writeText("Not a sound") }
         assertThat(problemWith(listener.book(FoundFile("mp3", saved = broken.path), title = "A")))
             .contains("can't be played")
-        assertThat(problemWith(listener.book(FoundFile("mobi", saved = broken.path), title = "B", source = "phone"))).contains("EPUB and FB2")
+        assertThat(
+            problemWith(listener.book(FoundFile("mobi", saved = broken.path), title = "B", source = "phone"))
+        ).contains("EPUB and FB2")
         assertThat(problemWith(listener.book(FoundFile("mp3"), title = "C"))).contains("can't be reached")
         listener.speech.fails = true
-        assertThat(problemWith(listener.book(text(words(4)), title = "D", source = "phone"))).contains("Choose another voice")
-        assertThat(problemWith(listener.book(text(words(4)), title = "E", language = "fr", source = "phone"))).contains("no voice for French")
+        assertThat(
+            problemWith(listener.book(text(words(4)), title = "D", source = "phone"))
+        ).contains("Choose another voice")
+        assertThat(
+            problemWith(listener.book(text(words(4)), title = "E", language = "fr", source = "phone"))
+        ).contains("no voice for French")
     }
 
     @Test

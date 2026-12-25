@@ -45,4 +45,9 @@ class ListenChoicesTest {
             assertThat(settings.of(ListenChoices.voiceOf(1)).first()).isEqualTo(voice)
         }
     }
+
+    @Test
+    fun `languages are the same however they are written`() {
+        assertThat(listOf("ru", "ru-RU", "rus", "RU").map(::shortLanguage).toSet()).containsExactly("ru")
+    }
 }

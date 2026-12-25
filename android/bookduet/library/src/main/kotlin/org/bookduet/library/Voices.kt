@@ -1,6 +1,8 @@
 package org.bookduet.library
 
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
+import org.bookduet.store.Copy
 
 /** A voice made by a machine. */
 sealed interface ReadingVoice {
@@ -61,7 +63,12 @@ interface Voices {
 }
 
 /** What a server's voice has read of a book, chapter by chapter, and what of it is on the phone. */
-data class Narrated(val source: String, val voices: List<ReadingVoice.OnServer>, val voice: String, val chapters: List<Chapter>) {
+data class Narrated(
+    val source: String,
+    val voices: List<ReadingVoice.OnServer>,
+    val voice: String,
+    val chapters: List<Chapter>
+) {
 
     /** [atMillis] is where it starts when this voice plays the book. */
     data class Chapter(val number: Int, val title: String, val minutes: Int?, val atMillis: Long, val state: State)
@@ -99,3 +106,15 @@ interface Narrations {
     /** Takes what was saved of [work] from the phone. */
     suspend fun remove(work: Long)
 }
+
+/** Whether the phone's own voice can read it. */
+val Copy.canBeSaid: Boolean get() = format in setOf("epub", "fb2", "fb2.zip", "fbz")
+
+/** "ru" for "ru-RU" and for "rus": sources write languages in their own ways. */
+fun shortLanguage(language: String): String {
+    val own = Locale.forLanguageTag(language).language
+    if (own.length != LongCode) return own.ifEmpty { language.lowercase() }
+    return Locale.getISOLanguages().find { Locale.forLanguageTag(it).isO3Language == own } ?: own
+}
+
+private const val LongCode = 3

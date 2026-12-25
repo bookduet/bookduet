@@ -65,7 +65,13 @@ internal class Listener {
     private val saver = SavedFiles(context, sources, database.books(), database.savings(), http, clock, scope)
     private val files = NarrationFiles(context, sources, http)
     val voices = MachineVoices(
-        sources, speech, settings, database.books(), database.answers(), Samples(context, http, clock), clock
+        sources,
+        speech,
+        settings,
+        database.books(),
+        database.answers(),
+        Samples(context, http, clock),
+        clock
     )
     val narrations = ServerNarrations(shelf, voices, files, settings, database.answers(), clock, scope)
     private val reels = Reels(
@@ -81,10 +87,11 @@ internal class Listener {
 
     val now: Playing? get() = player.now.value
 
-    fun book(vararg files: FoundFile, title: String = "Book", language: String = "en", source: String = "home"): Long = waitFor {
-        database.books().add(source, listOf(foundBook(title, *files, language = language)), 1)
-        database.books().search(title).single().id
-    }
+    fun book(vararg files: FoundFile, title: String = "Book", language: String = "en", source: String = "home"): Long =
+        waitFor {
+            database.books().add(source, listOf(foundBook(title, *files, language = language)), 1)
+            database.books().search(title).single().id
+        }
 
     fun recording(name: String = "short.m4a") = book(FoundFile("m4b", saved = audio(name).path, narrator = "Someone"))
 

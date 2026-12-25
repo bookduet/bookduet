@@ -2,8 +2,8 @@
 <resources>
     <string name="chapter_number">Chapter %1$d</string>
     <string name="playing_channel">Listening</string>
-    <string name="skip_back">Skip back %1$d seconds</string>
-    <string name="skip_forward">Skip forward %1$d seconds</string>
+    <string name="back_by_seconds">Skip back %1$d seconds</string>
+    <string name="forward_by_seconds">Skip forward %1$d seconds</string>
     <string name="sleep_start">Start the sleep timer</string>
     <string name="sleep_stop">Stop the sleep timer</string>
     <string name="your_books">Your audiobooks</string>
@@ -17,5 +17,5 @@
     <string name="no_voice">This phone has no voice for %1$s. Add one in Android\'s settings, or choose another voice.</string>
     <string name="voice_fails">This phone\'s voice can\'t read this. Choose another voice.</string>
     <string name="voice_format">This phone\'s voice reads EPUB and FB2 books. Choose another voice for this one.</string>
-    <string name="being_made">Your server is making this chapter, %1$d%%</string>
+    <string name="chapter_being_made">Your server is making this chapter, %1$d%%</string>
 </resources>

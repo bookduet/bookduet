@@ -13,7 +13,9 @@ import org.robolectric.Shadows.shadowOf
 /** One of the files `scripts/bookduet/make_audio.py` writes, as a file of the phone. */
 internal fun audio(name: String): File {
     val file = File(ApplicationProvider.getApplicationContext<Context>().cacheDir, name)
-    checkNotNull(Line::class.java.getResourceAsStream("/audio/$name")).use { from -> file.outputStream().use(from::copyTo) }
+    checkNotNull(
+        Line::class.java.getResourceAsStream("/audio/$name")
+    ).use { from -> file.outputStream().use(from::copyTo) }
     return file
 }
 

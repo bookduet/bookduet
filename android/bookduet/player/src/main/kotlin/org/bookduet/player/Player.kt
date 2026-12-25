@@ -62,7 +62,7 @@ internal data class Likes(
 @SingleIn(AppScope::class)
 @Inject
 @Suppress("TooManyFunctions", "LongParameterList") // One for each button.
-internal class Player(
+class Player internal constructor(
     private val context: Context,
     http: OkHttpClient,
     private val shelf: Shelf,
@@ -81,7 +81,7 @@ internal class Player(
     private val state = MutableStateFlow<Playing?>(null)
     override val now: StateFlow<Playing?> = state
 
-    val likes: StateFlow<Likes> = combine(
+    internal val likes: StateFlow<Likes> = combine(
         settings.of(ListenChoices.StepBack),
         settings.of(ListenChoices.FadeOut),
         settings.of(ListenChoices.SkipBack),
@@ -91,7 +91,7 @@ internal class Player(
     ).stateIn(scope, SharingStarted.Eagerly, Likes())
 
     /** Made when something is first played. */
-    val deck: Deck by lazy { Deck(context, http, Heard()) }
+    internal val deck: Deck by lazy { Deck(context, http, Heard()) }
     private val background = Background(context)
 
     private var book: ShelfBook? = null
@@ -129,15 +129,15 @@ internal class Player(
 
     override fun playFrom(work: Long, place: String, fraction: Double) = open(work, null, From.Text(place, fraction))
 
-    private fun open(work: Long, asked: Voice?, from: From) {
-        val reel = reel
-        if (reel != null && book?.work?.id == work && (asked == null || asked == voice)) {
+    private fun open(work: Long, asked: Voice?, from: From, play: Boolean = true) {
+        val reel = reel.takeIf { book?.work?.id == work }
+        if (reel != null && (asked == null || asked == voice)) {
             if (from != From.LastPlace) seek(reel.timeOf(from))
             return resume()
         }
         // The voice that reads now hands over where it is.
         leave()
-        wanted = true
+        wanted = play
         opening = main.launch {
             try {
                 load(shelf.book(work).first() ?: return@launch clear(), asked, from)
@@ -174,8 +174,18 @@ internal class Player(
 
     private fun follow(work: Long, reel: Reel) {
         following = main.launch {
-            launch { settings.speedOf(work).collect { deck.player.setPlaybackSpeed(it.toFloat()) } }
+            launch {
+                settings.speedOf(work).collect {
+                    deck.player.setPlaybackSpeed(it.toFloat())
+                    publish()
+                }
+            }
             launch { reel.made.collect { publish() } }
+            // The reader chooses who reads in a list, not here.
+            launch {
+                val other = settings.of(ListenChoices.voiceOf(work)).first { it != null && it != voice }
+                open(work, other, From.LastPlace, play = wanted)
+            }
         }
     }
 
@@ -280,12 +290,16 @@ internal class Player(
                 ceil((sleep.until - clock.millis()) / MillisPerMinute).toInt().coerceAtLeast(1)
             )
         }
-        if (choice == null) snooze.cancel() else snooze.start(choice, deck.at, line.chapterEnd(deck.at), likes.value.fade)
+        if (choice == null) {
+            snooze.cancel()
+        } else {
+            snooze.start(choice, deck.at, line.chapterEnd(deck.at), likes.value.fade)
+        }
         publish()
     }
 
     /** Starts the timer the reader likes, or stops the one that runs: one button, for the phone's own controls. */
-    fun sleepOrNot() {
+    internal fun sleepOrNot() {
         val minutes = likes.value.sleep
         when {
             snooze.state.value != null -> sleep(null)
@@ -300,7 +314,7 @@ internal class Player(
     }
 
     /** The app was swiped away, or Android ends it. */
-    fun saveNow() = save()
+    internal fun saveNow() = save()
 
     private fun leave() {
         opening?.cancel()
@@ -411,7 +425,6 @@ internal class Player(
         val line = reel?.line
         val at = if (line == null) 0 else deck.at
         val chapter = line?.chapterAt(at) ?: 0
-        val before = state.value?.takeIf { it.work == book.work.id && line != null && it.ofMillis == line.total }
         state.value = Playing(
             book.work.id,
             book.work.title,
@@ -420,22 +433,30 @@ internal class Player(
             !wanted,
             line?.let { titleOf(it, chapter) },
             chapter,
-            // The same list as long as it is the same book: a book may have hundreds, and this is said twice a second.
-            before?.chapters?.takeIf { it.size == line?.chapters?.size }
-                ?: line?.chapters?.mapIndexed { index, one -> Playing.Chapter(titleOf(line, index), one.at) }.orEmpty(),
+            line?.let(::chaptersOf).orEmpty(),
             at,
             line?.total,
             if (line == null) 1f else deck.player.playbackParameters.speed,
-            snooze.state.value?.let { timer -> timer.remainingMs?.let { Sleep.At(clock.millis() + it) } ?: Sleep.EndOfChapter },
-            line?.let { reel?.sentence(deck.piece)?.let { it.range ?: it.at } },
+            snooze.state.value?.let { timer ->
+                timer.remainingMs?.let { Sleep.At(clock.millis() + it) }
+                    ?: Sleep.EndOfChapter
+            },
+            reel?.sentence(deck.piece)?.let { it.range ?: it.at },
             problem ?: making(),
             voice,
             finished
         )
     }
 
+    /** The same list as long as it is the same book: a book may have hundreds, and this is said twice a second. */
+    private fun chaptersOf(line: Line): List<Playing.Chapter> {
+        val before = state.value?.takeIf { it.work == book?.work?.id && it.ofMillis == line.total }?.chapters
+        return before?.takeIf { it.size == line.chapters.size }
+            ?: line.chapters.mapIndexed { index, one -> Playing.Chapter(titleOf(line, index), one.at) }
+    }
+
     private fun making(): String? = reel?.made?.value?.takeIf { !deck.player.isPlaying && wanted }
-        ?.let { context.getString(R.string.being_made, (it * Percent).toInt()) }
+        ?.let { context.getString(R.string.chapter_being_made, (it * Percent).toInt()) }
 
     private inner class Heard : Deck.Listener {
         override fun changed() {
@@ -464,7 +485,11 @@ internal class Player(
             deck.player.pause()
             snooze.cancel()
             paused()
-            scope.launch { opinions.finish(listOf(work)) }
+            val placeSaved = saving
+            scope.launch {
+                placeSaved?.join()
+                opinions.finish(listOf(work))
+            }
         }
 
         override fun broke(problem: PlaybackException) = this@Player.broke(problem)

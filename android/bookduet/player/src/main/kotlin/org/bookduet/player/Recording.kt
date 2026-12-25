@@ -137,10 +137,12 @@ private fun chaptersOf(data: Metadata): List<Measured.Chapter> {
     val marked = all.filterIsInstance<Chapter>().filterNot { it.isHidden }
         .map { Measured.Chapter(it.title?.value, it.startTimeMs) }
     val written = all.filterIsInstance<VorbisComment>().associate { it.key.uppercase() to it.value }
-    return (marked + written.mapNotNull { (key, value) ->
-        val at = value.takeIf { OggChapter.matches(key) }?.let(::millisOf) ?: return@mapNotNull null
-        Measured.Chapter(written["${key}NAME"], at)
-    }).sortedBy { it.at }
+    return (
+        marked + written.mapNotNull { (key, value) ->
+            val at = value.takeIf { OggChapter.matches(key) }?.let(::millisOf) ?: return@mapNotNull null
+            Measured.Chapter(written["${key}NAME"], at)
+        }
+        ).sortedBy { it.at }
 }
 
 /** CHAPTER001=01:02:03.500, and its title in CHAPTER001NAME, as Ogg and FLAC files have it. */

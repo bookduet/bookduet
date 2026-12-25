@@ -35,7 +35,8 @@ internal class Texts(private val context: Context, private val saver: Saver) {
     private fun read(here: Opened.Here, language: Locale?): BookText {
         if (!open(here).use { it.isZip() }) return open(here).use { Fb2(language).read(it) }
         val inside = open(here).use { stream -> firstFb2(ZipInputStream(stream))?.let { Fb2(language).read(it) } }
-        return inside ?: archive(here) { EpubArchive(it.toOkioPath()).use { archive -> Epub(archive, language).read() } }
+        return inside
+            ?: archive(here) { EpubArchive(it.toOkioPath()).use { archive -> Epub(archive, language).read() } }
     }
 
     private fun InputStream.isZip() = read() == 'P'.code && read() == 'K'.code
@@ -64,10 +65,5 @@ internal class Texts(private val context: Context, private val saver: Saver) {
         } finally {
             file.delete()
         }
-    }
-
-    companion object {
-        /** What can be read aloud, as in [Copy.format]. */
-        val Formats = setOf("epub", "fb2", "fb2.zip", "fbz")
     }
 }

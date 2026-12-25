@@ -38,8 +38,7 @@ object ListenChoices {
     fun voiceFor(language: String) = text("listen.voice.$language")
 
     /** The voice a book was last listened to with. */
-    fun voiceOf(work: Long) =
-        Choice<Voice?>("listen.reader.$work", null, { it?.let(::writtenOf).orEmpty() }, ::voiceOf)
+    fun voiceOf(work: Long) = Choice<Voice?>("listen.reader.$work", null, { it?.let(::writtenOf).orEmpty() }, ::voiceOf)
 
     private fun text(name: String) = Choice<String?>(name, null, { it.orEmpty() }, { it.ifEmpty { null } })
 
@@ -50,10 +49,10 @@ object ListenChoices {
     }
 
     private fun voiceOf(written: String): Voice? {
-        val parts = written.split(' ', limit = 3)
-        return when (parts[0]) {
-            "narrator" -> parts.getOrNull(1)?.toLongOrNull()?.let(Voice::Narrator)
-            "server" -> if (parts.size == 3) Voice.Server(parts[1], parts[2]) else null
+        val rest = written.substringAfter(' ')
+        return when (written.substringBefore(' ')) {
+            "narrator" -> rest.toLongOrNull()?.let(Voice::Narrator)
+            "server" -> Voice.Server(rest.substringBefore(' '), rest.substringAfter(' '))
             "phone" -> Voice.Phone
             else -> null
         }

@@ -15,8 +15,9 @@ private class Shown(
 
 private enum class Special { Picture, Stanza, Title }
 
-private val Words: Map<String, Shown> = listOf("strong", "emphasis", "style", "a", "strikethrough", "sub", "sup", "code")
-    .associateWith { Shown(block = false) { Words } } + ("image" to Shown(block = false, Special.Picture))
+private val Words: Map<String, Shown> =
+    listOf("strong", "emphasis", "style", "a", "strikethrough", "sub", "sup", "code")
+        .associateWith { Shown(block = false) { Words } } + ("image" to Shown(block = false, Special.Picture))
 private val Paragraph = Shown { Words }
 private val Lines = mapOf("p" to Paragraph, "empty-line" to Shown())
 private val Table = mapOf("tr" to Shown { mapOf("th" to Paragraph, "td" to Paragraph) })

@@ -36,7 +36,10 @@ internal class Controls(
     private val scope: CoroutineScope
 ) : MediaLibrarySession.Callback {
 
-    override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+    override fun onConnect(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo
+    ): MediaSession.ConnectionResult {
         val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(Sleep)
         return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
             .setAvailableSessionCommands(commands.build()).build()
@@ -129,10 +132,11 @@ private val Sleep = SessionCommand("org.bookduet.SLEEP", Bundle.EMPTY)
 @OptIn(UnstableApi::class)
 internal fun buttons(context: Context, likes: Likes, sleeping: Boolean): List<CommandButton> = listOf(
     CommandButton.Builder(backIcon(likes.back)).setPlayerCommand(SoundPlayer.COMMAND_SEEK_BACK)
-        .setDisplayName(context.getString(R.string.skip_back, likes.back)).setSlots(CommandButton.SLOT_BACK).build(),
+        .setDisplayName(context.getString(R.string.back_by_seconds, likes.back))
+        .setSlots(CommandButton.SLOT_BACK).build(),
     CommandButton.Builder(forwardIcon(likes.forward))
         .setPlayerCommand(SoundPlayer.COMMAND_SEEK_FORWARD)
-        .setDisplayName(context.getString(R.string.skip_forward, likes.forward))
+        .setDisplayName(context.getString(R.string.forward_by_seconds, likes.forward))
         .setSlots(CommandButton.SLOT_FORWARD).build(),
     CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.ic_sleep).setSessionCommand(Sleep)
         .setDisplayName(context.getString(if (sleeping) R.string.sleep_stop else R.string.sleep_start))
@@ -140,6 +144,7 @@ internal fun buttons(context: Context, likes: Likes, sleeping: Boolean): List<Co
 )
 
 @OptIn(UnstableApi::class)
+@Suppress("MagicNumber") // The icons there are.
 private fun backIcon(seconds: Int) = when (seconds) {
     5 -> CommandButton.ICON_SKIP_BACK_5
     10 -> CommandButton.ICON_SKIP_BACK_10
@@ -149,6 +154,7 @@ private fun backIcon(seconds: Int) = when (seconds) {
 }
 
 @OptIn(UnstableApi::class)
+@Suppress("MagicNumber")
 private fun forwardIcon(seconds: Int) = when (seconds) {
     5 -> CommandButton.ICON_SKIP_FORWARD_5
     10 -> CommandButton.ICON_SKIP_FORWARD_10

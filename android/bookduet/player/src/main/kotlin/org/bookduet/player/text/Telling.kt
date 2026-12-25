@@ -54,7 +54,13 @@ internal class Telling(
         // A line that ends in the file doesn't end the sentence.
         val text = heard.map { if (it.isWhitespace()) ' ' else it }.joinToString("")
         sentencesIn(text).forEach { (from, to) ->
-            say(Sentence(text.substring(from, to).replace(Spaces, " ").replace(SoftHyphen, ""), at(from), range(from, to)))
+            say(
+                Sentence(
+                    text.substring(from, to).replace(Spaces, " ").replace(SoftHyphen, ""),
+                    at(from),
+                    range(from, to)
+                )
+            )
         }
         heard.clear()
         stretches.clear()
@@ -96,8 +102,7 @@ internal class Telling(
         return stretch.steps to stretch.letters + index - stretch.from + after
     }
 
-    private fun Pair<List<Int>, Int>.toPath(from: Int = 0) =
-        first.drop(from).joinToString("") { "/$it" } + ":$second"
+    private fun Pair<List<Int>, Int>.toPath(from: Int = 0) = first.drop(from).joinToString("") { "/$it" } + ":$second"
 
     private companion object {
         const val Longest = 400

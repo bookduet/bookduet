@@ -24,6 +24,7 @@ internal data class Narrating(val source: String, val key: String, val voice: St
 /** The chapters a server's voice has read, on the phone or on the server. */
 @SingleIn(AppScope::class)
 @Inject
+@Suppress("TooManyFunctions") // Short ones, for the files and for the marks of what is asked for.
 internal class NarrationFiles(
     context: Context,
     private val sources: Sources,
@@ -31,7 +32,8 @@ internal class NarrationFiles(
 ) {
     private val all = File(context.filesDir, "narration")
 
-    suspend fun narration(source: String): Narration = sources.source(source)?.narration ?: throw SourceProblem.NotFound()
+    suspend fun narration(source: String): Narration =
+        sources.source(source)?.narration ?: throw SourceProblem.NotFound()
 
     /** The chapter from the phone, else from the server, which makes it first. [onMade] hears how far that is. */
     suspend fun open(reading: Narrating, chapter: Int, onMade: (Double) -> Unit): Opened {

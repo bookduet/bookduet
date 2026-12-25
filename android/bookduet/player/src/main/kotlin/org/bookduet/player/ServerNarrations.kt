@@ -9,6 +9,7 @@ import java.time.Clock
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -46,7 +47,7 @@ import org.bookduet.store.isAudio
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
-internal class ServerNarrations(
+class ServerNarrations internal constructor(
     private val shelf: Shelf,
     private val voices: MachineVoices,
     private val files: NarrationFiles,
@@ -71,7 +72,11 @@ internal class ServerNarrations(
         if (book == null) return@flatMapLatest flowOf(null)
         combine(voices.of(book.language()), settings.of(ListenChoices.voiceOf(work))) { all, last ->
             val able = all.onServer.filter { book.keyIn(it.source) != null }
-            Triple(able, able.find { it.asVoice() == last } ?: able.find { it == all.chosen } ?: able.firstOrNull(), all.all)
+            Triple(
+                able,
+                able.find { it.asVoice() == last } ?: able.find { it == all.chosen } ?: able.firstOrNull(),
+                all.all
+            )
         }.distinctUntilChanged().flatMapLatest { (able, own, all) ->
             if (own != null) narrated(book, own, able) else if (all) flowOf(null) else emptyFlow()
         }
@@ -89,7 +94,10 @@ internal class ServerNarrations(
                     chapters.mapIndexed { index, chapter ->
                         val state = if (files.isSaved(narrating, chapter.number)) State.Saved else null
                         Narrated.Chapter(
-                            chapter.number, chapter.title, chapter.minutes, line.startOf(index),
+                            chapter.number,
+                            chapter.title,
+                            chapter.minutes,
+                            line.startOf(index),
                             state ?: now[Task(narrating, chapter.number)] ?: State.OnServer
                         )
                     }
@@ -98,7 +106,7 @@ internal class ServerNarrations(
         }
 
     /** The chapters as they were known, then as the server has them now. */
-    fun chapters(narrating: Narrating): Flow<List<Narration.Chapter>> = flow {
+    internal fun chapters(narrating: Narrating): Flow<List<Narration.Chapter>> = flow {
         val question = with(narrating) { "narration?$source?$key?$voice" }
         val known = answers.to(question).first()?.let { Json.decodeFromString<List<Known>>(it.body) }
         if (known != null) emit(known.map { Narration.Chapter(it.number, it.title, it.minutes, it.made) })
@@ -133,10 +141,11 @@ internal class ServerNarrations(
 
     private fun save(narrating: Narrating, chapter: Int) {
         val task = Task(narrating, chapter)
-        running.computeIfAbsent(task) {
-            states.update { it + (task to State.Waiting) }
-            scope.launch { turn.withPermit { bring(task) } }.apply { invokeOnCompletion { running -= task } }
-        }
+        val job = scope.launch(start = CoroutineStart.LAZY) { turn.withPermit { bring(task) } }
+        if (running.putIfAbsent(task, job) != null) return job.cancel()
+        states.update { it + (task to State.Waiting) }
+        job.invokeOnCompletion { running.remove(task, job) }
+        job.start()
     }
 
     private suspend fun bring(task: Task) {

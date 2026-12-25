@@ -10,7 +10,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -23,6 +22,7 @@ import org.bookduet.library.ReadingVoice
 import org.bookduet.library.Settings
 import org.bookduet.library.Voices
 import org.bookduet.library.VoicesFor
+import org.bookduet.library.shortLanguage
 import org.bookduet.sources.Narration
 import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Sources
@@ -34,7 +34,7 @@ import org.bookduet.store.Books
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
-internal class MachineVoices(
+class MachineVoices internal constructor(
     private val sources: Sources,
     private val speech: Speech,
     private val settings: Settings,
@@ -55,7 +55,7 @@ internal class MachineVoices(
     override val fromServer: Flow<Boolean> = servers.map { it.isNotEmpty() }.distinctUntilChanged()
 
     override fun of(language: String): Flow<VoicesFor> {
-        val short = shortOf(language)
+        val short = shortLanguage(language)
         return combine(
             serverVoices(short),
             flow<List<ReadingVoice.OnPhone>?> { emit(phoneVoices(short)) }.onStart { emit(null) },
@@ -72,7 +72,7 @@ internal class MachineVoices(
     }
 
     /** The voice of the phone to read [language] with, or any that can. */
-    suspend fun phoneVoice(language: Locale): PhoneVoice? {
+    internal suspend fun phoneVoice(language: Locale): PhoneVoice? {
         val fitting = speech.voices().filter { it.language.language == language.language }
         val chosen = settings.of(ListenChoices.voiceFor(language.language)).first()
         return fitting.find { ReadingVoice.OnPhone(it.name, it.offline).id == chosen } ?: fitting.firstOrNull()
@@ -82,22 +82,27 @@ internal class MachineVoices(
         speech.voices().filter { it.language.language == language }.map { ReadingVoice.OnPhone(it.name, it.offline) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun serverVoices(language: String): Flow<Pair<List<ReadingVoice.OnServer>, Boolean>> = servers.flatMapLatest { all ->
-        flow {
-            val lists = all.mapValues { (source, _) -> rememberedVoices(source, language) }.toMutableMap()
-            emit(lists.voices() to all.isEmpty())
-            all.forEach { (source, narration) ->
-                try {
-                    lists[source] = narration.voices(language)
-                        .map { Known(it.id, it.name, it.about, it.sample != null) }
-                        .also { answers.put(Answer(question(source, language), Json.encodeToString(it), clock.millis())) }
-                } catch (_: SourceProblem) {
-                    // What is remembered will do until the server answers.
+    private fun serverVoices(language: String): Flow<Pair<List<ReadingVoice.OnServer>, Boolean>> =
+        servers.flatMapLatest { all ->
+            flow {
+                val lists = all.mapValues { (source, _) -> rememberedVoices(source, language) }.toMutableMap()
+                emit(lists.voices() to all.isEmpty())
+                all.forEach { (source, narration) ->
+                    try {
+                        lists[source] = narration.voices(language)
+                            .map { Known(it.id, it.name, it.about, it.sample != null) }
+                            .also {
+                                answers.put(
+                                    Answer(question(source, language), Json.encodeToString(it), clock.millis())
+                                )
+                            }
+                    } catch (_: SourceProblem) {
+                        // What is remembered will do until the server answers.
+                    }
                 }
+                emit(lists.voices() to true)
             }
-            emit(lists.voices() to true)
         }
-    }
 
     private fun Map<String, List<Known>>.voices() = flatMap { (source, voices) ->
         voices.map { ReadingVoice.OnServer(source, it.id, it.name, it.about, it.hasSample) }
@@ -109,31 +114,28 @@ internal class MachineVoices(
     private fun question(source: String, language: String) = "voices?$source?$language"
 
     override suspend fun choose(language: String, voice: ReadingVoice) =
-        settings.set(ListenChoices.voiceFor(shortOf(language)), voice.id)
+        settings.set(ListenChoices.voiceFor(shortLanguage(language)), voice.id)
 
     override suspend fun choose(reader: ListenChoices.Reader) {
         settings.set(ListenChoices.Aloud, reader)
-        books.languages().first().map(::shortOf).distinct().forEach { settings.set(ListenChoices.voiceFor(it), null) }
+        books.languages().first().map(
+            ::shortLanguage
+        ).distinct().forEach { settings.set(ListenChoices.voiceFor(it), null) }
     }
 
     override suspend fun hear(language: String, voice: ReadingVoice) = when (voice) {
         is ReadingVoice.OnPhone -> {
             val own = speech.voices().find { it.name == voice.name } ?: throw SourceProblem.NotFound()
-            samples.hear(speech, own)
+            try {
+                samples.hear(speech, own)
+            } catch (problem: CantSay) {
+                throw SourceProblem.Broken("no sample", problem)
+            }
         }
         is ReadingVoice.OnServer -> {
             val narration = sources.source(voice.source)?.narration ?: throw SourceProblem.NotFound()
-            val sample = narration.voices(shortOf(language)).find { it.id == voice.voice }?.sample
+            val sample = narration.voices(shortLanguage(language)).find { it.id == voice.voice }?.sample
             samples.hear(sample ?: throw SourceProblem.NotFound())
         }
     }
 }
-
-/** "ru" for "ru-RU" and for "rus". */
-internal fun shortOf(language: String): String {
-    val own = Locale.forLanguageTag(language).language
-    if (own.length != LongCode) return own.ifEmpty { language.lowercase() }
-    return Locale.getISOLanguages().find { Locale.forLanguageTag(it).isO3Language == own } ?: own
-}
-
-private const val LongCode = 3

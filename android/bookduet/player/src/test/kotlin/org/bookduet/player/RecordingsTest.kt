@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.io.File
 import java.time.Clock
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -60,7 +59,10 @@ class RecordingsTest {
     fun `every format tells its length and its chapters`() {
         val three = listOf("Начало" to 0L, "Середина" to 10_000L, "Конец" to 20_000L)
         listOf("m4a", "mp3", "opus", "flac").forEach { format ->
-            val book = open(Opened.Here(audio("short.$format").path), Copy(format.hashCode().toLong(), 1, "s", "k", format))
+            val book = open(
+                Opened.Here(audio("short.$format").path),
+                Copy(format.hashCode().toLong(), 1, "s", "k", format)
+            )
             assertThat(book.told()).isEqualTo(three)
             assertThat(book.line.total / 100.0).isWithin(3.0).of(300.0)
         }
@@ -120,7 +122,12 @@ class RecordingsTest {
     fun `parts with the title of the book each are numbered, not named`() {
         val same = lineOf(List(3) { Measured(10, "Emma") }, 0)
         assertThat(same.chapters.map { it.title }).containsExactly(null, null, null)
-        val inside = lineOf(listOf(Measured(10, "a", listOf(Measured.Chapter("x", 0), Measured.Chapter("y", 5))), Measured(10, "b")), 0)
-        assertThat(inside.chapters.map { it.title to it.at }).containsExactly("x" to 0L, "y" to 5L, "b" to 10L).inOrder()
+        val inside = lineOf(
+            listOf(Measured(10, "a", listOf(Measured.Chapter("x", 0), Measured.Chapter("y", 5))), Measured(10, "b")),
+            0
+        )
+        assertThat(
+            inside.chapters.map { it.title to it.at }
+        ).containsExactly("x" to 0L, "y" to 5L, "b" to 10L).inOrder()
     }
 }

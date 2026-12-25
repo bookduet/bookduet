@@ -15,9 +15,9 @@ import java.util.Locale
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 /** A voice of the phone. [name] is the engine's own, for a machine. */
@@ -46,7 +46,9 @@ class EngineSpeech(private val context: Context) : Speech {
         // An engine that is being updated has no list at all.
         engine()?.voices.orEmpty().filterNot { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED in it.features.orEmpty() }
             .map { PhoneVoice(it.name, it.locale, !it.isNetworkConnectionRequired, it.quality) }
-            .sortedWith(compareByDescending<PhoneVoice> { it.offline }.thenByDescending { it.quality }.thenBy { it.name })
+            .sortedWith(
+                compareByDescending<PhoneVoice> { it.offline }.thenByDescending { it.quality }.thenBy { it.name }
+            )
     }
 
     override suspend fun say(text: String, voice: PhoneVoice, to: File) = one.withLock {
@@ -87,6 +89,7 @@ class EngineSpeech(private val context: Context) : Speech {
     private suspend fun engine(): TextToSpeech? = started ?: withContext(Dispatchers.Main) {
         val status = CompletableDeferred<Int>()
         val engine = TextToSpeech(context) { status.complete(it) }
-        engine.takeIf { status.await() == TextToSpeech.SUCCESS }.also { started = it } ?: null.also { engine.shutdown() }
+        engine.takeIf { status.await() == TextToSpeech.SUCCESS }.also { started = it }
+            ?: null.also { engine.shutdown() }
     }
 }

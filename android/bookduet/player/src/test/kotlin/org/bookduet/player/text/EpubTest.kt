@@ -79,7 +79,8 @@ class EpubTest {
                 """<itemref idref="a"/>"""
             ),
             "OPS/toc.ncx" to """<ncx><docTitle><text>Book</text></docTitle><navMap>
-                <navPoint><navLabel><text>Chapter 1</text></navLabel><content src="a.html"/></navPoint></navMap></ncx>""",
+                <navPoint><navLabel><text>Chapter 1</text></navLabel><content src="a.html"/></navPoint>
+                </navMap></ncx>""",
             "OPS/a.html" to page("<p>Text.</p>")
         )
 

@@ -55,7 +55,15 @@ class Progress(
         if (text != null || page == null || abs(page.fraction - here.fraction) > SamePage) {
             val now = clock.millis()
             places.put(
-                Place(here.work, Place.ThisDevice, PlaceKind.Text, here.fraction, text.orEmpty(), null, here.chapter, null, now)
+                Place(
+                    here.work,
+                    Place.ThisDevice,
+                    PlaceKind.Text,
+                    here.fraction,
+                    text.orEmpty(),
+                    chapter = here.chapter,
+                    seenAt = now
+                )
             )
         }
     }

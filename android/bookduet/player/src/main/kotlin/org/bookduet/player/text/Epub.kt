@@ -10,6 +10,7 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
 /** Reads the text of an EPUB, chapter by chapter as its contents name them. */
+@Suppress("TooManyFunctions") // Short ones, for the parts of the format.
 internal class Epub(private val archive: EpubArchive, private val language: Locale?) {
     private val chapters = ChapterMaker()
 
@@ -61,12 +62,12 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
 
     private fun contentsOf(item: Item): List<Entry> {
         val all = mutableListOf<Entry>()
-        var title = ""
+        var called = ""
         xmlOf(item.path)?.each { xml ->
             when {
                 // An NCX says the title first, then where it is.
-                item.isNcx && xml.name == "text" -> title = xml.nextText()
-                item.isNcx && xml.name == "content" -> all.add(item, xml.getAttributeValue(null, "src"), title)
+                item.isNcx && xml.name == "text" -> called = xml.nextText()
+                item.isNcx && xml.name == "content" -> all.add(item, xml.getAttributeValue(null, "src"), called)
                 item.isContents && xml.name == "nav" && xml.getAttributeValue(Ops, "type") !in setOf(null, "toc") ->
                     xml.pass()
                 item.isContents && xml.name == "a" ->
@@ -107,7 +108,9 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
     }
 
     private fun hear(xml: XmlPullParser, telling: Telling, onId: (String) -> Unit) {
-        while (xml.next() != XmlPullParser.START_TAG) Unit
+        do {
+            val at = xml.next()
+        } while (at != XmlPullParser.START_TAG)
         while (xml.next() != XmlPullParser.END_DOCUMENT) {
             when (xml.eventType) {
                 XmlPullParser.START_TAG -> {
@@ -152,7 +155,9 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
 
     private fun XmlPullParser.firstOrNull(fits: (XmlPullParser) -> Boolean): XmlPullParser? {
         try {
-            while (next() != XmlPullParser.END_DOCUMENT) if (eventType == XmlPullParser.START_TAG && fits(this)) return this
+            while (next() !=
+                XmlPullParser.END_DOCUMENT
+                ) if (eventType == XmlPullParser.START_TAG && fits(this)) return this
         } catch (_: XmlPullParserException) {
             // A damaged list is as good as what could be read of it.
         }
@@ -174,13 +179,14 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
         val Silent = setOf(
             "head", "script", "style", "svg", "math", "audio", "video", "template", "rt", "rp", "object", "iframe"
         )
-        val SilentTypes =
-            setOf("noteref", "footnote", "footnotes", "endnote", "endnotes", "rearnote", "rearnotes", "pagebreak", "toc")
+        val SilentTypes = setOf(
+            "noteref", "footnote", "footnotes", "endnote", "endnotes", "rearnote", "rearnotes", "pagebreak", "toc"
+        )
         val Blocks = setOf(
-            "address", "article", "aside", "blockquote", "body", "br", "caption", "dd", "details", "dialog", "div", "dl",
-            "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header",
-            "hgroup", "hr", "li", "main", "nav", "ol", "p", "pre", "section", "table", "tbody", "td", "tfoot", "th",
-            "thead", "tr", "ul"
+            "address", "article", "aside", "blockquote", "body", "br", "caption", "dd", "details", "dialog",
+            "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4",
+            "h5", "h6", "header", "hgroup", "hr", "li", "main", "nav", "ol", "p", "pre", "section", "table",
+            "tbody", "td", "tfoot", "th", "thead", "tr", "ul"
         )
 
         /** The path in the archive that [href], written in the file [from], leads to, and the element there. */
