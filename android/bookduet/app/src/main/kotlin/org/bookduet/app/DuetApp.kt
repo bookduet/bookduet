@@ -25,6 +25,8 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import org.bookduet.nav.Bar
+import org.bookduet.nav.LocalBar
 import org.bookduet.nav.LocalOutside
 import org.bookduet.nav.Outside
 import org.bookduet.nav.Screens
@@ -51,11 +53,13 @@ private enum class Tab(val place: To.Tab, @param:StringRes val title: Int, @para
 fun DuetApp(areas: Set<Screens>, outside: Outside) {
     val trail = rememberTrail()
     val scope = rememberCoroutineScope()
+    val bar = remember { Bar() }
+    trail.wide = isWide()
     val messages = remember { Messages(scope) }
     val entries = entryProvider<To>(fallback = ::notBuiltYet) { areas.forEach { with(it) { screens(trail) } } }
-    CompositionLocalProvider(LocalOutside provides outside, LocalMessages provides messages) {
+    CompositionLocalProvider(LocalOutside provides outside, LocalMessages provides messages, LocalBar provides bar) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            WithBar(trail) {
+            WithBar(trail, bar) {
                 Box(Modifier.fillMaxSize()) {
                     NavDisplay(
                         trail.stack,
@@ -64,7 +68,12 @@ fun DuetApp(areas: Set<Screens>, outside: Outside) {
                             rememberSaveableStateHolderNavEntryDecorator(),
                             rememberViewModelStoreNavEntryDecorator()
                         ),
-                        sceneStrategies = listOf(remember { Sheets { trail.isSheet(it) } }),
+                        sceneStrategies = remember {
+                            listOf(
+                                Sheets { trail.isSheet(it) },
+                                Beside { if (trail.wide) trail.listBeside(it) else null }
+                            )
+                        },
                         entryProvider = entries
                     )
                     MessageHost(messages, Modifier.align(Alignment.BottomCenter))
@@ -75,8 +84,11 @@ fun DuetApp(areas: Set<Screens>, outside: Outside) {
 }
 
 @Composable
-private fun WithBar(trail: Trail, content: @Composable () -> Unit) {
-    val covered = trail.stack.last { it !is To.Sheet } !is To.Tab
+private fun WithBar(trail: Trail, bar: Bar, content: @Composable () -> Unit) {
+    val below = trail.stack.indexOfLast { it !is To.Sheet }
+    val place = trail.stack[below]
+    val beside = trail.wide && trail.listBeside(below + 1) != null
+    val covered = bar.covered || (place !is To.Tab && place !is To.InTab && !beside)
     val type = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     NavigationSuiteScaffold(
         layoutType = if (covered) NavigationSuiteType.None else type,

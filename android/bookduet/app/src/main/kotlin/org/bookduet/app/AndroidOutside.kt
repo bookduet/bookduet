@@ -3,6 +3,8 @@ package org.bookduet.app
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
@@ -16,6 +18,10 @@ import androidx.core.net.toUri
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.bookduet.nav.Outside
@@ -27,6 +33,22 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
     override fun open(address: String) = start(Intent(Intent.ACTION_VIEW, address.toUri()))
 
     override fun phoneSettings(action: String) = start(Intent(action))
+
+    override val online: Flow<Boolean> = callbackFlow {
+        val network = activity.getSystemService(ConnectivityManager::class.java)
+        trySend(network.activeNetwork != null)
+        val watch = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                trySend(true)
+            }
+
+            override fun onLost(network: Network) {
+                trySend(false)
+            }
+        }
+        network.registerDefaultNetworkCallback(watch)
+        awaitClose { network.unregisterNetworkCallback(watch) }
+    }.distinctUntilChanged()
 
     override suspend fun folder(): String? = ask(OpenDocumentTree(), null)?.also {
         // Without this the folder is lost when the phone restarts.

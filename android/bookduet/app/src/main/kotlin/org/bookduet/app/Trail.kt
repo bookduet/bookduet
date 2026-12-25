@@ -2,9 +2,12 @@ package org.bookduet.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.navigation3.runtime.NavEntry
@@ -19,6 +22,21 @@ internal class Trail(val stack: SnapshotStateList<To>) : Go {
     /** The tab that is shown, or that the shown screen was opened from. */
     val tab: To.Tab get() = stack.last { it is To.Tab } as To.Tab
 
+    /** Set while a book is shown beside the list it was opened from. */
+    var wide by mutableStateOf(false)
+
+    /**
+     * Where in the trail the list is that a book on top was opened from, for a trail of [size]. Null when the top
+     * isn't about a book, or fills the screen wherever it was opened.
+     */
+    fun listBeside(size: Int = stack.size): Int? {
+        val list = stack.take(size).indexOfLast { !it.isAboutBook }
+        return list.takeIf { it in 0..<size - 1 && (stack[it] is To.Tab || stack[it] is To.InTab) }
+    }
+
+    private val To.isAboutBook get() = this is To.Book || this is To.AboutBook || this is To.Editions ||
+        this is To.Scores || this is To.Narrators
+
     fun isSheet(entry: NavEntry<To>) = stack.lastOrNull() is To.Sheet && entry.contentKey == stack.last().toString()
 
     override fun to(place: To) {
@@ -32,6 +50,8 @@ internal class Trail(val stack: SnapshotStateList<To>) : Go {
             // Opened over a screen, not over the sheet it was chosen from.
             else -> {
                 if (stack.last() is To.Sheet) stack.removeAt(stack.lastIndex)
+                // Beside a list, another book takes the place of the one that is shown.
+                if (wide && place is To.Book) listBeside()?.let { stack.removeRange(it + 1, stack.size) }
                 stack.add(place)
             }
         }

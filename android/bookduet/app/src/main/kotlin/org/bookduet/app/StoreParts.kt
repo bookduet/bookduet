@@ -10,6 +10,7 @@ import org.bookduet.store.DuetDatabase
 import org.bookduet.store.Imports
 import org.bookduet.store.Lists
 import org.bookduet.store.Marks
+import org.bookduet.store.Nexts
 import org.bookduet.store.Others
 import org.bookduet.store.Places
 import org.bookduet.store.Readings
@@ -44,6 +45,8 @@ interface StoreParts {
     @Provides fun savings(database: DuetDatabase): Savings = database.savings()
 
     @Provides fun answers(database: DuetDatabase): Answers = database.answers()
+
+    @Provides fun nexts(database: DuetDatabase): Nexts = database.nexts()
 
     @Provides fun settingRows(database: DuetDatabase): SettingRows = database.settings()
 }
