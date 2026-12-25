@@ -2,6 +2,7 @@ package org.bookduet.library.sync
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import org.bookduet.sources.Finish
 import org.bookduet.sources.Opened
 import org.bookduet.sources.RemoteMark
 import org.bookduet.sources.RemotePlace
@@ -28,6 +29,7 @@ class FakeServer(override val eachDevice: Boolean = false) :
     val places = mutableListOf<RemotePlace>()
     val marks = mutableListOf<RemoteMark>()
     val sittings = mutableListOf<Sitting>()
+    var finish: Finish? = null
 
     /** Everything it was sent, for a test that nothing comes twice. */
     val sent = mutableListOf<String>()
@@ -47,6 +49,9 @@ class FakeServer(override val eachDevice: Boolean = false) :
 
     /** Audiobookshelf knows a bookmark in a recording by its second alone, and names it by that. */
     var wholeSeconds = false
+
+    /** Komga and Kavita have one place for both: a finished book is at its last page, wherever the reader was. */
+    var endIsFinished = false
 
     /** Audiobookshelf and Calibre have no room for a note with a bookmark. */
     var keepsNotes = true
@@ -83,6 +88,8 @@ class FakeServer(override val eachDevice: Boolean = false) :
         val name = place.deviceName.takeIf { eachDevice }
         val told = with(place) { RemotePlace(whose, name, kind, fraction, at.ifEmpty { null }, null, seenAt) }
         put(told)
+        // Only our own server is told apart from the place that a book is finished. Elsewhere it is begun anew.
+        if (!eachDevice && place.fraction < 1) finish = null
         if (!aligned) return
         // As the text and the recording run side by side: a word for each minute.
         when (place.kind) {
@@ -110,6 +117,25 @@ class FakeServer(override val eachDevice: Boolean = false) :
     fun put(place: RemotePlace) {
         places.removeAll { it.device == place.device && it.kind == place.kind }
         places += place
+    }
+
+    override suspend fun finished(key: String): Finish? {
+        answer()
+        return finish
+    }
+
+    override suspend fun send(key: String, finish: Finish, place: Place?) {
+        before()
+        answer()
+        sent += if (finish.at == null) "opened again" else "finished"
+        if (eachDevice) {
+            if (finish.saidAt > (this.finish?.saidAt ?: 0)) this.finish = finish
+            return
+        }
+        this.finish = finish.takeIf { it.at != null }
+        if (!endIsFinished) return
+        val at = if (finish.at == null) place?.fraction ?: 0.0 else 1.0
+        put(RemotePlace("server", null, PlaceKind.Text, at, null, null, finish.saidAt))
     }
 
     override suspend fun marks(key: String): List<RemoteMark> {

@@ -10,8 +10,10 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.bookduet.library.Here
 import org.bookduet.library.Progress
+import org.bookduet.library.RoomOpinions
 import org.bookduet.library.Settings
 import org.bookduet.sources.ByName
 import org.bookduet.sources.ServerClocks
@@ -63,6 +65,7 @@ class TestPhone(
     val settings = Settings(database.settings())
     val progress =
         Progress(database.books(), database.readings(), database.places(), database.sittings(), clock)
+    val opinions = RoomOpinions(database.readings(), database.places(), clock) {}
     var plans = 0
 
     /** Runs when a source is asked for: a test changes it there. */
@@ -79,6 +82,12 @@ class TestPhone(
 
     private val byName = object : ByName {
         override suspend fun find(work: Work) = ours?.let { ByName.Found("home", work.title, it) }
+    }
+
+    init {
+        runBlocking {
+            servers.keys.forEach { database.connections().put(Connected(it, "fake", it, addedAt = 1)) }
+        }
     }
 
     /** As the app starts it: again after a crash. */
@@ -152,6 +161,10 @@ class TestPhone(
     suspend fun marksOf(work: Long) = database.marks().of(work).first()
 
     suspend fun places(work: Long) = database.places().of(work).first()
+
+    suspend fun reading(work: Long) = database.readings().of(work).first()
+
+    suspend fun isFinished(work: Long) = reading(work)?.finishedAt != null
 
     suspend fun mine(work: Long, kind: PlaceKind) =
         places(work).find { it.device == Place.ThisDevice && it.kind == kind }

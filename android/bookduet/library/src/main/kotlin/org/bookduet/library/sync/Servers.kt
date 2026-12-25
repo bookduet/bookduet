@@ -47,6 +47,10 @@ internal class Servers(private val parts: SyncParts, private val settings: Setti
         return { parts.clocks.ahead(host) }
     }
 
+    /** The sources that keep anything of what the reader does. */
+    suspend fun keepers(): List<String> =
+        parts.sources.connected.first().map { it.id }.filter { parts.sources.source(it)?.sync != null }
+
     /** Those the book is from. */
     suspend fun sources(work: Long): List<Server> = steady { sources(work, it) }
 

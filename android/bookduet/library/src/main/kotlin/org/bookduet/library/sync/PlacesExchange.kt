@@ -9,6 +9,7 @@ import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 
 /** The places of an [Exchange], both ways. */
+@Suppress("TooManyFunctions") // What is asked of a place is said in words.
 internal class PlacesExchange(
     private val work: Long,
     private val server: Server,
@@ -17,8 +18,12 @@ internal class PlacesExchange(
     private val clock: Clock,
     private val agreed: Agreed
 ) {
+    /** The places on the server, as they were last seen here. */
+    private var last = emptyList<RemotePlace>()
+
     suspend fun run() {
-        val there = server.sync.places(server.key).filter { it.device != phone.id && it.device != Place.ThisDevice }
+        last = server.sync.places(server.key)
+        val there = last.filter { it.device != phone.id && it.device != Place.ThisDevice }
         learn(there.filterNot(::isOwn))
         val mine = rows.places(work).filter { it.device == Place.ThisDevice }
         val together = mine.isNotEmpty() && server.has(PlaceKind.Text) && server.has(PlaceKind.Audio) &&
@@ -117,16 +122,11 @@ internal class PlacesExchange(
     }
 
     /** The server may count the same place a little differently, but not one of which it knows only how far it is. */
-    private fun Place.isStill(before: Place) =
-        at == before.at && (at.isNotEmpty() || fraction == before.fraction)
+    private fun Place.isStill(before: Place) = at == before.at && (at.isNotEmpty() || fraction == before.fraction)
 
-    /**
-     * What has become of the places just sent. The server may have put them in words of its own, and one that keeps
-     * the text and the recording together may have moved the other place as well: to the exact word, which this phone
-     * takes. It can't when it doesn't know the word itself.
-     */
+    /** What has become of the places just sent. The server may have put them in words of its own. */
     private suspend fun lookBack(sent: List<Place>, before: List<RemotePlace>, together: List<Place>?) {
-        val after = server.sync.places(server.key)
+        val after = server.sync.places(server.key).also { last = it }
         val (taken, refused) = sent.partition { mine ->
             val there = after.find { it.kind == mine.kind } ?: return@partition true
             abs(there.fraction - mine.fraction) < Progress.SamePage ||
@@ -136,11 +136,19 @@ internal class PlacesExchange(
             agreed.note(whatOf(mine.kind), mine.inShort(), after.find { it.kind == mine.kind }?.inShort())
         }
         refused.forEach { agreed.note(whatOf(it.kind), "") }
-        val led = taken.singleOrNull().takeIf { together != null } ?: return
+        val led = taken.singleOrNull() ?: return
         val followed = after.find { it.kind != led.kind } ?: return
-        val stayed = before.find { it.kind == followed.kind }
-        if (stayed != null && stayed.inShort() == followed.inShort() && stayed.seenAt >= followed.seenAt) return
-        val mine = together?.find { it.kind == followed.kind }
+        val stayed = before.any {
+            it.kind == followed.kind && it.inShort() == followed.inShort() && it.seenAt >= followed.seenAt
+        }
+        if (together != null && !stayed) follow(led, followed, together.find { it.kind == followed.kind })
+    }
+
+    /**
+     * A server that keeps the text and the recording together may have moved the other place as well: to the exact
+     * word, which this phone takes in the place of [mine]. It can't when it doesn't know the word itself.
+     */
+    private suspend fun follow(led: Place, followed: RemotePlace, mine: Place?) {
         if (mine != null && mine.seenAt > led.seenAt) return
         val new = Place(
             work,
@@ -156,6 +164,21 @@ internal class PlacesExchange(
         )
         agreed.note(whatOf(new.kind), new.inShort(), followed.inShort())
         if (new.at.isNotEmpty()) rows.replace(mine, new)
+    }
+
+    /** Where the reader goes on in a book that isn't finished any more. Null for its beginning. */
+    suspend fun lastBeforeEnd(): Place? = rows.places(work).filter { it.fraction < 1 }.sortedByDescending { it.seenAt }
+        .firstNotNullOfOrNull(server::place)?.let(::signed)
+
+    /** What has moved on the server since the last look did so by something this phone has told it. */
+    suspend fun movedByMe() {
+        if (server.sync.eachDevice) return
+        val before = last.map { it.kind to it.inShort() }
+        last = server.sync.places(server.key)
+        val mine = rows.places(work).filter { it.device == Place.ThisDevice }.associateBy { it.kind }
+        last.filter { it.kind to it.inShort() !in before }
+            // Nor is a place of this phone from before that to be told any more.
+            .forEach { agreed.note(whatOf(it.kind), mine[it.kind]?.inShort().orEmpty(), it.inShort()) }
     }
 
     private fun whatOf(kind: PlaceKind) = "$work $kind"

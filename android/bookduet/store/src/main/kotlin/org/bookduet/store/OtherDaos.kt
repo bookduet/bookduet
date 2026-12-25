@@ -129,6 +129,7 @@ interface Imports {
 data class SourceSize(val source: String, val books: Int, val saved: Int)
 
 @Dao
+@Suppress("TooManyFunctions") // One for each kind of news that is told anew.
 interface Connections {
     @Query("SELECT * FROM connected ORDER BY addedAt")
     fun all(): Flow<List<Connected>>
@@ -145,6 +146,7 @@ interface Connections {
         tellPlaces(source)
         tellMarks(source)
         tellSittings(source)
+        tellFinished(source)
     }
 
     @Query("UPDATE places SET sent = 0 WHERE device = '${Place.ThisDevice}' AND $InBooks")
@@ -155,6 +157,13 @@ interface Connections {
 
     @Query("UPDATE sittings SET sent = 0 WHERE $InBooks")
     suspend fun tellSittings(source: String)
+
+    /** But for those that only a history has told: they are no news to any server. */
+    @Query(
+        "UPDATE readings SET finishSaidAt = finishedAt WHERE finishedAt IS NOT NULL AND $InBooks " +
+            "AND NOT EXISTS (SELECT 1 FROM past WHERE past.work = readings.work AND gaveFinish = readings.finishedAt)"
+    )
+    suspend fun tellFinished(source: String)
 
     /** Says how a check went. A source that was removed meanwhile stays removed. */
     @Query("UPDATE connected SET checkedAt = :at, problem = :problem WHERE id = :id")

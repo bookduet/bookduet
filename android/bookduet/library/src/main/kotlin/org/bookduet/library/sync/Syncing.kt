@@ -8,6 +8,8 @@ import dev.zacsweers.metro.binding
 import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -44,9 +46,9 @@ class SyncParts(
 enum class Checked { Answered, NoAnswer, NoServer }
 
 /**
- * Keeps the reader's devices together: their places, notes and reading time go to every server that keeps them, and
- * what the other devices did comes back. The database is the truth of this phone. What a server couldn't be told waits
- * there, and is sent when there is a connection, however often the app was closed in between.
+ * Keeps the reader's devices together: their places, notes, finished books and reading time go to every server that
+ * keeps them, and what the other devices did comes back. The database is the truth of this phone. What a server
+ * couldn't be told waits there, and is sent when there is a connection, however often the app was closed in between.
  *
  * It never moves the reader: a place of another device is only written down beside this phone's own.
  */
@@ -66,9 +68,25 @@ class Syncing(
     /** One work at a time: two at once would send the same thing twice. */
     private val one = Mutex()
 
-    /** Follows the reader: what they have closed or paused goes to the servers at once. */
+    /** Follows the reader: what they have closed, paused or finished goes to the servers at once. */
     override fun start() {
         scope.launch { progress.rested.collect { check(it) } }
+        // Fewer are left when some were told, and as many when a server is away: then it isn't asked again and again.
+        scope.launch {
+            parts.exchanges.finishesSaid().distinctUntilChanged().filter { it > 0 }.collect {
+                // A whole library can be ticked at once: a server that is away isn't asked about each of its books.
+                if (finishes().any { exchange(it).missed }) later.plan()
+            }
+        }
+    }
+
+    /** The books of which a server may not know that they are finished, or aren't any more. */
+    private suspend fun finishes(): List<Long> {
+        val all = parts.exchanges.allFinishesSaid()
+        val one = all.firstOrNull() ?: return all
+        // Our own server knows every book, the others only theirs.
+        val ours = answer { servers.ours(one) }
+        return if (ours != null) all else parts.exchanges.finishesSaid(servers.keepers())
     }
 
     /** The app has come to the front. */
@@ -81,7 +99,7 @@ class Syncing(
      * False when a server didn't answer.
      */
     suspend fun all(since: Long = 0): Boolean {
-        val waiting = parts.exchanges.waiting()
+        val waiting = parts.exchanges.waiting() + finishes()
         val recent = parts.nexts.lastRead(Lately).first().map { it.id }
             .filter { clock.millis() - (checkedAt(it).first() ?: 0) >= since }
         return (waiting + recent).distinct().map { exchange(it) }.none { it.missed }
@@ -110,6 +128,7 @@ class Syncing(
     private suspend fun exchange(work: Long): Outcome = one.withLock {
         val rows = parts.exchanges
         val places = rows.places(work).filter { it.device == Place.ThisDevice }
+        val finishSaid = rows.reading(work)?.finishSaidAt
         val marks = rows.marks(work)
         val sittings = rows.sittings(work).filterNot { progress.isOpen(it.id) }
         val told = askAll(work) { server ->
@@ -121,6 +140,7 @@ class Syncing(
         if (told.isNotEmpty() && told.all { it == Told.All }) {
             // Only as they were when this began.
             places.filterNot { it.sent }.forEach { rows.replace(it, it.copy(sent = true)) }
+            finishSaid?.let { rows.finishTold(work, it) }
             marks.filterNot { it.sent }.forEach { rows.replace(it, it.copy(sent = true)) }
             sittings.forEach {
                 rows.sent(it.id, it.endedAt)

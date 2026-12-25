@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.bookduet.library.Undo
 import org.bookduet.library.offsetAt
+import org.bookduet.library.openedAgain
+import org.bookduet.library.saidSince
 import org.bookduet.store.FinishedBook
 import org.bookduet.store.Places
 import org.bookduet.store.Reading
@@ -37,12 +39,13 @@ class FinishedBooks(
     /** The book is where the reader left it, not read to its end. */
     suspend fun forget(work: Long): Undo = change(work) { before ->
         val place = places.of(work).first().maxByOrNull { it.seenAt }
-        before.copy(finishedAt = null, finishedOffset = 0, fraction = place?.fraction?.takeIf { it < 1 } ?: 0.0)
+        before.openedAgain(place?.fraction)
     }
 
     private suspend fun change(work: Long, how: suspend (Reading) -> Reading): Undo {
         val before = readings.of(work).first() ?: return Undo {}
-        readings.put(how(before))
-        return Undo { readings.put(before) }
+        val after = how(before).saidSince(before, clock)
+        readings.put(after)
+        return Undo { readings.put(before.saidSince(after, clock)) }
     }
 }

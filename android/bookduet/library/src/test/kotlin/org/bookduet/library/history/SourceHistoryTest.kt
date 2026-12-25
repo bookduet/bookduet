@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.bookduet.sources.ConnectedSources
+import org.bookduet.sources.Finish
 import org.bookduet.sources.FreeLibraries
 import org.bookduet.sources.FreeLibrary
 import org.bookduet.sources.Opened
@@ -49,7 +50,7 @@ class SourceHistoryTest {
     private val books = database.pastBooks()
     private var answers = true
 
-    /** Tells a place in the book called "far", and none in the others. */
+    /** Tells a place in the book called "far", that the one called "finished" is, and nothing of the others. */
     private inner class Server : Source, Sync, SourceKind {
         override val id = "server"
         override val shown = SourceKind.Shown(0, 0, 0)
@@ -60,6 +61,7 @@ class SourceHistoryTest {
         override fun books(): Flow<List<FoundBook>> = flowOf(emptyList())
         override suspend fun open(copy: Copy): Opened = error("unused")
         override suspend fun send(key: String, place: Place) = Unit
+        override suspend fun finished(key: String) = Finish(1_700_000_000_000, 1).takeIf { key == "finished" }
         override suspend fun places(key: String): List<RemotePlace> {
             if (!answers) throw SourceProblem.Unreachable("server", null)
             return listOf(RemotePlace("tablet", null, PlaceKind.Audio, 0.99, null, null, 1_700_000_000_000))
@@ -114,6 +116,14 @@ class SourceHistoryTest {
         val read = database.books().search("read").first { it.title == "Title read" }.id
         database.readings().put(Reading(read, 0.4))
         assertThat(found()).containsExactly("Title far", true to true, "Title read", false to true)
+    }
+
+    @Test
+    fun `a server tells when a book was finished, however far its place is`() = runTest {
+        connect("one", "server", "finished")
+        val book = books.all(history.bring()).single()
+        assertThat(book.finished).isTrue()
+        assertThat(book.finishedAt).isEqualTo(Instant.parse("2023-11-14T12:00:00Z").toEpochMilli())
     }
 
     @Test

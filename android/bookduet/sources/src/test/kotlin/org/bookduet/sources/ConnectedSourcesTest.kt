@@ -33,11 +33,14 @@ import org.bookduet.store.Copy
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
-import org.bookduet.store.Refused
+import org.bookduet.store.Import
 import org.bookduet.store.Mark
 import org.bookduet.store.MarkKind
+import org.bookduet.store.Past
 import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
+import org.bookduet.store.Reading
+import org.bookduet.store.Refused
 import org.bookduet.store.Sitting
 import org.junit.After
 import org.junit.Assert.assertThrows
@@ -173,6 +176,21 @@ class ConnectedSourcesTest {
         database.marks().put(mark)
         connect("one", answers("http://two").copy(user = "somebody"), change = id)
         assertThat(news().first()).isFalse()
+    }
+
+    @Test
+    fun `another account is told what the reader finished, but not what only a history told`() = runTest {
+        val id = connect("one", answers()).id
+        one.has = listOf(book("1", "War"), book("2", "Emma"))
+        sources.check(id)
+        val (war, emma) = listOf("War", "Emma").map { database.books().search(it).single().id }
+        listOf(war, emma).forEach { database.readings().put(Reading(it, 1.0, finishedAt = 5)) }
+        val history = database.imports().start(Import(format = "x", from = "X", at = 1))
+        database.imports().put(
+            listOf(Past(import = history, title = "Emma", author = "A", work = emma, gaveFinish = 5))
+        )
+        connect("one", answers().copy(user = "somebody"), change = id)
+        assertThat(database.exchanges().allFinishesSaid()).containsExactly(war)
     }
 
     @Test

@@ -7,6 +7,7 @@ import androidx.room.Index
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 
 /**
  * What the phone and one server last agreed on, for one place, mark or sitting. It says what is still to be sent to
@@ -52,6 +53,41 @@ abstract class Exchanges {
 
     @Query("DELETE FROM exchanged WHERE what = :what")
     abstract suspend fun forget(what: String)
+
+    // ---- Whether it is finished
+
+    @Query("SELECT * FROM readings WHERE work = :work")
+    abstract suspend fun reading(work: Long): Reading?
+
+    @Upsert
+    protected abstract suspend fun put(reading: Reading)
+
+    /** As the others: what the reader has said meanwhile stays. */
+    @Transaction
+    open suspend fun replace(old: Reading?, new: Reading): Boolean {
+        val same = reading(new.work) == old
+        if (same) put(new)
+        return same
+    }
+
+    /** How many books the reader has finished or opened again without a server's knowing. */
+    @Query("SELECT count(*) FROM readings WHERE finishSaidAt IS NOT NULL")
+    abstract fun finishesSaid(): Flow<Int>
+
+    /** Which books these are. */
+    @Query("SELECT work FROM readings WHERE finishSaidAt IS NOT NULL")
+    abstract suspend fun allFinishesSaid(): List<Long>
+
+    /** The same, but only books of [sources]: a whole library can be ticked at once, and no server knows a folder. */
+    @Query(
+        "SELECT work FROM readings WHERE finishSaidAt IS NOT NULL " +
+            "AND work IN (SELECT work FROM copies WHERE source IN (:sources))"
+    )
+    abstract suspend fun finishesSaid(sources: List<String>): List<Long>
+
+    /** The servers know what the reader said about [work] at [said]. */
+    @Query("UPDATE readings SET finishSaidAt = NULL WHERE work = :work AND finishSaidAt = :said")
+    abstract suspend fun finishTold(work: Long, said: Long)
 
     // ---- Places
 

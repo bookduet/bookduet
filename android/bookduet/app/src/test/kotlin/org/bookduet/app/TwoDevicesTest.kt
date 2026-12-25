@@ -16,6 +16,7 @@ import org.bookduet.app.world.SharedServer
 import org.bookduet.app.world.clockOf24Hours
 import org.bookduet.app.world.marks
 import org.bookduet.app.world.work
+import org.bookduet.nav.BookRef
 import org.bookduet.nav.ContentsPart
 import org.bookduet.nav.To
 import org.bookduet.store.Mark
@@ -125,6 +126,36 @@ class TwoDevicesTest {
             assertThat(sees("E1", "Back to page 38")).isTrue()
             tap("E1", "Back to page 38")
             assertThat(soon { mine().page == 38 }).isTrue()
+        }
+    }
+
+    /** The menu of the book, on the page about it. */
+    private fun Walker.openMenu() {
+        open(To.Book(BookRef.Yours(now { work(Book) })))
+        tap("D1", "[more menu]")
+        expect("D6")
+    }
+
+    @Test
+    fun `a book finished on one is finished on the other, and opened again too`() {
+        val phone = device("Phone")
+        val tablet = device("Tablet")
+        phone.use {
+            openMenu()
+            tap("D6", "Mark as finished")
+            assertThat(soon { server.finish?.at != null }).isTrue()
+        }
+        passes(10)
+        tablet.use {
+            connects()
+            openMenu()
+            tap("D6", "Mark as not finished")
+            assertThat(soon { server.finish?.at == null }).isTrue()
+        }
+        phone.use {
+            connects()
+            openMenu()
+            assertThat(sees("D6", "Mark as finished")).isTrue()
         }
     }
 

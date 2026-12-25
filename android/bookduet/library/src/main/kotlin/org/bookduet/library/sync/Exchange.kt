@@ -17,9 +17,15 @@ internal class Exchange(
     /** False when the server wouldn't have something it should. */
     suspend fun run(sittings: List<Sitting>): Boolean {
         val agreed = Agreed(work, server.id, rows).also { it.read() }
-        if (server.keepsPlaces) PlacesExchange(work, server, phone, rows, clock, agreed).run()
-        val marks = !server.keepsPlaces || MarksExchange(work, server, rows, clock, agreed).run()
-        return (!server.keepsTime || sittings(sittings, agreed)) && marks
+        val rest = !server.keepsPlaces || placesAndMarks(agreed)
+        return (!server.keepsTime || sittings(sittings, agreed)) && rest
+    }
+
+    private suspend fun placesAndMarks(agreed: Agreed): Boolean {
+        val before = rows.places(work)
+        val places = PlacesExchange(work, server, phone, rows, clock, agreed).also { it.run() }
+        val finish = FinishExchange(work, server, rows, clock, agreed, places).run(before)
+        return MarksExchange(work, server, rows, clock, agreed).run() && finish
     }
 
     private suspend fun sittings(sittings: List<Sitting>, agreed: Agreed): Boolean = sittings.count { sitting ->
