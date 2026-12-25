@@ -107,4 +107,4 @@ internal data class Locations(
 internal data class Positions(val positions: List<Locator>)
 
 @Serializable
-internal data class PageRead(val page: Int, val completed: Boolean)
+internal data class PageRead(val page: Int? = null, val completed: Boolean)

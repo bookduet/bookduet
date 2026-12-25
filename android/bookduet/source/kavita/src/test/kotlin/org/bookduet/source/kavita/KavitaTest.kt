@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import okhttp3.Headers.Companion.headersOf
+import org.bookduet.sources.Finish
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceKind.Way
 import org.bookduet.sources.SourceProblem
@@ -124,5 +125,31 @@ class KavitaTest : KindTest() {
         val never = """{"chapterId": 1, "pageNum": 0, "lastModifiedUtc": "0001-01-01T00:00:00"}"""
         server.answer("GET /books/api/Reader/get-progress", never)
         assertThat(sync.places("1")).isEmpty()
+        assertThat(sync.finished("1")).isNull()
+    }
+
+    @Test
+    fun `a finished book goes both ways`() = runBlocking<Unit> {
+        answers()
+        server.answer("POST /books/api/Reader/progress", "")
+        val sync = open().sync!!
+        fun isAt(page: Int) = server.answer(
+            "GET /books/api/Reader/get-progress",
+            """{"chapterId": 1, "pageNum": $page, "lastModifiedUtc": "2026-12-24T21:05:00"}"""
+        )
+        isAt(page = 1)
+        assertThat(sync.finished("1")).isNull()
+        sync.send("1", Finish(at = 7, saidAt = 9), null)
+        assertThat(server.sent.last()).contains(""""pageNum":2,""")
+        val sent = server.sent.size
+        val again = Place(1, "phone", PlaceKind.Text, 0.6, "epubcfi(/6/2)", seenAt = 9)
+        sync.send("1", Finish(at = null, saidAt = 9), again)
+        assertThat(server.sent).hasSize(sent)
+        isAt(page = 2)
+        assertThat(sync.finished("1")).isEqualTo(Finish(1_798_146_300_000, 1_798_146_300_000))
+        sync.send("1", Finish(at = null, saidAt = 9), again)
+        assertThat(server.sent.last()).contains(""""pageNum":1,""")
+        sync.send("1", Finish(at = null, saidAt = 9), null)
+        assertThat(server.sent.last()).contains(""""pageNum":0,""")
     }
 }
