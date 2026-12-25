@@ -161,11 +161,11 @@ class BooksOnPhoneTest {
 
     @Test fun epubReadAloud() = readAloud("town.epub", "город затих")
 
-    @Test fun fb2ReadAloud() = readAloud("town.fb2", "дорогу лучше")
+    @Test fun fb2ReadAloud() = readAloud("town.fb2", "далеко ли до")
 
     /**
-     * With the voice of the phone, which says each sentence as two seconds of silence. [another] sentence is in the
-     * middle of the screen, where a tap brings up the controls at other times.
+     * With the voice of the phone, which says each sentence as two seconds of silence. [another] sentence comes a
+     * good deal later, in the middle of the screen, where a tap brings up the controls at other times.
      */
     private fun readAloud(name: String, another: String) = read(sample(name)) {
         assertThat(soon { another in words() }).isTrue()
