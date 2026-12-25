@@ -25,9 +25,12 @@ internal class Texts(private val context: Context, private val saver: Saver) {
     suspend fun of(copy: Copy, language: String?): BookText = withContext(Dispatchers.IO) {
         val here = saver.here(copy) as? Opened.Here ?: throw SourceProblem.Broken("no file")
         try {
-            read(here, language?.let(Locale::forLanguageTag))
+            read(here, language?.let(::localeOf))
         } catch (problem: IOException) {
             throw SourceProblem.Broken("can't be read", problem)
+        } catch (_: SecurityException) {
+            // The app may no longer look into the folder.
+            throw SourceProblem.NotFound()
         }.also { if (it.chapters.isEmpty()) throw SourceProblem.Broken("no text") }
     }
 

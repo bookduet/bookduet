@@ -5,7 +5,6 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import org.bookduet.app.world.DrawnSpeech
 import org.bookduet.player.EngineSpeech
 import org.bookduet.player.Speech
 import org.bookduet.sources.ConnectedSources
@@ -32,4 +31,4 @@ class WorldSources(private val real: ConnectedSources) : Sources by real {
 @ContributesBinding(AppScope::class, replaces = [EngineSpeech::class])
 @SingleIn(AppScope::class)
 @Inject
-class WorldSpeech : Speech by DrawnSpeech
+class WorldSpeech : Speech by World.now.speech

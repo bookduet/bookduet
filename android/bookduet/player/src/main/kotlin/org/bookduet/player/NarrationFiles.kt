@@ -85,7 +85,7 @@ internal class NarrationFiles(
     }
 
     fun asked(reading: Narrating): Set<Int> = folder(reading).list().orEmpty().filter { it.endsWith(Asked) }
-        .map { it.removeSuffix(Asked).toInt() }.toSet()
+        .map { it.removeSuffix(Asked).toInt() }.toSortedSet()
 
     fun remove(reading: Narrating) {
         folder(reading).deleteRecursively()

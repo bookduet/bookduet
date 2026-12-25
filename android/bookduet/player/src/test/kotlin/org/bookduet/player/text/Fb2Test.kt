@@ -33,6 +33,12 @@ class Fb2Test {
     }
 
     @Test
+    fun `a language in three letters is the same as in two`() {
+        val book = "<FictionBook><title-info><lang>rus</lang></title-info><body><p>Раз.</p></body></FictionBook>"
+        assertThat(Fb2(null).read(book.byteInputStream()).language).isEqualTo(Locale.forLanguageTag("ru"))
+    }
+
+    @Test
     fun `a sentence knows its place as the page writes it`() {
         val section = "<section><p>Раз. <emphasis>Два</emphasis> три.</p></section>"
         val said = read("<body>$section$section</body>").chapters.single().sentences

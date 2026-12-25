@@ -12,7 +12,7 @@ import org.bookduet.sources.Opened
  */
 internal class Spoken(
     book: BookText,
-    private val speech: Speech,
+    private val speech: AllowedSpeech,
     private val voice: PhoneVoice,
     private val folder: File
 ) : Reel {

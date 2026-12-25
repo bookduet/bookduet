@@ -104,6 +104,25 @@ class ListenPicturesTest {
     }
 
     @Test
+    fun `online voices`() = checkPictures("voices_online") {
+        val phone = listOf(
+            ReadingVoice.OnPhone("en-1", offline = true),
+            ReadingVoice.OnPhone("en-2", offline = false, allowed = false),
+            ReadingVoice.OnPhone("en-3", offline = false)
+        )
+        VoicesScreen(
+            listOf("ru", "en"),
+            "en",
+            {},
+            VoicesFor(emptyList(), phone, phone[0], true),
+            {},
+            {},
+            {},
+            {}
+        )
+    }
+
+    @Test
     fun narrators() = checkPictures("narrators") {
         NarratorsScreen(
             NarratorsLook(

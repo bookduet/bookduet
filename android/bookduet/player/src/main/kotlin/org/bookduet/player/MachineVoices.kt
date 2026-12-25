@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.bookduet.library.Choices
 import org.bookduet.library.ListenChoices
 import org.bookduet.library.ReadingVoice
 import org.bookduet.library.Settings
@@ -36,7 +38,7 @@ import org.bookduet.store.Books
 @Inject
 class MachineVoices internal constructor(
     private val sources: Sources,
-    private val speech: Speech,
+    private val speech: AllowedSpeech,
     private val settings: Settings,
     private val books: Books,
     private val answers: Answers,
@@ -58,28 +60,39 @@ class MachineVoices internal constructor(
         val short = shortLanguage(language)
         return combine(
             serverVoices(short),
-            flow<List<ReadingVoice.OnPhone>?> { emit(phoneVoices(short)) }.onStart { emit(null) },
+            phoneVoices(short).onStart<List<ReadingVoice.OnPhone>?> { emit(null) },
             settings.of(ListenChoices.voiceFor(short)),
             settings.of(ListenChoices.Aloud)
         ) { (onServer, asked), onPhone, chosen, reader ->
             val all = asked && onPhone != null
-            val own = (onServer + onPhone.orEmpty()).find { it.id == chosen }
+            val allowed = onPhone.orEmpty().filter { it.allowed }
+            val own = (onServer + allowed).find { it.id == chosen }
             val server = onServer.firstOrNull()
-            val phone = onPhone.orEmpty().firstOrNull()
+            val phone = allowed.firstOrNull()
             val usual = if (reader == ListenChoices.Reader.Server) server ?: phone else phone ?: server
-            VoicesFor(onServer, onPhone.orEmpty(), own ?: usual.takeIf { all }, all)
+            // Who prefers the phone needn't wait for a server.
+            val sure = all || chosen == null && reader == ListenChoices.Reader.Phone && phone != null
+            VoicesFor(onServer, onPhone.orEmpty(), own ?: usual.takeIf { sure }, all)
         }.distinctUntilChanged()
     }
 
-    /** The voice of the phone to read [language] with, or any that can. */
-    internal suspend fun phoneVoice(language: Locale): PhoneVoice? {
+    /** The voice of the phone to read [language] with, or any that can. Throws [NoVoice]. */
+    internal suspend fun phoneVoice(language: Locale): PhoneVoice {
         val fitting = speech.voices().filter { it.language.language == language.language }
+        val allowed = fitting.filter { speech.allows(it) }
         val chosen = settings.of(ListenChoices.voiceFor(language.language)).first()
-        return fitting.find { ReadingVoice.OnPhone(it.name, it.offline).id == chosen } ?: fitting.firstOrNull()
+        return allowed.find { ReadingVoice.OnPhone(it.name, it.offline).id == chosen } ?: allowed.firstOrNull()
+            ?: throw NoVoice(language, online = fitting.isNotEmpty())
     }
 
-    private suspend fun phoneVoices(language: String) =
-        speech.voices().filter { it.language.language == language }.map { ReadingVoice.OnPhone(it.name, it.offline) }
+    private fun phoneVoices(language: String): Flow<List<ReadingVoice.OnPhone>> = flow {
+        val fitting = speech.voices().filter { it.language.language == language }
+        emitAll(
+            settings.of(Choices.AiOutside).map { outside ->
+                fitting.map { ReadingVoice.OnPhone(it.name, it.offline, it.offline || outside) }
+            }
+        )
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun serverVoices(language: String): Flow<Pair<List<ReadingVoice.OnServer>, Boolean>> =

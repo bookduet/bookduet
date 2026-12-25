@@ -9,8 +9,11 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import org.bookduet.library.AtStart
 import org.bookduet.library.Ready
@@ -38,12 +41,28 @@ class WhenReady(
 ) : Ready,
     AtStart {
 
+    private val questions = Channel<Unit>(Channel.CONFLATED)
+
+    /** Each is to ask the reader whether the app may notify: there is one at most. */
+    val asks: Flow<Unit> = questions.receiveAsFlow()
+
+    override suspend fun awaited() {
+        if (notices.allowed() || !settings.of(NoticeChoices.Ready).first() ||
+            settings.of(NoticeChoices.Asked).first()
+        ) {
+            return
+        }
+        settings.set(NoticeChoices.Asked, true)
+        questions.send(Unit)
+    }
+
     /** Watches the downloads. */
     override fun start() {
         val asked = mutableSetOf<Long>()
         val waited = savings.all().map { all -> all.filter { it.state != SavingState.Failed }.map { it.copy }.toSet() }
         scope.launch {
             waited.collect { now ->
+                if (asked.isEmpty() && now.isNotEmpty()) awaited()
                 asked += now
                 if (now.isNotEmpty() || asked.isEmpty()) return@collect
                 val done = asked.mapNotNull { rows.savedAs(it) }.distinct().map { it.title }

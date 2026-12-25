@@ -19,6 +19,7 @@ import org.bookduet.screen.reader.page.Pages
 import org.bookduet.screen.settings.AboutApp
 import org.bookduet.screen.settings.look.Appearance
 import org.bookduet.screen.settings.notices.Rounds
+import org.bookduet.screen.settings.notices.WhenReady
 import org.bookduet.screen.settings.privacy.Crashes
 import org.bookduet.sources.Bare
 import org.bookduet.sources.ByBrowser
@@ -49,6 +50,7 @@ interface DuetGraph {
     val atStart: Set<AtStart>
     val shelf: Shelf
     val playing: PlayerParts
+    val whenReady: WhenReady
 
     /** The one that knows the reader's servers. */
     val http: OkHttpClient

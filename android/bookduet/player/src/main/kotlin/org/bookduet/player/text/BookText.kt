@@ -1,6 +1,7 @@
 package org.bookduet.player.text
 
 import java.util.Locale
+import org.bookduet.library.shortLanguage
 
 /** One sentence of a book. [at] is where it starts and [range] all of it, as the reader's page writes places. */
 internal data class Sentence(val text: String, val at: String?, val range: String?)
@@ -9,6 +10,9 @@ internal data class TextChapter(val title: String?, val sentences: List<Sentence
 
 /** What a voice reads aloud: the text without notes, pictures and tables of contents. */
 internal data class BookText(val language: Locale?, val chapters: List<TextChapter>)
+
+/** Of a language as a source or a file writes it. */
+internal fun localeOf(language: String): Locale = Locale.forLanguageTag(shortLanguage(language))
 
 /** Puts sentences into chapters as they come. */
 internal class ChapterMaker {

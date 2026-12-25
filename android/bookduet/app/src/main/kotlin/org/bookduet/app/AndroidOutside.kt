@@ -107,6 +107,8 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
         activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED ||
             ask(RequestPermission(), permission)
 
+    override fun refused(permission: String) = activity.shouldShowRequestPermissionRationale(permission)
+
     private fun start(intent: Intent) = try {
         activity.startActivity(intent)
         true

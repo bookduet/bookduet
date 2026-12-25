@@ -23,7 +23,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.bookduet.library.ListenChoices
@@ -97,10 +99,14 @@ class ListenScreens internal constructor(
             }
             started = true
         }
+        LaunchedEffect(place.work) {
+            // A book that was finished before is only looked at, or starts again.
+            listening.now.map { it?.work == place.work && it.finished }.distinctUntilChanged().drop(1).first { it }
+            go.instead(To.Finished(place.work))
+        }
         val shown = now?.takeIf { it.work == place.work } ?: book?.let {
             with(it.work) { Playing(id, title, author, cover, true, null, 0, emptyList(), 0, null, 1f, null) }
         } ?: return
-        LaunchedEffect(shown.finished) { if (shown.finished) go.instead(To.Finished(place.work)) }
         PlayerScreen(
             shown,
             look.copy(hasText = book?.hasText == true, sleep = sleepText(shown.sleep, clock.millis())),
@@ -257,12 +263,20 @@ class ListenScreens internal constructor(
         val outside = LocalOutside.current
         val messages = LocalMessages.current
         val noSettings = stringResource(R.string.no_android_settings)
+        val onlineOff = stringResource(R.string.online_voices_are_off)
+        val privacy = stringResource(R.string.open_privacy)
         VoicesScreen(
             languages,
             language,
             { open = it },
             known,
-            { keep { voices.choose(language, it) } },
+            { voice ->
+                if (voice is ReadingVoice.OnPhone && !voice.allowed) {
+                    messages.offer(onlineOff, privacy) { go.to(To.Privacy) }
+                } else {
+                    keep { voices.choose(language, voice) }
+                }
+            },
             { hear(language, it) },
             { if (!outside.phoneSettings(SpeechSettings)) messages.say(noSettings) },
             go::back

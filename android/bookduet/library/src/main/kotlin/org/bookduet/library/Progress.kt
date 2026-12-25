@@ -49,11 +49,12 @@ class Progress(
 
     /**
      * Like [at], for a voice, which moves the page too: to [text] when the voice knows what it reads, else to the same
-     * part of the whole, unless the page is there already.
+     * part of the whole, unless the page is there already. [over] when the voice stops here.
      */
-    suspend fun heard(here: Here, text: String? = null) = one.withLock {
+    suspend fun heard(here: Here, text: String? = null, over: Boolean = false) = one.withLock {
         val page = places.of(here.work).first().find { it.device == Place.ThisDevice && it.kind == PlaceKind.Text }
-        keep(here)
+        keep(here, over)
+        if (over) open = null
         if (text != null || page == null || abs(page.fraction - here.fraction) > SamePage) {
             val now = clock.millis()
             places.put(
@@ -70,7 +71,7 @@ class Progress(
         }
     }
 
-    private suspend fun keep(here: Here) {
+    private suspend fun keep(here: Here, over: Boolean = false) {
         val now = clock.millis()
         val before = readings.of(here.work).first() ?: Reading(here.work)
         books.setOpened(here.work, now)
@@ -94,7 +95,8 @@ class Progress(
                 0,
                 utcOffset = clock.zone.rules.getOffset(clock.instant()).totalSeconds * Second
             ).also { movedAt = now }
-        open = sitting.after(now - movedAt).also { sittings.put(it) }
+        // Going elsewhere during a pause is no sitting.
+        open = sitting.after(now - movedAt).also { if (!over || it.millis > 0) sittings.put(it) }
         movedAt = now
     }
 

@@ -22,10 +22,13 @@ sealed interface ReadingVoice {
         override val id get() = "server $source $voice"
     }
 
-    /** Phones name theirs in a way only a machine can read: the screens number them. */
-    data class OnPhone(val name: String, val offline: Boolean) : ReadingVoice {
+    /**
+     * Phones name theirs in a way only a machine can read: the screens number them. One that isn't [offline] sends the
+     * text to its maker, and is [allowed] to as [Choices.AiOutside] says.
+     */
+    data class OnPhone(val name: String, val offline: Boolean, val allowed: Boolean = true) : ReadingVoice {
         override val id get() = "phone $name"
-        override val hasSample get() = true
+        override val hasSample get() = allowed
     }
 }
 
@@ -41,7 +44,7 @@ data class VoicesFor(
 ) {
     fun chosenIn(reader: ListenChoices.Reader): ReadingVoice? = when (reader) {
         ListenChoices.Reader.Server -> chosen as? ReadingVoice.OnServer ?: onServer.firstOrNull()
-        ListenChoices.Reader.Phone -> chosen as? ReadingVoice.OnPhone ?: onPhone.firstOrNull()
+        ListenChoices.Reader.Phone -> chosen as? ReadingVoice.OnPhone ?: onPhone.find { it.allowed }
     }
 }
 

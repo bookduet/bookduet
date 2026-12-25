@@ -1,5 +1,7 @@
 package org.bookduet.player
 
+import kotlin.math.roundToLong
+
 /** Where a sound is: in the [piece]th file or sentence of a book, [millis] from its start. */
 internal data class Spot(val piece: Int, val millis: Long)
 
@@ -49,5 +51,5 @@ internal class Line(private val lengths: List<Long>, chapters: List<Chapter>) {
 
     fun fractionAt(millis: Long): Double = if (total <= 0) 0.0 else (millis.toDouble() / total).coerceIn(0.0, 1.0)
 
-    fun atFraction(fraction: Double): Long = (fraction.coerceIn(0.0, 1.0) * total).toLong()
+    fun atFraction(fraction: Double): Long = (fraction.coerceIn(0.0, 1.0) * total).roundToLong()
 }

@@ -15,10 +15,13 @@ import java.util.Locale
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.bookduet.library.Choices
+import org.bookduet.library.Settings
 
 /** A voice of the phone. [name] is the engine's own, for a machine. */
 data class PhoneVoice(val name: String, val language: Locale, val offline: Boolean, val quality: Int)
@@ -34,6 +37,21 @@ interface Speech {
 
 /** The engine is missing, or doesn't manage. */
 class CantSay : IOException("can't say it")
+
+/** Says only what the reader lets a voice have: one that needs a connection sends the text to its maker. */
+@Inject
+internal class AllowedSpeech(private val speech: Speech, private val settings: Settings) {
+    /** Also those that may not say anything, so that the reader can be told why. */
+    suspend fun voices(): List<PhoneVoice> = speech.voices()
+
+    suspend fun allows(voice: PhoneVoice): Boolean = voice.offline || settings.of(Choices.AiOutside).first()
+
+    /** Asks anew each time: the reader may think better of it in the middle of a book. */
+    suspend fun say(text: String, voice: PhoneVoice, to: File) {
+        if (!allows(voice)) throw CantSay()
+        speech.say(text, voice, to)
+    }
+}
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
@@ -53,9 +71,9 @@ class EngineSpeech(private val context: Context) : Speech {
 
     override suspend fun say(text: String, voice: PhoneVoice, to: File) = one.withLock {
         val engine = engine() ?: throw CantSay()
+        // The engine's own choice in its place might be an online one.
         val known: EngineVoice? = engine.voices?.find { it.name == voice.name }
-        val ready = if (known != null) engine.setVoice(known) else engine.setLanguage(voice.language)
-        if (ready < TextToSpeech.SUCCESS || !engine.write(text, to)) {
+        if (known == null || engine.setVoice(known) < TextToSpeech.SUCCESS || !engine.write(text, to)) {
             to.delete()
             throw CantSay()
         }
