@@ -4,6 +4,7 @@ plugins {
     id("bookduet.app")
     id("bookduet.compose")
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.metro)
     alias(libs.plugins.aboutLibraries.android)
 }
 
@@ -19,6 +20,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = changes.get()
         versionName = "0.1.0"
+        testInstrumentationRunner = "org.bookduet.app.EndToEndRunner"
     }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
@@ -29,10 +31,18 @@ android {
         }
     }
     buildFeatures { buildConfig = true }
+    // The end-to-end tests: the same ones on this machine and on a phone. They read what is drawn.
+    listOf("test", "androidTest").forEach {
+        sourceSets.getByName(it).kotlin.directories += "src/endToEnd/kotlin"
+        sourceSets.getByName(it).resources.directories +=
+            listOf("$rootDir/../docs/bookduet/screens", "$rootDir/../docs/bookduet/api")
+    }
     // F-Droid refuses an app that carries this list, which only Google can read.
     dependenciesInfo { includeInApk = false }
     lint { checkDependencies = true }
 }
+
+val Joined = Regex("^:bookduet:(screen|source|history):[^:]+$")
 
 // What the app contains and under which licences, written into R.raw.aboutlibraries. The licence texts are Lirelle's
 // (../../config) and ours (../config). The change that ships a font or another part Gradle doesn't know adds its entry
@@ -57,11 +67,27 @@ aboutLibraries {
 }
 
 dependencies {
-    implementation(project(":bookduet:ui"))
-    implementation(project(":bookduet:screen:settings"))
+    listOf("library", "nav", "player", "server", "sources", "store", "ui")
+        .forEach { implementation(project(":bookduet:$it")) }
+    // Each area of screens, source and history format joins by being there.
+    rootProject.subprojects.map { it.path }.filter { Joined.containsMatchIn(it) }
+        .forEach { implementation(project(it)) }
 
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.compose.material3.adaptive.navigation.suite)
     implementation(libs.kotlinx.serialization.json)
+    implementation(duet.adaptive.navigation3)
+    implementation(duet.lifecycle.viewmodel.navigation3)
+    implementation(duet.navigation3.ui)
+
+    listOf("testImplementation", "androidTestImplementation").forEach {
+        add(it, platform(libs.compose.bom))
+        add(it, libs.compose.ui.test.junit4)
+        add(it, libs.okhttp.mockwebserver)
+        add(it, libs.truth)
+        add(it, libs.androidx.test.core)
+        add(it, libs.androidx.test.junit)
+    }
+    androidTestImplementation(duet.test.runner)
 }

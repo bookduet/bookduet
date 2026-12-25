@@ -12,8 +12,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The look is dark whatever the phone's own; the bars follow it.
+        val app = application as DuetApplication
+        val outside = app.outside(this)
+        setContent { DuetTheme { DuetApp(app.graph.screens, outside) } }
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
-        setContent { DuetTheme { DuetApp(BuildConfig.VERSION_NAME) } }
     }
 }

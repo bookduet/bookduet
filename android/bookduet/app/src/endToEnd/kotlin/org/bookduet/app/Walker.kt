@@ -1,0 +1,128 @@
+package org.bookduet.app
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import org.junit.Assert.fail
+
+/** Looks at the app and taps on it as a reader would. A label is what the drawing says: a text, or an icon in []. */
+@Suppress("TooManyFunctions") // One for each thing a reader does.
+class Walker(val app: ComposeTestRule, val world: World) {
+
+    /** The drawing the app shows now, for a message when it is the wrong one. */
+    fun shown(): Set<String> = Drawing.all.keys.filter { exists(hasTestTag("drawn:$it")) }.toSet()
+
+    fun shows(codes: Collection<String>): Boolean = soon { codes.any { exists(hasTestTag("drawn:$it")) } }
+
+    fun expect(vararg codes: String) = expect(codes.toList())
+
+    fun expect(codes: Collection<String>) {
+        if (!shows(codes)) {
+            fail("Expected ${codes.joinToString(" or ")}, but the app shows ${shown().ifEmpty { "nothing drawn" }}")
+        }
+    }
+
+    /** Whether [label] is on [code], after scrolling to it when it must. */
+    fun sees(code: String, label: String): Boolean = find(code, has(label)) != null
+
+    fun tap(code: String, label: String, which: SemanticsMatcher = hasClickAction()) {
+        val target = find(code, has(label) and which)
+            ?: find(code, which and hasAnyDescendant(has(label)))
+            ?: return fail("$code: \"$label\" isn't there, or can't be tapped")
+        target.performClick()
+        app.waitForIdle()
+    }
+
+    /** The state of a switch, a tick, a chip or a tab. Null when there is none with this label. */
+    fun isOn(code: String, label: String): Boolean? {
+        val matcher = (isToggleable() or isSelectable()) and (has(label) or hasAnyDescendant(has(label)))
+        val state = find(code, matcher)?.fetchSemanticsNode()?.config ?: return null
+        return if (SemanticsProperties.ToggleableState in state) {
+            state[SemanticsProperties.ToggleableState] != ToggleableState.Off
+        } else {
+            state.getOrElse(SemanticsProperties.Selected) { false }
+        }
+    }
+
+    /** Opens one of the four in the bar. */
+    fun tab(name: String) {
+        app.onNode(hasText(name) and isSelectable() and !hasAnyAncestor(isDrawn)).performClick()
+        app.waitForIdle()
+    }
+
+    fun tabIsOpen(name: String): Boolean = exists(hasText(name) and isSelected())
+
+    /** Finds a node on [code]. What a list hasn't laid out yet is scrolled to. */
+    fun find(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
+        val inside = matcher and hasAnyAncestor(hasTestTag("drawn:$code"))
+        fun now() = app.onAllNodes(inside, useUnmergedTree = false).let { nodes ->
+            if (nodes.fetchSemanticsNodes(false).isNotEmpty()) nodes[0] else null
+        } ?: app.onAllNodes(inside, useUnmergedTree = true).let { nodes ->
+            if (nodes.fetchSemanticsNodes(false).isNotEmpty()) nodes[0] else null
+        }
+        var found = now()
+        if (found == null) {
+            val lists = app.onAllNodes(hasScrollToNodeAction() and hasAnyAncestor(hasTestTag("drawn:$code")))
+            repeat(lists.fetchSemanticsNodes(false).size) { index ->
+                if (found == null) {
+                    val _ = runCatching { lists[index].performScrollToNode(matcher or hasAnyDescendant(matcher)) }
+                    found = now()
+                }
+            }
+        }
+        if (found == null && soon { exists(inside) }) found = now()
+        found?.let { val _ = runCatching { it.performScrollTo() } }
+        return found
+    }
+
+    /** Whether [label] is anywhere, on a drawing or not. */
+    fun exists(label: String): Boolean = exists(has(label))
+
+    fun soon(what: () -> Boolean): Boolean = runCatching { app.waitUntil(Patience) { what() } }.isSuccess
+
+    private fun exists(matcher: SemanticsMatcher) =
+        app.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes(false).isNotEmpty()
+
+    companion object {
+        private val isDrawn = SemanticsMatcher("is part of a drawing") {
+            it.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("drawn:")
+        }
+
+        private const val Patience = 3_000L
+
+        /** What a screen reader says for the icons of the drawings. */
+        private val Icons = mapOf(
+            "[sort icon]" to "Sort and filter",
+            "[more menu]" to "More options",
+            "[share icon]" to "Share",
+            "[sleep timer]" to "Sleep timer",
+            "[pause]" to "Pause",
+            "[play]" to "Play",
+            "[search]" to "Search",
+            "[mini player]" to "Open the player",
+            "[my words]" to "In your words"
+        )
+
+        fun has(label: String): SemanticsMatcher {
+            val said = Icons[label]
+            return if (said !=
+                null
+            ) hasContentDescription(said) else hasText(label, substring = true) or hasContentDescription(label)
+        }
+    }
+}
