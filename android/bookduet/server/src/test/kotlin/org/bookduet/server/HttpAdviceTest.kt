@@ -8,12 +8,19 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
+import kotlin.system.measureTimeMillis
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -107,6 +114,14 @@ class HttpAdviceTest {
         assertThat(advice.sources().toList()).isEmpty()
         assertThat(advice.match(names(1))).isNull()
         assertThat(server.requestCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `a question nobody waits for any more holds nothing up`() = runBlocking<Unit> {
+        server.enqueue(MockResponse.Builder().headersDelay(5, TimeUnit.SECONDS).build())
+        val left = launch(Dispatchers.Default) { advice.search("пеле", "GB", emptyList()).toList() }
+        withContext(Dispatchers.IO) { server.takeRequest() }
+        assertThat(measureTimeMillis { left.cancelAndJoin() }).isLessThan(2_000)
     }
 
     private fun names(count: Int) = List(count) { BookName("Book $it", "Ann") }

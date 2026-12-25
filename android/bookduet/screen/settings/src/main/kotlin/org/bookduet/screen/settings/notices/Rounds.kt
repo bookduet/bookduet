@@ -71,7 +71,7 @@ class Rounds(
         }
     }
 
-    /** Leaves a round alone that is planned for [at] here already: it may be late, and only wait for the network. */
+    /** Leaves a round alone that is planned for [at] already: it may be late, and only wait for the network. */
     private suspend fun keep(round: String, at: LocalTime?) {
         val works = WorkManager.getInstance(context)
         val planned = works.getWorkInfosForUniqueWorkFlow(round).first().filterNot { it.state.isFinished }
@@ -98,7 +98,7 @@ class Rounds(
     /** False when it is worth trying again before the next day. */
     internal suspend fun run(round: String): Boolean {
         val (done, next) = if (round == EveningRound) {
-            // Before its hour it is yesterday's, held up by a phone that slept or by a journey. Today's is still to come.
+            // Before its hour it is yesterday's, held up by a phone that slept or by a journey.
             if (eveningAt.first()?.isAfter(LocalTime.now(clock)) == false) evening.notice()
             true to eveningAt
         } else {

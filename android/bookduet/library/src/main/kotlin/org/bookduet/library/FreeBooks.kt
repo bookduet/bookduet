@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import org.bookduet.sources.Catalogue
+import org.bookduet.sources.Genre
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Sources
@@ -67,22 +68,35 @@ class FreeBooks(private val sources: Sources, private val books: Books, private 
      * Asks every library, and says what there is each time one answers: what is on the screen stays where it is.
      * [text] empty asks for what is worth showing first.
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
     fun find(text: String, language: String? = null, audio: Boolean? = null, limit: Int = Some): Flow<FoundFree> =
-        flow {
-            val all = libraries.first().sortedBy { kindOf(it)?.shown?.place }
-                .mapNotNull { library -> catalogueOf(library)?.let { library to it } }
-            val answers = all.asFlow().flatMapMerge { (library, catalogue) ->
-                flow { emit(catalogue.ask(library, text, language, audio, limit)) }
+        ask { it.find(text, language, audio, limit) }
+
+    /** The same for the books of [genre]. */
+    fun ofGenre(genre: Genre, language: String?, audio: Boolean?, limit: Int): Flow<FoundFree> =
+        ask { it.ofGenre(genre, language, audio, limit) }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun ask(question: suspend (Catalogue) -> List<FoundBook>): Flow<FoundFree> = flow {
+        val all = libraries.first().sortedBy { kindOf(it)?.shown?.place }
+            .mapNotNull { library -> catalogueOf(library)?.let { library to it } }
+        val answers = all.asFlow().flatMapMerge { (library, catalogue) ->
+            flow {
+                val found = try {
+                    question(catalogue)
+                } catch (_: SourceProblem) {
+                    null
+                }
+                emit(found?.filter { it.files.isNotEmpty() }?.map { FreeBook(library, it) })
             }
-            answers.runningFold(FoundFree(waiting = all.size)) { before, found ->
-                FoundFree(
-                    before.books + found.orEmpty(),
-                    before.waiting - 1,
-                    before.failed + if (found == null) 1 else 0
-                )
-            }.collect { emit(it) }
         }
+        answers.runningFold(FoundFree(waiting = all.size)) { before, found ->
+            FoundFree(
+                before.books + found.orEmpty(),
+                before.waiting - 1,
+                before.failed + if (found == null) 1 else 0
+            )
+        }.collect { emit(it) }
+    }
 
     /** The copies of [some] books, which are one book, once they are in the reader's library. */
     suspend fun add(some: List<FreeBook>): List<Copy> {
@@ -95,18 +109,6 @@ class FreeBooks(private val sources: Sources, private val books: Books, private 
     /** Takes [some] out again that the reader only looked at. */
     suspend fun leave(some: List<FreeBook>) = some.groupBy { it.library.id }.forEach { (library, found) ->
         books.dropUntouched(library, found.map { it.found.key })
-    }
-
-    private suspend fun Catalogue.ask(
-        library: Connected,
-        text: String,
-        language: String?,
-        audio: Boolean?,
-        limit: Int
-    ): List<FreeBook>? = try {
-        find(text, language, audio, limit).filter { it.files.isNotEmpty() }.map { FreeBook(library, it) }
-    } catch (_: SourceProblem) {
-        null
     }
 
     private suspend fun catalogueOf(library: Connected): Catalogue? = sources.source(library.id)?.catalogue

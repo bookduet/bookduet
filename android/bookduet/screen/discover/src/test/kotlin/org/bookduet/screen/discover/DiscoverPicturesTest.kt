@@ -24,7 +24,11 @@ class DiscoverPicturesTest {
     @Test
     fun mine() = checkPictures("mine") {
         val rows = listOf(
-            SuggestionRow(Kind.BecauseOf, "Жизнь Пи", listOf(anan, ampir, magician, avalon).map { it.owned() }),
+            SuggestionRow(
+                Kind.BecauseOf,
+                "Жизнь Пи",
+                listOf(anan.owned(), ampir.owned(2), magician.owned(3), avalon.owned(4))
+            ),
             SuggestionRow(Kind.Pick, books = listOf(guard.owned(), avalon.owned(2))),
             SuggestionRow(Kind.Short, books = listOf(magician.owned(), avalon.owned(2)))
         )

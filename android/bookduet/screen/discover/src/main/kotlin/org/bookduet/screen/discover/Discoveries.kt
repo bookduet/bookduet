@@ -117,14 +117,15 @@ class Discoveries(private val parts: SuggestionParts, private val clock: Clock, 
         val hidden = parts.tastes.hidden().map { all -> all.filter { it.kind == Hidden.Row }.map { it.key }.toSet() }
             .distinctUntilChanged()
         return combine(server, phone, hidden, parts.hand.known) { server, own, hidden, known ->
-            server.copy(rows = order(server.rows, own).mapNotNull { it.without(known) }.filter { it.id !in hidden })
+            val rows = order(server.rows, own).mapNotNull { it.without(known) }.filter { it.id !in hidden }
+            server.copy(rows = rows.distinctBy { it.id })
         }.stateIn(scope, SharingStarted.WhileSubscribed(5.seconds), Board())
     }
 
     private suspend fun Suggestions.Row.toRow() = SuggestionRow(
         kind,
         about,
-        parts.hand.suggestions(books),
+        parts.hand.eachOnce(books),
         reading = kind == Kind.BecauseOf && about?.let { parts.phone.isReading(it) } == true
     )
 

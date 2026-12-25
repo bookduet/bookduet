@@ -165,6 +165,9 @@ interface Catalogue {
     /** [text] empty asks for what is worth showing first. */
     suspend fun find(text: String, language: String? = null, audio: Boolean? = null, limit: Int = 30): List<FoundBook>
 
+    /** The books of [genre], the best known first. None where a library can't be asked for one. */
+    suspend fun ofGenre(genre: Genre, language: String?, audio: Boolean?, limit: Int): List<FoundBook> = emptyList()
+
     /** [book] with what [find] left out because it takes a question of its own, such as what it is about. */
     suspend fun details(book: FoundBook): FoundBook = book
 }

@@ -145,12 +145,9 @@ class DiscoverModel(private val parts: DiscoverParts) : ViewModel() {
     private fun loved(audio: Boolean): Flow<FreeFound> = asked.map { it.language }.distinctUntilChanged()
         .flatMapLatest { language -> parts.free.find("", listOfNotNull(language), audio) }
 
-    private fun search(): Flow<FreeFound> =
+    private fun search(): Flow<FreeFound> = parts.free.search(
         asked.debounce { if (it.text.isBlank()) 0.milliseconds else TypingMillis.milliseconds }.distinctUntilChanged()
-            .flatMapLatest { ask ->
-                if (ask.text.isBlank()) return@flatMapLatest flow { emit(FreeFound(busy = false)) }
-                parts.free.find(ask.text.trim(), listOfNotNull(ask.language), ask.audio, ask.limit)
-            }
+    )
 
     private operator fun FreeState.minus(known: Known): FreeState {
         fun FreeFound.wanted() = copy(books = books.filterNot(known::isRefused))

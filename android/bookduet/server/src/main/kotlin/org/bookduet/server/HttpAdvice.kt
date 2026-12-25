@@ -25,6 +25,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.bookduet.sources.Sources
+import org.bookduet.sources.answer
 import org.bookduet.store.Answer
 import org.bookduet.store.Answers
 
@@ -138,12 +139,12 @@ class HttpAdvice(
             .apply { asked.forEach { (name, value) -> addQueryParameter(name, value) } }.build()
         val request = Request.Builder().url(address).headers(headers)
             .method(method, body?.toRequestBody("application/json".toMediaType())).build()
-        return withContext(Dispatchers.IO) {
-            try {
-                http.newCall(request).execute().use { if (it.isSuccessful) it.body.string() else null }
-            } catch (_: IOException) {
-                null
+        return try {
+            http.newCall(request).answer().use {
+                withContext(Dispatchers.IO) { if (it.isSuccessful) it.body.string() else null }
             }
+        } catch (_: IOException) {
+            null
         }
     }
 

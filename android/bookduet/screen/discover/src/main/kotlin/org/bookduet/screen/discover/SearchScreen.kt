@@ -103,10 +103,10 @@ private fun Results(state: SearchState, yours: LazyPagingItems<ShelfBook>, taps:
             }
         }
         part(Part.Free, state.free.size) {
-            items(state.free.shown(Part.Free), key = { "free ${it.same}" }) { FreeRow(it, taps.onOpen) }
+            items(state.free.shown(Part.Free), key = { "free ${it.key}" }) { FreeRow(it, taps.onOpen) }
         }
         part(Part.Other, state.other.size) {
-            items(state.other.shown(Part.Other), key = { "other ${it.same}" }) { OtherRow(it, taps.onOpen) }
+            items(state.other.shown(Part.Other), key = { "other ${it.key}" }) { OtherRow(it, taps.onOpen) }
         }
         if (state.mood.isNotEmpty()) {
             item(key = "mood") {

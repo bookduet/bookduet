@@ -88,7 +88,9 @@ class ElsewherePicturesTest {
         )
         val voices = listOf(
             ScoreDetails.Narration("A. N. Other", 4.6, 2_000, 760),
-            ScoreDetails.Narration("Someone Else", 3.1, 90, 665, "Litres")
+            ScoreDetails.Narration("Someone Else", 3.1, 90, 665, "Litres"),
+            // The same voice, shorter.
+            ScoreDetails.Narration("Someone Else", 3.4, 40, 210)
         )
         val details = ScoreDetails("w1", 4.3, 48_100, 4.0, sites, voices)
         ScoresScreen(ScoresState(details, stars = 4, busy = false), ScoresTaps({}, {}, {}, {}, {}))

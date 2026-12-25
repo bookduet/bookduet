@@ -118,8 +118,8 @@ private fun FoundGrid(state: FreeState, taps: FreeTaps) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        itemsIndexed(found.books, key = { _, one -> one.same }) { index, one ->
-            if (index == found.books.lastIndex) LaunchedEffect(found.books.size) { taps.onMore() }
+        itemsIndexed(found.books, key = { _, one -> one.key }) { index, one ->
+            if (index == found.books.lastIndex) LaunchedEffect(found.books.size, found.busy) { taps.onMore() }
             CoverDoor(one, taps.onOpen, square = one.book.audio) {
                 SoftText(one.book.author)
                 Rating(one)

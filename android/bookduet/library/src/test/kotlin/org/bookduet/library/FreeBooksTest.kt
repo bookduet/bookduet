@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.bookduet.sources.Catalogue
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Source
 import org.bookduet.sources.SourceKind
@@ -52,6 +53,11 @@ class FreeBooksTest {
         assertThat(all.map { it.waiting }).containsExactly(2, 1, 0).inOrder()
         assertThat(all.last().books.map { it.found }).containsExactly(alice)
         assertThat(all.last().failed).isEqualTo(1)
+    }
+
+    @Test
+    fun `a library that can't be asked for a genre has none of it`() = runTest {
+        assertThat(free.ofGenre(Genre.Fantasy, null, null, 30).last()).isEqualTo(FoundFree())
     }
 
     @Test

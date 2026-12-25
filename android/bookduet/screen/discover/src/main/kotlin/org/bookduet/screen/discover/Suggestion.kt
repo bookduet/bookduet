@@ -24,6 +24,9 @@ data class Suggestion(val book: KnownBook, val yours: ShelfBook? = null) {
     val score: Double? get() = book.score ?: yours?.score?.stars
     val ratings: Int get() = if (book.score != null) book.ratings else yours?.score?.ratings ?: 0
     val same: String get() = nameOf(book.title, book.author)
+
+    /** For lists, each of which has it once: the reader can have several books that go by one name. */
+    val key: String get() = yours?.let { "work ${it.work.id}" } ?: same
     val free: Boolean get() = book.key.startsWith(FreeBook.Free)
 }
 
@@ -70,6 +73,9 @@ class BooksAtHand(private val next: NextReads, private val others: Others, said:
         val yours = next.yoursOnShelf(books.map { it.title to it.author })
         return books.mapIndexed { index, book -> Suggestion(book, yours[index]) }
     }
+
+    /** The same for a row or a grid. Sites don't always see that two books are one, and some have no author. */
+    suspend fun eachOnce(books: List<KnownBook>): List<Suggestion> = suggestions(books).distinctBy { it.same }
 
     /** Where the page of [one] is. */
     suspend fun open(one: Suggestion): BookRef =

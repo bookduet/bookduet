@@ -10,6 +10,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.bookduet.sources.Facts
 import org.bookduet.sources.FreeLibrary
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Opened
 import org.bookduet.sources.R as Shared
 import org.bookduet.sources.SourceKind
@@ -38,14 +39,19 @@ class LibriVox(http: OkHttpClient) :
         if (audio == false) return emptyList()
         if (language == Russian || language == null && Cyrillic.containsMatchIn(text)) return inRussian(text, limit)
         val words = plainText(text).split(' ').filter { it.isNotEmpty() }
-        val asked = words.map { "(title:$it OR creator:$it)" } +
-            // The pages LibriVox has there for its own use have none.
-            (
-                language?.let { "language:(${Facts.names(it).filter { ' ' !in it }.joinToString(" OR ")})" }
-                    ?: "language:*"
-                )
-        return ask(asked, limit).map { it.asFound(coverOf(it)) }
+        return ask(words.map { "(title:$it OR creator:$it)" } + inLanguage(language), limit)
+            .map { it.asFound(coverOf(it)) }
     }
+
+    override suspend fun ofGenre(genre: Genre, language: String?, audio: Boolean?, limit: Int): List<FoundBook> {
+        if (audio == false) return emptyList()
+        val names = genre.english.joinToString(" OR ") { "\"$it\"" }
+        return ask(listOf("subject:($names)", inLanguage(language)), limit).map { it.asFound(coverOf(it)) }
+    }
+
+    /** The pages LibriVox has there for its own use have none. */
+    private fun inLanguage(language: String?) =
+        language?.let { "language:(${Facts.names(it).filter { ' ' !in it }.joinToString(" OR ")})" } ?: "language:*"
 
     /**
      * There are fewer than a hundred. Most have their names in English, or in both languages, so the search there

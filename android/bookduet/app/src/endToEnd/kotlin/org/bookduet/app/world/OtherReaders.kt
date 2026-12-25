@@ -63,7 +63,9 @@ val AnyNetwork = World.Part { database.settings().put(Setting(SavingRules.WifiOn
 
 private val Known = mapOf(
     "Alice in Wonderland" to ScoreOf("w20", 4.1, 420_000),
-    "The Courts of Chaos" to ScoreOf("w7", 4.2, 49_000)
+    "The Courts of Chaos" to ScoreOf("w7", 4.2, 49_000),
+    "Loved by a few" to ScoreOf("w21", 4.6, 90),
+    "Loved by all" to ScoreOf("w22", 4.3, 52_000)
 )
 
 /** Likes fantasy, and has read "Жизнь Пи" and two books of an author with more to read. */

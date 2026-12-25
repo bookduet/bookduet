@@ -24,6 +24,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.MockResponse
 import okhttp3.OkHttpClient
 import okio.Buffer
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceProblem
 import org.bookduet.testing.FreeLibraryTest
@@ -80,6 +81,18 @@ class GutenbergTest : FreeLibraryTest() {
         assertThat(find("", limit = 3).map { it.key }).containsExactly("15", "796", "1342").inOrder()
         assertThat(find("", "fr").map { it.key }).containsExactly("796", "797").inOrder()
         assertThat(find("white fang", audio = true)).isEmpty()
+    }
+
+    @Test
+    fun `books of a genre are those it puts there, whatever their titles say, the best known first`() {
+        answers()
+        fun titles(genre: Genre, language: String? = null, audio: Boolean? = null) =
+            runBlocking { library.ofGenre(genre, language, audio, 30) }.map { it.title }
+        assertThat(titles(Genre.Fantasy)).containsExactly("Alice's Adventures in Wonderland")
+        assertThat(titles(Genre.Adventure)).containsExactly("Moby-Dick", "White Fang").inOrder()
+        assertThat(titles(Genre.Classics, "en").first()).isEqualTo("Moby-Dick")
+        assertThat(titles(Genre.Poetry, "ru")).contains("Духовные оды")
+        assertThat(titles(Genre.Fantasy, audio = true)).isEmpty()
     }
 
     @Test

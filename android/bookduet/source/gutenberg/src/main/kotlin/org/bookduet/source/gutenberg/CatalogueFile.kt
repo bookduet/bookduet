@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.bookduet.sources.FreeLibrary.Companion.Asker
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Names
 import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Web
@@ -45,12 +46,13 @@ internal class CatalogueFile(
 ) {
     private val web = Web(http, "https://www.gutenberg.org/cache/epub/feeds".toHttpUrl(), Asker)
     private val books = folder.resolve("books")
+    private val kinds = Kinds()
     private var coming: Deferred<SourceProblem?>? = null
 
     /** When the list last didn't come. A site that sends one that can't be read isn't asked for each search. */
     @Volatile private var failedAt = 0L
 
-    suspend fun find(text: String, language: String?, limit: Int): List<Listed> = withContext(Dispatchers.IO) {
+    suspend fun find(text: String, language: String?, limit: Int, genre: Genre? = null) = withContext(Dispatchers.IO) {
         refresh()
         val words = plainText(text).split(' ').filter { it.isNotEmpty() }
         val title = words.joinToString(" ")
@@ -63,7 +65,8 @@ internal class CatalogueFile(
                 val enough = others.size >= limit * Editions
                 if (enough && words.isEmpty()) break
                 val fields = line.split('\t')
-                val suits = (language == null || fields[Language] == language) && words.all { it in fields[Words] }
+                val suits = (language == null || fields[Language] == language) && words.all { it in fields[Words] } &&
+                    (genre == null || genre.name in fields.getOrNull(Kind).orEmpty().split('|'))
                 // The words begin with the title, which is quicker to look at than to make plain.
                 if (suits && fields[Words].startsWith(title) && plainText(fields[Title]) == title) same += fields
                 else if (suits && !enough) others += fields
@@ -152,7 +155,8 @@ internal class CatalogueFile(
             words,
             title,
             author,
-            genres.joinToString("|") { it.removePrefix(Genre) }
+            genres.joinToString("|") { it.removePrefix(Genre) },
+            kinds.of(book["Subjects"].orEmpty(), genres).joinToString("|") { it.name }
         ).joinToString("\t") { it.replace(Regex("\\s+"), " ") }
     }
 
@@ -166,6 +170,9 @@ internal class CatalogueFile(
         const val Title = 3
         const val Author = 4
         const val Genres = 5
+
+        /** What [Kinds] makes of them. An older version of the app didn't write it. */
+        const val Kind = 6
         const val Best = "Best Books Ever"
         const val Genre = "Category: "
         const val Unchanged = 304

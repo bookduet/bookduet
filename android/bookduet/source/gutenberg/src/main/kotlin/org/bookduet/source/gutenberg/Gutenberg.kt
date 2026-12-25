@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.bookduet.sources.FreeLibrary
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Opened
 import org.bookduet.sources.R as Shared
 import org.bookduet.sources.SourceKind
@@ -37,6 +38,9 @@ class Gutenberg(context: Context, http: OkHttpClient, clock: Clock, scope: Corou
 
     override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int): List<FoundBook> =
         if (audio == true) emptyList() else list.find(text, language, limit).map { it.asFound() }
+
+    override suspend fun ofGenre(genre: Genre, language: String?, audio: Boolean?, limit: Int): List<FoundBook> =
+        if (audio == true) emptyList() else list.find("", language, limit, genre).map { it.asFound() }
 
     private fun Listed.asFound() = FoundBook(
         number,

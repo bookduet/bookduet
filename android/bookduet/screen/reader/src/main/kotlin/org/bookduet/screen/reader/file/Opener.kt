@@ -93,15 +93,16 @@ class Opener(private val context: Context) {
     private fun fileAt(address: String): File {
         if (!address.startsWith("content:")) return File(address).takeIf { it.isFile } ?: throw FileNotFoundException()
         val from = address.toUri()
-        return try {
+        // Android's own folders say with an IllegalArgumentException that a file isn't there.
+        val file = try {
             made("$address ${stampOf(from)}") { to ->
-                val bytes = context.contentResolver.openInputStream(from) ?: throw FileNotFoundException()
+                val bytes = requireNotNull(context.contentResolver.openInputStream(from))
                 bytes.use { input -> to.outputStream().use(input::copyTo) }
             }
         } catch (_: IllegalArgumentException) {
-            // So Android's own folders say that a file isn't there.
-            throw FileNotFoundException()
+            null
         }
+        return file ?: throw FileNotFoundException()
     }
 
     private fun stampOf(file: Uri): String = context.contentResolver.query(file, null, null, null, null)?.use { row ->

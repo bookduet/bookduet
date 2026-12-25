@@ -30,8 +30,8 @@ class SaidOfOthers(private val imports: Imports, private val books: PastBooks, p
     /** The names, as [samenessOf] makes them, of what isn't to be suggested again. */
     val refused: Flow<List<String>> = books.refused()
 
-    /** The names of what was read elsewhere. */
-    val read: Flow<List<String>> = books.readElsewhere()
+    /** The names of what was read, elsewhere or here. */
+    val read: Flow<List<String>> = books.read()
 
     fun of(book: Other): Flow<Past?> = books.said(nameOf(book))
 

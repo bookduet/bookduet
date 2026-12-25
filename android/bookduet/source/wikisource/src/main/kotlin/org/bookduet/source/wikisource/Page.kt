@@ -19,14 +19,14 @@ internal enum class Site(
     Russian(
         "ru",
         "Отексте",
-        "hastemplate:Отексте incategory:Романы",
+        "incategory:Романы",
         "НАЗВАНИЕ",
         "АВТОР",
         "ПОДЗАГОЛОВОК",
         "ДАТАПУБЛИКАЦИИ",
         "ДАТАСОЗДАНИЯ"
     ),
-    English("en", "header", "hastemplate:header incategory:Novels", "title", "author", "notes", "year")
+    English("en", "header", "incategory:Novels", "title", "author", "notes", "year")
 }
 
 @Serializable

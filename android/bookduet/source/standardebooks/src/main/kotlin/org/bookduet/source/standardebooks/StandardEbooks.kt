@@ -12,6 +12,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.bookduet.sources.Facts
 import org.bookduet.sources.FreeLibrary
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Names
 import org.bookduet.sources.Opened
 import org.bookduet.sources.R as Shared
@@ -51,6 +52,9 @@ class StandardEbooks(http: OkHttpClient, private val clock: Clock) : FreeLibrary
         if (audio == true || language !in setOf(null, English)) return emptyList()
         return newest().filter { hasWords("${it.title} ${it.author}", text) }.take(limit)
     }
+
+    override suspend fun ofGenre(genre: Genre, language: String?, audio: Boolean?, limit: Int): List<FoundBook> =
+        find("", language, audio, limit).filter { book -> book.genres.any { Genre.of(it) == genre } }
 
     private suspend fun newest(): List<FoundBook> = one.withLock {
         if (clock.millis() - askedAt > Hour) {

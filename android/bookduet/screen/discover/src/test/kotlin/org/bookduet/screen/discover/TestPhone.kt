@@ -43,6 +43,7 @@ import org.bookduet.server.Suggestions
 import org.bookduet.server.SuggestionsAsked
 import org.bookduet.server.Told
 import org.bookduet.sources.Catalogue
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Source
 import org.bookduet.sources.SourceKind
@@ -185,4 +186,11 @@ internal class TestLibrary : Sources, SourceKind, Source, Catalogue {
 
     override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int): List<FoundBook> =
         books?.filter { text in it.title }?.take(limit) ?: throw SourceProblem.NotFound()
+
+    override suspend fun ofGenre(genre: Genre, language: String?, audio: Boolean?, limit: Int): List<FoundBook> = find(
+        "",
+        language,
+        audio,
+        Int.MAX_VALUE
+    ).filter { book -> book.genres.any { Genre.of(it) == genre } }.take(limit)
 }

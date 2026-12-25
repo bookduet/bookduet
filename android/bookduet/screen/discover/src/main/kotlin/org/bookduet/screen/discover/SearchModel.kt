@@ -114,7 +114,7 @@ class SearchModel(private val parts: SearchParts, start: String) : ViewModel() {
         return combine(free, server, rest, own) { free, asked, (mood, known, there), (yours, genres) ->
             val plain = plainText(text)
             val found = asked.what ?: Found(emptyList())
-            val others = parts.hand.suggestions(found.books).filter { it.yours == null }.filterNot(known::isRefused)
+            val others = parts.hand.eachOnce(found.books).filter { it.yours == null }.filterNot(known::isRefused)
             val here = free.books.filterNot(known::isRefused)
             val named = (here + others).map { it.same }.toSet()
             SearchState(
@@ -143,7 +143,7 @@ class SearchModel(private val parts: SearchParts, start: String) : ViewModel() {
         val question = SuggestionsAsked(TasteSent(words = text), ways.country.first(), ways.languages.first())
         parts.advice.suggestions(question).asked().collect { asked ->
             val books = asked.what?.rows.orEmpty().flatMap { it.books }.distinctBy { it.key }.take(InMood)
-            if (books.isNotEmpty() || !asked.busy) emit(parts.hand.suggestions(books))
+            if (books.isNotEmpty() || !asked.busy) emit(parts.hand.eachOnce(books))
         }
     }
 

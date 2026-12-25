@@ -358,9 +358,13 @@ abstract class PastBooks {
     @Query("SELECT DISTINCT same FROM kept_out WHERE part != 'Unopened'")
     abstract fun refused(): Flow<List<String>>
 
-    /** The names of the books read elsewhere. */
-    @Query("SELECT DISTINCT same FROM past JOIN imports ON imports.id = past.import WHERE imports.done AND finished")
-    abstract fun readElsewhere(): Flow<List<String>>
+    /** The names of the books read, elsewhere or here. */
+    @Query(
+        "SELECT same FROM past JOIN imports ON imports.id = past.import WHERE imports.done AND finished " +
+            "UNION SELECT coalesce(works.same, works.sortTitle) FROM readings JOIN works ON works.id = work " +
+            "WHERE readings.finishedAt IS NOT NULL"
+    )
+    abstract fun read(): Flow<List<String>>
 
     /** What the reader said here of a book they don't have. */
     @Query(

@@ -3,8 +3,10 @@ package org.bookduet.screen.discover
 import androidx.paging.testing.asSnapshot
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.bookduet.server.BestAsked.Order
+import org.bookduet.server.ScoreOf
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +24,8 @@ class BestListsTest {
     private fun ask(filter: BestFilter = BestFilter()) = BestAsk("Sea", Order.Loved, filter)
 
     private suspend fun titles(filter: BestFilter = BestFilter()) =
-        phone.lists.books(ask(filter)).asSnapshot { scrollTo(119) }.map { it.book.title }
+        phone.lists.wanted(phone.lists.books(ask(filter)), flowOf(filter)).asSnapshot { scrollTo(119) }
+            .map { it.book.title }
 
     @Test
     fun `the server's list goes on to its end, each book once`() = runTest {
@@ -51,10 +54,52 @@ class BestListsTest {
     }
 
     @Test
-    fun `free books come from the free libraries`() = runTest {
-        phone.library.books = List(70) { found("Sea $it", "Author $it") }
-        assertThat(titles(BestFilter(free = true))).hasSize(70)
+    fun `it is counted only as far as the phone knows what stays in it`() = runTest {
+        suspend fun count(filter: BestFilter = BestFilter()) = phone.lists.count(ask(filter)).first()
+        phone.server.best = all
+        assertThat(count()).isEqualTo(120)
+        phone.own("Book 0")
+        phone.finish("Book 0")
+        assertThat(count()).isNull()
+        assertThat(count(BestFilter(unread = false))).isEqualTo(120)
+        // All of a short list is there at once.
+        phone.server.best = listOf(known("Book 0", "Book 0's author", 4.0, 9)) + all.drop(1).take(9)
+        assertThat(count()).isEqualTo(9)
+    }
+
+    private fun booksOf(vararg titles: String, genre: String = "Fantasy") =
+        titles.map { found(it, "$it's author").copy(genres = listOf(genre)) }
+
+    private suspend fun free(order: Order = Order.Loved, genre: String? = "Fantasy") =
+        phone.lists.books(BestAsk(genre, order, BestFilter(free = true))).asSnapshot().map { it.book.title }
+
+    @Test
+    fun `free books are those the free libraries have in the genre`() = runTest {
+        phone.library.books = booksOf("The Hobbit") + booksOf("A fantasy of love", genre = "Romance")
+        assertThat(free()).containsExactly("The Hobbit")
+        assertThat(free(genre = "фэнтези")).containsExactly("The Hobbit")
+        assertThat(free(genre = "Heard of by nobody")).isEmpty()
+        assertThat(free(genre = null)).hasSize(2)
         assertThat(phone.lists.count(ask(BestFilter(free = true))).first()).isNull()
+    }
+
+    @Test
+    fun `free books are in the order that was asked for`() = runTest {
+        phone.library.books = booksOf("Unknown", "Poor", "Gem", "Loved", "Liked")
+        phone.server.scores = mapOf(
+            "Poor" to ScoreOf("1", 2.0, 90_000),
+            "Gem" to ScoreOf("2", 4.9, 12),
+            "Loved" to ScoreOf("3", 4.5, 50_000),
+            "Liked" to ScoreOf("4", 4.2, 60_000)
+        )
+        assertThat(free(Order.Loved)).containsExactly("Loved", "Liked", "Gem", "Poor", "Unknown").inOrder()
+        assertThat(free(Order.Highest)).containsExactly("Gem", "Loved", "Liked", "Poor", "Unknown").inOrder()
+        assertThat(free(Order.Gems)).containsExactly("Gem")
+        // Without scores there is no order but the libraries' own.
+        phone.server.there.value = false
+        Order.entries.forEach {
+            assertThat(free(it)).containsExactly("Unknown", "Poor", "Gem", "Loved", "Liked").inOrder()
+        }
     }
 
     @Test

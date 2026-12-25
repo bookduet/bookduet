@@ -5,7 +5,9 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import org.bookduet.sources.Genre
 import org.bookduet.sources.Opened
 import org.bookduet.testing.FreeLibraryTest
 import org.junit.Test
@@ -47,6 +49,14 @@ class StandardEbooksTest : FreeLibraryTest() {
         assertThat(find("", "en", audio = false)).hasSize(2)
         assertThat(find("", "ru")).isEmpty()
         assertThat(find("", audio = true)).isEmpty()
+    }
+
+    @Test
+    fun `of a genre there is what is new in it`() {
+        answers()
+        val found = runBlocking { library.ofGenre(Genre.Crime, "en", null, 30) }
+        assertThat(found.map { it.title }).containsExactly("Nemesis at Raynham Parva")
+        assertThat(runBlocking { library.ofGenre(Genre.Crime, "ru", null, 30) }).isEmpty()
     }
 
     @Test

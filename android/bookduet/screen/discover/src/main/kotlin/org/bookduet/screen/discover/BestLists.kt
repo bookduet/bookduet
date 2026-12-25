@@ -23,6 +23,8 @@ import org.bookduet.library.Shelf
 import org.bookduet.library.Shown
 import org.bookduet.server.Advice
 import org.bookduet.server.BestAsked
+import org.bookduet.server.BookList
+import org.bookduet.sources.Genre
 
 /** A list of the best books that the reader asks for. */
 data class BestAsk(val genre: String?, val order: BestAsked.Order, val filter: BestFilter)
@@ -45,24 +47,42 @@ class BestLists(
     /** Whether a list like [ask] is of the reader's own books only, for want of a server. */
     fun isOnlyYours(ask: BestAsk): Flow<Boolean> = advice.there.map { !it && !ask.filter.yours && !ask.filter.free }
 
+    /** Whether one book of a list like [ask] is known to be better than another: only our server has the scores. */
+    fun isRanked(ask: BestAsk): Flow<Boolean> = advice.there.map { it || !ask.filter.free }
+
+    /** All there are: see [wanted]. */
     fun books(ask: BestAsk): Flow<PagingData<Suggestion>> = advice.there.flatMapLatest { there ->
         when {
             ask.filter.free -> pages { FreePages(ask) }
             ask.filter.yours || !there -> shelf.books(ask.onShelf()).map { page -> page.map { it.toSuggestion() } }
             else -> pages { ServerPages(ask) }
         }
-    }.let { books ->
-        combine(books, hand.known) { page, known -> page.filter { ask.filter.keeps(it, known) } }
     }
+
+    /**
+     * Those of [books] that the reader wants to see now. What they say of a book looks at the same pages again, so
+     * these must be cached.
+     */
+    fun wanted(books: Flow<PagingData<Suggestion>>, filter: Flow<BestFilter>): Flow<PagingData<Suggestion>> =
+        combine(books, filter, hand.known) { page, now, known -> page.filter { now.keeps(it, known) } }
 
     /** How many there are. Null when nobody can say. */
     fun count(ask: BestAsk): Flow<Int?> = advice.there.flatMapLatest { there ->
         when {
             ask.filter.free -> flowOf(null)
             ask.filter.yours || !there -> shelf.count(ask.onShelf())
-            else -> advice.best(ask.atServer(0)).map { it.what.count }
+            else -> combine(advice.best(ask.atServer(0)), hand.known) { list, known ->
+                list.what.left(ask.filter, known)
+            }
         }
     }.distinctUntilChanged()
+
+    /** Our server doesn't know what the reader has read or refused. The phone does, but must have the whole list. */
+    private suspend fun BookList.left(filter: BestFilter, known: Known): Int? = when {
+        books.size >= count -> hand.eachOnce(books).count { filter.keeps(it, known) }
+        known.refused.isEmpty() && (known.read.isEmpty() || !filter.unread) -> count
+        else -> null
+    }
 
     private fun pages(source: () -> PagingSource<Int, Suggestion>) =
         Pager(PagingConfig(PageSize, enablePlaceholders = false), pagingSourceFactory = source).flow
@@ -92,13 +112,14 @@ class BestLists(
         }
     }
 
-    /** A free library can only be asked for more than before, so what was there already is dropped. */
+    /** All at once: which comes first can't be told of a part. */
     private inner class FreePages(private val ask: BestAsk) : Pages() {
         override suspend fun after(had: Int): LoadResult<Int, Suggestion> {
+            val genre = ask.genre?.let { Genre.of(it) ?: return LoadResult.Page(emptyList(), null, null) }
             val audio = true.takeIf { ask.filter.audio }
-            val found = free.find(ask.genre.orEmpty(), ask.filter.languages, audio, had + FreeShelf.Some).last()
+            val found = free.find("", ask.filter.languages, audio, FreeShelf.ForAList, genre).last()
             if (found.books.isEmpty() && found.failed) return LoadResult.Error(NoAnswer())
-            return LoadResult.Page(found.books.new(), null, (had + FreeShelf.Some).takeIf { found.more })
+            return LoadResult.Page(found.books.inOrder(ask.order), null, null)
         }
     }
 
@@ -118,8 +139,5 @@ class BestLists(
 
     private companion object {
         const val PageSize = 100
-
-        /** As many ratings as one can call many. */
-        const val Many = 1_000
     }
 }
