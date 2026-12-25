@@ -75,6 +75,8 @@ class ListeningWorkTest : Checks() {
         assertThat(sees("H11", "Online, gets the text it reads")).isTrue()
         tap("H11", "Phone voice 2")
         assertThat(soon { isOn("H11", "Phone voice 2") == true }).isTrue()
+        open(To.Narrators(book("Черный маг")))
+        assertThat(sees("D4", "Online, gets the text it reads")).isTrue()
     }
 
     private object WithOnlineVoice : Speech by DrawnSpeech {

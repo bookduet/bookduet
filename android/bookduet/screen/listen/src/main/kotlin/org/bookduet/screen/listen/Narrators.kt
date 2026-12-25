@@ -6,7 +6,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -21,6 +20,7 @@ import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Voice
 import org.bookduet.library.Voices
+import org.bookduet.library.VoicesFor
 import org.bookduet.library.canBeSaid
 import org.bookduet.server.Advice
 import org.bookduet.server.BookName
@@ -49,21 +49,22 @@ internal class Narrators(
             country.now.flatMapLatest { advice.offers(OffersAsked(name, it)) }.map<_, Offers?> { it.what }
                 .onStart { emit(null) },
             narrations.of(work).catch { if (it !is SourceProblem) throw it }.onStart { emit(null) },
-            combine(settings.of(ListenChoices.voiceOf(work)), usual(book)) { last, usual -> last to usual }
-        ) { score, offers, narrated, (last, usual) ->
-            book.look(score?.narrations.orEmpty(), offers, narrated, last, usual)
+            combine(settings.of(ListenChoices.voiceOf(work)), machines(book)) { last, machines -> last to machines }
+        ) { score, offers, narrated, (last, machines) ->
+            book.look(score?.narrations.orEmpty(), offers, narrated, last, machines)
         }
     }
 
-    /** The machine that reads [book] when the reader has chosen nobody. Null as long as that isn't known. */
-    private fun usual(book: ShelfBook): Flow<Voice?> =
-        voices.of(book.work.language ?: Locale.getDefault().language).map { known ->
-            when (val voice = known.chosen) {
-                is ReadingVoice.OnServer -> Voice.Server(voice.source, voice.voice)
-                is ReadingVoice.OnPhone -> Voice.Phone
-                null -> null
-            }
-        }.onStart { emit(null) }.distinctUntilChanged()
+    /** The machines that can read [book]. Null as long as that isn't known. */
+    private fun machines(book: ShelfBook): Flow<VoicesFor?> =
+        voices.of(book.work.language ?: Locale.getDefault().language).map<_, VoicesFor?> { it }.onStart { emit(null) }
+
+    /** The one that reads when the reader has chosen nobody. */
+    private val VoicesFor.usual: Voice? get() = when (val voice = chosen) {
+        is ReadingVoice.OnServer -> Voice.Server(voice.source, voice.voice)
+        is ReadingVoice.OnPhone -> Voice.Phone
+        null -> null
+    }
 
     suspend fun choose(work: Long, voice: Voice) = settings.set(ListenChoices.voiceOf(work), voice)
 
@@ -72,7 +73,7 @@ internal class Narrators(
         offers: Offers?,
         narrated: Narrated?,
         last: Voice?,
-        usual: Voice?
+        machines: VoicesFor?
     ): NarratorsLook {
         val own = copies.filter { it.isAudio }.sortedBy { it.saved == null }.map { it.asYours(told) }
         val names = own.map { it.narrator }
@@ -82,7 +83,7 @@ internal class Narrators(
             NarratorsLook.InShop(one.narrator, one.minutes, shop, offer.address, one.score())
         }
         val fromPhone = copies.any { it.canBeSaid }
-        val machine = usual?.takeIf { if (it is Voice.Server) narrated != null else fromPhone }
+        val machine = machines?.usual?.takeIf { if (it is Voice.Server) narrated != null else fromPhone }
         val still = last.takeIf { it !is Voice.Narrator || own.any { one -> one.voice == it } }
         return NarratorsLook(
             work.title,
@@ -90,7 +91,8 @@ internal class Narrators(
             others,
             narrated != null,
             fromPhone,
-            still ?: own.firstOrNull()?.voice ?: machine
+            still ?: own.firstOrNull()?.voice ?: machine,
+            machines?.run { chosenIn(ListenChoices.Reader.Phone) as? ReadingVoice.OnPhone ?: onPhone.firstOrNull() }
         )
     }
 

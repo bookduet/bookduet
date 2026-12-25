@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import org.bookduet.library.ReadingVoice
 import org.bookduet.library.Voice
 import org.bookduet.ui.LinkText
 import org.bookduet.ui.Note
@@ -25,7 +26,9 @@ data class NarratorsLook(
     val inShops: List<InShop>,
     val fromServer: Boolean,
     val fromPhone: Boolean,
-    val chosen: Voice?
+    val chosen: Voice?,
+    /** The voice of the phone that would read, when that is known. */
+    val phoneVoice: ReadingVoice.OnPhone? = null
 ) {
     /** One of the reader's own copies. */
     data class Yours(
@@ -94,7 +97,9 @@ fun NarratorsScreen(
                     stringResource(R.string.phone_voice),
                     look.chosen == Voice.Phone,
                     { onChoose(Voice.Phone) },
-                    text = stringResource(R.string.always_offline)
+                    text = stringResource(
+                        look.phoneVoice?.takeUnless { it.offline }?.let(::aboutVoice) ?: R.string.always_offline
+                    )
                 )
             }
         }

@@ -45,12 +45,7 @@ fun VoicesScreen(
         if (voices.all && voices.onPhone.isEmpty()) item { Note(stringResource(R.string.no_phone_voice)) }
         items(voices.onPhone.size) { index ->
             val voice = voices.onPhone[index]
-            val about = when {
-                voice.offline -> R.string.listen_offline
-                voice.allowed -> R.string.online_allowed
-                else -> R.string.online_off
-            }
-            VoiceRow(phoneVoiceName(index), stringResource(about), voice, voices.chosen, onChoose, onHear)
+            VoiceRow(phoneVoiceName(index), stringResource(aboutVoice(voice)), voice, voices.chosen, onChoose, onHear)
         }
         item {
             GoRow(
@@ -61,6 +56,13 @@ fun VoicesScreen(
             )
         }
     }
+}
+
+/** Whether a voice of the phone needs a connection, and may have one. */
+internal fun aboutVoice(voice: ReadingVoice.OnPhone): Int = when {
+    voice.offline -> R.string.listen_offline
+    voice.allowed -> R.string.online_allowed
+    else -> R.string.online_off
 }
 
 @Composable
