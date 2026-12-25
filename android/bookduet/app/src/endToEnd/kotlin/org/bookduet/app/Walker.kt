@@ -29,6 +29,9 @@ class Walker(val app: ComposeTestRule, val world: World) {
 
     fun shows(codes: Collection<String>): Boolean = soon { codes.any { exists(hasTestTag("drawn:$it")) } }
 
+    /** Whether the app shows what stands in for a screen that isn't built. */
+    fun showsUnbuilt(): Boolean = exists(hasTestTag("not built"))
+
     fun expect(vararg codes: String) = expect(codes.toList())
 
     fun expect(codes: Collection<String>) {
@@ -65,7 +68,8 @@ class Walker(val app: ComposeTestRule, val world: World) {
         app.waitForIdle()
     }
 
-    fun tabIsOpen(name: String): Boolean = exists(hasText(name) and isSelected())
+    fun tabIsOpen(name: String): Boolean =
+        app.onAllNodes(hasText(name) and isSelected()).fetchSemanticsNodes(false).isNotEmpty()
 
     /** Finds a node on [code]. What a list hasn't laid out yet is scrolled to. */
     fun find(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {

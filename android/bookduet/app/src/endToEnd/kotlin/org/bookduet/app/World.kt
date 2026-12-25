@@ -43,6 +43,7 @@ class World {
             override fun dispatch(request: RecordedRequest): MockResponse =
                 network.takeUnless { offline }?.firstNotNullOfOrNull { it(request) } ?: MockResponse(code = NotFound)
         }
+        start()
     }
 
     /** Adds to the world, in order. Each area of the app has its own parts: see the `world` folder. */
@@ -81,6 +82,7 @@ class TestPhone : Outside {
     val opened = CopyOnWriteArrayList<String>()
     val asked = CopyOnWriteArrayList<String>()
     val saved = CopyOnWriteArrayList<Pair<String, ByteArray>>()
+    val shared = CopyOnWriteArrayList<Pair<String, ByteArray>>()
     var folder: String? = null
     var file: PickedFile? = null
 
@@ -93,6 +95,11 @@ class TestPhone : Outside {
     override suspend fun save(name: String, type: String, bytes: ByteArray): Boolean {
         asked += "save"
         return saved.add(name to bytes)
+    }
+
+    override suspend fun share(name: String, type: String, bytes: ByteArray): Boolean {
+        asked += "share"
+        return shared.add(name to bytes)
     }
 
     override fun phoneSettings(action: String) = asked.add(action)
