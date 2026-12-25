@@ -16,6 +16,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.Response
 import okio.BufferedSink
 import org.bookduet.sources.Sources
 
@@ -24,8 +25,16 @@ interface ServerCopy {
     /** Sends a copy made [at], read from [open]. False when there is no server or it doesn't take it. */
     suspend fun keep(at: Long, open: () -> InputStream): Boolean
 
-    /** When the copy there was made, and what is in it. Null when there is none. */
-    suspend fun kept(): Pair<Long, ByteArray>?
+    /** What is there now. Null when that can't be told: there is no server, or it gives no answer. */
+    suspend fun kept(): Kept?
+}
+
+/** What a server says of its copy. */
+sealed interface Kept {
+    data object None : Kept
+
+    /** [at] is when it was made, and [bytes] are what was sent; empty when they can't be read. */
+    class Copy(val at: Long, val bytes: ByteArray) : Kept
 }
 
 @ContributesBinding(AppScope::class)
@@ -34,27 +43,37 @@ class HttpServerCopy(private val sources: Sources, private val http: OkHttpClien
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun keep(at: Long, open: () -> InputStream): Boolean =
-        ask("PUT", Copied(at, open)) { true } ?: false
+        ask("PUT", Copied(at, open)) { it.isSuccessful } ?: false
 
-    override suspend fun kept(): Pair<Long, ByteArray>? {
-        val text = ask("GET", null) { it } ?: return null
-        return try {
-            json.decodeFromString<Backup>(text).let { it.at to Base64.getDecoder().decode(it.body) }
-        } catch (_: SerializationException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
+    override suspend fun kept(): Kept? = ask("GET", null) { answer ->
+        val text = if (answer.isSuccessful) answer.body.string() else ""
+        when {
+            answer.code == NotFound || answer.isSuccessful && text.isEmpty() -> Kept.None
+            answer.isSuccessful -> read(text)
+            else -> null
         }
     }
 
-    private suspend fun <T : Any> ask(method: String, body: RequestBody?, answer: (String) -> T): T? {
+    private fun read(text: String): Kept? = try {
+        json.decodeFromString<Backup?>(text)?.let { Kept.Copy(it.at, bytesOf(it.body)) } ?: Kept.None
+    } catch (_: SerializationException) {
+        null
+    }
+
+    private fun bytesOf(body: String): ByteArray = try {
+        Base64.getDecoder().decode(body)
+    } catch (_: IllegalArgumentException) {
+        ByteArray(0)
+    }
+
+    private suspend fun <T : Any> ask(method: String, body: RequestBody?, answer: (Response) -> T?): T? {
         val ours = sources.connected.first().firstNotNullOfOrNull { sources.source(it.id) as? HasAdvice } ?: return null
         val (base, headers) = ours.advice()
         val request = Request.Builder().url(base.newBuilder().addPathSegment("backup").build()).headers(headers)
             .method(method, body).build()
         return withContext(Dispatchers.IO) {
             try {
-                http.newCall(request).execute().use { if (it.isSuccessful) answer(it.body.string()) else null }
+                http.newCall(request).execute().use(answer)
             } catch (_: IOException) {
                 null
             }
@@ -76,5 +95,9 @@ class HttpServerCopy(private val sources: Sources, private val http: OkHttpClien
             Base64.getEncoder().wrap(letters).use { to -> open().use { it.copyTo(to) } }
             sink.writeUtf8("\"}")
         }
+    }
+
+    private companion object {
+        const val NotFound = 404
     }
 }
