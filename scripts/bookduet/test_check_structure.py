@@ -58,6 +58,12 @@ class StructureTest(unittest.TestCase):
         self.write("android/bookduet/library/src/main/kotlin/A.kt", 'if (source.key == "calibre") sort()')
         self.assertEqual(app_problems(self.root), ["library/src/main/kotlin/A.kt: names source calibre"])
 
+    def test_a_name_has_one_text_in_the_whole_app(self):
+        for area, text in (("home", "Read"), ("library", "Read"), ("book", "Open")):
+            self.write(f"android/bookduet/screen/{area}/src/main/res/values/strings.xml",
+                       f'<resources><string name="read">{text}</string></resources>')
+        self.assertEqual(len(app_problems(self.root)), 2)
+
     def test_every_way_to_write_text_or_open_a_connection_is_seen(self):
         path = "android/bookduet/ui/src/main/kotlin/A.kt"
         for code in ('SoftText("Hello")', 'TopBar("More")', 'GoRow("About")', 'EmptyScreen(icon, "No books", why)',
