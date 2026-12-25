@@ -5,14 +5,11 @@
     <string name="hours">%1$d h</string>
     <string name="minutes">%1$d min</string>
     <string name="time_left">\u2212%1$s</string>
-    <string name="speed">%1$s×</string>
 
     <!-- E7, the player -->
     <string name="more_options">More options</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
-    <string name="back_by">\u2212%1$d</string>
-    <string name="forward_by">+%1$d</string>
     <string name="skip_back">Skip back</string>
     <string name="skip_forward">Skip forward</string>
     <string name="place_in_chapter">Place in the chapter</string>

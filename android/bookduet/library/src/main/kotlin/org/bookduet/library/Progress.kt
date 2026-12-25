@@ -27,7 +27,9 @@ data class Here(
     val page: Int? = null,
     val chapter: String? = null,
     /** As in [Place.copy]. */
-    val copy: Long? = null
+    val copy: Long? = null,
+    /** Whether the reader has turned a page to it, and not leapt there or laid the page out anew. */
+    val turned: Boolean = true
 )
 
 /** Remembers places and the time spent. The page and the player both report to it. */
@@ -90,7 +92,7 @@ class Progress(
                 utcOffset = clock.zone.rules.getOffset(clock.instant()).totalSeconds * Second
             ).also { movedAt = now }
         val since = (now - movedAt).coerceIn(0, longestStep(here.kind))
-        val turned = if (here.kind == PlaceKind.Text && movedAt != now) 1 else 0
+        val turned = if (here.kind == PlaceKind.Text && here.turned && movedAt != now) 1 else 0
         open = sitting.copy(endedAt = now, millis = sitting.millis + since, pages = sitting.pages + turned)
             .also { sittings.put(it) }
         movedAt = now

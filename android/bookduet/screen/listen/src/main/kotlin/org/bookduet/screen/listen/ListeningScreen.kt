@@ -18,6 +18,7 @@ import org.bookduet.ui.R as UiR
 import org.bookduet.ui.RadioRow
 import org.bookduet.ui.SwitchRow
 import org.bookduet.ui.ValueRow
+import org.bookduet.ui.speedText
 
 /** The settings for listening. [languages] are those of the reader's books, each named in itself. */
 data class ListeningLook(

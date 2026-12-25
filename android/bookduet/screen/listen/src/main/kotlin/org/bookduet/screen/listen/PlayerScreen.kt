@@ -13,17 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,11 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +40,9 @@ import org.bookduet.library.Playing
 import org.bookduet.ui.Cover
 import org.bookduet.ui.IconAction
 import org.bookduet.ui.LinkText
+import org.bookduet.ui.PlayButtons
+import org.bookduet.ui.PlayLook
+import org.bookduet.ui.PlayTaps
 import org.bookduet.ui.R as UiR
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
@@ -55,13 +52,9 @@ import org.bookduet.ui.drawn
 /** What the player shows beside what plays. [sleep] says when it stops by itself. */
 data class PlayerLook(val back: Int, val forward: Int, val hasText: Boolean, val sleep: String?)
 
-interface PlayerTaps {
+interface PlayerTaps : PlayTaps {
     fun back()
     fun menu()
-    fun speed()
-    fun skip(seconds: Int)
-    fun playOrPause()
-    fun sleepTimer()
     fun seek(atMillis: Long)
     fun chapters()
     fun bookmark()
@@ -126,7 +119,10 @@ private fun Controls(now: Playing, look: PlayerLook, taps: PlayerTaps) {
         Spacer(Modifier.height(16.dp))
         ChapterLine(now, taps::seek)
         Spacer(Modifier.height(8.dp))
-        Buttons(now, look, taps)
+        PlayButtons(
+            PlayLook(now.speed.toDouble(), now.paused, look.back, look.forward, now.isOpen, look.sleep != null),
+            taps
+        )
         look.sleep?.let { SoftText(it, Modifier.padding(top = 12.dp), textAlign = TextAlign.Center) }
         Spacer(Modifier.height(12.dp))
         Links(now, look, taps)
@@ -165,34 +161,6 @@ private fun ChapterLine(now: Playing, onSeek: (Long) -> Unit) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         SoftText(said)
         SoftText(stringResource(R.string.time_left, clockText(length - at)))
-    }
-}
-
-@Composable
-private fun Buttons(now: Playing, look: PlayerLook, taps: PlayerTaps) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        TextButton(taps::speed) { Text(speedText(now.speed.toDouble())) }
-        Skip(stringResource(R.string.back_by, look.back), stringResource(R.string.skip_back), now.isOpen) {
-            taps.skip(-look.back)
-        }
-        FilledIconButton(taps::playOrPause, Modifier.size(72.dp)) {
-            Icon(
-                painterResource(if (now.paused) UiR.drawable.ic_play else UiR.drawable.ic_pause),
-                stringResource(if (now.paused) R.string.play else R.string.pause),
-                Modifier.size(36.dp)
-            )
-        }
-        Skip(stringResource(R.string.forward_by, look.forward), stringResource(R.string.skip_forward), now.isOpen) {
-            taps.skip(look.forward)
-        }
-        IconAction(UiR.drawable.ic_moon, stringResource(R.string.sleep_timer), taps::sleepTimer)
-    }
-}
-
-@Composable
-private fun Skip(text: String, says: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick, Modifier.semantics { onClick(says, null) }, enabled) {
-        Text(text, style = MaterialTheme.typography.titleLarge, maxLines = 1)
     }
 }
 

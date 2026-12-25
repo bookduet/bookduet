@@ -1,7 +1,6 @@
 package org.bookduet.screen.listen
 
 import com.google.common.truth.Truth.assertThat
-import java.util.Locale
 import org.bookduet.library.Playing
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,13 +25,6 @@ class TimesTest {
     fun `what is left is told as it will take`() {
         assertThat(playing(600_000).minutesLeft).isEqualTo(20)
         assertThat(playing(600_000, 2f).minutesLeft).isEqualTo(10)
-    }
-
-    @Test
-    fun `a speed has one digit after the point unless it needs two`() {
-        Locale.setDefault(Locale.UK)
-        assertThat(listOf(1.0, 1.2000000476837158, 1.25, 0.8).map(::speedNumber))
-            .containsExactly("1.0", "1.2", "1.25", "0.8").inOrder()
     }
 
     @Test

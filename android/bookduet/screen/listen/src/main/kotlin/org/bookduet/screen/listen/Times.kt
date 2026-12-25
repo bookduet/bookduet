@@ -3,8 +3,6 @@ package org.bookduet.screen.listen
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import java.util.Locale
-import org.bookduet.library.Playing
 import org.bookduet.library.Sleep
 
 /** "12 h 40 min", "31 min". */
@@ -22,23 +20,6 @@ internal fun lengthText(minutes: Int): String {
 /** "14:05", "1:02:03". */
 internal fun clockText(millis: Long): String = DateUtils.formatElapsedTime(millis / MillisPerSecond)
 
-@Composable
-internal fun speedText(speed: Double) = stringResource(R.string.speed, speedNumber(speed))
-
-/** "1.0", and "1.25" where a tenth isn't fine enough. */
-internal fun speedNumber(speed: Double): String {
-    val hundredths = Math.round(speed * Hundred)
-    return String.format(Locale.getDefault(), if (hundredths % Ten == 0L) "%.1f" else "%.2f", hundredths / Hundred)
-}
-
-/** Where the chapter that is heard starts and ends, in milliseconds since the start of the book. */
-internal val Playing.chapterStart: Long get() = chapters.getOrNull(chapterIndex)?.atMillis ?: 0
-
-internal val Playing.chapterEnd: Long get() = chapters.getOrNull(chapterIndex + 1)?.atMillis ?: ofMillis ?: atMillis
-
-/** How many minutes one still listens to the chapter, at the speed it is read. */
-internal val Playing.minutesLeft: Int get() = ((chapterEnd - atMillis) / speed / MillisPerMinute).toInt()
-
 /** What the sleep timer is about to do. Null without one. */
 @Composable
 internal fun sleepText(sleep: Sleep?, now: Long): String? = when (sleep) {
@@ -54,5 +35,3 @@ private fun minutesUntil(until: Long, now: Long) =
 private const val MinutesPerHour = 60
 private const val MillisPerSecond = 1_000L
 private const val MillisPerMinute = 60_000L
-private const val Hundred = 100.0
-private const val Ten = 10L

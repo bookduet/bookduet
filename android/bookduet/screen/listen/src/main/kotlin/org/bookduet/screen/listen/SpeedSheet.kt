@@ -25,6 +25,7 @@ import org.bookduet.ui.Chips
 import org.bookduet.ui.SheetContent
 import org.bookduet.ui.Side
 import org.bookduet.ui.SwitchRow
+import org.bookduet.ui.speedText
 
 /** [forAll] null hides the switch: there is no book to have a speed of its own. */
 @Composable

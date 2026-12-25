@@ -11,6 +11,15 @@
     <string name="time_hours">%1$d h</string>
     <string name="time_hours_minutes">%1$d h %2$d min</string>
     <string name="time_hours_minutes_short">%1$d h %2$d</string>
+    <string name="speed">%1$s×</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="back_by">\u2212%1$d</string>
+    <string name="forward_by">+%1$d</string>
+    <string name="skip_back">Skip back</string>
+    <string name="skip_forward">Skip forward</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="on">On</string>
     <plurals name="ratings">
         <item quantity="one">%1$s rating</item>
         <item quantity="other">%1$s ratings</item>

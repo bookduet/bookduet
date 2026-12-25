@@ -24,9 +24,23 @@ data class Playing(
     val problem: String? = null,
     val voice: Voice? = null,
     /** The last word was said. */
-    val finished: Boolean = false
+    val finished: Boolean = false,
+    /** The copy whose text [sentence] is a place in. In another one it means nothing. Null when nobody knows. */
+    val textOf: Long? = null
 ) {
+    /** Where the chapter that is heard starts and ends, in milliseconds since the start of the book. */
+    val chapterStart: Long get() = chapters.getOrNull(chapterIndex)?.atMillis ?: 0
+
+    val chapterEnd: Long get() = chapters.getOrNull(chapterIndex + 1)?.atMillis ?: ofMillis ?: atMillis
+
+    /** How many minutes one still listens to the chapter, at the speed it is read. */
+    val minutesLeft: Int get() = ((chapterEnd - atMillis) / speed / MillisPerMinute).toInt()
+
     data class Chapter(val title: String, val atMillis: Long)
+
+    private companion object {
+        const val MillisPerMinute = 60_000L
+    }
 }
 
 /** When playing stops by itself. */
