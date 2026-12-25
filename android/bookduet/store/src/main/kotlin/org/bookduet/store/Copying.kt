@@ -107,7 +107,7 @@ abstract class Copying {
 
     /**
      * The work each of [books] is on this phone: the one of that name, else what is [known] of it from elsewhere, else
-     * the only one with its ISBN. One that isn't here yet gets a work that waits: no list shows it, and [Books.add]
+     * the only one with its ISBN, when no other of [books] has that too. One that isn't here yet gets a work that waits: no list shows it, and [Books.add]
      * joins it to the book when a source brings it.
      */
     @Transaction
@@ -116,7 +116,11 @@ abstract class Copying {
         val byName = names.filterNotNull().distinct().chunked(MaxVariables).flatMap { named(it) }
             .associate { it.same to it.id }
         val taken = byName.values.toSet() + known.values
-        val byIsbn = books.mapNotNull { isbnKey(it.isbn) }.distinct().chunked(MaxVariables).flatMap { withIsbn(it) }
+        // The files of a set often have one ISBN, that of the set.
+        val named = books.zip(names) { book, name -> isbnKey(book.isbn) to (name ?: book.title) }
+        val claims = named.groupBy({ (isbn, _) -> isbn }) { (_, name) -> name }
+            .filter { (isbn, by) -> isbn != null && by.distinct().size == 1 }
+        val byIsbn = claims.keys.filterNotNull().chunked(MaxVariables).flatMap { withIsbn(it) }
             .filter { it.id !in taken }.groupBy { it.isbnKey }
         val made = mutableMapOf<String, Long>()
         return books.zip(names).map { (book, name) ->

@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.bookduet.sources.Finish
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceKind.Answers
 import org.bookduet.sources.SourceKind.Back
@@ -139,13 +140,43 @@ class AudiobookshelfTest : KindTest() {
         assertThat(sync.places("unknown")).isEmpty()
         sync.send(pride, Place(1, "phone", PlaceKind.Audio, 0.5, "20000", seenAt = 9))
         assertThat(server.sent.last())
-            .isEqualTo("""{"duration":40.0,"progress":0.5,"currentTime":20.0,"isFinished":false,"lastUpdate":9}""")
+            .isEqualTo("""{"duration":40.0,"progress":0.5,"currentTime":20.0,"lastUpdate":9}""")
         sync.send(pride, Place(1, "phone", PlaceKind.Text, 0.5, "epubcfi(/6/2)", seenAt = 9))
         assertThat(server.sent.last())
             .isEqualTo("""{"ebookLocation":"epubcfi(/6/2)","ebookProgress":0.5,"lastUpdate":9}""")
         val asked = server.sent.size
         sync.send(pride, Place(1, "phone", PlaceKind.Text, 0.5, "", seenAt = 9))
         assertThat(server.sent).hasSize(asked)
+    }
+
+    @Test
+    fun `a finished audiobook goes both ways, and keeps the reader's place`() = runBlocking<Unit> {
+        answers()
+        server.answer("PATCH /books/api/me/progress", "OK")
+        val sync = open().sync!!
+        assertThat(sync.finished(pride)).isNull()
+        assertThat(sync.finished("unknown")).isNull()
+        sync.send(pride, Finish(at = 7, saidAt = 9), null)
+        assertThat(server.sent.last()).isEqualTo("""{"isFinished":true,"finishedAt":7}""")
+        fun finishedAt(seconds: Double) = server.answer(
+            "GET /books/api/me/progress/$pride",
+            """{"duration": 40, "progress": 1, "currentTime": $seconds, "isFinished": true, "finishedAt": 7}"""
+        )
+        finishedAt(seconds = 20.0)
+        assertThat(sync.finished(pride)).isEqualTo(Finish(7, 7))
+        assertThat(sync.places(pride).single().fraction).isEqualTo(0.5)
+        // The server forgets the place with this, so it is told again.
+        sync.send(pride, Finish(at = null, saidAt = 9), null)
+        assertThat(server.sent.takeLast(2)).containsExactly(
+            """{"isFinished":false}""",
+            """{"duration":40.0,"progress":0.5,"currentTime":20.0,"lastUpdate":9}"""
+        ).inOrder()
+        // At its end it would be finished again at once.
+        finishedAt(seconds = 35.0)
+        sync.send(pride, Finish(at = null, saidAt = 9), Place(1, "phone", PlaceKind.Audio, 0.25, "10000", seenAt = 8))
+        assertThat(server.sent.last()).contains(""""currentTime":10.0""")
+        sync.send(pride, Finish(at = null, saidAt = 9), null)
+        assertThat(server.sent.last()).isEqualTo("""{"isFinished":false}""")
     }
 
     @Test

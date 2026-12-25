@@ -104,6 +104,25 @@ class SyncingTest {
     }
 
     @Test
+    fun `what the reader has answered about a device holds until it moves`() = runBlocking<Unit> {
+        val phone = phone()
+        val war = phone.has()
+        fun tablet(fraction: Double, seenAt: Long) = RemotePlace("server", null, Text, fraction, null, null, seenAt)
+        home.put(tablet(0.5, 10))
+        phone.syncing.check(war)
+        assertThat(phone.others(war).single().answered).isFalse()
+        phone.database.places().answered(war)
+        // The server's clock is measured anew each time.
+        home.put(tablet(0.5, 20))
+        phone.syncing.check(war)
+        assertThat(phone.others(war).single().answered).isTrue()
+        assertThat(phone.others(war).single().seenAt).isEqualTo(20)
+        home.put(tablet(0.51, 30))
+        phone.syncing.check(war)
+        assertThat(phone.others(war).single().answered).isFalse()
+    }
+
+    @Test
     fun `a phone that comes online with an older place leaves the later one on the server`() = runBlocking<Unit> {
         val (phone, tablet) = phone() to phone("Tablet")
         val (here, there) = phone.has() to tablet.has()
@@ -213,6 +232,55 @@ class SyncingTest {
             val between = phone.mine(here, Text)!!.seenAt - phone.others(here).single().seenAt
             assertThat(between.toDouble()).isWithin(5_000.0).of(600_000.0)
         }
+    }
+
+    @Test
+    fun `what was read on is where to go on, when the server can't move the recording along`() = runBlocking<Unit> {
+        home.aligned = true
+        val phone = phone()
+        phone.has(from = "folder", files = arrayOf(TestPhone.Epub.copy(bytes = 99)))
+        val war = phone.has(files = arrayOf(TestPhone.M4b, TestPhone.Epub))
+        phone.hears(war, 0.1)
+        phone.syncing.check(war)
+        val heard = phone.mine(war, Audio)!!
+        time.pass(5)
+        phone.reads(war, 0.5)
+        phone.syncing.check(war)
+        phone.syncing.check(war)
+        assertThat(home.sent.last()).isEqualTo("Text 0.5")
+        // The voice goes on from the later of the two, and only what was moved along is as late as the page.
+        assertThat(phone.mine(war, Audio)).isEqualTo(heard)
+        assertThat(phone.mine(war, Text)!!.seenAt - heard.seenAt).isEqualTo(5 * 60_000)
+    }
+
+    @Test
+    fun `a place from a phone whose clock was ahead isn't in the way of the others`() = runBlocking<Unit> {
+        val year = 365 * 24 * 60 * 60_000L
+        val wrong = TestPhone("Wrong", mapOf("home" to home), time, null, scope, year).also { phones += it }
+        val phone = phone()
+        val (there, here) = wrong.has() to phone.has()
+        wrong.reads(there, 0.1)
+        wrong.clock.wrong = 0
+        time.pass(1)
+        wrong.syncing.check(there)
+        assertThat(home.places.single().seenAt).isAtMost(phone.clock.millis())
+        time.pass(1)
+        phone.reads(here, 0.4)
+        phone.syncing.check(here)
+        assertThat(home.places.single().fraction).isEqualTo(0.4)
+    }
+
+    @Test
+    fun `nor is one that another app has told the server so`() = runBlocking<Unit> {
+        val phone = phone()
+        val war = phone.has()
+        home.put(RemotePlace("server", null, Text, 0.1, "x", null, phone.clock.millis() + 1_000_000_000))
+        time.pass(1)
+        phone.reads(war, 0.4)
+        time.pass(1)
+        phone.syncing.check(war)
+        assertThat(home.places.single().fraction).isEqualTo(0.4)
+        assertThat(phone.others(war).single().fraction).isEqualTo(0.1)
     }
 
     private fun dateIn(millis: Long) = DateTimeFormatter.RFC_1123_DATE_TIME
@@ -375,6 +443,103 @@ class SyncingTest {
         phone.database.books().dropUnseen("home", 2, keepSaved = false)
         phone.syncing.check(war)
         assertThat(phone.notes(war)).containsExactly("a", "mine")
+        assertThat(home.marks).hasSize(1)
+    }
+
+    @Test
+    fun `a bookmark made while listening stays one where the server knows only its second`() = runBlocking<Unit> {
+        home.wholeSeconds = true
+        val (phone, tablet) = phone() to phone("Tablet")
+        val (here, there) = phone.has() to tablet.has()
+        phone.bookmarks(here, 12_345)
+        repeat(3) { phone.syncing.check(here) }
+        assertThat(phone.marksOf(here).map { it.at }).containsExactly("12345")
+        assertThat(home.sent).hasSize(1)
+        tablet.syncing.check(there)
+        assertThat(tablet.marksOf(there).map { it.at }).containsExactly("12000")
+        // Taken away there, it goes here.
+        home.marks.clear()
+        phone.syncing.check(here)
+        assertThat(phone.marksOf(here)).isEmpty()
+    }
+
+    @Test
+    fun `two bookmarks in one second stay two`() = runBlocking<Unit> {
+        home.wholeSeconds = true
+        val phone = phone()
+        val war = phone.has()
+        phone.bookmarks(war, 12_100)
+        phone.bookmarks(war, 12_900)
+        repeat(3) { phone.syncing.check(war) }
+        assertThat(phone.marksOf(war).map { it.at }).containsExactly("12100", "12900")
+        assertThat(home.sent).hasSize(2)
+    }
+
+    @Test
+    fun `a note stays when the line is cut before the server, which keeps none, is looked at again`() =
+        runBlocking<Unit> {
+            home.keepsNotes = false
+            val phone = phone()
+            val war = phone.has()
+            phone.marks(war, "a", "remember this")
+            home.offlineAfter = 1
+            phone.syncing.check(war)
+            assertThat(home.marks).hasSize(1)
+            home.offline = false
+            repeat(2) { phone.syncing.check(war) }
+            assertThat(phone.notes(war)).containsExactly("a", "remember this")
+            assertThat(home.sent).hasSize(1)
+        }
+
+    @Test
+    fun `what another device wrote after such a cut is not overlooked`() = runBlocking<Unit> {
+        val phone = phone()
+        val war = phone.has()
+        phone.marks(war, "a", "first")
+        home.offlineAfter = 1
+        phone.syncing.check(war)
+        home.offline = false
+        home.marks.replaceAll { it.copy(mark = it.mark.copy(note = "first, and more")) }
+        phone.syncing.check(war)
+        assertThat(phone.notes(war)).containsExactly("a", "first, and more")
+    }
+
+    @Test
+    fun `another account on the server has other notes, and takes none away`() = runBlocking<Unit> {
+        val phone = phone()
+        val war = phone.has()
+        val connected = Connected("home", "k", "Home", "https://home.example/", "admin", addedAt = 1)
+        phone.database.connections().put(connected)
+        phone.reads(war, 0.1)
+        phone.marks(war, "a", "mine")
+        phone.syncing.check(war)
+        assertThat(home.marks).hasSize(1)
+        // The same server, as somebody else sees it.
+        home.marks.clear()
+        home.places.clear()
+        phone.database.connections().put(connected.copy(user = "me"))
+        phone.syncing.check(war)
+        assertThat(phone.notes(war)).containsExactly("a", "mine")
+        assertThat(home.marks.single().mark.note).isEqualTo("mine")
+        assertThat(home.places.single().fraction).isEqualTo(0.1)
+    }
+
+    @Test
+    fun `a source that is changed while it is asked is asked again later`() = runBlocking<Unit> {
+        val phone = phone()
+        val war = phone.has()
+        val connected = Connected("home", "k", "Home", "https://home.example/", "admin", addedAt = 1)
+        phone.database.connections().put(connected)
+        phone.marks(war, "a", "mine")
+        phone.syncing.check(war)
+        phone.opening = {
+            phone.opening = {}
+            phone.database.connections().put(connected.copy(user = "me"))
+            home.marks.clear()
+        }
+        assertThat(phone.syncing.check(war)).isEqualTo(Checked.NoAnswer)
+        assertThat(phone.notes(war)).containsExactly("a", "mine")
+        phone.syncing.check(war)
         assertThat(home.marks).hasSize(1)
     }
 

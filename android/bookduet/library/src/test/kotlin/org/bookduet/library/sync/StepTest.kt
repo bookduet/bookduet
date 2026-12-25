@@ -23,6 +23,16 @@ class StepTest {
     }
 
     @Test
+    fun `where the server names those that are gone, one that it doesn't show is still there`() {
+        assertThat((stepFor(mark, null, agreed(), 99) as Step.Take).mark.deleted).isTrue()
+        assertThat(stepFor(mark, null, agreed(), 99, namesGone = true)).isEqualTo(Step.Agreed)
+        val changed = mark.copy(note = "new")
+        assertThat(stepFor(changed, null, agreed(), 99, namesGone = true)).isEqualTo(Step.Send)
+        val gone = stepFor(mark, there(null, 50, gone = true), agreed(), 99, namesGone = true)
+        assertThat((gone as Step.Take).mark.deleted).isTrue()
+    }
+
+    @Test
     fun `a new mark where an old one was thrown away is kept`() {
         val gone = mark.copy(deleted = true, note = null)
         val step = stepFor(gone, there(null, 50), agreed(gone, null), 99) as Step.Take

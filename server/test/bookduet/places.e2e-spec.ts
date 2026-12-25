@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 
 import { places } from '../../src/bookduet/db/schema';
-import type { DevicePlace } from '../../src/bookduet/places/places.dto';
+import type { DevicePlace, Finished } from '../../src/bookduet/places/places.dto';
 import { PlacesService } from '../../src/bookduet/places/places.service';
 import { WorksRepository } from '../../src/bookduet/works/works.repository';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
@@ -35,7 +35,7 @@ describe('Places in books', () => {
   afterAll(() => world?.close());
 
   it('says what the samples say', async () => {
-    const said = sample('places') as { places: DevicePlace[] };
+    const said = sample('places') as { places: DevicePlace[]; finished: Finished };
     expect(wrongIn(sample('places.request'), 'PlacesAsked')).toEqual([]);
     expect((await world.ask('POST', 'places', sample('places.request'))).status).toBe(200);
     const answer = await world.ask('POST', 'places', { book: GUARD, now: Date.now(), ...said });
@@ -100,6 +100,34 @@ describe('Places in books', () => {
     const all = await send(GUARD, [], now);
     expect(all.map((each) => each.device)).toEqual(['slow', 'phone']);
     expect(Math.abs(all[0].seenAt - now)).toBeLessThan(MINUTE / 2);
+  });
+
+  it('keeps what was said last about the book being finished, on whichever device', async () => {
+    const said = async (finished?: Finished, now = Date.now(), book: object = GUARD) => {
+      const answer = await world.ask('POST', 'places', { book, now, finished });
+      expect(answer.status).toBe(200);
+      expect(wrongIn(answer.body, 'DevicePlaces')).toEqual([]);
+      return (answer.body as { finished?: Finished }).finished;
+    };
+    const now = Date.now();
+    expect(await said()).toBeUndefined();
+    const finished = { at: now - 9 * MINUTE, saidAt: now - 8 * MINUTE };
+    expect(await said(finished, now)).toEqual(finished);
+    // Beside the places, not among them.
+    expect(await send(GUARD, [place(0.5, now)], now)).toEqual([place(0.5, now)]);
+    const again = { saidAt: now - 5 * MINUTE };
+    expect(await said(again, now)).toEqual(again);
+    expect(await said({ at: now - 6 * MINUTE, saidAt: now - 6 * MINUTE }, now)).toEqual(again);
+    // Told by a phone that is a day ahead.
+    const day = 24 * 60 * MINUTE;
+    await said({ at: now + day - MINUTE, saidAt: now + day }, now + day);
+    const there = (await said(undefined, now))!;
+    expect(Math.abs(there.at! - (now - MINUTE))).toBeLessThan(MINUTE / 2);
+    expect(there.saidAt).toBeLessThanOrEqual(Date.now());
+    // By its other name too.
+    expect(await said(undefined, now, { title: 'Belaya gvardiya', author: 'Mikhail Bulgakov' })).toEqual(there);
+    for (const wrong of [{}, { at: 'x', saidAt: 1 }, { at: 1.5, saidAt: 1 }, { saidAt: -1 }])
+      expect((await world.ask('POST', 'places', { book: GUARD, now, finished: wrong })).status).toBe(400);
   });
 
   it('knows the book by any of its names, and after two turn out to be the same', async () => {

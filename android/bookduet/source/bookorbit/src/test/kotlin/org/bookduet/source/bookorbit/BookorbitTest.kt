@@ -7,6 +7,8 @@ import java.io.File
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
+import org.bookduet.sources.Facts
+import org.bookduet.sources.Finish
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Source
 import org.bookduet.sources.SourceKind.Answers
@@ -179,6 +181,32 @@ class BookorbitTest : KindTest() {
         assertThat(server.sentTo("playback-state").last()).contains(""""baseRevision":1,""")
         sync.send("5", Sitting("s", 1, PlaceKind.Audio, 0, 60_000, 30_000))
         assertThat(server.sentTo("files/5/sessions").last()).contains(""""durationSeconds":30,"sessionType":"listen"""")
+    }
+
+    @Test
+    fun `a finished book goes both ways`() = runBlocking<Unit> {
+        answers()
+        val sync = open().sync!!
+        assertThat(sync.finished("5")).isNull()
+        assertThat(sync.finished("1")).isNull()
+        fun says(status: String, finished: String) = server.answer(
+            "GET /books/api/v1/books/5",
+            """{"readStatus": {"status": "$status", "finishedAt": $finished, "updatedAt": "2026-12-24T21:05:00Z"}}"""
+        )
+        val said = Facts.millis("2026-12-24T21:05:00Z")!!
+        // The server knows only the day.
+        says("read", """"2026-12-20T00:00:00.000Z"""")
+        assertThat(sync.finished("5")).isEqualTo(Finish(Facts.millis("2026-12-20T12:00:00Z")!!, said))
+        says("read", "null")
+        assertThat(sync.finished("5")).isEqualTo(Finish(said, said))
+        says("rereading", "null")
+        assertThat(sync.finished("5")).isNull()
+
+        sync.send("5", Finish(at = said, saidAt = said), null)
+        assertThat(server.sentTo("books/5/status").last())
+            .isEqualTo("""{"status":"read","finishedAt":"2026-12-24T21:05:00Z"}""")
+        sync.send("5", Finish(at = null, saidAt = said), null)
+        assertThat(server.sentTo("books/5/status").last()).isEqualTo("""{"status":"reading"}""")
     }
 
     @Test

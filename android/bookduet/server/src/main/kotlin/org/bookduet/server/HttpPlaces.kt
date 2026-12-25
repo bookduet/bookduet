@@ -10,6 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.bookduet.sources.ByName
+import org.bookduet.sources.Finish
 import org.bookduet.sources.Login
 import org.bookduet.sources.RemotePlace
 import org.bookduet.sources.Sources
@@ -47,7 +48,7 @@ class HttpPlaces(private val sources: Sources, private val http: OkHttpClient, p
 private class HttpPlacesSync(private val web: Web, private val book: BookName, private val clock: Clock) : Sync {
     override val eachDevice = true
 
-    override suspend fun places(key: String): List<RemotePlace> = ask(emptyList()).mapNotNull {
+    override suspend fun places(key: String): List<RemotePlace> = ask().places.mapNotNull {
         // Another kind comes from a newer app.
         val kind = Kinds.entries.find { (_, name) -> name == it.kind }?.key ?: return@mapNotNull null
         RemotePlace(it.device, it.name, kind, it.fraction, it.at, it.page, it.seenAt, it.chapter)
@@ -57,7 +58,7 @@ private class HttpPlacesSync(private val web: Web, private val book: BookName, p
 
     override suspend fun send(key: String, places: List<Place>) {
         val _ = ask(
-            places.map {
+            places = places.map {
                 DevicePlace(
                     it.device,
                     it.deviceName.orEmpty(),
@@ -72,8 +73,14 @@ private class HttpPlacesSync(private val web: Web, private val book: BookName, p
         )
     }
 
-    private suspend fun ask(sent: List<DevicePlace>): List<DevicePlace> =
-        web.post<PlacesAsked, DevicePlaces>("places", PlacesAsked(book, clock.millis(), sent)).places
+    override suspend fun finished(key: String): Finish? = ask().finished?.run { Finish(at, saidAt) }
+
+    override suspend fun send(key: String, finish: Finish, place: Place?) {
+        val _ = ask(finished = Finished(finish.at, finish.saidAt))
+    }
+
+    private suspend fun ask(places: List<DevicePlace> = emptyList(), finished: Finished? = null): DevicePlaces =
+        web.post("places", PlacesAsked(book, clock.millis(), places, finished))
 
     private companion object {
         val Kinds = mapOf(PlaceKind.Text to "text", PlaceKind.Audio to "audio")

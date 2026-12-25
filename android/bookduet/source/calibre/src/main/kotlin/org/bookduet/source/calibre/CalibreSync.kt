@@ -14,6 +14,7 @@ import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 
 /** Calibre keeps places and marks for each format of a book. It has no reading time and plays no audiobooks. */
+@Suppress("TooManyFunctions") // Marks are looked for in each format.
 internal class CalibreSync(private val web: Web) : Sync {
     override val eachDevice = true
 
@@ -36,17 +37,31 @@ internal class CalibreSync(private val web: Web) : Sync {
         web.send("POST", "book-set-last-read-position/$library/$id/$format", body)
     }
 
-    override suspend fun marks(key: String): List<RemoteMark> {
+    /** The server doesn't show the marks of a format that the book hasn't any more. */
+    override val namesGone = true
+
+    override suspend fun marks(key: String): List<RemoteMark> = marksByFormat(key).values.flatten()
+        // Two formats may each have a "Bookmark 1".
+        .sortedBy { it.mark.deleted }.distinctBy { it.id }
+
+    /** The marks made in each of the [formats]. The book may have got another since they were made. */
+    private suspend fun marksByFormat(key: String): Map<String, List<RemoteMark>> {
         val (library, id) = keyOf(key)
-        val format = formats(key).firstOrNull() ?: return emptyList()
-        return web.get<Map<String, Annotations>>("book-get-annotations/$library/$id-$format")
-            .values.flatMap { it.all.values.flatten() }.mapNotNull(::markOf)
+        val formats = formats(key).ifEmpty { return emptyMap() }
+        val all = web.get<Map<String, Annotations>>(
+            "book-get-annotations/$library/${formats.joinToString("_") { "$id-$it" }}"
+        )
+        return formats.associateWith { format ->
+            all["$id:$format"]?.all?.values?.flatten().orEmpty().mapNotNull(::markOf)
+        }
     }
 
     override suspend fun send(key: String, mark: Mark) {
         val annotation = annotationOf(mark) ?: return
         val (library, id) = keyOf(key)
-        val format = formats(key).firstOrNull() ?: return
+        val there = marksByFormat(key)
+        val known = there.keys.find { format -> there.getValue(format).any { it.isSameAs(annotation) } }
+        val format = known ?: there.keys.firstOrNull() ?: return
         web.send(
             "POST",
             "book-update-annotations/$library/$id/$format",
@@ -61,13 +76,17 @@ internal class CalibreSync(private val web: Web) : Sync {
         return Read.filter { it in has }
     }
 
+    private fun RemoteMark.isSameAs(annotation: Annotation) = !mark.deleted && id == annotation.id()
+
+    /** Calibre knows a bookmark by its name alone, and says of one that is gone nothing but that. */
+    private fun Annotation.id(): String? = uuid ?: title?.let { "$Bookmark$it" }
+
     private fun markOf(annotation: Annotation): RemoteMark? = with(annotation) {
         val changed = Facts.millis(timestamp) ?: return null
         val at = if (type == "bookmark") pos?.let(Cfi::fromCalibre)
         else if (start != null && end != null && chapter != null) Cfi.passage(chapter, start, end)
         else null
-        // Calibre knows a bookmark by its name alone, and says of one that is gone nothing but that.
-        val id = uuid ?: title?.let { "$Bookmark$it" } ?: return null
+        val id = id() ?: return null
         val mark = Mark(
             id,
             work = 0,

@@ -104,6 +104,29 @@ class WaitingTest {
     }
 
     @Test
+    fun `books of a set with one ISBN don't become one book`() = runTest {
+        val isbn = "9780261103252"
+        books.add("s", listOf(FoundBook("1", "The Lord of the Rings", "J. R. R. Tolkien", epub, isbn = isbn)), 1)
+        fun volume(title: String) = Named(title, "J. R. R. Tolkien", isbn)
+        // The same book twice is one, whatever the order of its author's names.
+        val twice = listOf(Named("The One Ring", "Tolkien, John", isbn), Named("The One Ring", "John Tolkien", isbn))
+        assertThat(copying.worksOf(twice, now = 5)).containsExactly(1L, 1L)
+        val both = listOf(volume("The Two Towers"), volume("The Return of the King"))
+        val found = copying.worksOf(both, now = 5)
+        assertThat(found.distinct()).hasSize(2)
+        assertThat(found).doesNotContain(1L)
+    }
+
+    @Test
+    fun `nor when they come in two pieces of the copy`() = runTest {
+        val isbn = "9780261103252"
+        books.add("s", listOf(FoundBook("1", "The Lord of the Rings", "J. R. R. Tolkien", epub, isbn = isbn)), 1)
+        val (one, other) = listOf("The Two Towers", "The Return of the King").map { Named(it, "J. Tolkien", isbn) }
+        val first = copying.worksOf(listOf(one), now = 5).single()
+        assertThat(copying.worksOf(listOf(other), now = 5, mapOf(one to first)).single()).isNotEqualTo(first)
+    }
+
+    @Test
     fun `a waiting volume isn't taken for another one with its ISBN`() = runTest {
         val isbn = "9780140444179"
         val second = waitsFor(Named("War and Peace. Volume 2", "Leo Tolstoy", isbn))

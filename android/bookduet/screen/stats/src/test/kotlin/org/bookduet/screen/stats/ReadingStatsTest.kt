@@ -164,9 +164,12 @@ class ReadingStatsTest {
         assertThat(readings.of(1).first()!!.finishedAt).isEqualTo(at)
         val gone = world.finished.forget(1)
         assertThat(world.finished.all.first()).isEmpty()
-        assertThat(readings.of(1).first()).isEqualTo(Reading(1, 0.7, stars = 4))
+        // The servers have to hear of both.
+        val now = world.clock.millis()
+        assertThat(readings.of(1).first()).isEqualTo(Reading(1, 0.7, stars = 4, finishSaidAt = now))
         gone.undo()
-        assertThat(readings.of(1).first()).isEqualTo(Reading(1, 1.0, finishedAt = at, stars = 4))
+        assertThat(readings.of(1).first())
+            .isEqualTo(Reading(1, 1.0, finishedAt = at, stars = 4, finishSaidAt = now))
     }
 
     @Test

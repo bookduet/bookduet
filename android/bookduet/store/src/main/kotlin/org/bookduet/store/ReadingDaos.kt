@@ -44,6 +44,10 @@ interface Places {
 
     @Upsert
     suspend fun put(place: Place)
+
+    /** The reader needn't be asked again about where the other devices are now. */
+    @Query("UPDATE places SET answered = 1 WHERE work = :work AND device != '${Place.ThisDevice}' AND answered = 0")
+    suspend fun answered(work: Long)
 }
 
 @Dao

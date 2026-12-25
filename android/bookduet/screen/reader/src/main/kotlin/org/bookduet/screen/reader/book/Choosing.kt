@@ -20,11 +20,12 @@ internal fun copyToRead(copies: List<Copy>, wish: Long?): Copy? {
 }
 
 /**
- * The place of another device that the reader would want to go on from: they were there after they were here, and
- * further. [mine] is where this device was when the book was opened.
+ * The place of another device that the reader would want to go on from: one further than here, which they haven't been
+ * asked about. When they were there says nothing: this book may have been opened here since, without a connection.
+ * [mine] is where this device was when the book was opened.
  */
 internal fun furtherElsewhere(mine: Place?, places: List<Place>): Place? {
-    val further = places.filter { it.device != Place.ThisDevice && it.seenAt > (mine?.seenAt ?: 0) }
+    val further = places.filter { it.device != Place.ThisDevice && !it.answered }
         .filter { it.isBeyond(mine?.fraction ?: 0.0) }
     val farthest = further.maxByOrNull { it.fraction } ?: return null
     // What was heard there may be known to the word in the text as well.
@@ -33,6 +34,9 @@ internal fun furtherElsewhere(mine: Place?, places: List<Place>): Place? {
 
 /** Whether both are the same step of the reader's on another device: its ear and its eye. */
 internal fun Place.isTwinOf(other: Place) = device == other.device && abs(seenAt - other.seenAt) <= SameMoment
+
+/** What the reader is asked about. When the same place is told again, its time may be a little different. */
+internal fun Place.step() = Triple(device, kind, fraction)
 
 /** Whether it is worth going there from [fraction]. How far a recording is, is only about how far the text is. */
 internal fun Place.isBeyond(fraction: Double) =

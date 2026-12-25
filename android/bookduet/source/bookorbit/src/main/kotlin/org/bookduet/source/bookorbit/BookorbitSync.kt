@@ -1,6 +1,7 @@
 package org.bookduet.source.bookorbit
 
 import org.bookduet.sources.Facts
+import org.bookduet.sources.Finish
 import org.bookduet.sources.RemoteMark
 import org.bookduet.sources.RemotePlace
 import org.bookduet.sources.SourceProblem
@@ -62,6 +63,25 @@ class BookorbitSync internal constructor(private val web: Web) : Sync {
         )
         web.send("PUT", "audiobooks/$key/playback-state", new)
     }
+
+    override suspend fun finished(key: String): Finish? {
+        val status = detail(key).readStatus?.takeIf { it.status == Read } ?: return null
+        val said = Facts.millis(status.updatedAt) ?: 0
+        // At noon it is the same day for almost everybody.
+        val at = Facts.millis(status.finishedAt)?.let { minOf(it + HalfDay, said) }
+        return Finish(at ?: said, said)
+    }
+
+    override suspend fun send(key: String, finish: Finish, place: Place?) = web.send(
+        "PATCH",
+        "books/$key/status",
+        NewStatus(
+            if (finish.at ==
+                null
+            ) Reading else Read,
+            finish.at?.let(Facts::time)
+        )
+    )
 
     override suspend fun marks(key: String): List<RemoteMark> {
         val highlights = web.get<List<Highlight>>("books/$key/annotations").mapNotNull { it.asMark() }
@@ -153,5 +173,8 @@ class BookorbitSync internal constructor(private val web: Web) : Sync {
     private companion object {
         const val Whole = 100
         const val Second = 1000
+        const val HalfDay = 12 * 60 * 60 * 1000L
+        const val Read = "read"
+        const val Reading = "reading"
     }
 }

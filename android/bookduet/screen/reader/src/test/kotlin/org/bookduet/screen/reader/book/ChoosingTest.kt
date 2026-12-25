@@ -24,11 +24,14 @@ class ChoosingTest {
     }
 
     @Test
-    fun `another device is asked about only when it is further and later`() {
+    fun `another device is asked about only when it is further, and once`() {
         val mine = place(Place.ThisDevice, 0.2, seenAt = 100)
         fun asked(vararg there: Place) = furtherElsewhere(mine, there.toList() + mine)?.device
         assertThat(asked(place("tablet", 0.5, 200))).isEqualTo("tablet")
-        assertThat(asked(place("tablet", 0.5, 50))).isNull()
+        // The book may have been opened here since, offline, without a word about the tablet.
+        assertThat(asked(place("tablet", 0.5, 50))).isEqualTo("tablet")
+        assertThat(asked(place("tablet", 0.5, 200).copy(answered = true))).isNull()
+        assertThat(asked(place("tablet", 0.5, 200).copy(answered = true), place("kobo", 0.4, 50))).isEqualTo("kobo")
         assertThat(asked(place("tablet", 0.1, 200))).isNull()
         assertThat(asked(place("tablet", 0.2001, 200))).isNull()
         assertThat(asked(place("tablet", 0.5, 200, PlaceKind.Audio))).isEqualTo("tablet")

@@ -16,6 +16,7 @@ import org.bookduet.sources.Source
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Sources
+import org.bookduet.sources.Sync
 import org.bookduet.store.PastBooks
 import org.bookduet.store.SourceBook
 
@@ -54,19 +55,20 @@ class SourceHistory(
         return try {
             coroutineScope {
                 found.map { book ->
-                    async {
-                        val place = few.withPermit { sync.places(book.key) }.maxByOrNull { it.fraction }
-                        if (place == null || place.fraction <= book.fraction) {
-                            book
-                        } else {
-                            book.copy(fraction = place.fraction, seenAt = place.seenAt, touched = true)
-                        }
-                    }
+                    async { few.withPermit { book.with(sync) } }
                 }.awaitAll()
             }
         } catch (_: SourceProblem) {
             found
         }
+    }
+
+    private suspend fun SourceBook.with(sync: Sync): SourceBook {
+        if (finishedAt == null) {
+            sync.finished(key)?.at?.let { return copy(finishedAt = it, fraction = 1.0, touched = true) }
+        }
+        val place = sync.places(key).maxByOrNull { it.fraction }?.takeIf { it.fraction > fraction } ?: return this
+        return copy(fraction = place.fraction, seenAt = place.seenAt, touched = true)
     }
 
     private fun SourceBook.toFound(): FoundPast {

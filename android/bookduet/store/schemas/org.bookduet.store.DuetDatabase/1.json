@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "da6069ef12b5ddded3cd014311593736",
+    "identityHash": "c8c603648ed456d57f77951317878c79",
     "entities": [
       {
         "tableName": "works",
@@ -385,7 +385,7 @@
       },
       {
         "tableName": "readings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`work` INTEGER NOT NULL, `fraction` REAL NOT NULL, `startedAt` INTEGER, `openedAt` INTEGER, `finishedAt` INTEGER, `stars` INTEGER, `narratorStars` INTEGER, `notMyTaste` INTEGER NOT NULL, `twoPages` INTEGER, `finishedOffset` INTEGER NOT NULL, PRIMARY KEY(`work`), FOREIGN KEY(`work`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`work` INTEGER NOT NULL, `fraction` REAL NOT NULL, `startedAt` INTEGER, `openedAt` INTEGER, `finishedAt` INTEGER, `stars` INTEGER, `narratorStars` INTEGER, `notMyTaste` INTEGER NOT NULL, `twoPages` INTEGER, `finishedOffset` INTEGER NOT NULL, `finishSaidAt` INTEGER, PRIMARY KEY(`work`), FOREIGN KEY(`work`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "work",
@@ -440,6 +440,11 @@
             "columnName": "finishedOffset",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "finishSaidAt",
+            "columnName": "finishSaidAt",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -484,7 +489,7 @@
       },
       {
         "tableName": "places",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`work` INTEGER NOT NULL, `device` TEXT NOT NULL, `kind` TEXT NOT NULL, `fraction` REAL NOT NULL, `at` TEXT NOT NULL, `page` INTEGER, `chapter` TEXT, `deviceName` TEXT, `seenAt` INTEGER NOT NULL, `sent` INTEGER NOT NULL, `copy` INTEGER, PRIMARY KEY(`work`, `device`, `kind`), FOREIGN KEY(`work`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`work` INTEGER NOT NULL, `device` TEXT NOT NULL, `kind` TEXT NOT NULL, `fraction` REAL NOT NULL, `at` TEXT NOT NULL, `page` INTEGER, `chapter` TEXT, `deviceName` TEXT, `seenAt` INTEGER NOT NULL, `sent` INTEGER NOT NULL, `copy` INTEGER, `answered` INTEGER NOT NULL, PRIMARY KEY(`work`, `device`, `kind`), FOREIGN KEY(`work`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "work",
@@ -547,6 +552,12 @@
             "fieldPath": "copy",
             "columnName": "copy",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "answered",
+            "columnName": "answered",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -1772,7 +1783,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'da6069ef12b5ddded3cd014311593736')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c8c603648ed456d57f77951317878c79')"
     ]
   }
 }

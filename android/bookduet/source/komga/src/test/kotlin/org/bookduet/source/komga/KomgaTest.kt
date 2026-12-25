@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import okhttp3.Headers.Companion.headersOf
+import org.bookduet.sources.Finish
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceKind.Way
 import org.bookduet.sources.SourceProblem
@@ -126,5 +127,33 @@ class KomgaTest : KindTest() {
         assertThat(Triple(place.name, place.page, place.fraction)).isEqualTo(Triple("Tablet", 3, 0.6))
         sync.send("c", Place(1, "id", PlaceKind.Text, 1.0, "", page = 5, seenAt = 1))
         assertThat(server.sent.last()).isEqualTo("""{"page":5,"completed":true}""")
+    }
+
+    @Test
+    fun `a finished book goes both ways`() = runBlocking<Unit> {
+        answers()
+        fun isRead(completed: Boolean) {
+            server.answer(
+                "GET /books/api/v1/books/c",
+                """{"id": "c", "seriesId": "s", "name": "C", "url": "c.cbz", "media": {"pagesCount": 5}, """ +
+                    """"readProgress": {"page": 5, "completed": $completed, "readDate": "2026-12-24T21:05:00Z"}}"""
+            )
+            server.answer("GET /books/api/v1/books/c/positions", "", 404)
+        }
+        isRead(completed = false)
+        listOf("PATCH", "DELETE").forEach { server.answer("$it /books/api/v1/books/c/read-progress", "", 204) }
+        val sync = open().sync!!
+        assertThat(sync.finished("c")).isNull()
+        sync.send("c", Finish(at = 7, saidAt = 9), null)
+        assertThat(server.sent.last()).isEqualTo("""{"completed":true}""")
+        fun forgotten() = server.asked.count { it == "DELETE /books/api/v1/books/c/read-progress" }
+        val again = Place(1, "id", PlaceKind.Text, 0.4, "", page = 2, seenAt = 1)
+        sync.send("c", Finish(at = null, saidAt = 9), again)
+        assertThat(forgotten()).isEqualTo(0)
+        isRead(completed = true)
+        assertThat(sync.finished("c")).isEqualTo(Finish(1_798_146_300_000, 1_798_146_300_000))
+        sync.send("c", Finish(at = null, saidAt = 9), again)
+        assertThat(forgotten()).isEqualTo(1)
+        assertThat(server.sent.last()).isEqualTo("""{"page":2,"completed":false}""")
     }
 }

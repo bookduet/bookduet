@@ -1,6 +1,7 @@
 package org.bookduet.source.kavita
 
 import org.bookduet.sources.Facts
+import org.bookduet.sources.Finish
 import org.bookduet.sources.RemotePlace
 import org.bookduet.sources.Sync
 import org.bookduet.sources.Web
@@ -20,9 +21,22 @@ class KavitaSync internal constructor(private val web: Web) : Sync {
         return listOf(RemotePlace(Device, null, PlaceKind.Text, fraction, null, page, seen))
     }
 
-    override suspend fun send(key: String, place: Place) {
+    /** A book is finished at its last page. */
+    override suspend fun finished(key: String): Finish? {
+        val last = places(key).singleOrNull()?.takeIf { it.fraction >= 1 } ?: return null
+        return Finish(last.seenAt, last.seenAt)
+    }
+
+    override suspend fun send(key: String, finish: Finish, place: Place?) {
+        if (finish.at != null) return send(key, 1.0)
+        if (finished(key) != null) send(key, place?.fraction ?: 0.0)
+    }
+
+    override suspend fun send(key: String, place: Place) = send(key, place.fraction)
+
+    private suspend fun send(key: String, fraction: Double) {
         val info = info(key)
-        val page = (place.fraction * info.pages).toInt().coerceIn(0, info.pages)
+        val page = (fraction * info.pages).toInt().coerceIn(0, info.pages)
         web.send(
             "POST",
             "api/Reader/progress",

@@ -2,9 +2,11 @@ package org.bookduet.screen.reader.book
 
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -16,6 +18,7 @@ import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 
 /** Where the reader is in the open book, on this device and on others. */
+@Suppress("TooManyFunctions") // What the reader does about the other devices, and how each is kept.
 class BookPlaces internal constructor(
     private val work: Long,
     private val parts: Parts,
@@ -26,7 +29,8 @@ class BookPlaces internal constructor(
     /** When a server last said where the reader's other devices are. */
     val checkedAt: Flow<Long?> = parts.devices.checkedAt(work)
 
-    private val seen = mutableSetOf<Place>()
+    /** What the reader has answered about, as the database will know in a moment. */
+    private val answered = mutableSetOf<Triple<String, PlaceKind, Double>>()
 
     fun today(): ZonedDateTime = ZonedDateTime.now(parts.clock)
 
@@ -49,12 +53,30 @@ class BookPlaces internal constructor(
     }
 
     /** The question is asked while the reader is still where they were when the book was opened: at [mine]. */
-    internal suspend fun watchOthers(mine: Place?) {
+    internal suspend fun watchOthers(mine: Place?) = coroutineScope {
         scope.launch { parts.devices.check(work) }
-        parts.places.of(work).map { furtherElsewhere(mine, it) }.distinctUntilChanged().filterNotNull()
+        launch { watchAnswer() }
+        parts.places.of(work).map { all ->
+            // Who goes back a few chapters doesn't want to hear of places they had passed.
+            furtherElsewhere(mine, all).also { if (it == null) parts.places.answered(work) }
+        }.filterNotNull().distinctUntilChangedBy { it.step() }
             // The answer may come late: with the connection, when the reader has read on.
-            .filter { it !in seen && it.isBeyond(now.value.spot?.start ?: 0.0) }
+            .filter { it.step() !in answered && it.isBeyond(now.value.spot?.start ?: 0.0) }
             .collect { place -> now.update { it.copy(elsewhere = place) } }
+    }
+
+    /** The question goes when the reader chooses, and when they simply read on. A book that is closed answers none. */
+    private suspend fun watchAnswer() {
+        var asked: Place? = null
+        now.map { it.elsewhere }.distinctUntilChanged().collect { place ->
+            if (place == null) asked?.let { remember(listOf(it)) }
+            asked = place
+        }
+    }
+
+    private fun remember(others: List<Place>) {
+        answered += others.map { it.step() }
+        parts.scope.launch { parts.places.answered(work) }
     }
 
     fun goTo(place: Place) {
@@ -63,7 +85,7 @@ class BookPlaces internal constructor(
 
     /** The reader has looked at all [others] and chosen where to go on: there is nothing left to ask about them. */
     fun choseAmong(others: List<Place>) {
-        seen += others
+        remember(others)
         stay()
     }
 

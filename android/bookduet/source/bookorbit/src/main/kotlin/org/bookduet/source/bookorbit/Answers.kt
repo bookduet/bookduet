@@ -136,8 +136,13 @@ internal data class BookFile(val id: Int, val format: String, val sizeBytes: Lon
 internal data class Detail(
     val description: String? = null,
     val files: List<BookFile> = emptyList(),
-    val audioMetadata: AudioFacts? = null
+    val audioMetadata: AudioFacts? = null,
+    val readStatus: Status? = null
 ) {
+    /** Which day the reader finished it, at midnight, and when they said so. */
+    @Serializable
+    data class Status(val status: String, val finishedAt: String? = null, val updatedAt: String? = null)
+
     @Serializable
     data class AudioFacts(val durationSeconds: Double? = null)
 
@@ -203,6 +208,9 @@ internal data class Progress(val items: List<Item>) {
     @Serializable
     data class Text(val cfi: String? = null, val page: Int? = null, val updatedAt: String? = null)
 }
+
+@Serializable
+internal data class NewStatus(val status: String, val finishedAt: String? = null)
 
 @Serializable
 internal data class NewProgress(val writes: List<Write>) {

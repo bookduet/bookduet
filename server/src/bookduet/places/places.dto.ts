@@ -18,6 +18,25 @@ export interface DevicePlace {
   seenAt: number;
 }
 
+/** Whether the reader has finished the book: [at] when, and none when they have opened it again. */
+export interface Finished {
+  at?: number;
+  saidAt: number;
+}
+
+export class FinishedDto {
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(LAST_TIME)
+  at?: number | null;
+
+  @IsInt()
+  @Min(0)
+  @Max(LAST_TIME)
+  saidAt: number;
+}
+
 export class DevicePlaceDto {
   @IsString()
   @IsNotEmpty()
@@ -76,4 +95,9 @@ export class PlacesAskedDto {
   @ValidateNested({ each: true })
   @Type(() => DevicePlaceDto)
   places?: DevicePlaceDto[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => FinishedDto)
+  finished?: FinishedDto | null;
 }

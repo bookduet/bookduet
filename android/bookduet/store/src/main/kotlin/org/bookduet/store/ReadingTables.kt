@@ -27,7 +27,12 @@ data class Reading(
     /** This book's own choice of two pages when unfolded. Null follows the general one. */
     val twoPages: Boolean? = null,
     /** As in [Sitting.utcOffset], for [finishedAt]. */
-    val finishedOffset: Int = finishedAt?.let(TimeZone.getDefault()::getOffset) ?: 0
+    val finishedOffset: Int = finishedAt?.let(TimeZone.getDefault()::getOffset) ?: 0,
+    /**
+     * When the reader said that the book is finished, or isn't any more, until the servers know it. Null too for what
+     * a history told: that is no news for them.
+     */
+    val finishSaidAt: Long? = null
 ) {
     /** The reader's day it was finished on, wherever they are now. */
     val finishedOn: LocalDate? get() = finishedAt?.let { dayOf(it, finishedOffset) }
@@ -65,7 +70,9 @@ data class Place(
     /** Whether the servers know it. */
     val sent: Boolean = false,
     /** The copy whose text [at] is a place in, as far as the phone knows. In another copy only [fraction] holds. */
-    val copy: Long? = null
+    val copy: Long? = null,
+    /** Of another device: whether the reader has said if they want to go on there, or has been further here. */
+    val answered: Boolean = false
 ) {
     companion object {
         const val ThisDevice = "this"

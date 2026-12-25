@@ -2,6 +2,7 @@ package org.bookduet.source.komga
 
 import kotlin.math.abs
 import org.bookduet.sources.Facts
+import org.bookduet.sources.Finish
 import org.bookduet.sources.RemotePlace
 import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Sync
@@ -30,6 +31,23 @@ class KomgaSync internal constructor(private val web: Web) : Sync {
             RemotePlace(device, device, PlaceKind.Text, at, null, read.page, Facts.millis(read.readDate) ?: 0)
         )
     }
+
+    override suspend fun finished(key: String): Finish? {
+        val read = read(key)?.takeIf { it.completed } ?: return null
+        val at = Facts.millis(read.readDate) ?: 0
+        return Finish(at, at)
+    }
+
+    /** A finished book is at its last page. It is opened again by forgetting that. */
+    override suspend fun send(key: String, finish: Finish, place: Place?) {
+        val path = "api/v1/books/$key/read-progress"
+        if (finish.at != null) return web.send("PATCH", path, PageRead(completed = true))
+        if (read(key)?.completed != true) return
+        web.good(web.ask("DELETE", path))
+        place?.let { send(key, it) }
+    }
+
+    private suspend fun read(key: String) = web.get<Book>("api/v1/books/$key").readProgress
 
     override suspend fun send(key: String, place: Place) {
         val positions = try {

@@ -122,7 +122,7 @@ internal data class Opening(val media: Files) {
     data class Episode(val title: String? = null, val publishedAt: Long? = null, val audioFile: Track)
 }
 
-/** Times in seconds, but for [lastUpdate]: that is in milliseconds since 1970. */
+/** Times in seconds, but for [lastUpdate] and [finishedAt]: those are in milliseconds since 1970. */
 @Serializable
 internal data class MediaProgress(
     val duration: Double? = null,
@@ -132,7 +132,8 @@ internal data class MediaProgress(
     /** Usually a CFI, but a page in a PDF, which may come as a number. */
     val ebookLocation: JsonPrimitive? = null,
     val ebookProgress: Double? = null,
-    val lastUpdate: Long? = null
+    val lastUpdate: Long? = null,
+    val finishedAt: Long? = null
 )
 
 @Serializable

@@ -25,12 +25,15 @@ internal fun Mark.inShort(): String = if (deleted) "gone" else "$colour ${note.o
 /**
  * [mine] on this phone and [there] on the server, after they last [agreed]. Of two changes the later one counts, but a
  * note that the other reader's device wrote and this one never showed isn't lost: it is kept below the later one.
+ * [namesGone] as in [org.bookduet.sources.Sync.namesGone].
  */
-internal fun stepFor(mine: Mark?, there: RemoteMark?, agreed: Exchanged?, now: Long): Step {
+internal fun stepFor(mine: Mark?, there: RemoteMark?, agreed: Exchanged?, now: Long, namesGone: Boolean = false): Step {
     val alive = there?.takeUnless { it.mark.deleted }
     if (mine == null) return alive?.let { Step.Take(it.mark.copy(sent = false)) } ?: Step.Agreed
     val changedHere = agreed == null || agreed.here != mine.inShort()
     return when {
+        // It would have said that this one is gone. The file it was in may be.
+        there == null && namesGone && !mine.deleted -> sendIf(changedHere)
         alive == null -> goneThere(mine, there, agreed, changedHere, now)
         mine.deleted -> goneHere(mine, alive, agreed, changedHere)
         else -> inBoth(mine, alive, agreed, changedHere, now)
@@ -38,7 +41,9 @@ internal fun stepFor(mine: Mark?, there: RemoteMark?, agreed: Exchanged?, now: L
 }
 
 private fun inBoth(mine: Mark, there: RemoteMark, agreed: Exchanged?, changedHere: Boolean, now: Long): Step {
-    val changedThere = agreed?.there != there.mark.inShort()
+    // What came of the mark that was sent last wasn't looked at. Without a note it may be all the server keeps of it.
+    val isUnseen = !changedHere && agreed?.there == null && there.mark.note.isNullOrBlank()
+    val changedThere = !isUnseen && agreed?.there != there.mark.inShort()
     val (later, earlier) = if (there.changedAt > mine.changedAt) there.mark to mine else mine to there.mark
     return when {
         !changedHere && !changedThere || mine.inShort() == there.mark.inShort() -> Step.Agreed

@@ -101,6 +101,18 @@ interface Sync {
     /** All that this device has: its place in the text, in the recording, or both. */
     suspend fun send(key: String, places: List<Place>) = places.forEach { send(key, it) }
 
+    /** Whether the reader has finished the book. Null when they haven't, or when the server says nothing about it. */
+    suspend fun finished(key: String): Finish? = null
+
+    /**
+     * Also that they have opened it again. A server may have forgotten by then how far it was read: [place] is where
+     * the reader goes on, unless that is the beginning.
+     */
+    suspend fun send(key: String, finish: Finish, place: Place?) = Unit
+
+    /** Whether [marks] has those that were taken away too, as deleted. Else one that is no longer there is gone. */
+    val namesGone: Boolean get() = false
+
     suspend fun marks(key: String): List<RemoteMark> = emptyList()
 
     suspend fun send(key: String, mark: Mark) = Unit
@@ -119,6 +131,9 @@ data class RemotePlace(
     val seenAt: Long,
     val chapter: String? = null
 )
+
+/** Whether a book is finished: when it was, and null when the reader has opened it again since. */
+data class Finish(val at: Long?, val saidAt: Long)
 
 data class RemoteMark(val id: String, val mark: Mark, val changedAt: Long)
 

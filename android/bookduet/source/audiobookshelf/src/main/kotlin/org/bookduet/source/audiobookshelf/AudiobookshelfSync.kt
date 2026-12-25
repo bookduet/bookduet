@@ -6,6 +6,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import java.util.UUID
 import kotlinx.serialization.json.JsonPrimitive
+import org.bookduet.sources.Finish
 import org.bookduet.sources.RemoteMark
 import org.bookduet.sources.RemotePlace
 import org.bookduet.sources.SourceProblem
@@ -18,6 +19,7 @@ import org.bookduet.store.PlaceKind
 import org.bookduet.store.Sitting
 
 /** The server keeps one place in the audiobook and one in the text, bookmarks in the audiobook, and listening time. */
+@Suppress("TooManyFunctions") // Each of what is kept is asked for and sent.
 class AudiobookshelfSync internal constructor(private val web: Web) : Sync {
     override val time = true
 
@@ -25,7 +27,7 @@ class AudiobookshelfSync internal constructor(private val web: Web) : Sync {
         val progress = progress(key) ?: return emptyList()
         val seen = progress.lastUpdate ?: 0
         val listened = progress.currentTime?.takeIf { it > 0 }?.let {
-            RemotePlace(Device, null, PlaceKind.Audio, progress.progress ?: 0.0, "${it.inMillis()}", null, seen)
+            RemotePlace(Device, null, PlaceKind.Audio, progress.fraction(it), "${it.inMillis()}", null, seen)
         }
         val read = progress.ebookLocation?.content?.takeIf { it.isNotEmpty() }?.let {
             val page = it.toIntOrNull()
@@ -42,6 +44,37 @@ class AudiobookshelfSync internal constructor(private val web: Web) : Sync {
         return listOfNotNull(listened, read)
     }
 
+    /** A finished audiobook is all heard, for the server, wherever the reader was in it. */
+    private fun MediaProgress.fraction(at: Double): Double {
+        val whole = duration?.takeIf { isFinished == true && it > 0 } ?: return progress ?: 0.0
+        return (at / whole).coerceAtMost(1.0)
+    }
+
+    override suspend fun finished(key: String): Finish? {
+        val progress = progress(key)?.takeIf { it.isFinished == true } ?: return null
+        val at = progress.finishedAt ?: progress.lastUpdate ?: 0
+        return Finish(at, at)
+    }
+
+    override suspend fun send(key: String, finish: Finish, place: Place?) {
+        val path = "api/me/progress/$key"
+        if (finish.at != null) {
+            return web.send("PATCH", path, MediaProgress(isFinished = true, finishedAt = finish.at))
+        }
+        val was = progress(key)?.takeIf { it.isFinished == true } ?: return
+        web.send("PATCH", path, MediaProgress(isFinished = false))
+        // The server has now put the audiobook back to its beginning.
+        val (at, whole) = (was.currentTime ?: return) to (was.duration ?: return)
+        when {
+            whole - at > AtItsEnd -> web.send(
+                "PATCH",
+                path,
+                MediaProgress(whole, at / whole, at, lastUpdate = finish.saidAt)
+            )
+            place?.kind == PlaceKind.Audio -> send(key, place)
+        }
+    }
+
     override suspend fun send(key: String, place: Place) {
         val body = if (place.kind == PlaceKind.Audio) {
             val seconds = (place.at.toLongOrNull() ?: return).inSeconds()
@@ -49,7 +82,8 @@ class AudiobookshelfSync internal constructor(private val web: Web) : Sync {
                 currentTime = seconds,
                 progress = place.fraction,
                 duration = place.fraction.takeIf { it > 0 }?.let { seconds / it },
-                isFinished = place.fraction >= 1,
+                // Nothing about one that isn't: the server would put it back to its beginning.
+                isFinished = true.takeIf { place.fraction >= 1 },
                 lastUpdate = place.seenAt
             )
         } else {
@@ -131,6 +165,9 @@ class AudiobookshelfSync internal constructor(private val web: Web) : Sync {
 
     private companion object {
         const val Second = 1000
+
+        /** For the server an audiobook with no more than these seconds left is finished. */
+        const val AtItsEnd = 10
 
         /** It doesn't say which device a place is from. */
         const val Device = "audiobookshelf"

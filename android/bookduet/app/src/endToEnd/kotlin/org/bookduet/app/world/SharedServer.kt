@@ -6,6 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.bookduet.app.World
+import org.bookduet.sources.Finish
 import org.bookduet.sources.Opened
 import org.bookduet.sources.RemoteMark
 import org.bookduet.sources.RemotePlace
@@ -21,6 +22,9 @@ import org.bookduet.store.Place
 class SharedServer {
     val places = CopyOnWriteArrayList<RemotePlace>()
     val marks = CopyOnWriteArrayList<RemoteMark>()
+
+    @Volatile
+    var finish: Finish? = null
 
     /** The server as the phone of a world has it connected. */
     val connected = World.Part { sources[HomeServer.Id] = Side(this) }
@@ -47,6 +51,13 @@ class SharedServer {
             places += with(place) {
                 RemotePlace(device, deviceName, kind, fraction, at.ifEmpty { null }, page, seenAt, chapter)
             }
+        }
+
+        override suspend fun finished(key: String) = ask().let { finish }
+
+        override suspend fun send(key: String, finish: Finish, place: Place?) {
+            ask()
+            this@SharedServer.finish = finish
         }
 
         override suspend fun marks(key: String) = ask().let { marks.toList() }

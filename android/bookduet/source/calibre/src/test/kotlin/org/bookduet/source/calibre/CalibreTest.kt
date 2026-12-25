@@ -162,6 +162,7 @@ class CalibreTest : KindTest() {
         hasTwoBooks()
         server.answer("GET /books/ajax/book/1/lib3", recorded("book.json"))
         server.answer("POST /books/book-update-annotations/lib3/1/EPUB", "")
+        server.answer("GET /books/book-get-annotations/lib3/1-EPUB_1-FB2", """{"1:EPUB": {}, "1:FB2": {}}""")
         val at = "epubcfi(/6/4!/4/2,/1:0,/1:5)"
         val highlight = Mark("a1", 0, MarkKind.Highlight, false, at, 0.0, "Велик", "?", colour = 2, madeAt = 5_000)
         val bookmark = Mark(
@@ -178,8 +179,8 @@ class CalibreTest : KindTest() {
         source.sync!!.send("lib3:1", bookmark)
         val map = "${first.dropLast(1)},${server.sent.last().drop(1)}"
         server.answer(
-            "GET /books/book-get-annotations/lib3/1-EPUB",
-            """{"1:EPUB": {"last_read_positions": [], "annotations_map": $map}}"""
+            "GET /books/book-get-annotations/lib3/1-EPUB_1-FB2",
+            """{"1:EPUB": {"last_read_positions": [], "annotations_map": $map}, "1:FB2": {}}"""
         )
         val back = source.sync!!.marks("lib3:1").map { it.mark }
         assertThat(back).containsExactly(highlight, bookmark.copy(id = "calibre:Глава 2"))
@@ -187,5 +188,66 @@ class CalibreTest : KindTest() {
         assertThat(server.sent.last()).isEqualTo(
             """{"highlight":[{"type":"highlight","timestamp":"1970-01-01T00:00:07Z","removed":true,"uuid":"a1"}]}"""
         )
+    }
+
+    /** What Calibre has of the book with only [formats], when all its marks were made in the AZW3. */
+    private fun converted(vararg formats: String) {
+        server.answer(
+            "GET /books/ajax/book/1/lib3",
+            recorded(
+                "book.json"
+            ).replace(Regex(""""formats": ?\[[^]]*]"""), """"formats":["${formats.joinToString("\",\"")}"]""")
+        )
+        val marks = """{"highlight": [{"type": "highlight", "timestamp": "1970-01-01T00:00:05Z", "uuid": "a1", """ +
+            """"highlighted_text": "Велик", "start_cfi": "/2/4/1:0", "end_cfi": "/2/4/1:5", "spine_index": 1}], """ +
+            """"bookmark": [{"type": "bookmark", "timestamp": "1970-01-01T00:00:06Z", "title": "Bookmark 1", """ +
+            """"pos_type": "epubcfi", "pos": "epubcfi(/4/2/4)"}]}"""
+        server.answerWith { request ->
+            val asked = request.target.substringAfter(
+                "/book-get-annotations/lib3/",
+                ""
+            ).ifEmpty { return@answerWith null }
+            val all = asked.split('_').joinToString(",") {
+                val format = it.substringAfter('-')
+                """"1:$format": {"annotations_map": ${if (format == "AZW3") marks else "{}"}}"""
+            }
+            MockResponse(200, headersOf(), "{$all}")
+        }
+        server.answer("POST /books/book-update-annotations/lib3/1/", "")
+    }
+
+    @Test
+    fun `marks made in one format stay when the book gets another`() = runBlocking<Unit> {
+        hasTwoBooks()
+        val sync = source.sync!!
+        converted("azw3")
+        val before = sync.marks("lib3:1")
+        assertThat(before.map { it.id }).containsExactly("a1", "calibre:Bookmark 1")
+        converted("azw3", "epub")
+        assertThat(sync.marks("lib3:1")).isEqualTo(before)
+        // Each is changed where it is, and a new one is made in the format that is read.
+        for (known in before) {
+            sync.send("lib3:1", known.mark.copy(deleted = true))
+            assertThat(server.asked.last()).isEqualTo("POST /books/book-update-annotations/lib3/1/AZW3")
+        }
+        sync.send("lib3:1", before[0].mark.copy(id = "new"))
+        assertThat(server.asked.last()).isEqualTo("POST /books/book-update-annotations/lib3/1/EPUB")
+        // When the old format goes, they aren't shown any more. Calibre says of none that it was taken away.
+        converted("epub")
+        assertThat(sync.marks("lib3:1")).isEmpty()
+        assertThat(sync.namesGone).isTrue()
+    }
+
+    @Test
+    fun `of two formats, the mark that is still there counts`() = runBlocking<Unit> {
+        hasTwoBooks()
+        server.answer("GET /books/ajax/book/1/lib3", recorded("book.json"))
+        fun mark(more: String) = """{"annotations_map": {"bookmark": [{"type": "bookmark", "title": "Bookmark 1", """ +
+            """"timestamp": "1970-01-01T00:00:06Z", "pos_type": "epubcfi", $more}]}}"""
+        server.answer(
+            "GET /books/book-get-annotations/lib3/1-EPUB_1-FB2",
+            """{"1:EPUB": ${mark(""""removed": true, "pos": """"")}, "1:FB2": ${mark(""""pos": "epubcfi(/4/2)"""")}}"""
+        )
+        assertThat(source.sync!!.marks("lib3:1").single().mark.deleted).isFalse()
     }
 }
