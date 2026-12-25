@@ -5,7 +5,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,7 +62,7 @@ internal fun otherEditions(work: Work, yours: List<Copy>, offers: Offers?): List
 class EditionsViewModel(parts: BookParts, more: BookAdvice, work: Long) : ViewModel() {
     val state: StateFlow<EditionsState?> = flow {
         val first = parts.shelf.book(work).first()?.work ?: return@flow
-        val offers: Flow<Offers?> = more.advice.offers(OffersAsked(first.bookName(), Locale.getDefault().country))
+        val offers: Flow<Offers?> = more.advice.offers(OffersAsked(first.bookName(), more.country.now.first()))
             .map<_, Offers?> { it.what }.onStart { emit(null) }
         emitAll(
             combine(parts.shelf.book(work), parts.sources.connected, offers) { book, connected, told ->

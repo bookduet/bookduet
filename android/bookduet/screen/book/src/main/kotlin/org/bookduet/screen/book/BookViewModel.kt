@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import org.bookduet.library.Country
 import org.bookduet.library.DeviceCheck
 import org.bookduet.library.NextReads
 import org.bookduet.library.Opinions
@@ -51,7 +52,8 @@ class BookAdvice(
     val next: NextReads,
     val advice: Advice,
     val scores: KeptScores,
-    val devices: DeviceCheck
+    val devices: DeviceCheck,
+    val country: Country
 )
 
 data class BookState(
