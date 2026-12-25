@@ -1,6 +1,7 @@
 package org.bookduet.sources
 
 import android.content.Context
+import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -29,6 +30,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class SavedFilesTest {
@@ -117,6 +119,52 @@ class SavedFilesTest {
         assertThat(second).isEqualTo(first)
         assertThat(copy().saved).isNull()
         File(first.address).delete()
+    }
+
+    @Test
+    fun `a file in the reader's own folder is copied, whoever keeps it`() = runBlocking<Unit> {
+        val own = "content://keeper/war.epub"
+        shadowOf(context.contentResolver).registerInputStreamSupplier(Uri.parse(own)) { "the book".byteInputStream() }
+        opened = { Opened.Here(own) }
+        saver.save(listOf(copy()))
+        val saved = until { copy().saved }
+        assertThat(File(saved).readText()).isEqualTo("the book")
+        saver.remove(listOf(copy()))
+
+        opened =
+            {
+                Opened.Parts(
+                    List(2) { Opened.Part(Opened.Here(own), null, null) } + Opened.Part(there("/c"), null, null)
+                )
+            }
+        answer("last")
+        saver.save(listOf(copy()))
+        val parts = File(until { copy().saved }).listFiles()!!.sorted().map { it.readText() }
+        assertThat(parts).containsExactly("the book", "the book", "last").inOrder()
+        saver.remove(listOf(copy()))
+    }
+
+    @Test
+    fun `one that Android doesn't let us read any more fails like any other`() = runBlocking<Unit> {
+        opened = { Opened.Here("content://keeper/gone.epub") }
+        shadowOf(context.contentResolver)
+            .registerInputStreamSupplier(Uri.parse("content://keeper/gone.epub")) { throw SecurityException("no") }
+        saver.save(listOf(copy()))
+        until<Any> { true.takeIf { database.savings().all().first().singleOrNull()?.state == SavingState.Failed } }
+    }
+
+    @Test
+    fun `what is in the reader's own folder is opened there, and never deleted`() = runBlocking<Unit> {
+        val own = "content://keeper/war.epub"
+        opened = { Opened.Here(own) }
+        database.books().setSaved(copy().id, own)
+        assertThat(saver.here(copy())).isEqualTo(Opened.Here(own))
+        saver.remove(listOf(copy()))
+        assertThat(copy().saved).isEqualTo(own)
+
+        val parts = Opened.Parts(List(2) { Opened.Part(Opened.Here("content://keeper/$it.mp3"), null, null) })
+        opened = { parts }
+        assertThat(saver.here(copy())).isEqualTo(parts)
     }
 
     private suspend fun copy(): Copy {

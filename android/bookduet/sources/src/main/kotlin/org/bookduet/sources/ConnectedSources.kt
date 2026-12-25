@@ -11,7 +11,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.bookduet.store.Books
 import org.bookduet.store.Connected
 import org.bookduet.store.Connections
@@ -28,7 +33,14 @@ class ConnectedSources(
 ) : Sources {
     private val open = ConcurrentHashMap<String, Source>()
 
+    /** One check of a source waits for the other: what one of them drops, the other may just have added. */
+    private val turns = ConcurrentHashMap<String, Mutex>()
+
+    private val lastAsked = ConcurrentHashMap<String, Long>()
+
     override val connected: Flow<List<Connected>> = connections.all()
+
+    override val checking = MutableStateFlow(emptySet<String>())
 
     override suspend fun source(id: String): Source? {
         val connected = connections.all().first().find { it.id == id } ?: return null
@@ -66,19 +78,36 @@ class ConnectedSources(
     }
 
     private suspend fun check(connected: Connected) {
-        val problem = try {
-            val source = source(connected.id) ?: return
-            val since = clock.millis()
-            source.books().collect { books.add(connected.id, it, maxOf(since, clock.millis())) }
-            books.dropUnseen(connected.id, since, keepSaved = isElsewhere(connected.kind))
-            connections.forgetRefused(connected.id)
-            connections.refuse(source.refused())
-            null
-        } catch (problem: SourceProblem) {
-            problem
+        val id = connected.id
+        turns.computeIfAbsent(id) { Mutex() }.withLock {
+            checking.update { it + id }
+            try {
+                val problem = problemOf(connected)
+                connections.setChecked(id, clock.millis(), problem?.message)
+            } finally {
+                checking.update { it - id }
+            }
         }
-        connections.put(connected.copy(checkedAt = clock.millis(), problem = problem?.message))
     }
+
+    /** Asks for everything [connected] has. Returns what went wrong, if something did. */
+    private suspend fun problemOf(connected: Connected): SourceProblem? = try {
+        val id = connected.id
+        source(id)?.let { source ->
+            // Later than the check before, even when that was in the same millisecond.
+            val since = maxOf(clock.millis(), (lastAsked[id] ?: 0) + 1).also { lastAsked[id] = it }
+            source.books().takeWhile { isThere(id) }.collect { books.add(id, it, since) }
+            // Removed while it was asked: what came after that goes too.
+            books.dropUnseen(id, if (isThere(id)) since else Long.MAX_VALUE, keepSaved = isElsewhere(connected.kind))
+            val refused = source.refused()
+            connections.refuseOnly(id, if (isThere(id)) refused else emptyList())
+        }
+        null
+    } catch (problem: SourceProblem) {
+        problem
+    }
+
+    private suspend fun isThere(id: String) = connections.all().first().any { it.id == id }
 
     override suspend fun remove(id: String) {
         val kind = connections.all().first().find { it.id == id }?.kind

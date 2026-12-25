@@ -1,6 +1,7 @@
 package org.bookduet.sources
 
 import android.content.Context
+import android.net.Uri
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -58,7 +59,7 @@ class SavedFiles(
         copies.forEach { copy ->
             stop(copy.id)
             // Only what the app put there: a file in the reader's own folder isn't its to delete.
-            val file = copy.saved?.let(::File) ?: return@forEach
+            val file = copy.saved?.takeUnless { it.isElsewhere() }?.let(::File) ?: return@forEach
             if (!file.startsWith(folder())) return@forEach
             file.deleteRecursively()
             books.setSaved(copy.id, null)
@@ -67,6 +68,7 @@ class SavedFiles(
 
     override suspend fun here(copy: Copy): Opened = when (val opened = sources.open(copy)) {
         is Opened.Here -> opened
+        is Opened.Parts if opened.parts.all { it.from is Opened.Here } -> opened
         else -> Opened.Here(download(opened, File(context.cacheDir, "books/${copy.id}.${copy.format}")) {}.path)
     }
 
@@ -97,7 +99,7 @@ class SavedFiles(
             half.deleteRecursively()
             to.parentFile?.mkdirs()
             when (from) {
-                is Opened.Here -> File(from.address).copyTo(half)
+                is Opened.Here -> copy(from, half)
                 is Opened.There -> copy(from, half, 0, progress)
                 is Opened.Parts -> from.parts.foldIndexed(
                     half.apply { mkdirs() } to 0L
@@ -105,7 +107,7 @@ class SavedFiles(
                     val file = folder.resolve("%04d".format(index))
                     folder to done + when (val one = part.from) {
                         is Opened.There -> copy(one, file, done, progress)
-                        is Opened.Here -> File(one.address).copyTo(file).length()
+                        is Opened.Here -> copy(one, file)
                         is Opened.Parts -> error("Parts in parts")
                     }
                 }
@@ -113,6 +115,18 @@ class SavedFiles(
             if (!half.renameTo(to)) throw IOException("Can't keep ${to.name}")
             to
         }
+
+    private fun copy(from: Opened.Here, to: File): Long = try {
+        val input = if (from.address.isElsewhere()) {
+            context.contentResolver.openInputStream(Uri.parse(from.address)) ?: throw IOException("Nothing there")
+        } else {
+            File(from.address).inputStream()
+        }
+        input.use { to.outputStream().use(it::copyTo) }
+    } catch (problem: SecurityException) {
+        // The reader took the folder back.
+        throw IOException(problem)
+    }
 
     private suspend fun copy(from: Opened.There, to: File, before: Long, progress: suspend (Long) -> Unit): Long =
         http.newCall(Request.Builder().url(from.address).headers(from.headers).build()).execute().use { answer ->

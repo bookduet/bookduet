@@ -39,6 +39,8 @@ data class FoundFile(
     val saved: String? = null
 )
 
+data class FormatCount(val format: String, val count: Int)
+
 private fun FoundBook.toWork(now: Long) = Work(
     0, title, author, series, seriesNumber, language, now, about = about, genres = genresText(), pages = pages,
     minutes = minutes, year = year, isbn = isbn, cover = cover
@@ -181,6 +183,14 @@ abstract class Books {
 
     @Query("SELECT work FROM readings WHERE finishedAt IS NULL AND fraction > 0 ORDER BY openedAt DESC LIMIT 1")
     abstract fun lastOpened(): Flow<Long?>
+
+    /** How many copies a source has of each format, the most first. */
+    @Query("SELECT format, count(*) AS count FROM copies WHERE source = :source GROUP BY format ORDER BY count DESC")
+    abstract fun formats(source: String): Flow<List<FormatCount>>
+
+    /** Which of these pictures a work still shows. */
+    @Query("SELECT DISTINCT cover FROM works WHERE cover IN (:covers)")
+    abstract suspend fun shownOf(covers: List<String>): List<String>
 
     @Query("SELECT cover FROM works WHERE id = :work")
     abstract suspend fun cover(work: Long): String?

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "5312b2b41387affd979b97c24a8bd7de",
+    "identityHash": "81039c03292a87c706e6c9cda181be5d",
     "entities": [
       {
         "tableName": "works",
@@ -1286,7 +1286,7 @@
       },
       {
         "tableName": "refused",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `key` TEXT NOT NULL, `name` TEXT NOT NULL, `why` TEXT NOT NULL, PRIMARY KEY(`source`, `key`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `key` TEXT NOT NULL, `name` TEXT NOT NULL, `why` TEXT NOT NULL, `title` TEXT, `author` TEXT, PRIMARY KEY(`source`, `key`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -1311,6 +1311,16 @@
             "columnName": "why",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "author",
+            "columnName": "author",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -1428,11 +1438,113 @@
             "name"
           ]
         }
+      },
+      {
+        "tableName": "folder_files",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `key` TEXT NOT NULL, `address` TEXT NOT NULL, `name` TEXT NOT NULL, `bytes` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, `info` TEXT NOT NULL, `cover` TEXT, `refused` TEXT, `book` TEXT, `part` INTEGER NOT NULL, PRIMARY KEY(`source`, `key`), FOREIGN KEY(`source`) REFERENCES `connected`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bytes",
+            "columnName": "bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "changedAt",
+            "columnName": "changedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "info",
+            "columnName": "info",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cover",
+            "columnName": "cover",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "refused",
+            "columnName": "refused",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "book",
+            "columnName": "book",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "part",
+            "columnName": "part",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source",
+            "key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_folder_files_source_book_part",
+            "unique": false,
+            "columnNames": [
+              "source",
+              "book",
+              "part"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_folder_files_source_book_part` ON `${TABLE_NAME}` (`source`, `book`, `part`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "connected",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "source"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5312b2b41387affd979b97c24a8bd7de')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '81039c03292a87c706e6c9cda181be5d')"
     ]
   }
 }
