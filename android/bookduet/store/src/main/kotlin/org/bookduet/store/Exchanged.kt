@@ -31,7 +31,12 @@ data class Exchanged(
     val there: String? = null,
     /** What the server calls it. */
     val id: String? = null
-)
+) {
+    companion object {
+        /** What follows the source in [server] when our own server is meant, which is reached through it. */
+        const val Ours = "/ours"
+    }
+}
 
 /** What the exchange with the servers asks of the places, marks and sittings. */
 @Dao

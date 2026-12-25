@@ -181,7 +181,7 @@ class ConnectedSourcesTest {
     @Test
     fun `another account is told what the reader finished, but not what only a history told`() = runTest {
         val id = connect("one", answers()).id
-        one.has = listOf(book("1", "War"), book("2", "Emma"))
+        one.has = listOf(book("1", "War"), book("2", "Emma"), book("3", "Peace"))
         sources.check(id)
         val (war, emma) = listOf("War", "Emma").map { database.books().search(it).single().id }
         listOf(war, emma).forEach { database.readings().put(Reading(it, 1.0, finishedAt = 5)) }
@@ -189,8 +189,12 @@ class ConnectedSourcesTest {
         database.imports().put(
             listOf(Past(import = history, title = "Emma", author = "A", work = emma, gaveFinish = 5))
         )
+        // Read a second time, and not told yet.
+        val peace = Reading(database.books().search("Peace").single().id, 1.0, finishedAt = 5, finishSaidAt = 9)
+        database.readings().put(peace)
         connect("one", answers().copy(user = "somebody"), change = id)
-        assertThat(database.exchanges().allFinishesSaid()).containsExactly(war)
+        assertThat(database.exchanges().allFinishesSaid()).containsExactly(war, peace.work)
+        assertThat(database.exchanges().reading(peace.work)).isEqualTo(peace)
     }
 
     @Test

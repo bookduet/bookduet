@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.bookduet.sources.Finish
 import org.bookduet.sources.RemotePlace
+import org.bookduet.store.Connected
 import org.bookduet.store.PlaceKind.Audio
 import org.bookduet.store.PlaceKind.Text
 import org.bookduet.store.Reading
@@ -327,6 +328,54 @@ class FinishedTest {
         tablet.syncing.check(there)
         assertThat(tablet.isFinished(there)).isTrue()
         assertThat(phone.reading(here)!!.finishedAt).isEqualTo(5)
+    }
+
+    @Test
+    fun `another account of our server hears of the books of every source`() = runBlocking<Unit> {
+        val phone = phone(ours = ours)
+        val connected = Connected("home", "k", "Home", "https://home.example/", "admin", addedAt = 1)
+        phone.database.connections().put(connected)
+        val war = phone.has(from = "folder")
+        phone.reads(war, 0.95)
+        phone.finishes(war)
+        phone.syncing.all()
+        // More books than are asked about anyway.
+        repeat(6) {
+            time.pass(1)
+            phone.reads(phone.has("Later $it", from = "folder"), 0.1)
+        }
+        phone.syncing.all()
+        ours.finish = null
+        ours.places.clear()
+        phone.database.connections().put(connected.copy(user = "me"))
+        phone.database.connections().tellAnew("home")
+        assertThat(phone.database.exchanges().waiting()).contains(war)
+        phone.syncing.all()
+        assertThat(ours.finish?.at).isEqualTo(phone.reading(war)!!.finishedAt)
+        assertThat(phone.reading(war)!!.finishSaidAt).isNull()
+    }
+
+    @Test
+    fun `that account is no reason to end a book that is read again elsewhere`() = runBlocking<Unit> {
+        val komga = FakeServer().apply { endIsFinished = true }
+        val phone = phone(servers = mapOf("home" to home, "komga" to komga), ours = ours)
+        time.ticks = 1
+        val connected = Connected("home", "k", "Home", "https://home.example/", "admin", addedAt = 1)
+        phone.database.connections().put(connected)
+        val war = phone.has(from = "komga")
+        phone.finishes(war)
+        phone.syncing.all()
+        assertThat(komga.finish).isNotNull()
+        time.pass(60)
+        phone.reads(war, 0.1)
+        phone.syncing.all()
+        ours.finish = null
+        phone.database.connections().put(connected.copy(user = "me"))
+        phone.database.connections().tellAnew("home")
+        phone.syncing.all()
+        assertThat(ours.finish?.at).isEqualTo(phone.reading(war)!!.finishedAt)
+        assertThat(komga.finish).isNull()
+        assertThat(komga.places.single().fraction).isEqualTo(0.1)
     }
 
     @Test
