@@ -94,6 +94,37 @@ describe('FantLab', () => {
     expect(await find('Пятое королевство', 'Джон Грин', null)).toBeNull();
   });
 
+  it('takes the nearest cycle for the series when the widest one is a whole universe', async () => {
+    const cycle = (work_id: number, name: string) => ({
+      work_id,
+      deep: 1,
+      plus: null,
+      work_type_name: 'cycle',
+      work_name: name,
+      work_name_orig: `${name}!`,
+    });
+    const novel = (work_id: number, work_year: number, deep = 2) => ({ work_id, deep, plus: null, work_type_name: 'novel', work_year });
+    const inside = async (id: number, children: object[]) =>
+      (
+        await fantlab.find(
+          wanted('', '', { id: String(id) }),
+          fakeAsk({
+            [`work/${id}/`]: { ...WORK, work_id: id, work_root_saga: [{ work_id: 600 + id }] },
+            [`work/${600 + id}/`]: { work_name: 'Вселенная', work_name_orig: 'Universe', children },
+          }).ask,
+        )
+      )?.series;
+    const universe = [
+      ...[cycle(1, 'Предыстория'), novel(71, 2002), novel(72, 2003), cycle(2, 'Предки'), novel(73, 1999), novel(74, 2000)],
+      ...[cycle(3, 'Хроники'), novel(75, 1965), novel(76, 1969), novel(77, 2006, 1)],
+    ];
+    expect(await inside(76, universe)).toEqual({ name: 'Хроники', original: 'Хроники!', number: 2 });
+    expect(await inside(77, universe)).toEqual({ name: 'Вселенная', original: 'Universe', number: 7 });
+    // One series in parts, with a book added later: it is numbered through.
+    const parts = [cycle(1, 'Первая часть'), novel(81, 1970), novel(82, 1972), cycle(2, 'Вторая часть'), novel(83, 1985), novel(84, 1980)];
+    expect(await inside(83, parts)).toEqual({ name: 'Вселенная', original: 'Universe', number: 3 });
+  });
+
   it('searches books only, and by author only that one', async () => {
     const books = await fantlab.search({ author: 'John Green' }, fakeAsk({ 'search-works': FOUND }).ask);
     expect(books.map((book) => book.id)).toEqual(['11']);

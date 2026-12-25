@@ -51,7 +51,17 @@ interface Work {
   translations?: { lang_code?: string; translations?: { titles?: { title?: string }[] }[] }[];
   classificatory?: { genre_group?: { genre_group_id?: Number_; genre?: Genre[] }[] };
   work_root_saga?: { work_id: Number_; work_name?: string; work_type?: string }[];
-  children?: { work_id: Number_; deep?: Number_; plus?: Number_; work_type_name?: string }[];
+  children?: Child[];
+}
+
+interface Child {
+  work_id: Number_;
+  deep?: Number_;
+  plus?: Number_;
+  work_type_name?: string | null;
+  work_name?: string;
+  work_name_orig?: string;
+  work_year?: Number_;
 }
 
 interface Genre {
@@ -87,8 +97,7 @@ export class FantLab implements InfoSource {
     if (!work) return null;
     const root = work.work_root_saga?.[0]?.work_id;
     const saga = root ? await this.saga(String(root), ask) : null;
-    const series = saga?.work_name ? { name: saga.work_name, original: saga.work_name_orig, number: numberIn(saga, work.work_id) } : null;
-    return { ...foundOf(work), series };
+    return { ...foundOf(work), series: saga && seriesIn(saga, work.work_id) };
   }
 
   async search(search: Search, ask: Ask): Promise<Found[]> {
@@ -145,19 +154,44 @@ export class FantLab implements InfoSource {
   }
 }
 
-/** The place among the main books of a series. What is beside it, such as a story or a side cycle, isn't counted. */
-function numberIn(saga: Work, work: Number_): number | null {
+/** The series of a book, and its place among the main ones there. Null when the cycle has no name. */
+function seriesIn(saga: Work, work: Number_): Found['series'] {
+  const all = mainBooksOf(saga);
+  const cycle = all.find((each) => Number(each.id) === Number(work))?.cycle;
+  const nearest = cycle && isUniverse(all) ? cycle : null;
+  const { work_name: name, work_name_orig: original } = nearest ?? saga;
+  const place = all.filter((each) => !nearest || each.cycle === nearest).findIndex((each) => Number(each.id) === Number(work));
+  return name ? { name, original, number: place + 1 || null } : null;
+}
+
+/** The books of one series stand in the order they came out. One may have been added later; more mean several series together. */
+function isUniverse(books: readonly MainBook[]): boolean {
+  const years = books.flatMap((book) => Number(book.year) || []);
+  return years.filter((year, at) => year < years[at - 1]).length > 1;
+}
+
+interface MainBook {
+  id: Number_;
+  year?: Number_;
+  /** The cycle right around it, when that isn't the widest one. */
+  cycle?: Child;
+}
+
+/** What is beside a series, such as a story or a side cycle, isn't one of its main books. */
+function mainBooksOf(saga: Work): MainBook[] {
   let beside = Infinity;
-  let number = 0;
+  let around: Child[] = [];
+  const books: MainBook[] = [];
   for (const child of saga.children ?? []) {
     const deep = Number(child.deep);
     if (deep > beside) continue;
     beside = Number(child.plus) ? deep : Infinity;
-    if (Number(child.plus) || !['novel', 'story'].includes(child.work_type_name ?? '')) continue;
-    number++;
-    if (Number(child.work_id) === Number(work)) return number;
+    around = around.filter((each) => Number(each.deep) < deep);
+    if (Number(child.plus)) continue;
+    if (['novel', 'story'].includes(child.work_type_name ?? '')) books.push({ id: child.work_id, year: child.work_year, cycle: around.at(-1) });
+    else if (child.work_type_name === 'cycle') around.push(child);
   }
-  return null;
+  return books;
 }
 
 /** The original name first, when there is one. */
