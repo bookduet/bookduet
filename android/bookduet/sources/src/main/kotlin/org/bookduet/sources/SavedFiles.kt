@@ -10,6 +10,7 @@ import java.io.IOException
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -135,9 +136,11 @@ class SavedFiles(
     private suspend fun waiting() = savings.all().first().filter { it.state != SavingState.Failed }
 
     private fun launch(copy: Long) {
-        running.computeIfAbsent(copy) {
-            scope.launch { turns.withPermit { fetch(copy) } }.apply { invokeOnCompletion { running -= copy } }
-        }
+        val job = scope.launch(start = CoroutineStart.LAZY) { turns.withPermit { fetch(copy) } }
+        if (running.putIfAbsent(copy, job) != null) return job.cancel()
+        // Only now that it is noted: it may be over at once.
+        job.invokeOnCompletion { running -= copy }
+        job.start()
     }
 
     override suspend fun stop(copy: Long) {

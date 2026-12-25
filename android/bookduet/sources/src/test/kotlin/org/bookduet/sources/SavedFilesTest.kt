@@ -48,7 +48,9 @@ class SavedFilesTest {
     private var opened: (Copy) -> Opened = { there("/${it.key}") }
     private val jobs = TestJobs()
     private val scope = CoroutineScope(Dispatchers.Default)
-    private val saver = SavedFiles(
+    private val saver = saver(scope)
+
+    private fun saver(scope: CoroutineScope) = SavedFiles(
         context,
         OneSource(),
         database.books(),
@@ -221,6 +223,15 @@ class SavedFilesTest {
         assertThat(second).isEqualTo(first)
         assertThat(copy().saved).isNull()
         File(first.address).delete()
+    }
+
+    @Test
+    fun `one that is over at once is no trouble`() = runBlocking<Unit> {
+        // Here the app is going. A small file on the phone can be copied as fast.
+        val saver = saver(CoroutineScope(Dispatchers.Unconfined).apply { cancel() })
+        saver.save(listOf(copy()))
+        assertThat(saver.run()).isFalse()
+        assertThat(copy().saved).isNull()
     }
 
     @Test

@@ -509,12 +509,14 @@ class PlayerTest {
 
         // In a pause, so that the voice doesn't go on meanwhile.
         player.pause()
+        val heard = player.deck.piece
         choose("phone two")
         hearUntil("the other voice") {
             (1..3).all { listener.speech.by["Word ${player.deck.piece + it}."] == "two" }
         }
+        // What was heard isn't said again. Paused right at its end, the next one is there already.
+        assertThat(listener.speech.by["Word $heard."]).isEqualTo("one")
         val piece = player.deck.piece
-        assertThat(listener.speech.by["Word $piece."]).isEqualTo("one")
         assertThat(now.finished).isFalse()
         player.resume()
         hearUntil("a later sentence") { player.deck.piece > piece }
