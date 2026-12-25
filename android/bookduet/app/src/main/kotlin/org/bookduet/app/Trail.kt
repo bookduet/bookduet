@@ -12,6 +12,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.navigation3.runtime.NavEntry
 import kotlinx.serialization.json.Json
 import org.bookduet.nav.Go
+import org.bookduet.nav.LibraryPart
 import org.bookduet.nav.To
 
 /** Where the reader has been, the last on top. Home is always at the bottom, so that going back ends there. */
@@ -48,6 +49,8 @@ internal class Trail(val stack: SnapshotStateList<To>) : Go {
             // A tab starts afresh: what was opened from another one isn't under it.
             place is To.Tab -> {
                 stack.removeRange(1, stack.size)
+                // One of the reader's lists was chosen from all of them, and going back leads there.
+                if (place is To.Library && place.list != null) stack.add(To.Library(LibraryPart.Lists))
                 if (place != To.Home) stack.add(place)
             }
             // Back where one was: the same screen is never there twice.

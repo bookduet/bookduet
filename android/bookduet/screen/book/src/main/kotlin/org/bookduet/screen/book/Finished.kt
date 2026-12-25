@@ -28,10 +28,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.bookduet.library.Common
@@ -67,13 +68,16 @@ internal fun Reading.days(zone: ZoneId): Int? {
 }
 
 class FinishedViewModel(parts: BookParts, private val more: BookAdvice, private val work: Long) : ViewModel() {
+    /** In a large library it takes seconds to find, and the rest doesn't wait for it. */
+    private val next: StateFlow<ReadNext?> = flow {
+        emit(more.next.after(parts.shelf.book(work).filterNotNull().first().work))
+    }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+
     val state: StateFlow<FinishedState?> = flow {
-        val book = parts.shelf.book(work).mapNotNull { it }.first()
         val minutes = (parts.sittings.of(work).first().sumOf { it.millis } / MinuteMillis).toInt()
-        val next = more.next.after(book.work)
         emitAll(
-            parts.shelf.book(work).mapNotNull { found ->
-                found?.let { FinishedState(it, it.reading?.days(parts.clock.zone), minutes, next) }
+            combine(parts.shelf.book(work).filterNotNull(), next) { book, next ->
+                FinishedState(book, book.reading?.days(parts.clock.zone), minutes, next)
             }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)

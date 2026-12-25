@@ -83,8 +83,10 @@ class Backups(
         val open = { copy.bytes.inputStream() }
         return try {
             ServersCopy(copy.at, Chosen(look(open), copy.at, open), tooNew = false)
-        } catch (problem: CopyProblem) {
-            ServersCopy(copy.at, null, tooNew = problem is CopyProblem.TooNew)
+        } catch (_: CopyProblem.TooNew) {
+            ServersCopy(copy.at, null, tooNew = true)
+        } catch (_: CopyProblem) {
+            ServersCopy(copy.at, null, tooNew = false)
         }
     }
 

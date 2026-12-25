@@ -1,7 +1,6 @@
 package org.bookduet.screen.listen
 
 import dev.zacsweers.metro.Inject
-import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -10,6 +9,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import org.bookduet.library.Country
 import org.bookduet.library.ListenChoices
 import org.bookduet.library.Narrated
 import org.bookduet.library.Narrations
@@ -33,14 +33,15 @@ internal class Narrators(
     private val shelf: Shelf,
     private val narrations: Narrations,
     private val settings: Settings,
-    private val advice: Advice
+    private val advice: Advice,
+    private val country: Country
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun of(work: Long): Flow<NarratorsLook> = shelf.book(work).filterNotNull().flatMapLatest { book ->
         val name = with(book.work) { BookName(title, author, isbn, language) }
         combine(
             advice.score(name).map<_, ScoreDetails?> { it.what }.onStart { emit(null) },
-            advice.offers(OffersAsked(name, Locale.getDefault().country)).map<_, Offers?> { it.what }
+            country.now.flatMapLatest { advice.offers(OffersAsked(name, it)) }.map<_, Offers?> { it.what }
                 .onStart { emit(null) },
             narrations.of(work).catch { if (it !is SourceProblem) throw it }.onStart { emit(null) },
             settings.of(ListenChoices.voiceOf(work))

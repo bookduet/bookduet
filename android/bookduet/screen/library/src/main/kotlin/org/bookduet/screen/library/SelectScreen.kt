@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +50,7 @@ fun SelectScreen(
     books: LazyPagingItems<ShelfBook>,
     ticked: Set<Long>,
     toSave: ToSave,
+    grid: LazyGridState,
     taps: BookTaps,
     actions: SelectTaps
 ) {
@@ -69,12 +71,12 @@ fun SelectScreen(
             val most = maxHeight * MostHeight
             if (maxWidth >= SideBySide) {
                 Row {
-                    BookGrid(books, ticked, taps, Modifier.weight(1f))
+                    BookGrid(books, ticked, taps, Modifier.weight(1f), grid)
                     Panel(toSave, actions, Modifier.width(340.dp).fillMaxHeight())
                 }
             } else {
                 Column {
-                    BookGrid(books, ticked, taps, Modifier.weight(1f))
+                    BookGrid(books, ticked, taps, Modifier.weight(1f), grid)
                     Panel(toSave, actions, Modifier.fillMaxWidth().heightIn(max = most))
                 }
             }

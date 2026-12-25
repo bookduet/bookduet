@@ -5,7 +5,6 @@ package org.bookduet.app.world
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
-import java.util.Locale
 import kotlinx.serialization.json.Json
 import org.bookduet.app.World
 import org.bookduet.server.AuthorBooks
@@ -23,6 +22,7 @@ import org.bookduet.store.Listed
 import org.bookduet.store.Other
 import org.bookduet.store.PlaceKind
 import org.bookduet.store.Reading
+import org.bookduet.store.Setting
 import org.bookduet.store.Sitting
 
 // What Home, the library and the page of a book need beside the drawings' few books.
@@ -165,12 +165,11 @@ val GuardFetched = World.Part {
     database.answers().put(Answer("devices?${work("Белая гвардия")}", "", day(24, 21, 3)))
 }
 
-/** Editions that shops have. */
+/** Editions that shops have, in the country the reader chose. */
 val GuardInShops = World.Part {
-    val asked = OffersAsked(
-        BookName("Белая гвардия", "Михаил Булгаков", language = "ru"),
-        Locale.getDefault().country
-    )
+    val country = "NZ"
+    database.settings().put(Setting("country", country))
+    val asked = OffersAsked(BookName("Белая гвардия", "Михаил Булгаков", language = "ru"), country)
     fun offer(name: String, title: String? = null, narrator: String? = null, minutes: Int? = null) = Offer(
         name,
         name,

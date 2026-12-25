@@ -31,6 +31,7 @@ class Restore(
 ) {
     suspend fun from(copy: InputStream): CopySeen = database.withTransaction { reader.read(copy, Joining()) }
 
+    @Suppress("TooManyFunctions") // One for each part of a copy.
     private inner class Joining : CopyTaker {
         private val rows: Copying = database.copying()
 

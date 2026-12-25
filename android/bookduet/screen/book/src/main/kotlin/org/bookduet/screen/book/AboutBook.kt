@@ -95,6 +95,15 @@ class AboutViewModel(
     others: Others,
     book: BookRef
 ) : ViewModel() {
+    /** Books of the reader's own. In a large library it takes seconds to find them, and the rest doesn't wait. */
+    private val close: StateFlow<List<AlikeBook>> = flow {
+        val work = (book as? BookRef.Yours)?.let { parts.shelf.book(it.work).first()?.work } ?: return@flow
+        emit(
+            more.next.closeTo(work, MostAlike)
+                .map { AlikeBook(it.book.work.title, it.book.work.cover, it.book.work.id, null) }
+        )
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
     val state: StateFlow<AboutState?> = when (book) {
         is BookRef.Yours -> yours(book.work)
         is BookRef.Elsewhere -> elsewhere(others, book.id)
@@ -102,10 +111,8 @@ class AboutViewModel(
 
     private fun yours(work: Long): Flow<AboutState> = flow {
         val first = parts.shelf.book(work).first()?.work ?: return@flow
-        val close = more.next.closeTo(first, MostAlike)
-            .map { AlikeBook(it.book.work.title, it.book.work.cover, it.book.work.id, null) }
         emitAll(
-            combine(parts.shelf.book(work), told(first.bookName())) { book, about ->
+            combine(parts.shelf.book(work), told(first.bookName()), close) { book, about, close ->
                 (book?.work ?: first).about(about, alikeOf(about).ifEmpty { close })
             }
         )

@@ -2,6 +2,7 @@ package org.bookduet.screen.library
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,7 +22,13 @@ private enum class Quick { All, OnThisPhone, Audiobooks, Unread }
 
 /** B2, below its frame. */
 @Composable
-fun BooksPart(shown: Shown, books: LazyPagingItems<ShelfBook>, taps: BookTaps, onShow: ((Shown) -> Shown) -> Unit) {
+fun BooksPart(
+    shown: Shown,
+    books: LazyPagingItems<ShelfBook>,
+    grid: LazyGridState,
+    taps: BookTaps,
+    onShow: ((Shown) -> Shown) -> Unit
+) {
     Chips(
         Quick.entries,
         quickOf(shown),
@@ -51,7 +58,7 @@ fun BooksPart(shown: Shown, books: LazyPagingItems<ShelfBook>, taps: BookTaps, o
             }
         }
     } else {
-        BookGrid(books, emptySet(), taps)
+        BookGrid(books, emptySet(), taps, state = grid)
     }
 }
 

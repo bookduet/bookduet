@@ -1,6 +1,5 @@
 package org.bookduet.screen.library
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,7 +86,6 @@ data class ListTaps(
 @Composable
 fun ListScreen(state: ListState, books: LazyPagingItems<ShelfBook>, taps: BookTaps, listTaps: ListTaps) {
     var renaming by rememberSaveable { mutableStateOf(false) }
-    BackHandler(onBack = listTaps.onBack)
     // The library's own screen, with a list for all books.
     Column(Modifier.fillMaxSize().drawn("B2")) {
         TopBar(nameOf(state.list), listTaps.onBack) {

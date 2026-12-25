@@ -1,0 +1,97 @@
+package org.bookduet.screen.home
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import java.lang.reflect.Proxy
+import java.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.bookduet.library.DeviceCheck
+import org.bookduet.library.NextReads
+import org.bookduet.library.RoomShelf
+import org.bookduet.server.KeptScores
+import org.bookduet.store.DuetDatabase
+import org.bookduet.store.FoundBook
+import org.bookduet.store.FoundFile
+import org.bookduet.store.Reading
+import org.bookduet.store.Taste
+import org.bookduet.store.Tastes
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class HomeViewModelTest {
+
+    private val database = Room.inMemoryDatabaseBuilder(
+        ApplicationProvider.getApplicationContext<Context>(),
+        DuetDatabase::class.java
+    ).build()
+    private val scope = CoroutineScope(SupervisorJob())
+
+    // The test itself keeps the main thread busy.
+    @Before
+    fun elsewhere() = Dispatchers.setMain(Dispatchers.Default)
+
+    @After
+    fun close() {
+        scope.cancel()
+        database.close()
+        Dispatchers.resetMain()
+    }
+
+    /** Working out close books looks at the reader's tastes, and here it waits for them for ever. */
+    private val next = NextReads(
+        database.nexts(),
+        object : Tastes by database.tastes() {
+            override fun all() = flow<List<Taste>> { awaitCancellation() }
+        }
+    )
+
+    /** A server and sources that say nothing. */
+    private inline fun <reified T : Any> silent(): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, _, _ -> emptyFlow<Any>() } as T
+
+    private fun home() = HomeViewModel(
+        HomeParts(
+            RoomShelf(database.books(), database.readings()),
+            next,
+            silent(),
+            DeviceCheck(
+                silent(),
+                database.books(),
+                database.places(),
+                database.answers(),
+                database.nexts(),
+                Clock.systemUTC()
+            ),
+            KeptScores(silent(), database.books(), scope)
+        ),
+        flowOf(true)
+    )
+
+    @Test
+    fun `the book to go on with is there before the close ones are worked out`() = runBlocking {
+        database.books().add("s", listOf(FoundBook("1", "Emma", "Jane Austen", listOf(FoundFile("epub")))), now = 1)
+        val emma = database.books().search("Emma").single()
+        database.readings().put(Reading(emma.id, fraction = 0.3, openedAt = 1))
+        database.books().setOpened(emma.id, 1)
+        val shown = withTimeout(5_000) { home().state.first { it != null } }
+        assertThat(shown?.last?.work?.title).isEqualTo("Emma")
+    }
+}
