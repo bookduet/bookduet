@@ -26,6 +26,8 @@ interface TestGraph : DuetGraph {
 class WorldSources(private val real: ConnectedSources) : Sources by real {
     private val world = World.now
 
+    override val kinds get() = real.kinds + world.kinds
+
     override suspend fun source(id: String): Source? = world.sources[id] ?: real.source(id)
 }
 

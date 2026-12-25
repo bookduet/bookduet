@@ -14,6 +14,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +36,7 @@ import org.bookduet.screen.reader.page.WebPages
 import org.bookduet.screen.start.Started
 import org.bookduet.sources.Secrets
 import org.bookduet.sources.Source
+import org.bookduet.sources.SourceKind
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.Setting
 
@@ -54,6 +56,9 @@ class World(
 
     /** Sources that answer in place of what their kind would open, by the number of the connection. */
     val sources = ConcurrentHashMap<String, Source>()
+
+    /** Kinds of source beside the real ones. */
+    val kinds = CopyOnWriteArraySet<SourceKind>()
 
     /** What the network answers, by the start of the path; the first that knows an answer gives it. */
     val network = CopyOnWriteArrayList<(RecordedRequest) -> MockResponse?>()

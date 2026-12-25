@@ -4,9 +4,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.performTextInput
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.AmazonsFile
@@ -14,14 +11,12 @@ import org.bookduet.app.world.AnswerForDet
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.DrawnTaste
 import org.bookduet.app.world.FantLabReader
+import org.bookduet.app.world.HasNemesis
 import org.bookduet.app.world.PickedBooks
 import org.bookduet.app.world.SourcesWithHistory
 import org.bookduet.app.world.pickBooksCsv
 
 object TasteArea : Area('G') {
-
-    // Its Nemesis leads to the page of a book the reader doesn't have.
-    override val notBuilt = "G6"
 
     init {
         yourTaste()
@@ -48,14 +43,14 @@ object TasteArea : Area('G') {
             write("G11", "дет")
             tap("G11", "Детектив")
         }
-        tapping("G11", "дет", "let it be changed") { isWriting() }
+        tapping("G11", "дет", "let it be changed") { isBeingWritten() }
 
         at("G10", DrawnLibrary, PickedBooks) {
             toTaste()
             tap("G1", "Bring my history")
             tap("G2", "No history?")
         }
-        tapping("G10", "Find a book", "let one be typed") { isWriting() }
+        tapping("G10", "Find a book", "let one be typed") { isBeingWritten() }
     }
 
     private fun bringing() {
@@ -105,7 +100,7 @@ object TasteArea : Area('G') {
             tap("G4", "Непобедимое Солнце")
             tap("G4", "Agatha Christie", row)
         }
-        tapping("G4", "Find an author or book", "let one be typed") { isWriting() }
+        tapping("G4", "Find an author or book", "let one be typed") { isBeingWritten() }
         differs("G4", "−", null, "the dash of a half-ticked box is drawn, not written; the box says it is half ticked")
         tapping("G4", "Roger Zelazny", "show the books") { sees("G4", "The Courts of Chaos") }
         tapping("G4", "Julia Donaldson", "show the books") { sees("G4", "The Gruffalo") }
@@ -132,8 +127,8 @@ object TasteArea : Area('G') {
         tapping("G5", "Yes, next", "ask about the next") { sees("G5", "Check 6 books") }
         tapping("G5", "Skip, keep it as it is", "ask about the next") { sees("G5", "Check 6 books") }
 
-        from("G1", "G6", "Not my taste")
-        tapping("G6", "Find a book", "let one be typed") { isWriting() }
+        from("G1", "G6", "Not my taste", parts = listOf(HasNemesis))
+        tapping("G6", "Find a book", "let one be typed") { isBeingWritten() }
         tapping("G6", "Julia Donaldson", "show the books") { sees("G6", "The Gruffalo") }
         tapping("G6", "Bring back", "count them again") { sees("G6", "147 books") }
         tapping("G6", "Bought, never opened", "show the books") { sees("G6", "Crooked House") }
@@ -141,13 +136,4 @@ object TasteArea : Area('G') {
 
     /** The row, and not the box to tick that is in it. */
     private val row = hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
-
-    private fun Walker.write(code: String, text: String) {
-        expect(code)
-        find(code, hasSetTextAction())!!.performTextInput(text)
-        app.waitForIdle()
-    }
-
-    private fun Walker.isWriting() =
-        app.onAllNodes(isFocused() and hasSetTextAction()).fetchSemanticsNodes(false).isNotEmpty()
 }

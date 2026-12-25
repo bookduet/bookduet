@@ -17,6 +17,8 @@ import org.bookduet.nav.PickedFile
 import org.bookduet.server.ReadersTaste
 import org.bookduet.store.Answer
 import org.bookduet.store.Connected
+import org.bookduet.store.FoundBook
+import org.bookduet.store.FoundFile
 import org.bookduet.store.Import
 import org.bookduet.store.Match
 import org.bookduet.store.Other
@@ -93,6 +95,14 @@ val DrawnTaste = World.Part {
             )
         }
     )
+}
+
+/** The one that was taken out by hand is in the library. */
+val HasNemesis = World.Part {
+    val nemesis = FoundBook("nemesis", "Nemesis", Christie, listOf(FoundFile("epub", 1_000_000)), language = "en")
+    database.books().add(HomeServer.Id, listOf(nemesis), day(1))
+    database.openHelper.writableDatabase
+        .execSQL("UPDATE past SET work = ? WHERE title = ?", arrayOf<Any>(work("Nemesis"), "Nemesis"))
 }
 
 /** Two more sources, for the row that brings a history from them. */
