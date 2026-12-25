@@ -40,8 +40,8 @@ class BooksOnPhoneTest {
     private lateinit var walker: Walker
     private var work = 0L
 
-    /** Whether the phone itself was turned or folded, and must be put back. */
-    private var moved = false
+    /** How far the phone was folded before a test turned or folded it. */
+    private var before: String? = null
 
     @Before
     fun start() {
@@ -52,9 +52,17 @@ class BooksOnPhoneTest {
     @After
     fun close() {
         World.now.close()
-        if (!moved) return
-        phone.setRotation(UiAutomation.ROTATION_UNFREEZE)
-        fold(closed = false)
+        before?.let {
+            phone.setRotation(UiAutomation.ROTATION_UNFREEZE)
+            // A phone in the hand goes by its hinge again. One that was told to be folded is told so once more.
+            fold("reset")
+            if (folded() != it) fold(it)
+        }
+    }
+
+    private fun fold(closed: Boolean) {
+        if (before == null) before = folded()
+        fold(if (closed) Closed else Opened)
     }
 
     @Test fun epub() = opens("town.epub", "Фонарщик зажёг")
@@ -89,7 +97,8 @@ class BooksOnPhoneTest {
         app.waitForIdle()
         assertThat(soon { exists("Back to page") }).isTrue()
         shot("way-back")
-        tap("C12", "Back to page")
+        tap("E1", "Back to page")
+        assertThat(soon { !exists("Back to page") }).isTrue()
         assertThat(soon { visible() == before }).isTrue()
     }
 
@@ -200,6 +209,7 @@ class BooksOnPhoneTest {
 
     @Test
     fun twoPagesWhenUnfolded() = read(sample("town.epub")) {
+        fold(closed = false)
         fun pages(number: Int) = assertThat(soon { ask(Columns) == "$number" }).isTrue()
         pages(2)
         open(To.TwoPages(work))
@@ -208,7 +218,6 @@ class BooksOnPhoneTest {
         shot("one-page")
         tap("E16", "Two pages")
         pages(2)
-        moved = true
         fold(closed = true)
         pages(1)
         fold(closed = false)
@@ -243,7 +252,8 @@ class BooksOnPhoneTest {
         app.waitForIdle()
         SystemClock.sleep(Settle)
         stays("a larger text")
-        moved = true
+        fold(closed = false)
+        stays("unfolding the phone")
         phone.setRotation(UiAutomation.ROTATION_FREEZE_90)
         SystemClock.sleep(Settle)
         stays("turning the phone")
@@ -254,7 +264,7 @@ class BooksOnPhoneTest {
         shot("folded")
         fold(closed = false)
         app.waitForIdle()
-        stays("unfolding it")
+        stays("unfolding it again")
     }
 
     @Test
@@ -419,9 +429,14 @@ private fun ask(phone: UiAutomation, command: String) = ParcelFileDescriptor.Aut
     phone.executeShellCommand(command)
 ).use { it.readBytes().decodeToString() }
 
-/** Closes a phone that folds, and goes on outside, or opens it. */
-private fun fold(closed: Boolean) = listOf(
-    "cmd device_state state ${if (closed) 0 else "reset"}",
+private const val Closed = "0"
+private const val Opened = "2"
+
+private fun folded() = ask(phone, "cmd device_state print-state").trim()
+
+/** Brings a phone that folds into [state], and goes on there. */
+private fun fold(state: String) = listOf(
+    "cmd device_state state $state",
     "input keyevent WAKEUP",
     "wm dismiss-keyguard"
 ).forEach {
