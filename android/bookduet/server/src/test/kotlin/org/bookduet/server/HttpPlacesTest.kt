@@ -14,6 +14,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
+import org.bookduet.sources.Finish
 import org.bookduet.sources.KeyLogin
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Signing
@@ -74,6 +75,20 @@ class HttpPlacesTest {
             DevicePlace("phone-1", "Phone", "text", 0.02, null, 7, null, 5),
             DevicePlace("phone-1", "Phone", "audio", 0.1, "900", 7, null, 5)
         )
+    }
+
+    @Test
+    fun `it keeps whether the book is finished, and that it was opened again`() = runTest {
+        repeat(3) { server.enqueue(MockResponse(body = sample("places"))) }
+        val found = places.find(guard)!!
+        assertThat(found.sync.finished(found.key)).isEqualTo(Finish(1_798_149_000_000, 1_798_149_000_000))
+        found.sync.send(found.key, Finish(at = 5, saidAt = 9), null)
+        found.sync.send(found.key, Finish(at = null, saidAt = 10), null)
+        val _ = server.takeRequest()
+        assertThat(server.takeRequest().told().finished).isEqualTo(Finished(5, 9))
+        assertThat(server.takeRequest().told().finished).isEqualTo(Finished(null, 10))
+        server.enqueue(MockResponse(body = """{"places": []}"""))
+        assertThat(found.sync.finished(found.key)).isNull()
     }
 
     @Test

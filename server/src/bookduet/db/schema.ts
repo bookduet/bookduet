@@ -225,7 +225,8 @@ export const places = bookduet.table(
       .notNull()
       .references(() => works.id, { onDelete: 'cascade' }),
     device: text('device').notNull(),
-    kind: text('kind').$type<'text' | 'audio'>().notNull(),
+    /** Whether the book is finished is kept as if it were a place: the same is asked of both. */
+    kind: text('kind').$type<'text' | 'audio' | 'finished'>().notNull(),
     name: text('name').notNull(),
     fraction: doublePrecision('fraction').notNull(),
     /** In the app's own words: a place in the file, or milliseconds. */

@@ -50,7 +50,7 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `score`                                | Our score and the orders. Pure functions, and the same sums in SQL        |
 | `advice`                               | Answers the app's questions from the three above                          |
 | `taste`                                | History, likes, suggestions                                               |
-| `places`                               | One place per device in each book                                         |
+| `places`                               | One place per device in each book, and whether the book is finished       |
 | `backup`                               | The last copy of what each app holds, and an older one                    |
 
 What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else.

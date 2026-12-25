@@ -14,7 +14,7 @@ export class PlacesController {
   /** Sends and lists at once, by the name of the book. */
   @Post()
   @HttpCode(HttpStatus.OK)
-  ofBook(@CurrentUser() user: RequestUser, @Body() { book, now, places }: PlacesAskedDto) {
-    return this.places.ofBook(user.id, book, now, places ?? []);
+  ofBook(@CurrentUser() user: RequestUser, @Body() { book, now, places, finished }: PlacesAskedDto) {
+    return this.places.ofBook(user.id, book, now, places ?? [], finished ?? undefined);
   }
 }

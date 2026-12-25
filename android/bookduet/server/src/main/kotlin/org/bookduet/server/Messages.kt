@@ -235,16 +235,24 @@ data class SourceChange(val on: Boolean? = null, val country: String? = null, va
 
 /** Answers [PlacesAsked]. */
 @Serializable
-data class DevicePlaces(val places: List<DevicePlace>)
+data class DevicePlaces(val places: List<DevicePlace>, val finished: Finished? = null)
 
-/** POST places: sends [places], if any, and is told all there are. Of two of one device in one kind, the later is kept. */
+/**
+ * POST places: sends [places] and [finished], if any, and is told all there are. Of two places of one device in one
+ * kind the later is kept, and so is what was said last about the book's being finished, on whichever device.
+ */
 @Serializable
 data class PlacesAsked(
     val book: BookName,
     /** The time on this phone, so that a wrong clock does no harm. The answer's times are by the same clock. */
     val now: Long,
-    val places: List<DevicePlace> = emptyList()
+    val places: List<DevicePlace> = emptyList(),
+    val finished: Finished? = null
 )
+
+/** Whether the reader has finished the book: [at] when, and null when they have opened it again. */
+@Serializable
+data class Finished(val at: Long? = null, val saidAt: Long)
 
 @Serializable
 data class DevicePlace(
