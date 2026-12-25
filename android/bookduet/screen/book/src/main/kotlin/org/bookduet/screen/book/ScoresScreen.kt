@@ -130,7 +130,7 @@ internal fun ScoresScreen(state: ScoresState?, taps: ScoresTaps) {
             details.sources.forEach { site -> item(key = site.id) { Site(site, taps.onSite) } }
             item { Note(stringResource(R.string.same_scale)) }
             if (details.narrations.isNotEmpty()) item { Heading(stringResource(R.string.narrators)) }
-            details.narrations.forEach { one -> item(key = "by ${one.narrator}") { Narration(one) } }
+            details.narrations.forEach { one -> item { Narration(one) } }
         }
         when {
             !state.there -> item {
