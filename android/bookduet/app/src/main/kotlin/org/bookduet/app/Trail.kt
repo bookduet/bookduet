@@ -53,6 +53,11 @@ internal class Trail(val stack: SnapshotStateList<To>) : Go {
                 if (place is To.Library && place.list != null) stack.add(To.Library(LibraryPart.Lists))
                 if (place != To.Home) stack.add(place)
             }
+            // The page of a book is there once: it goes on with what it is asked for now.
+            place is To.Read && pageOf(place.work) >= 0 -> {
+                stack.removeRange(pageOf(place.work), stack.size)
+                stack.add(place)
+            }
             // Back where one was: the same screen is never there twice.
             place in stack -> stack.removeRange(stack.indexOf(place) + 1, stack.size)
             // Opened over a screen, not over the sheet it was chosen from.
@@ -64,6 +69,8 @@ internal class Trail(val stack: SnapshotStateList<To>) : Go {
             }
         }
     }
+
+    private fun pageOf(work: Long) = stack.indexOfFirst { it is To.Read && it.work == work }
 
     override fun back() {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)

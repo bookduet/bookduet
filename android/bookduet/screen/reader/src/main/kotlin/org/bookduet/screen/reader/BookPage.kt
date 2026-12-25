@@ -5,7 +5,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -16,6 +15,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.bookduet.screen.reader.book.Frame
 import org.bookduet.screen.reader.book.OpenBook
@@ -42,9 +42,10 @@ internal fun BookPage(book: OpenBook, paper: Paper, modifier: Modifier = Modifie
         PageStyle.NoteLabels(stringResource(R.string.note_go), stringResource(R.string.note))
     )
     SideEffect { book.fit(frame) }
-    DisposableEffect(book, context) {
+    // Android draws nothing while the phone is locked, and a page that is told to turn then never does.
+    LifecycleStartEffect(book, context) {
         book.enter(context)
-        onDispose { book.leave() }
+        onStopOrDispose { book.leave() }
     }
     AndroidView(
         ::FrameLayout,

@@ -60,8 +60,15 @@ sealed interface ToPage {
     /** Asks how far into the book each of [cfis] is: [FromPage.Where]. */
     @Serializable @SerialName("where") data class Where(val asked: Int, val cfis: List<String>) : Ours
 
-    /** Shows the sentence at [cfi], which a voice says now, or none. */
-    @Serializable @SerialName("voice") data class Voice(val cfi: String?, val color: String) : Ours
+    /**
+     * Shows the sentence at [cfi], which a voice says now, or none. When it isn't on the page, the page goes there if
+     * it is to [follow]. Else it says whether it is: [FromPage.VoiceShown].
+     */
+    @Serializable @SerialName("voice")
+    data class Voice(val cfi: String?, val color: String = "", val follow: Boolean = false) : Ours
+
+    /** Asks for the word at a point of the page, in parts of its width and height: [FromPage.At]. */
+    @Serializable @SerialName("at") data class At(val asked: Int, val x: Double, val y: Double) : Ours
 }
 
 /** How the text looks. Colours are written `#rrggbb`. */
@@ -127,8 +134,12 @@ sealed interface FromPage {
         val tocId: Int? = null,
         val atEnd: Boolean = false,
         val userMove: Boolean = false,
+        val byHost: Boolean = false,
         val bookmarkIds: List<String> = emptyList()
-    ) : FromPage
+    ) : FromPage {
+        /** The reader has turned to it: the page calls it theirs, too, when the app goes somewhere. */
+        val turned: Boolean get() = userMove && !byHost
+    }
 
     /** The reader turned the last page. */
     @Serializable @SerialName("pastEnd") data object PastEnd : FromPage
@@ -179,6 +190,12 @@ sealed interface FromPage {
     }
 
     @Serializable @SerialName("where") data class Where(val asked: Int, val places: Map<String, Double>) : FromPage
+
+    @Serializable @SerialName("voiceShown") data class VoiceShown(val shown: Boolean) : FromPage
+
+    /** [cfi] is null where there is no word. [spoken] says whether the voice says it now. */
+    @Serializable @SerialName("at")
+    data class At(val asked: Int, val cfi: String? = null, val spoken: Boolean = false) : FromPage
 }
 
 /** Where something is on the page, in parts of its width and height. */

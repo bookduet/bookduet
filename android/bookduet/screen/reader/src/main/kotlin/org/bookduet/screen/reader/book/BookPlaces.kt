@@ -20,6 +20,7 @@ class BookPlaces internal constructor(
     private val parts: Parts,
     private val scope: CoroutineScope,
     private val now: MutableStateFlow<BookNow>,
+    private val voice: BookVoice,
     private val go: (OpenBook.To) -> Unit
 ) {
     /** When a server last said where the reader's other devices are. */
@@ -37,9 +38,11 @@ class BookPlaces internal constructor(
 
     private suspend fun keep(now: BookNow) {
         val spot = now.spot ?: return
+        // A voice keeps the place itself, more exactly.
+        if (voice.reads || voice.isOn.value && !spot.turned) return
         val fraction = if (spot.atEnd) 1.0 else spot.start
         parts.progress.at(
-            Here(work, PlaceKind.Text, fraction, spot.cfi, now.page, now.chapter?.title, now.copy?.id)
+            Here(work, PlaceKind.Text, fraction, spot.cfi, now.page, now.chapter?.title, now.copy?.id, spot.turned)
         )
     }
 
@@ -52,14 +55,22 @@ class BookPlaces internal constructor(
 
     fun goTo(place: Place) {
         stay()
+        toldWayBack()
         val exact = isCfi(place.at) && place.copy == now.value.copy?.id
         go(if (exact) OpenBook.To.Cfi(place.at) else OpenBook.To.Fraction(place.fraction))
     }
 
     fun stay() = now.update { it.copy(elsewhere = null) }
 
+    fun toldWayBack() = now.update { it.copy(cameFrom = null) }
+
+    /** Where the reader is, for a way back. */
+    internal fun here(): Place? = with(now.value) {
+        spot?.let { Place(work, Place.ThisDevice, PlaceKind.Text, it.start, it.cfi, page, seenAt = 0, copy = copy?.id) }
+    }
+
     /** The reader has put the book down for now. */
-    fun rest() {
-        parts.scope.launch { parts.progress.stopped() }
+    internal fun rest() {
+        if (!voice.reads) parts.scope.launch { parts.progress.stopped() }
     }
 }

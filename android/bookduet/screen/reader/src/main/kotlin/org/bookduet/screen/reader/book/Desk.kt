@@ -8,6 +8,7 @@ import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.bookduet.library.Listening
 import org.bookduet.library.OtherDevices
 import org.bookduet.library.Progress
 import org.bookduet.library.Settings
@@ -36,6 +37,7 @@ class Parts(
     val places: Places,
     val readings: Readings,
     val marks: Marks,
+    val listening: Listening,
     val clock: Clock,
     /** For what goes on when the book is closed. */
     val scope: CoroutineScope

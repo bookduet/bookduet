@@ -13,7 +13,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
+import java.nio.charset.Charset
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.first
 import org.bookduet.app.world.Phone
 import org.bookduet.app.world.day
@@ -64,7 +67,42 @@ class BooksOnPhoneTest {
 
     @Test fun fb2InAZip() = opens("town.fb2.zip", "Фонарщик зажёг")
 
+    /** As old programs for Windows and DOS made them, with names in the letters of that time. */
+    @Test
+    fun fb2InAnOldZip() {
+        val zip = ApplicationProvider.getApplicationContext<Context>().cacheDir.resolve("old.fb2.zip")
+        ZipOutputStream(zip.outputStream(), Charset.forName("IBM866")).use { to ->
+            to.putNextEntry(ZipEntry("Город под снегом.fb2"))
+            sample("town.fb2").inputStream().use { it.copyTo(to) }
+            to.closeEntry()
+        }
+        read(zip) { assertThat(soon { "Фонарщик зажёг" in words() }).isTrue() }
+    }
+
+    /** From a note or a quote the reader comes to its place, and can still go back to where they were. */
+    @Test
+    fun aNoteLeadsThereAndBack() = read(sample("town.epub")) {
+        repeat(4) { turn(work) }
+        val before = visible()
+        open(To.Read(work, at = "epubcfi(/6/2!/4/4/1:0)"))
+        assertThat(soon { "Фонарщик" in visible() }).isTrue()
+        app.waitForIdle()
+        assertThat(soon { exists("Back to page") }).isTrue()
+        shot("way-back")
+        tap("C12", "Back to page")
+        assertThat(soon { visible() == before }).isTrue()
+    }
+
     @Test fun plainText() = opens("town.txt", "Глава 1")
+
+    /** What a reader does in any book of words, in the page that shows it. */
+    @Test fun marksAndSearchInEpub() = marksAndSearch("town.epub")
+
+    @Test fun marksAndSearchInFb2() = marksAndSearch("town.fb2")
+
+    @Test fun marksAndSearchInMobi() = marksAndSearch("town.mobi")
+
+    @Test fun marksAndSearchInAzw3() = marksAndSearch("town.azw3")
 
     @Test
     fun pdf() = read(sample("town.pdf")) {
@@ -103,17 +141,78 @@ class BooksOnPhoneTest {
     /** What the reader model tells it for [org.bookduet.library.Playing.sentence]. */
     @Test
     fun thePageFollowsAVoice() = read(sample("town.epub")) {
-        fun say(cfi: String) =
-            ask("window.duet.receive(JSON.stringify({type: 'voice', cfi: '$cfi', color: '#2fa598'}))")
+        fun say(cfi: String, follow: Boolean = true) = ask(
+            "window.duet.receive(JSON.stringify({type: 'voice', cfi: '$cfi', color: '#2fa598', follow: $follow}))"
+        )
         val first = visible()
         say("epubcfi(/6/2!/4/8,/1:0,/1:40)")
         SystemClock.sleep(Settle)
         assertThat(visible()).isEqualTo(first)
+        assertThat(ask("$Overlay.innerHTML")).contains(Accent)
         shot("voice")
+        say("epubcfi(/6/4!/4/20,/1:0,/1:40)", follow = false)
+        SystemClock.sleep(Settle)
+        assertThat(visible()).isEqualTo(first)
         say("epubcfi(/6/4!/4/20,/1:0,/1:40)")
         assertThat(soon { "town" in visible() }).isTrue()
         shot("voice-2")
         expect("E1")
+    }
+
+    @Test fun epubReadAloud() = readAloud("town.epub", "город затих")
+
+    @Test fun fb2ReadAloud() = readAloud("town.fb2", "далеко ли до")
+
+    /**
+     * With the voice of the phone, which says each sentence as two seconds of silence. [another] sentence comes a
+     * good deal later, in the middle of the screen, where a tap brings up the controls at other times.
+     */
+    private fun readAloud(name: String, another: String) = read(sample(name)) {
+        assertThat(soon { another in words() }).isTrue()
+        open(To.Read(work, listen = true))
+        expect("E3")
+        assertThat(soon { linesDrawn() > 0 }).isTrue()
+        SystemClock.sleep(Settle)
+        assertThat(hasPhoneBars()).isFalse()
+        shot("$name-aloud")
+        tapText(another)
+        expect("E3")
+        assertThat(soon { another in spoken() }).isTrue()
+        shot("$name-aloud-tapped")
+
+        val page = visible()
+        tapPage(0.9f, 0.5f)
+        assertThat(soon { exists("Back to the voice") }).isTrue()
+        shot("$name-aloud-away")
+        val elsewhere = visible()
+        assertThat(elsewhere).isNotEqualTo(page)
+        SystemClock.sleep(2 * Settle)
+        assertThat(visible()).isEqualTo(elsewhere)
+        tap("E3", "Back to the voice")
+        assertThat(soon { spoken().isNotEmpty() && spoken() in visible() }).isTrue()
+        assertThat(soon { !exists("Back to the voice") }).isTrue()
+
+        tap("E3", "[pause]")
+        tapPage(0.5f, 0.5f)
+        expect("E2")
+        shot("$name-aloud-controls")
+    }
+
+    @Test
+    fun twoPagesWhenUnfolded() = read(sample("town.epub")) {
+        fun pages(number: Int) = assertThat(soon { ask(Columns) == "$number" }).isTrue()
+        pages(2)
+        open(To.TwoPages(work))
+        tap("E16", "One wide page")
+        pages(1)
+        shot("one-page")
+        tap("E16", "Two pages")
+        pages(2)
+        moved = true
+        fold(closed = true)
+        pages(1)
+        fold(closed = false)
+        pages(2)
     }
 
     /** Each tap is a page, also when the one before is still turning. */
@@ -165,14 +264,7 @@ class BooksOnPhoneTest {
             repeat(3) { turn(work) }
             there = visible()
         }
-        // As after Android has ended it: nothing is left but the database.
-        val database = World.now.database
-        World.now = World(database)
-        walker = Walker(app, World.now)
-        ActivityScenario.launch(MainActivity::class.java).use {
-            walker.open(To.Read(work))
-            assertThat(walker.soon { walker.visible() == there }).isTrue()
-        }
+        again { assertThat(soon { visible() == there }).isTrue() }
     }
 
     @Test
@@ -235,6 +327,43 @@ class BooksOnPhoneTest {
         shot("$name-2")
     }
 
+    private fun marksAndSearch(name: String) {
+        var there = ""
+        read(sample(name)) {
+            holdWord("почтальон")
+            expect("E6")
+            tap("E6", "Highlight")
+            expect("E1")
+            assertThat(soon { now { database.marks().of(work).first() }.singleOrNull()?.text == "почтальон" }).isTrue()
+            assertThat(soon { linesDrawn() > 0 }).isTrue()
+            shot("$name-highlight")
+            repeat(3) { turn(work) }
+            there = visible()
+        }
+        again {
+            assertThat(soon { visible() == there }).isTrue()
+            open(To.SearchInBook(work))
+            type("зажёг первый")
+            tap("E11", "фонарь")
+            expect("E1")
+            assertThat(soon { "зажёг первый" in visible() }).isTrue()
+            assertThat(soon { linesDrawn() > 1 }).isTrue()
+            shot("$name-found")
+            assertThat(now { placeOf(work) }?.copy).isNotNull()
+        }
+    }
+
+    /** As after Android has ended the app: nothing is left but the database. */
+    private fun again(then: Walker.() -> Unit) {
+        World.now = World(World.now.database)
+        walker = Walker(app, World.now)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            walker.open(To.Read(work))
+            walker.expect("E1")
+            walker.then()
+        }
+    }
+
     private fun read(file: File, then: Walker.() -> Unit) {
         work = walker.now { add(file) }
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -257,12 +386,32 @@ class BooksOnPhoneTest {
 private const val QuoteLength = 30
 private const val Settle = 1_500L
 private const val PageNumber = "document.getElementById('view').renderer.page"
+private const val Columns = "(it => Math.round(it.size / parseFloat(" +
+    "it.getContents()[0].doc.documentElement.style.columnWidth)))(document.getElementById('view').renderer)"
 private const val Frame = "document.getElementById('view').renderer.localName + " +
     "[...document.getElementById('view').renderer.getContents()]" +
     ".map(it => it.doc?.querySelector('img, image')?.localName)"
 
+private const val Accent = "47, 165, 152"
+
+/** What is drawn over the text. */
+private const val Overlay = "document.getElementById('view').renderer.getContents()[0].overlayer.element"
+
+private fun Walker.linesDrawn() = ask("[...$Overlay.querySelectorAll('rect')].length").toIntOrNull() ?: 0
+
 /** What can be read on the page now. */
 private fun Walker.visible() = ask("document.getElementById('view').lastLocation?.range?.toString() ?? ''")
+
+/** The sentence that the player says, as the page finds it. */
+private fun Walker.spoken(): String {
+    val listening = ApplicationProvider.getApplicationContext<TestDuet>().graph.listening
+    val sentence = listening.now.value?.sentence ?: return ""
+    return ask(
+        "(() => { const view = document.getElementById('view'); const it = view.resolveNavigation('$sentence');" +
+            "const doc = view.renderer.getContents().find(one => one.index === it.index)?.doc;" +
+            "return doc ? it.anchor(doc).toString() : '' })()"
+    ).trim('"')
+}
 
 private val phone get() = InstrumentationRegistry.getInstrumentation().uiAutomation
 

@@ -20,7 +20,11 @@ data class BookNow(
     /** How many pages are side by side. */
     val columns: Int = 1,
     /** Where another device is further, until the reader has said what to do about it. */
-    val elsewhere: Place? = null
+    val elsewhere: Place? = null,
+    /** Where the reader was when something else led them to another place in the book, until they know the way back. */
+    val cameFrom: Place? = null,
+    /** Whether it is known how long the book is and where its chapters start. */
+    val isMeasured: Boolean = false
 ) {
     val chapter: Chapter? get() = spot?.let(chapters::current)?.let(chapters::get)
     val page: Int? get() = spot?.let { length?.page(it.start) }

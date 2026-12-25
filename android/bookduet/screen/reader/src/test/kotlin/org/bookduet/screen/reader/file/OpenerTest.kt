@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
@@ -32,14 +33,15 @@ class OpenerTest {
     private fun sample(name: String) =
         file(name, checkNotNull(javaClass.getResourceAsStream("/samples/$name")).use { it.readBytes() })
 
-    private fun zip(vararg files: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { to ->
-        ZipOutputStream(to).use { zip ->
-            files.forEach { (name, text) ->
-                zip.putNextEntry(ZipEntry(name))
-                zip.write(text.toByteArray())
+    private fun zip(vararg files: Pair<String, String>, names: Charset = Charsets.UTF_8) =
+        ByteArrayOutputStream().also {
+            ZipOutputStream(it, names).use { zip ->
+                files.forEach { (name, text) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(text.toByteArray())
+                }
             }
-        }
-    }.toByteArray()
+        }.toByteArray()
 
     private fun BookFiles.text(entry: String = BookFiles.Whole) = checkNotNull(open(entry)).use {
         it.readBytes().decodeToString()
@@ -114,10 +116,25 @@ class OpenerTest {
     @Test
     fun `a file that can't be a book says why`() {
         assertThat(problemWith(file("cut.epub", sample("town.epub").readBytes().copyOf(2000)))).isEqualTo(Why.Damaged)
+        assertThat(problemWith(file("empty.txt", ByteArray(0)))).isEqualTo(Why.Damaged)
         assertThat(problemWith(file("a.cbr", "Rar!\u001A\u0007".toByteArray()))).isEqualTo(Why.Rar)
         assertThat(problemWith(file("a.kfx", "CONT\u0002\u0000".toByteArray()))).isEqualTo(Why.Kfx)
         assertThat(problemWith(file("a.bin", ByteArray(100)))).isEqualTo(Why.Unknown)
         assertThat(problemWith(File(folder.root, "gone.epub"))).isEqualTo(Why.Gone)
+    }
+
+    @Test
+    fun `an old zip names its files in letters of its own`() {
+        val book = "Книга.fb2" to "<FictionBook><body>Снег</body></FictionBook>"
+        assertThat(open(file("old.zip", zip(book, names = Charset.forName("IBM866")))).text()).contains("Снег")
+    }
+
+    @Test
+    fun `a zipped book is a book, also with its cover beside it`() {
+        val book = "BOOK.FB2" to "<FictionBook><body>Снег</body></FictionBook>"
+        assertThat(open(file("a.zip", zip(book))).text()).contains("Снег")
+        assertThat(open(file("b.zip", zip("cover.jpg" to "", book, "about.txt" to "a"))).text()).contains("Снег")
+        assertThat(open(file("a.cbz", zip("1.jpg" to "a", "about.txt" to "b"))).format).isEqualTo(BookFiles.Format.Epub)
     }
 
     @Test

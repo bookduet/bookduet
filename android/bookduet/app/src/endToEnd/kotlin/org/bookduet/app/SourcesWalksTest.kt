@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 class SourcesWalksTest : Checks() {
 
     @Test
-    fun `a server that doesn't answer is named, and the form stays filled`() = walk("I3") {
+    fun `a server that gives no answer is named and the form stays filled`() = walk("I3") {
         world.offline = true
         tap("I3", "Sign in")
         see("I6", "Can't reach this server", "home.example didn't answer on port 8444. Is Tailscale or your VPN on?")
@@ -32,7 +32,7 @@ class SourcesWalksTest : Checks() {
     }
 
     @Test
-    fun `a wrong password is said, and can be typed again`() = walk("I3") {
+    fun `a wrong password is said and can be typed again`() = walk("I3") {
         world.answer("POST /books/api/v1/auth/login", """{"message":"Invalid credentials"}""", 401)
         tap("I3", "Sign in")
         see("I6", "Wrong username or password", "The server is fine. Tap the eye to check what you typed.", "reader")
@@ -80,7 +80,7 @@ class SourcesWalksTest : Checks() {
     }
 
     @Test
-    fun `an address without a server can't be saved`() = walk("I13") {
+    fun `an address without a server cannot be saved`() = walk("I13") {
         world.answer("GET /opds", "<html>A shop</html>")
         tap("I13", "Connect")
         expect("I6")
@@ -100,7 +100,7 @@ class SourcesWalksTest : Checks() {
     }
 
     @Test
-    fun `a removed server takes its books, and a saved one stays`() = walk("I17") {
+    fun `a removed server takes its books and a saved one stays`() = walk("I17") {
         tap("I17", "Remove")
         expect("I1")
         soon { connected() == listOf("phone") }

@@ -8,6 +8,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
+import java.nio.charset.Charset
 import java.security.MessageDigest
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
@@ -58,10 +59,9 @@ class Opener(private val context: Context) {
                 return Epub(zip).also { kept = true }
             }
             val pictures = picturesIn(zip)
-            if (pictures.isNotEmpty()) return Comic(zip, pictures).also { kept = true }
-            val inside = zip.entries().asSequence()
-                .filter { !it.isDirectory && it.name.substringAfterLast('.') in Zipped }.maxByOrNull { it.size }
-            val unpacked = inside?.let {
+            val book = zip.largest(Zipped)
+            if (book == null && pictures.isNotEmpty()) return Comic(zip, pictures).also { kept = true }
+            val unpacked = (book ?: zip.largest(setOf("txt")))?.let {
                 made(file) { to -> zip.getInputStream(it).use { from -> from.copyAtMost(LongestBook, to) } }
             }?.takeIf { kindOf(it) != Kind.Zip }
             return open(unpacked ?: throw CantOpen(Why.Unknown), title)
@@ -69,6 +69,9 @@ class Opener(private val context: Context) {
             if (!kept) zip.close()
         }
     }
+
+    private fun ZipFile.largest(kinds: Set<String>) = entries().asSequence()
+        .filter { !it.isDirectory && it.name.substringAfterLast('.').lowercase() in kinds }.maxByOrNull { it.size }
 
     /** The page reads everything but UTF-16, which it is given as UTF-8. */
     private fun readable(file: File): File {
@@ -136,16 +139,21 @@ class Opener(private val context: Context) {
     private companion object {
         const val Mark = 1024
 
-        /** What is often packed in a zip of its own, such as a `.fb2.zip`. */
-        val Zipped = setOf("fb2", "txt", "mobi", "azw3", "prc", "pdf")
+        /** What is often packed in a zip of its own, such as a `.fb2.zip`. A text may be about a comic. */
+        val Zipped = setOf("fb2", "mobi", "azw3", "prc", "pdf")
         const val Kept = 6
         const val LongestBook = 256L * 1024 * 1024
         val Declaration = Regex("""^\s*<\?xml.*?\?>""", RegexOption.DOT_MATCHES_ALL)
     }
 }
 
-private fun zipOf(file: File) = try {
+/** Old Windows programs write names in the letters of their own country. Only their order and endings matter here. */
+private fun zipOf(file: File): ZipFile = try {
     ZipFile(file)
-} catch (problem: ZipException) {
-    throw CantOpen(Why.Damaged, problem)
+} catch (_: ZipException) {
+    try {
+        ZipFile(file, Charset.forName("IBM866"))
+    } catch (problem: ZipException) {
+        throw CantOpen(Why.Damaged, problem)
+    }
 }

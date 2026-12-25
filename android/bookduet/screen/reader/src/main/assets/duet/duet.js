@@ -1,9 +1,10 @@
 // What BookDuet adds to Lirelle's reader page, which stays as it is: this script runs after the page's own, in the
 // same document, and says and hears messages of its own the same way.
 //
-// Host -> page: window.duet.receive(jsonString), of type `style`, `measure`, `where` or `voice`
-// Page -> host: `measured` and `where`, beside the page's own
+// Host -> page: window.duet.receive(jsonString), of type `style`, `measure`, `where`, `voice` or `at`
+// Page -> host: `measured`, `where`, `voiceShown` and `at`, beside the page's own
 
+import { Overlayer } from './foliate/overlayer.js'
 import { contentsEntries } from './labels.js'
 
 // A book can name this script too: in its own document there is nothing to do.
@@ -217,31 +218,109 @@ const where = async ({ asked, cfis }) => {
 
 // ---------------------------------------------------------------- a voice
 
-const Voice = 'voice'
+const Voice = 'duet-voice'
+const Tint = '.25'
 
 const tellPage = message => window.lirelle.receive(JSON.stringify(message))
 
-// Whether the page that is shown has the beginning of [cfi].
-const isShown = async cfi => {
-    const found = await resolve(cfi)
-    const range = view.lastLocation?.range
-    if (!found || !range) return false
-    const { ownerDocument: doc } = range.startContainer
-    if (!view.renderer.getContents().some(one => one.index === found.index && one.doc === doc)) return false
-    const said = found.anchor?.(doc)
-    return !!said?.startContainer && range.isPointInRange(said.startContainer, said.startOffset)
+// The sentence that is said, and the document it is drawn in: each section has one of its own.
+let said = null
+
+const paint = (rects, { color }) => {
+    const shape = Overlayer.highlight(rects)
+    shape.removeAttribute('fill')
+    shape.style.fill = color
+    shape.style.opacity = Tint
+    return shape
 }
 
-// Marks the sentence that a voice says and keeps the page with it; without a [cfi] nothing is said any more.
-const voice = async ({ cfi, color }) => {
-    if (!cfi) return tellPage({ type: 'removeHighlight', id: Voice })
-    tellPage({ type: 'putHighlight', item: { id: Voice, cfi, color, note: false } })
-    if (!await isShown(cfi)) tellPage({ type: 'goTo', cfi })
+const contentOf = index => view.renderer?.getContents().find(one => one.index === index)
+
+const draw = () => {
+    const content = said && contentOf(said.index)
+    const range = content?.doc && said.anchor?.(content.doc)
+    said && (said.range = range?.startContainer ? range : null)
+    if (said?.range && said.color) content.overlayer?.add(Voice, said.range, paint, said)
+}
+
+const wipe = () => {
+    for (const { overlayer } of view.renderer?.getContents() ?? []) overlayer?.remove(Voice)
+}
+
+// A section is announced just before it can be drawn on.
+view.addEventListener('create-overlay', () => setTimeout(draw, 0))
+
+const isBeforeEnd = (range, other) => range.compareBoundaryPoints(Range.START_TO_END, other) > 0
+
+// Whether the page has any of the sentence: a long one goes over two of them.
+const isShown = () => {
+    if (!contentOf(said.index)) return false
+    if (view.isFixedLayout) return true
+    const page = view.lastLocation?.range
+    const { range } = said
+    if (!range || page?.startContainer.ownerDocument !== range.startContainer.ownerDocument) return false
+    if (range.collapsed) return page.isPointInRange(range.startContainer, range.startOffset)
+    return isBeforeEnd(range, page) && isBeforeEnd(page, range)
+}
+
+// Marks the sentence that a voice says and, when the page is to [follow], turns to it. Without a [cfi] nothing is
+// said any more.
+const voice = async ({ cfi, color, follow }) => {
+    const asked = { cfi, color }
+    said = asked
+    const found = cfi && await resolve(cfi)
+    if (said !== asked) return
+    wipe()
+    said = found ? { ...asked, ...found } : null
+    if (!cfi) return
+    draw()
+    const shown = !!said && isShown()
+    if (said && !shown && follow) tellPage({ type: 'goTo', cfi })
+    else post({ type: 'voiceShown', shown })
+}
+
+// ---------------------------------------------------------------- a point of the page
+
+// A finger is not exact, but beside a paragraph it means none.
+const Slack = 8
+
+const isAround = (rect, x, y) =>
+    x >= rect.left - Slack && x <= rect.right + Slack && y >= rect.top - Slack && y <= rect.bottom + Slack
+
+// The place of the letter at a point of the document, when there is one.
+const letterAt = (doc, x, y) => {
+    const caret = doc.caretRangeFromPoint(x, y)
+    const node = caret?.startContainer
+    if (node?.nodeType !== Node.TEXT_NODE) return null
+    // The caret may be on either side of the letter.
+    for (const start of [caret.startOffset, caret.startOffset - 1]) {
+        if (start < 0 || start >= node.length) continue
+        const letter = doc.createRange()
+        letter.setStart(node, start)
+        letter.setEnd(node, start + 1)
+        if (![...letter.getClientRects()].some(rect => isAround(rect, x, y))) continue
+        letter.collapse(true)
+        return letter
+    }
+    return null
+}
+
+// What is at a point, both counted in parts of the window.
+const at = ({ asked, x, y }) => {
+    const answer = { type: 'at', asked, spoken: false }
+    for (const { doc, index } of view.isFixedLayout ? [] : view.renderer?.getContents() ?? []) {
+        const box = doc.defaultView.frameElement.getBoundingClientRect()
+        const letter = letterAt(doc, x * window.innerWidth - box.left, y * window.innerHeight - box.top)
+        if (!letter) continue
+        answer.cfi = view.getCFI(index, letter)
+        answer.spoken = said?.index === index && !!said.range?.isPointInRange(letter.startContainer, letter.startOffset)
+    }
+    post(answer)
 }
 
 // ---------------------------------------------------------------- bridge
 
-const actions = { style: setStyle, measure, where, voice }
+const actions = { style: setStyle, measure, where, voice, at }
 
 window.duet = {
     receive: json => {

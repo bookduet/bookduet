@@ -27,7 +27,9 @@ data class Here(
     val page: Int? = null,
     val chapter: String? = null,
     /** As in [Place.copy]. */
-    val copy: Long? = null
+    val copy: Long? = null,
+    /** Whether the reader has turned a page to it, and not leapt there or laid the page out anew. */
+    val turned: Boolean = true
 )
 
 /** Remembers places and the time spent. The page and the player both report to it. */
@@ -84,7 +86,7 @@ class Progress(
         val last = open?.takeIf { it.work == here.work && it.kind == here.kind && now - movedAt < LongestPause }
         // Time is shared out over a sitting by the clock, so a pause must not be in one: it could be past midnight.
         val paused = last?.takeIf { now - movedAt > step }
-        if (paused != null) sittings.put(paused.after(step))
+        if (paused != null) sittings.put(paused.after(step, here.turned))
         val sitting = last.takeIf { paused == null }
             ?: Sitting(
                 UUID.randomUUID().toString(),
@@ -96,14 +98,14 @@ class Progress(
                 utcOffset = clock.zone.rules.getOffset(clock.instant()).totalSeconds * Second
             ).also { movedAt = now }
         // Going elsewhere during a pause is no sitting.
-        open = sitting.after(now - movedAt).also { if (!over || it.millis > 0) sittings.put(it) }
+        open = sitting.after(now - movedAt, here.turned).also { if (!over || it.millis > 0) sittings.put(it) }
         movedAt = now
     }
 
-    /** It went on for [since] from the last time, to the next page when it is one that is read. */
-    private fun Sitting.after(since: Long): Sitting {
-        val turned = if (kind == PlaceKind.Text && since != 0L) 1 else 0
-        return copy(endedAt = movedAt + since, millis = millis + since.coerceAtLeast(0), pages = pages + turned)
+    /** It went on for [since] from the last time, to the next page when it was [turned]. */
+    private fun Sitting.after(since: Long, turned: Boolean): Sitting {
+        val page = if (kind == PlaceKind.Text && turned && since != 0L) 1 else 0
+        return copy(endedAt = movedAt + since, millis = millis + since.coerceAtLeast(0), pages = pages + page)
     }
 
     /** The book was closed or the voice stopped: what follows is another sitting. */
