@@ -61,12 +61,6 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
         )
     }
 
-    /** The server refuses a whole question for one name that is longer than any real one. */
-    private fun BookName.short(): BookName {
-        fun String?.code() = this?.takeIf { it.length <= LongestCode }
-        return BookName(title.take(LongestName), author.take(LongestName), isbn.code(), language.code(), key.code())
-    }
-
     companion object {
         /** Settings: what the reader wrote in their own words, and [TasteSent.popular]. */
         const val Words = "taste.words"
@@ -76,8 +70,6 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
         /** Enough to know a reader by. The question is also what its last answer is kept under, so it stays small. */
         private const val MostSent = 500
         private const val MostNamed = 1_000
-        private const val LongestName = 500
-        private const val LongestCode = 40
         private val Order = listOf(TasteKind.Genre, TasteKind.Author, TasteKind.Theme)
     }
 }

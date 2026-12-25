@@ -13,7 +13,16 @@ import kotlinx.coroutines.launch
 import org.bookduet.store.Books
 import org.bookduet.store.Work
 
-fun Work.bookName() = BookName(title, author, isbn, language)
+private const val LongestName = 500
+private const val LongestCode = 40
+
+fun Work.bookName() = BookName(title, author, isbn, language).short()
+
+/** The server refuses a whole question for one name that is longer than any real one. */
+internal fun BookName.short(): BookName {
+    fun String?.code() = this?.takeIf { it.length <= LongestCode }
+    return BookName(title.take(LongestName), author.take(LongestName), isbn.code(), language.code(), key.code())
+}
 
 /**
  * Brings the scores of the books on the screen up to date, and keeps them with the books: a list shows them without a

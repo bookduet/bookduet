@@ -77,6 +77,16 @@ class HttpPlacesTest {
     }
 
     @Test
+    fun `a book with more authors than the server takes goes by the first of them`() = runTest {
+        server.enqueue(MockResponse(body = sample("places")))
+        val authors = List(70) { "Somebody Number $it" }.joinToString()
+        val found = places.find(guard.copy(author = authors, isbn = "9".repeat(41)))!!
+        val _ = found.sync.places(found.key)
+        assertThat(server.takeRequest().told().book)
+            .isEqualTo(BookName(guard.title, authors.take(500), language = "ru"))
+    }
+
+    @Test
     fun `without our server there is nothing, and without its answer that is said`() = runTest {
         server.enqueue(MockResponse(code = 503))
         val found = places.find(guard)!!
