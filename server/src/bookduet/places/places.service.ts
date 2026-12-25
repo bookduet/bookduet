@@ -11,7 +11,7 @@ import { WorksService, type Asked } from '../works/works.service';
 import type { DevicePlace, DevicePlaceDto } from './places.dto';
 
 /** A clock that is this far off is wrong. Less is the time a question takes on a slow network. */
-const WRONG = 5 * 60_000;
+const WRONG = 30_000;
 
 /** Where a reader is in each book, on each device. */
 @Injectable()

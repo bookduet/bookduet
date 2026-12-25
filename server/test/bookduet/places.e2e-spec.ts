@@ -92,6 +92,16 @@ describe('Places in books', () => {
     expect((await send(GUARD, [], now)).every((each) => each.seenAt <= Date.now())).toBe(true);
   });
 
+  it('lets a device that is a few minutes slow be the last one', async () => {
+    const now = Date.now();
+    const slow = now - 4 * MINUTE;
+    await send(GUARD, [place(0.2, now - 3 * MINUTE)], now);
+    await send(GUARD, [place(0.6, slow, { device: 'slow' })], slow);
+    const all = await send(GUARD, [], now);
+    expect(all.map((each) => each.device)).toEqual(['slow', 'phone']);
+    expect(Math.abs(all[0].seenAt - now)).toBeLessThan(MINUTE / 2);
+  });
+
   it('knows the book by any of its names, and after two turn out to be the same', async () => {
     const now = Date.now();
     await keyOf(GUARD);
