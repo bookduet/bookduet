@@ -11,6 +11,7 @@ import org.bookduet.store.Imports
 import org.bookduet.store.Lists
 import org.bookduet.store.Marks
 import org.bookduet.store.Others
+import org.bookduet.store.PastBooks
 import org.bookduet.store.Places
 import org.bookduet.store.Readings
 import org.bookduet.store.Savings
@@ -38,6 +39,8 @@ interface StoreParts {
     @Provides fun tastes(database: DuetDatabase): Tastes = database.tastes()
 
     @Provides fun imports(database: DuetDatabase): Imports = database.imports()
+
+    @Provides fun pastBooks(database: DuetDatabase): PastBooks = database.pastBooks()
 
     @Provides fun connections(database: DuetDatabase): Connections = database.connections()
 

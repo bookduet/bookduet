@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fantlab" translatable="false">FantLab</string>
+    <string name="fantlab_about">Read once, page by page, through FantLab\'s own service for apps. FantLab keeps ratings, not reading dates.</string>
+</resources>

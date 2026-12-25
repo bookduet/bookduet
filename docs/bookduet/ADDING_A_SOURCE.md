@@ -29,7 +29,7 @@ The contracts explain themselves: `Source.kt` and `SourceKind.kt` in [sources](.
 
 ## A history format
 
-Same steps in `history/<name>`, with the contract `HistoryFormat`.
+Same steps in `history/<name>`, with the contract `HistoryFormat` in [library](../../android/bookduet/library/src/main/kotlin/org/bookduet/library/history/). Beside it are the parts that read tables in any encoding, days, ratings and files in a zip: use those, because a file from outside can be broken or made to harm.
 
 ## Rules
 

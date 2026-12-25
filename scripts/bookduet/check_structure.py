@@ -21,7 +21,7 @@ MAY_USE = {
     "player": {"library", "sources", "store"},
     # "server" for our own: it says where the app's other half is.
     "source": {"sources", "server"},
-    "history": {"store"},
+    "history": {"library", "sources", "store"},
     "screen": {"ui", "nav", "library", "server", "sources", "store"},
     "testing": {"ui"},
 }

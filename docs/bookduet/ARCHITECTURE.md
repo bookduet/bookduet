@@ -21,11 +21,11 @@ Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's 
 | `nav`                         | Every place one can go to (`To`), and what screens ask of Android | nothing                             |
 | `store`                       | The phone's database: books, copies, places, notes               | nothing                             |
 | `sources`                     | The list of sources and their contracts                          | `store`                             |
-| `library`                     | One book from many copies: matching, search, sorting             | `store`, `sources`                  |
+| `library`                     | One book from many copies: matching, search, sorting. Reading histories: contract and import | `store`, `sources`                  |
 | `server`                      | Asks our server for scores, shops and suggestions                | `store`, `sources`                  |
 | `player`                      | Plays audiobooks and voices, also in the background              | `library`, `sources`, `store`       |
 | `source/<name>`               | One place that has books                                         | `sources`, `server` (only our own)  |
-| `history/<name>`              | One reading history format                                       | `store`                             |
+| `history/<name>`              | One reading history format                                       | `library`, `sources`, `store`       |
 | `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `library`, `server`, `sources`, `store` |
 | `testing`                     | Test support, never shipped                                      | `ui`                                |
 

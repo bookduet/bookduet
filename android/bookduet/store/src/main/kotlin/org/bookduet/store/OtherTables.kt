@@ -70,7 +70,12 @@ data class Import(
     val at: Long,
     /** False until the reader has said what counts. */
     val done: Boolean = false
-)
+) {
+    companion object {
+        /** The [format] of the books the reader picked by hand as liked. */
+        const val Liked = "liked"
+    }
+}
 
 enum class Match { None, Unsure, Found }
 
@@ -78,7 +83,7 @@ enum class Match { None, Unsure, Found }
 @Entity(
     tableName = "past",
     foreignKeys = [ForeignKey(Import::class, ["id"], ["import"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("import"), Index("work")]
+    indices = [Index("import"), Index("same", "import", unique = true), Index("work")]
 )
 data class Past(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -89,7 +94,11 @@ data class Past(
     val series: String? = null,
     val startedAt: Long? = null,
     val finishedAt: Long? = null,
+    /** Also when nobody wrote down the day. */
+    val finished: Boolean = finishedAt != null,
     val opened: Boolean = false,
+    /** Read or listened to, when the history says so. */
+    val minutes: Int? = null,
     /** Out of 5. */
     val stars: Double? = null,
     val forChildren: Boolean = false,
@@ -99,7 +108,12 @@ data class Past(
     /** The reader's own copy it is, when they have one. */
     val work: Long? = null,
     /** What our server calls it, when it knows it. */
-    val key: String? = null
+    val key: String? = null,
+    /** As in [Work.same]: bringing the same history again finds its own rows by this, and so does a search. */
+    val same: String = samenessOf(title, author) ?: plainText(title),
+    /** What it wrote into the [Reading] of [work], so that undoing takes back only that. */
+    val gaveFinish: Boolean = false,
+    val gaveStars: Boolean = false
 )
 
 /** What the reader doesn't want to see again in suggestions: a row, or a book. */
