@@ -53,8 +53,8 @@ class AccountLogin(private val secrets: Secrets, private val clock: Clock) {
 
     /** The phone forgets the key also when the service can't be told. */
     suspend fun leave(account: Account) {
-        val renew = secrets.of(account.secrets)[Renew]
-        secrets.forget(account.secrets)
+        // One that is being changed for a new one is left once it is changed.
+        val renew = one.withLock { secrets.of(account.secrets)[Renew].also { secrets.forget(account.secrets) } }
         try {
             if (renew != null) account.signIn.leave(renew)
         } catch (_: SourceProblem) {

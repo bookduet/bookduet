@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.bookduet.library.AtStart
 import org.bookduet.library.Choice
+import org.bookduet.library.Choices
 import org.bookduet.library.Settings
 import org.bookduet.library.choice
 import org.bookduet.sources.SourceProblem
@@ -26,7 +27,7 @@ fun interface HearsRatings {
 
 /**
  * Sends the reader's stars to the services they chose for it, from then on. What can't be sent now waits, by the
- * number of its book, for the next rating or the next start of the app.
+ * number of its book, for the next rating or the next start of the app, unless the reader wants nothing sent any more.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<HearsRatings>())
@@ -57,6 +58,7 @@ class SendsRatings(
         val account = checkNotNull(service.account)
         try {
             for (work in waiting(service)) {
+                if (!settings.of(wanted(service)).first()) return@withLock wait(service, emptySet())
                 val book = ratedBook(work)
                 try {
                     // False is an answer too: the service doesn't have the book.
@@ -83,7 +85,8 @@ class SendsRatings(
     private suspend fun wait(service: HistoryFormat, works: Set<Long>) =
         settings.set(waitingFor(service), works.joinToString(" "))
 
-    private fun waitingFor(service: HistoryFormat) = choice("ratings.${service.id}.waiting", "")
+    /** On another phone the books have other numbers. */
+    private fun waitingFor(service: HistoryFormat) = choice("${Choices.OnThisPhone}ratings.${service.id}.waiting", "")
 
     companion object {
         /** Whether the reader wants their stars sent to [service]. */

@@ -8,14 +8,18 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
+import org.bookduet.library.Choices
 import org.bookduet.library.RoomOpinions
 import org.bookduet.library.Settings
 import org.bookduet.sources.Secrets
@@ -63,6 +67,8 @@ class AccountTest {
         var problem: SourceProblem? = null
         val renewed = mutableListOf<String>()
         val rated = mutableListOf<RatedBook>()
+        val renewing = CompletableDeferred<Unit>()
+        var goOn = CompletableDeferred(Unit)
 
         override suspend fun read(token: String) = emptyList<FoundPast>()
         override suspend fun begin(toRate: Boolean) = error("unused")
@@ -75,6 +81,8 @@ class AccountTest {
 
         override suspend fun renew(renew: String): Tokens {
             problem?.let { throw it }
+            renewing.complete(Unit)
+            goOn.await()
             renewed += renew
             return Tokens("token ${renewed.size + 1}", "renew ${renewed.size + 1}", WeekSeconds)
         }
@@ -178,6 +186,53 @@ class AccountTest {
         settle()
         assertThat(service.rated.map { it.title to it.stars }).containsExactly("Dune" to 4, "Solaris" to 5)
         assertThat(database.settings().all().first().map { it.value }).doesNotContain("Dune")
+    }
+
+    @Test
+    fun `leaving while the key is being renewed leaves with the new key`() = runBlocking<Unit> {
+        signIn()
+        now += Duration.ofDays(2)
+        service.goOn = CompletableDeferred()
+        val asking = scope.launch { login.token(service) }
+        service.renewing.await()
+        val leaving = scope.launch { login.leave(service) }
+        // Long enough for it to be done, if it doesn't wait.
+        withTimeoutOrNull(200) { leaving.join() }
+        service.goOn.complete(Unit)
+        joinAll(asking, leaving)
+        assertThat(login.of(service)).isNull()
+        assertThat(service.renewed).containsExactly("renew 1", "left renew 2").inOrder()
+    }
+
+    @Test
+    fun `nothing that waits is sent once the reader doesn't want it any more`() = runTest {
+        signIn()
+        settings.set(SendsRatings.wanted(service), true)
+        service.problem = SourceProblem.Unreachable("service", null)
+        val dune = book("Dune")
+        opinions.rate(dune, 4)
+        settle()
+        settings.set(SendsRatings.wanted(service), false)
+        opinions.rate(dune, 1)
+        service.problem = null
+        sends.start()
+        settle()
+        settings.set(SendsRatings.wanted(service), true)
+        sends.start()
+        settle()
+        assertThat(service.rated).isEmpty()
+    }
+
+    @Test
+    fun `what waits stays on this phone, since another numbers its books in its own way`() = runTest {
+        signIn()
+        settings.set(SendsRatings.wanted(service), true)
+        service.problem = SourceProblem.Unreachable("service", null)
+        val dune = book("Dune")
+        opinions.rate(dune, 4)
+        settle()
+        val waiting = database.settings().all().first().single { it.value == "$dune" }
+        assertThat(waiting.name).startsWith(Choices.OnThisPhone)
     }
 
     private companion object {
