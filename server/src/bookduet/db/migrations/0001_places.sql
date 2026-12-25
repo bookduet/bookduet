@@ -1,4 +1,4 @@
-CREATE TABLE "bookduet"."places" (
+CREATE TABLE "bookduet_own"."places" (
 	"user_id" integer NOT NULL,
 	"work_id" integer NOT NULL,
 	"device" text NOT NULL,
@@ -12,5 +12,5 @@ CREATE TABLE "bookduet"."places" (
 	CONSTRAINT "places_user_id_work_id_device_kind_pk" PRIMARY KEY("user_id","work_id","device","kind")
 );
 --> statement-breakpoint
-ALTER TABLE "bookduet"."places" ADD CONSTRAINT "places_work_id_works_id_fk" FOREIGN KEY ("work_id") REFERENCES "bookduet"."works"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "places_work_idx" ON "bookduet"."places" USING btree ("work_id");
+ALTER TABLE "bookduet_own"."places" ADD CONSTRAINT "places_work_id_works_id_fk" FOREIGN KEY ("work_id") REFERENCES "bookduet_own"."works"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "places_work_idx" ON "bookduet_own"."places" USING btree ("work_id");

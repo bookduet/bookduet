@@ -208,20 +208,29 @@ export class WorksRepository {
     return id;
   }
 
-  /** Works with all these words in a title, or by this author; what most people read first. */
+  /** Works with all these words in a title, in a title and its author's name, or by this author; what most people read first. */
   async search(words: readonly string[], byAuthors: readonly number[], languages: readonly string[], most: number): Promise<number[]> {
     if (words.length === 0) return [];
     const titled = sql`select distinct n.work_id as id from ${workNames} n where ${sql.join(
       words.map((word) => sql`n.key like ${`%${escaped(word)}%`}`),
       sql` and `,
     )}`;
+    // A name counts only as a whole word: "of" is in many surnames.
+    const both =
+      words.length > 1
+        ? sql`union select n.work_id from ${authorNames} a join ${works} w on w.author_id = a.author_id join ${workNames} n on n.work_id = w.id
+            where string_to_array(a.key, ' ') && ${sql.param([...words])}::text[] and ${sql.join(
+              words.map((word) => sql`(n.key like ${`%${escaped(word)}%`} or ${word} = any (string_to_array(a.key, ' ')))`),
+              sql` and `,
+            )}`
+        : sql``;
     const wrote = byAuthors.length > 0 ? sql`union select a.id from ${works} a where a.author_id in (${sql.join([...byAuthors], sql`, `)})` : sql``;
     const whole = sql`exists (select 1 from ${workNames} n where n.work_id = ${works.id} and n.key = ${words.join(' ')})`;
     const rows = await this.db
       .select({ id: works.id })
       .from(works)
       // Joined: asked with "or", the database goes through all titles again for each work once they don't fit in its memory.
-      .innerJoin(sql`(${titled} ${wrote}) as hit`, sql`hit.id = ${works.id}`)
+      .innerJoin(sql`(${titled} ${both} ${wrote}) as hit`, sql`hit.id = ${works.id}`)
       .where(and(works.known, readableIn(languages)))
       .orderBy(desc(whole), sql`${readersOf} desc nulls last`, asc(works.id))
       .limit(most);

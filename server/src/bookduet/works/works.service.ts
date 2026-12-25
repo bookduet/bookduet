@@ -13,6 +13,7 @@ import {
   sameBook,
   titleKey,
   titlesAlike,
+  titleWords,
   type Likeness,
   type Name,
   type Named,
@@ -106,7 +107,7 @@ export class WorksService {
   }
 
   async search(text: string, languages: readonly string[], most = 50): Promise<{ works: Work[]; authors: Author[] }> {
-    const words = plainWords(text);
+    const words = titleWords(text);
     const authors = onePerAuthor(await this.repository.authorsWith(words, 40)).slice(0, 10);
     const ids = await this.repository.search(
       words,

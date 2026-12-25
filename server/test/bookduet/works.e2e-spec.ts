@@ -49,6 +49,18 @@ describe('Which book is which', () => {
     expect(kept.find((fact) => fact.source === 'openlibrary')).toMatchObject({ value: expect.closeTo(4.2, 3) as number, ratings: 3000 });
   });
 
+  it('finds a book by its whole title, by its title and author, and in any order', async () => {
+    const book = (id: string, title: string, author: string) => service.take('openlibrary', { id, names: [{ title, author, language: 'en' }] });
+    const guns = await book('OL71W', 'The Guns of Avalon', 'Roger Zelazny');
+    await book('OL72W', 'The Doors of His Face', 'Roger Zelazny');
+    await book('OL73W', 'Guns of the Navarone', 'Alistair MacLean');
+    const found = async (text: string) => (await service.search(text, [])).works.map((work) => work.id);
+    for (const text of ['The Guns of Avalon', 'guns of avalon', 'the guns of avalon zelazny', 'Roger Zelazny Guns'])
+      expect([text, await found(text)]).toEqual([text, [guns]]);
+    expect(await found('guns')).toHaveLength(2);
+    expect(await found('guns lem')).toEqual([]);
+  });
+
   it('keeps the volumes of a set apart', async () => {
     const volumes = [
       ['War and Peace (Volume 1)', 'War and Peace (Volume 2)', 'Leo Tolstoy'],

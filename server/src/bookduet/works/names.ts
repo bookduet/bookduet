@@ -65,8 +65,13 @@ const ARTICLES = new Set(['the', 'a', 'an']);
 /** The same for every way to write a title: without case, accents, script, brackets or a leading article. */
 export function titleKey(title: string): string {
   const bare = title.replace(/\s*[([][^)\]]*[)\]]/g, ' ');
-  const words = plainWords(bare.trim() ? bare : title);
-  return (words.length > 1 && ARTICLES.has(words[0]) ? words.slice(1) : words).join(' ');
+  return titleWords(bare.trim() ? bare : title).join(' ');
+}
+
+/** The words of a title as keys have them: without the article it begins with. */
+export function titleWords(text: string): string[] {
+  const words = plainWords(text);
+  return words.length > 1 && ARTICLES.has(words[0]) ? words.slice(1) : words;
 }
 
 /** The first of several authors. "Bulgakov, Mikhail" is one. */

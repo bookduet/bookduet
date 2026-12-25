@@ -45,7 +45,7 @@ export async function createWorld(): Promise<World> {
     fileRead: (source) =>
       vi.waitFor(
         async () => {
-          const { rows } = await db.execute(sql`select 1 from bookduet.asked where source = ${source} and question = 'file'`);
+          const { rows } = await db.execute(sql`select 1 from bookduet_own.asked where source = ${source} and question = 'file'`);
           expect(rows).toHaveLength(1);
         },
         { timeout: 20_000, interval: 50 },
@@ -55,6 +55,6 @@ export async function createWorld(): Promise<World> {
 }
 
 async function empty(db: E2EContext['db']): Promise<void> {
-  const { rows } = await db.execute<{ name: string }>(sql`select tablename as name from pg_tables where schemaname = 'bookduet'`);
-  await db.execute(sql.raw(`truncate ${rows.map((row) => `bookduet.${row.name}`).join(', ')} restart identity`));
+  const { rows } = await db.execute<{ name: string }>(sql`select tablename as name from pg_tables where schemaname = 'bookduet_own'`);
+  await db.execute(sql.raw(`truncate ${rows.map((row) => `bookduet_own.${row.name}`).join(', ')} restart identity`));
 }

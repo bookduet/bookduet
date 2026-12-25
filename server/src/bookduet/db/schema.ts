@@ -18,7 +18,8 @@ import {
 import { bytea } from '../../db/schema/columns';
 
 // BookDuet's own tables, in a schema of their own. After a change: `pnpm exec drizzle-kit generate --config src/bookduet/db/drizzle.config.ts --name <what>`.
-export const bookduet = pgSchema('bookduet');
+// Not called just "bookduet": Postgres looks in a schema with the name of the database user before BookOrbit's.
+export const bookduet = pgSchema('bookduet_own');
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const words = (name: string) =>

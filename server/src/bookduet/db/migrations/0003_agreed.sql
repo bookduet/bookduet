@@ -1,1 +1,1 @@
-ALTER TABLE "bookduet"."copies" ADD COLUMN "agreed" boolean DEFAULT false NOT NULL;
+ALTER TABLE "bookduet_own"."copies" ADD COLUMN "agreed" boolean DEFAULT false NOT NULL;

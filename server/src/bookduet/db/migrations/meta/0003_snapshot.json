@@ -4,9 +4,9 @@
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "bookduet.asked": {
+    "bookduet_own.asked": {
       "name": "asked",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "source": {
           "name": "source",
@@ -40,9 +40,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.author_names": {
+    "bookduet_own.author_names": {
       "name": "author_names",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "key": {
           "name": "key",
@@ -106,7 +106,7 @@
           "name": "author_names_author_id_authors_id_fk",
           "tableFrom": "author_names",
           "tableTo": "authors",
-          "schemaTo": "bookduet",
+          "schemaTo": "bookduet_own",
           "columnsFrom": ["author_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -119,9 +119,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.authors": {
+    "bookduet_own.authors": {
       "name": "authors",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "id": {
           "name": "id",
@@ -144,9 +144,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.choices": {
+    "bookduet_own.choices": {
       "name": "choices",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -192,9 +192,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.copies": {
+    "bookduet_own.copies": {
       "name": "copies",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -253,9 +253,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.facts": {
+    "bookduet_own.facts": {
       "name": "facts",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "work_id": {
           "name": "work_id",
@@ -349,7 +349,7 @@
           "name": "facts_work_id_works_id_fk",
           "tableFrom": "facts",
           "tableTo": "works",
-          "schemaTo": "bookduet",
+          "schemaTo": "bookduet_own",
           "columnsFrom": ["work_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -367,9 +367,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.isbns": {
+    "bookduet_own.isbns": {
       "name": "isbns",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "isbn": {
           "name": "isbn",
@@ -406,7 +406,7 @@
           "name": "isbns_work_id_works_id_fk",
           "tableFrom": "isbns",
           "tableTo": "works",
-          "schemaTo": "bookduet",
+          "schemaTo": "bookduet_own",
           "columnsFrom": ["work_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -419,9 +419,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.lists": {
+    "bookduet_own.lists": {
       "name": "lists",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "source": {
           "name": "source",
@@ -479,9 +479,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.live_lib_pages": {
+    "bookduet_own.live_lib_pages": {
       "name": "live_lib_pages",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "key": {
           "name": "key",
@@ -504,9 +504,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.narrations": {
+    "bookduet_own.narrations": {
       "name": "narrations",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "work_id": {
           "name": "work_id",
@@ -576,7 +576,7 @@
           "name": "narrations_work_id_works_id_fk",
           "tableFrom": "narrations",
           "tableTo": "works",
-          "schemaTo": "bookduet",
+          "schemaTo": "bookduet_own",
           "columnsFrom": ["work_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -594,9 +594,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.open_library_counts": {
+    "bookduet_own.open_library_counts": {
       "name": "open_library_counts",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "id": {
           "name": "id",
@@ -631,9 +631,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.places": {
+    "bookduet_own.places": {
       "name": "places",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -718,7 +718,7 @@
           "name": "places_work_id_works_id_fk",
           "tableFrom": "places",
           "tableTo": "works",
-          "schemaTo": "bookduet",
+          "schemaTo": "bookduet_own",
           "columnsFrom": ["work_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -736,9 +736,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.readers": {
+    "bookduet_own.readers": {
       "name": "readers",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -761,9 +761,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.work_ids": {
+    "bookduet_own.work_ids": {
       "name": "work_ids",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "source": {
           "name": "source",
@@ -806,7 +806,7 @@
           "name": "work_ids_work_id_works_id_fk",
           "tableFrom": "work_ids",
           "tableTo": "works",
-          "schemaTo": "bookduet",
+          "schemaTo": "bookduet_own",
           "columnsFrom": ["work_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -824,9 +824,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.work_names": {
+    "bookduet_own.work_names": {
       "name": "work_names",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "work_id": {
           "name": "work_id",
@@ -897,7 +897,7 @@
           "name": "work_names_work_id_works_id_fk",
           "tableFrom": "work_names",
           "tableTo": "works",
-          "schemaTo": "bookduet",
+          "schemaTo": "bookduet_own",
           "columnsFrom": ["work_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -915,9 +915,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "bookduet.works": {
+    "bookduet_own.works": {
       "name": "works",
-      "schema": "bookduet",
+      "schema": "bookduet_own",
       "columns": {
         "id": {
           "name": "id",
@@ -1108,7 +1108,7 @@
           "name": "works_author_id_authors_id_fk",
           "tableFrom": "works",
           "tableTo": "authors",
-          "schemaTo": "bookduet",
+          "schemaTo": "bookduet_own",
           "columnsFrom": ["author_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
@@ -1124,7 +1124,7 @@
   },
   "enums": {},
   "schemas": {
-    "bookduet": "bookduet"
+    "bookduet_own": "bookduet_own"
   },
   "sequences": {},
   "roles": {},

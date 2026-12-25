@@ -188,16 +188,16 @@ describe('The lists over all books', () => {
     // Its books come first, so that nothing is added while the lists are compared.
     await world.ask('GET', 'sources');
     await world.fileRead('openlibrary');
-    await world.db.execute(sql`truncate bookduet.works cascade`);
+    await world.db.execute(sql`truncate bookduet_own.works cascade`);
     await world.db.execute(sql`select setseed(0.42)`);
     await world.db.execute(sql`
-      insert into bookduet.works (known, title, author, language, languages, genres)
+      insert into bookduet_own.works (known, title, author, language, languages, genres)
       select true, 'Book ' || n, 'Author ' || n % 900, l, array[l], array[(array['fantasy', 'crime', 'history'])[1 + n % 3]]
       from (select n, (array['en', 'ru'])[1 + n % 2] as l from generate_series(1, ${COUNT}::int) n) x`);
     await world.db.execute(sql`
-      insert into bookduet.facts (work_id, source, country, value, out_of, ratings, readers, depth)
+      insert into bookduet_own.facts (work_id, source, country, value, out_of, ratings, readers, depth)
       select w.id, s.source, '', round((s.usual + (random() - 0.5) * s.usual * 0.4)::numeric, 2), s.out_of, ratings, ratings * 3, 1
-      from bookduet.works w cross join (values ('openlibrary', 4.0, 5), ('fantlab', 7.9, 10), ('goodreads', 4.0, 5)) s (source, usual, out_of)
+      from bookduet_own.works w cross join (values ('openlibrary', 4.0, 5), ('fantlab', 7.9, 10), ('goodreads', 4.0, 5)) s (source, usual, out_of)
       cross join lateral (select 1 + floor(random() ^ 4 * 5000)::int + w.id * 0 as ratings) r where random() < 0.6`);
     await world.db.execute(sql`analyze`);
   }, 60_000);
@@ -265,7 +265,7 @@ describe('The lists over all books', () => {
   it('is quick over many books', async () => {
     const names = Array.from({ length: 1000 }, (_, at) => ({ title: `Book ${at + 1}`, author: `Author ${(at + 1) % 900}` }));
     await world.db.execute(sql`
-      insert into bookduet.work_names (work_id, key, title, author) select id, lower(title), title, author from bookduet.works on conflict do nothing`);
+      insert into bookduet_own.work_names (work_id, key, title, author) select id, lower(title), title, author from bookduet_own.works on conflict do nothing`);
     const took = async (ask: () => Promise<unknown>) => {
       const startedAt = Date.now();
       await ask();
@@ -286,16 +286,23 @@ describe('The lists over all books', () => {
     expect(await took(search)).toBeLessThan(1000);
   });
 
+  it('hides no table of BookOrbit from a database user called bookduet', async () => {
+    const { rows } = await world.db.execute(sql`
+      select tablename as name from pg_tables
+      where schemaname = 'public' and to_regclass(quote_ident(tablename)) <> to_regclass('public.' || quote_ident(tablename))`);
+    expect(rows).toEqual([]);
+  });
+
   it('brings a database up to date once, in a journal of its own, and leaves what is there', async () => {
     const applied = async (table: string) => (await world.db.execute(sql.raw(`select count(*)::int as n from ${table}`))).rows[0].n;
     const theirs = await applied('drizzle.__drizzle_migrations');
-    const [ours, books] = [await applied('drizzle.bookduet_migrations'), await applied('bookduet.works')];
+    const [ours, books] = [await applied('drizzle.bookduet_migrations'), await applied('bookduet_own.works')];
     await migrateBookduet(world.db as never);
-    expect([await applied('drizzle.bookduet_migrations'), await applied('bookduet.works')]).toEqual([ours, books]);
-    await world.db.execute(sql`drop schema bookduet cascade`);
+    expect([await applied('drizzle.bookduet_migrations'), await applied('bookduet_own.works')]).toEqual([ours, books]);
+    await world.db.execute(sql`drop schema bookduet_own cascade`);
     await world.db.execute(sql`drop table drizzle.bookduet_migrations`);
     await migrateBookduet(world.db as never);
-    expect([await applied('drizzle.bookduet_migrations'), await applied('bookduet.works')]).toEqual([ours, 0]);
+    expect([await applied('drizzle.bookduet_migrations'), await applied('bookduet_own.works')]).toEqual([ours, 0]);
     expect(await applied('drizzle.__drizzle_migrations')).toBe(theirs);
   });
 });

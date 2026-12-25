@@ -143,7 +143,9 @@ describe('Places in books', () => {
     await send(one, [place(0.1, now - MINUTE), place(0.3, now, { device: 'web' })], now);
     await send(other, [place(0.2, now)], now);
     const works = world.app.get(WorksRepository, { strict: false });
-    const { rows } = await world.db.execute<{ id: number }>(sql`select id from bookduet.works where title in ('A file', 'Another file') order by id`);
+    const { rows } = await world.db.execute<{ id: number }>(
+      sql`select id from bookduet_own.works where title in ('A file', 'Another file') order by id`,
+    );
     await works.alone((tx) => works.merge(rows[0].id, rows[1].id, tx));
     const both = [place(0.2, now), place(0.3, now, { device: 'web' })];
     for (const book of [one, other]) expect(await send(book, [], now)).toEqual(both);

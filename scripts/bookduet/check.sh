@@ -66,13 +66,14 @@ part_server-test() {
 part_server-database() {
   pnpm --filter @bookorbit/types build
   pnpm --filter @bookorbit/plugin-api build
-  # A database for this run only, on a free port.
+  # A database for this run only, on a free port. Its user is called what most will call it: Postgres looks for a table
+  # in a schema with the user's name before all others.
   database=bookduet-check-$$
   docker run --detach --rm --name "$database" --publish 127.0.0.1::5432 \
-    --env POSTGRES_USER=bookorbit --env POSTGRES_PASSWORD=bookorbit --env POSTGRES_DB=postgres \
+    --env POSTGRES_USER=bookduet --env POSTGRES_PASSWORD=bookduet --env POSTGRES_DB=postgres \
     pgvector/pgvector:pg18-trixie > /dev/null
   trap 'docker rm --force "$database" > /dev/null' EXIT
-  export E2E_DATABASE_URL="postgres://bookorbit:bookorbit@$(docker port "$database" 5432/tcp)/bookorbit_e2e"
+  export E2E_DATABASE_URL="postgres://bookduet:bookduet@$(docker port "$database" 5432/tcp)/bookorbit_e2e"
   # One file at a time, as all share the database.
   export VITEST_MAX_WORKERS=1 JWT_SECRET=only-for-tests-only-for-tests-only-for-tests NODE_ENV=test
   pnpm --filter server e2e:db:prepare

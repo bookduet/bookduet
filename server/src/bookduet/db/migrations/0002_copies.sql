@@ -1,4 +1,4 @@
-CREATE TABLE "bookduet"."copies" (
+CREATE TABLE "bookduet_own"."copies" (
 	"user_id" integer NOT NULL,
 	"older" boolean NOT NULL,
 	"made_at" bigint NOT NULL,
