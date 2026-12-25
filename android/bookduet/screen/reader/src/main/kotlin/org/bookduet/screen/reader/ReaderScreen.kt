@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -68,12 +69,21 @@ internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
         }
         PageAndLine(model, now, habits, paper)
         if (!open) CircularProgressIndicator(Modifier.align(Alignment.Center))
+        now.wayBack?.takeUnless { model.controls || selected != null }?.let { back ->
+            BackTo(back.page, model.book::goBack, Modifier.align(Alignment.BottomCenter).padding(bottom = AboveLine))
+        }
         AnimatedVisibility(model.controls, Modifier.fillMaxSize(), fadeIn(), fadeOut()) {
             ReaderControls(model, now, work, go)
         }
         if (selected != null) SelectedWords(model, selected, go)
     }
     ReaderSheets(model, now, work, go)
+}
+
+/** After a leap. Where to, is said by its [page] when that is known. */
+@Composable
+internal fun BackTo(page: Int?, onGo: () -> Unit, modifier: Modifier = Modifier) = FilledTonalButton(onGo, modifier) {
+    Text(page?.let { stringResource(R.string.back_to_page, it) } ?: stringResource(R.string.back_to_last_place))
 }
 
 /** Which drawing the screen is at the moment. */
@@ -127,6 +137,9 @@ private fun PageAndLine(model: ReaderModel, now: BookNow, habits: Habits, paper:
 }
 
 private const val DividerAlpha = 0.3f
+
+/** The line at the bottom of the page can still be read under it. */
+private val AboveLine = 40.dp
 
 @Composable
 private fun bottomLine(now: BookNow, habits: Habits): Pair<String, String> {

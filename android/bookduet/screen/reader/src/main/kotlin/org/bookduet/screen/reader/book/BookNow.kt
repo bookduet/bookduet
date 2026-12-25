@@ -20,13 +20,17 @@ data class BookNow(
     /** How many pages are side by side. */
     val columns: Int = 1,
     /** Where another device is further, until the reader has said what to do about it. */
-    val elsewhere: Place? = null
+    val elsewhere: Place? = null,
+    val wayBack: WayBack? = null
 ) {
     val chapter: Chapter? get() = spot?.let(chapters::current)?.let(chapters::get)
     val page: Int? get() = spot?.let { length?.page(it.start) }
 
     /** The page of [place], which may be from a device that counts others. */
     fun pageOf(place: Place): Int? = length?.page(place.fraction) ?: place.page
+
+    /** Where the reader leapt from. It is offered until they have turned a few pages where they are now. */
+    data class WayBack(val cfi: String, val page: Int?, val turns: Int = 0)
 
     sealed interface Stage {
         data object Opening : Stage

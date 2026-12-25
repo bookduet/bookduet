@@ -31,7 +31,17 @@ class ChoosingTest {
         assertThat(asked(place("tablet", 0.5, 50))).isNull()
         assertThat(asked(place("tablet", 0.1, 200))).isNull()
         assertThat(asked(place("tablet", 0.2001, 200))).isNull()
-        assertThat(asked(place("tablet", 0.5, 200, PlaceKind.Audio))).isNull()
+        assertThat(asked(place("tablet", 0.5, 200, PlaceKind.Audio))).isEqualTo("tablet")
+        assertThat(asked(place("tablet", 0.21, 200, PlaceKind.Audio))).isNull()
         assertThat(asked(place("tablet", 0.5, 200), place("kobo", 0.7, 150))).isEqualTo("kobo")
+    }
+
+    @Test
+    fun `what was heard elsewhere is gone to in the text, where the server knows the word`() {
+        val heard = place("tablet", 0.52, 200, PlaceKind.Audio)
+        val word = place("tablet", 0.5, 199)
+        assertThat(furtherElsewhere(null, listOf(heard, word))).isEqualTo(word)
+        val earlier = place("tablet", 0.4, 100_000)
+        assertThat(furtherElsewhere(null, listOf(heard, earlier))).isEqualTo(heard)
     }
 }

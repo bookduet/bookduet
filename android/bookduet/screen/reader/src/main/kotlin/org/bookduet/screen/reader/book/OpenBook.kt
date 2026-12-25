@@ -74,7 +74,7 @@ class OpenBook internal constructor(
     private val look = PageDress(parts.settings, parts.fonts)
 
     val twoPages = TwoPagesChoice(work, parts.readings, parts.settings)
-    val places = BookPlaces(work, parts, scope, now, ::go)
+    val places = BookPlaces(work, parts, scope, now, this)
 
     init {
         scope.launch { places.keep() }
@@ -215,9 +215,18 @@ class OpenBook internal constructor(
         val before = now.value
         val spot = spots.moved(said, before)
         // When the reader has read on, the question about the other device is answered.
-        now.update { it.copy(spot = spot, elsewhere = it.elsewhere.takeUnless { said.userMove }) }
+        now.update {
+            it.copy(
+                spot = spot,
+                elsewhere = it.elsewhere?.takeUnless { place -> said.userMove || !place.isBeyond(spot.start) },
+                wayBack = it.wayBack.turned(said.userMove)
+            )
+        }
         scope.launch { pace.turned(before.spot.takeIf { said.userMove }, spot, before.length?.characters ?: 0) }
     }
+
+    private fun BookNow.WayBack?.turned(byReader: Boolean) =
+        if (byReader) this?.copy(turns = turns + 1)?.takeIf { it.turns < AFewPages } else this
 
     private fun failed(said: FromPage.Failed) {
         when {
@@ -257,6 +266,18 @@ class OpenBook internal constructor(
             is To.Found -> ToPage.ShowFound(to.cfi)
         }
     )
+
+    /** Goes far away, and remembers the way back: from [from], or from the page that is shown. */
+    fun leap(to: To, from: BookNow.WayBack? = now.value.run { spot?.let { BookNow.WayBack(it.cfi, page) } }) {
+        now.update { it.copy(wayBack = from) }
+        go(to)
+    }
+
+    fun goBack() {
+        val back = now.value.wayBack ?: return
+        now.update { it.copy(wayBack = null) }
+        go(To.Cfi(back.cfi))
+    }
 
     /** Keeps the page with a voice that says the sentence at [cfi], as a range; null when it says none. */
     fun follow(cfi: String?) = tell(ToPage.Voice(cfi?.takeIf(::isCfi), Markers.first().asWritten()))
@@ -335,6 +356,7 @@ class OpenBook internal constructor(
 
     private companion object {
         const val Unheard = 64
+        const val AFewPages = 3
     }
 }
 

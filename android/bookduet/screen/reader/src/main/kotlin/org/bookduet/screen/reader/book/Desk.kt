@@ -8,10 +8,10 @@ import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import org.bookduet.library.OtherDevices
 import org.bookduet.library.Progress
 import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
+import org.bookduet.library.sync.Syncing
 import org.bookduet.screen.reader.file.Opener
 import org.bookduet.screen.reader.look.Fonts
 import org.bookduet.screen.reader.page.Pages
@@ -32,7 +32,7 @@ class Parts(
     val saver: Saver,
     val progress: Progress,
     val settings: Settings,
-    val devices: OtherDevices,
+    val devices: Syncing,
     val places: Places,
     val readings: Readings,
     val marks: Marks,
@@ -60,6 +60,9 @@ class Desk(private val parts: Parts) {
         taken.book.open(copy, at)
         return taken.book
     }
+
+    /** The book, when it is open already. It is taken as by [take]. */
+    fun takeOpen(work: Long): OpenBook? = open[work]?.let { take(work) }
 
     fun putBack(work: Long) {
         val taken = open[work] ?: return

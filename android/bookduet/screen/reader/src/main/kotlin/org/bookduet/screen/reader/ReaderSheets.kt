@@ -36,6 +36,7 @@ import org.bookduet.nav.To
 import org.bookduet.screen.reader.book.BookNow
 import org.bookduet.store.Mark
 import org.bookduet.store.Place
+import org.bookduet.store.PlaceKind
 import org.bookduet.ui.LinkText
 import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.MainButton
@@ -107,7 +108,12 @@ internal fun TwoDevices(
     val farther = itsPage ?: 0
     SheetContent("E8", stringResource(R.string.further_on, device)) {
         Column(Modifier.padding(horizontal = Side), Arrangement.spacedBy(8.dp)) {
-            SoftText(stringResource(R.string.pages_there_and_here, farther, dayAndTime(there.seenAt, today), page ?: 0))
+            val pages = if (there.kind == PlaceKind.Audio) {
+                R.string.about_page_there_and_here
+            } else {
+                R.string.pages_there_and_here
+            }
+            SoftText(stringResource(pages, farther, dayAndTime(there.seenAt, today), page ?: 0))
             MainButton(stringResource(R.string.go_to_page, farther), onGo)
             SoftButton(stringResource(R.string.stay_on_page, page ?: 0), onStay)
             LinkText(stringResource(R.string.see_devices), onAll, Modifier.align(Alignment.CenterHorizontally))
