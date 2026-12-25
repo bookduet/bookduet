@@ -17,6 +17,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.isSpecified
@@ -67,7 +68,8 @@ class LightTest : Checks() {
         labels.distinct().mapNotNull { Area.shown(drawing.code, it) }.forEach { label ->
             if (app.find(drawing.code, Walker.has(label)) == null) return@forEach
             val text = app.app.onAllNodes(
-                Walker.has(label) and IsLaidOut and isEnabled() and hasAnyAncestor(hasTestTag("drawn:${drawing.code}")),
+                Walker.has(label) and IsLaidOut and isEnabled() and hasAnyAncestor(isNotEnabled()).not() and
+                    hasAnyAncestor(hasTestTag("drawn:${drawing.code}")),
                 useUnmergedTree = true
             )
             if (text.fetchSemanticsNodes(false).isEmpty()) return@forEach

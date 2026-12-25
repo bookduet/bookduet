@@ -379,6 +379,37 @@ class FinishedTest {
     }
 
     @Test
+    fun `a server that comes later doesn't end a second reading, there or on the others`() = runBlocking<Unit> {
+        fun isReadAgain(on: FakeServer, fraction: Double) {
+            on.finish = null
+            on.put(RemotePlace("server", null, Text, fraction, null, null, time.clock().millis()))
+        }
+        for (isLastPage in listOf(false, true)) {
+            val (old, new) = List(2) { FakeServer().apply { endIsFinished = isLastPage } }
+            val phone = phone("$isLastPage", mapOf("home" to old, "new" to new))
+            val war = phone.has()
+            // The server names the day at noon, and says when it was told.
+            old.finish = Finish(time.clock().millis() - 5_000, time.clock().millis())
+            phone.syncing.check(war)
+            assertThat(phone.isFinished(war)).isTrue()
+            time.pass(60)
+            isReadAgain(old, 0.3)
+            isReadAgain(new, 0.4)
+            phone.has(from = "new")
+            phone.database.connections().tellAll()
+            repeat(2) { phone.syncing.all() }
+            assertThat(listOf(old, new).map { it.finish }).containsExactly(null, null)
+            assertThat(listOf(old, new).map { it.places.single().fraction }).containsExactly(0.3, 0.4).inOrder()
+            assertThat(listOf(old, new).flatMap { it.sent }).isEmpty()
+            // Said again, it counts.
+            phone.opensAgain(war)
+            phone.finishes(war)
+            phone.syncing.all()
+            assertThat(listOf(old, new).map { it.finish }).doesNotContain(null)
+        }
+    }
+
+    @Test
     fun `a book that is being read here isn't finished because it once was elsewhere`() = runBlocking<Unit> {
         val phone = phone()
         val war = phone.has()

@@ -168,6 +168,10 @@ internal class PlacesExchange(
         if (new.at.isNotEmpty()) rows.replace(mine, new)
     }
 
+    /** Whether somebody reads on the server after a finish [said] at that time. Our own server says so itself. */
+    fun goesOnAfter(said: Long): Boolean =
+        !server.sync.eachDevice && last.any { it.fraction < 1 && it.seenAt - server.ahead() > said + SoonAfter }
+
     /** Where the reader goes on in a book that isn't finished any more. Null for its beginning. */
     suspend fun lastBeforeEnd(): Place? = rows.places(work).filter { it.fraction < 1 }.sortedByDescending { it.seenAt }
         .firstNotNullOfOrNull(server::place)?.let(::signed)

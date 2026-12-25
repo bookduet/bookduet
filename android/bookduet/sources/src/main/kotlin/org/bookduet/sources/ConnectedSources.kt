@@ -171,10 +171,7 @@ class ConnectedSources(
         checking.update { it + connected.id }
         val problem = try {
             val source = source(connected.id) ?: return
-            val isNew = answers.to(question(connected)).first() == null
             read(connected, source)
-            // Only now are its books known to be the same as those of others.
-            if (isNew && source.sync != null) connections.tellAll()
             null
         } catch (problem: SourceProblem) {
             problem
@@ -184,18 +181,14 @@ class ConnectedSources(
         connections.checked(connected.id, clock.millis(), problem?.message)
     }
 
-    private fun question(connected: Connected) = "checked ${connected.id}"
-
     private suspend fun read(connected: Connected, source: Source) {
         // Later than the check before, even when that was in the same millisecond.
         val since = maxOf(clock.millis(), (lastAsked[connected.id] ?: 0) + 1).also { lastAsked[connected.id] = it }
-        val question = question(connected)
+        val question = "checked ${connected.id}"
         val last = answers.to(question).first()?.let { Json.decodeFromString<Checked>(it.body) }
         val now = Checked(connected.address, connected.user, connected.options, source.changes?.state())
-        val state = now.state
-        if (state != null && now == last) return
-        val before = last?.state?.takeIf { now.copy(state = it) == last }
-        val changed = if (state == null || before == null) null else source.changes?.since(before)
+        if (now.state != null && now == last) return
+        val changed = changed(source, last, now)
         (changed?.books ?: source.books()).collect {
             if (last != null && last.address != now.address) books.letGoOthers(connected.id, it)
             books.add(connected.id, it, maxOf(since, clock.millis()))
@@ -204,7 +197,15 @@ class ConnectedSources(
         // A catalogue doesn't say what it has no longer: only what it was asked for is here.
         if (source.catalogue == null) books.dropUnseen(connected.id, since, keepSaved = isElsewhere(connected.kind))
         connections.refuseOnly(connected.id, source.refused())
+        // A new one: only now are its books known to be the same as those of others.
+        if (last == null && source.sync != null) connections.tellAll()
         answers.put(Answer(question, Json.encodeToString(now), since))
+    }
+
+    /** Null when the source can't tell what is new since the check before, or was asked something else then. */
+    private suspend fun changed(source: Source, last: Checked?, now: Checked): Changes.Changed? {
+        val before = last?.state?.takeIf { now.copy(state = it) == last }
+        return if (now.state == null || before == null) null else source.changes?.since(before)
     }
 
     /** What was asked at the last check, and the [state] of the source then. It is no answer to another question. */

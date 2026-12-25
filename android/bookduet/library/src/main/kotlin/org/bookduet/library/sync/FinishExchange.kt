@@ -48,8 +48,8 @@ internal fun Exchanged.isEndedAt(place: Place): Boolean {
     return there == true.inShort() && place.seenAt in said..said + SoonAfter
 }
 
-/** In milliseconds. */
-private const val SoonAfter = 60_000L
+/** How long after the end a place still belongs to it. In milliseconds. */
+internal const val SoonAfter = 60_000L
 
 /** Whether the work of an [Exchange] is finished, both ways. Comes after the places, which may move by it. */
 internal class FinishExchange(
@@ -67,11 +67,17 @@ internal class FinishExchange(
         val mine = rows.reading(work)
         val there = server.sync.finished(server.key)?.run { Finish(at?.here(), saidAt.here()) }
         val step = finishStep(mine, there, agreed[what])
-        if (step == FinishStep.Send && mine != null) return tell(mine)
+        if (step == FinishStep.Send && mine != null && !isReadAgain(mine)) return tell(mine)
         val taken = there?.takeIf { step == FinishStep.Take }
         if (taken != null && !take(mine, taken)) return true
         note(taken?.saidAt ?: mine?.finishSaidAt, isThere = there?.at != null)
         return true
+    }
+
+    /** A server that hears of an earlier finish only now would end the reading that has begun since. */
+    private fun isReadAgain(mine: Reading): Boolean {
+        val finishedAt = mine.finishedAt ?: return false
+        return places.goesOnAfter(mine.finishSaidAt ?: finishedAt)
     }
 
     private suspend fun note(said: Long?, isThere: Boolean) =
