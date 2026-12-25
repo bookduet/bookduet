@@ -99,7 +99,7 @@ class HardcoverTest {
 
     @Test
     fun `rates a book by its number, and adds it when it isn't on the shelves`() = runTest {
-        answer("""{"books":[{"id":7}]}""")
+        answer("""{"books":[{"id":7,"title":"Белая гвардия"}]}""")
         answer("""{"me":[{"account_privacy_setting_id":2,"user_books":[]}]}""")
         answer("""{"insert_user_book":{"user_book":{"id":70},"error":null}}""")
         answer("""{"update_user_book":{"user_book":{"id":70},"error":null}}""")
@@ -138,9 +138,36 @@ class HardcoverTest {
 
     @Test
     fun `stars taken back from a book that isn't there add nothing`() = runTest {
-        answer("""{"books":[{"id":7}]}""")
+        answer("""{"books":[{"id":7,"title":"Dune"}]}""")
         answer("""{"me":[{"account_privacy_setting_id":2,"user_books":[]}]}""")
         assertThat(hardcover.rate("secret", RatedBook("Dune", "Frank Herbert", "9780306406157", false, null))).isTrue()
         assertThat(server.requestCount).isEqualTo(2)
+    }
+
+    @Test
+    fun `volumes with one ISBN are told apart by their numbers`() = runTest {
+        answer("""{"books":[{"id":7,"title":"War and Peace, Volume 1"}]}""")
+        answer(
+            """{"search":{"results":{"hits":[{"document":{"id":"8","title":"War and Peace, Volume 2",""" +
+                """"author_names":["Leo Tolstoy"]}}]}}}"""
+        )
+        answer("""{"me":[{"account_privacy_setting_id":1,"user_books":[{"id":80}]}]}""")
+        answer("""{"update_user_book":{"user_book":{"id":80},"error":null}}""")
+        val second = RatedBook("War and Peace, Volume 2", "Leo Tolstoy", "9780306406157", true, 2)
+        assertThat(hardcover.rate("secret", second)).isTrue()
+        assertThat(asked()).containsAtLeast("""{"book":8}""", """{"id":80,"book":{"rating":2}}""")
+    }
+
+    @Test
+    fun `an ISBN is asked for without its hyphens`() = runTest {
+        listOf("978-0-306-40615-7" to "9780306406157", "0-306-40615-x" to "030640615X").forEach { (kept, isbn) ->
+            answer("""{"books":[{"id":7,"title":"Der Wüstenplanet"}]}""")
+            answer("""{"me":[{"account_privacy_setting_id":2,"user_books":[]}]}""")
+            assertThat(hardcover.rate("secret", RatedBook("Dune", "Frank Herbert", kept, false, null))).isTrue()
+            val question = server.takeRequest().body!!.utf8()
+            assertThat(question).contains(""""isbn":"$isbn"""")
+            assertThat(question).contains(if (isbn.length == 13) "isbn_13" else "isbn_10")
+            server.takeRequest()
+        }
     }
 }
