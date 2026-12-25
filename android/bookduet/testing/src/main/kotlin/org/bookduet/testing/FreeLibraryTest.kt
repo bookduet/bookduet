@@ -71,6 +71,8 @@ abstract class FreeLibraryTest {
         }
         assertThat(find(words)).isNotEmpty()
         assertThat(agents.toSet()).containsExactly(FreeLibrary.AppName)
+        val cover = runBlocking { library.cover(find(words).firstNotNullOf { it.cover }) } as Opened.There
+        assertThat(cover.headers["User-Agent"]).isEqualTo(FreeLibrary.AppName)
     }
 
     @Test

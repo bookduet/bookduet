@@ -35,7 +35,7 @@ The contracts explain themselves: `Source.kt` and `SourceKind.kt` in [sources](.
 
 The reader finds a switch for it, already there and on, and types nothing.
 
-1. Extend `FreeLibrary` instead of steps 2 to 4. It is the kind and its only source at once. Write `find`, which is asked with empty words for what is worth showing first, and `open`. Give `details` what takes a question more for each book.
+1. Extend `FreeLibrary` instead of steps 2 to 4. It is the kind and its only source at once. Say in `picturesAt` which site its covers are on. Write `find`, which is asked with empty words for what is worth showing first, and `open`. Give `details` what takes a question more for each book.
 2. Give titles and authors through `Names`: "Dostoyevsky, Fyodor, 1821-1881" is then the same author as elsewhere, and a book that several libraries have is one book. A Russian book needs its author in Russian; add who is missing to `RussianAuthors.kt`.
 3. Ask through `Web(http, address, Asker)`, which says who asks, and give `AskerHeaders` with what the player or a download opens. Read XML with `Xml`.
 4. `find` is stopped when the reader types on. What should be finished anyway, such as a list of all books, runs in the `CoroutineScope` you can ask for.

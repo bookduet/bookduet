@@ -18,7 +18,13 @@ class NamesTest {
         "Apostol, P. N. (Pavel Natanovich), 1872-1942" to "P. N. Apostol",
         "Anonymous" to "Anonymous",
         "Sir Arthur Conan Doyle" to "Arthur Conan Doyle",
-        "Jack LONDON (1876 - 1916)" to "Jack LONDON"
+        "Jack LONDON (1876 - 1916)" to "Jack LONDON",
+        "Horatio Alger, Jr." to "Horatio Alger",
+        "Alger, Horatio, Jr., 1832-1899" to "Horatio Alger",
+        "Alexandre Dumas, fils" to "Alexandre Dumas",
+        "Dumas père, Alexandre" to "Alexandre Dumas père",
+        "William Strunk, Jr" to "William Strunk",
+        "Smith, M. D." to "M. D. Smith"
     )
 
     @Test

@@ -32,6 +32,7 @@ import org.bookduet.store.FoundFile
 class Gutenberg(context: Context, http: OkHttpClient, clock: Clock, scope: CoroutineScope) :
     FreeLibrary("gutenberg", R.string.gutenberg, R.string.gutenberg_about, Shared.drawable.source_book, place = 1) {
     private val web = Web(http, "https://gutenberg.pglaf.org/cache/epub".toHttpUrl(), Asker)
+    override val picturesAt = "gutenberg.pglaf.org"
     private val list = CatalogueFile(context.cacheDir.resolve(id), http, clock, scope)
 
     override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int): List<FoundBook> =

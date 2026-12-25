@@ -68,4 +68,13 @@ class StandardEbooksTest : FreeLibraryTest() {
                 "italo-svevo_confessions-of-zeno_beryl-de-zoete.epub?source=feed"
         )
     }
+
+    @Test
+    fun `a link without a host is one of the site, and one that is no address is left out`() {
+        val feed = recorded("new-releases.xml").replace("href=\"https://standardebooks.org/", "href=\"/")
+            .replaceFirst("href=\"/ebooks/", "href=\"http://[/")
+        server.answer("GET /standardebooks.org/feeds/atom/new-releases", feed)
+        assertThat(find("").map { it.title })
+            .containsExactly("Nemesis at Raynham Parva", "Confessions of Zeno").inOrder()
+    }
 }
