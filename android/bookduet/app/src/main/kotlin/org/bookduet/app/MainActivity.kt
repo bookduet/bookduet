@@ -3,9 +3,11 @@ package org.bookduet.app
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewTreeObserver
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -16,7 +18,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.bookduet.nav.To
 import org.bookduet.nav.place
 import org.bookduet.player.PlayerService
@@ -67,8 +71,21 @@ class MainActivity : ComponentActivity() {
     private fun follow(intent: Intent) {
         // From the browser, where the reader signed in to a server.
         intent.dataString?.let { app.graph.byBrowser.back.value = it }
+        intent.sharedFile()?.let(::bring)
         val player = app.graph.listening.now.value.takeIf { intent.action == PlayerService.Show }
         (intent.place() ?: player?.let { To.Player(it.work) })?.let(app.asked::trySend)
+    }
+
+    /** A book from another app, such as one the browser fetched from a shop. */
+    private fun bring(file: Uri) {
+        lifecycleScope.launch {
+            val place = app.graph.brought.placeOf(contentResolver.picked(file))
+            if (place != null) app.asked.send(place) else Toast.makeText(
+                this@MainActivity,
+                R.string.no_book_in_file,
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     /** The bars, what is behind the page, and what Android shows while the app starts the next time. */

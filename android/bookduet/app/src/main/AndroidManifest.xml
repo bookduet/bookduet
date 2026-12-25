@@ -35,6 +35,18 @@
                 <data android:scheme="audiobookshelf" android:host="oauth" />
                 <data android:scheme="bookorbit" android:host="oauth2-callback" />
             </intent-filter>
+            <!-- A book from another app. Many shops and browsers give one without saying more than that it is a file. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/x-fictionbook+xml" />
+                <data android:mimeType="application/x-mobipocket-ebook" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
         </activity>
         <provider
             android:name="androidx.core.content.FileProvider"

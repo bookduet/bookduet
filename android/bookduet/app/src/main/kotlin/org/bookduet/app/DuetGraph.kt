@@ -10,6 +10,7 @@ import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.OkHttpClient
 import org.bookduet.library.AtStart
+import org.bookduet.library.BroughtFiles
 import org.bookduet.library.Listening
 import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
@@ -49,6 +50,7 @@ interface DuetGraph {
     val atStart: Set<AtStart>
     val shelf: Shelf
     val playing: PlayerParts
+    val brought: BroughtFiles
 
     /** Empty until the first kind of source joins by itself. */
     @Multibinds(allowEmpty = true) fun kinds(): Set<SourceKind>
