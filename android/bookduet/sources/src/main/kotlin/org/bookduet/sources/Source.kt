@@ -101,6 +101,9 @@ interface Sync {
     /** All that this device has: its place in the text, in the recording, or both. */
     suspend fun send(key: String, places: List<Place>) = places.forEach { send(key, it) }
 
+    /** Whether [marks] has those that were taken away too, as deleted. Else one that is no longer there is gone. */
+    val namesGone: Boolean get() = false
+
     suspend fun marks(key: String): List<RemoteMark> = emptyList()
 
     suspend fun send(key: String, mark: Mark) = Unit

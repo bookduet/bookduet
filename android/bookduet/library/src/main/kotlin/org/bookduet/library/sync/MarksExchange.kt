@@ -46,14 +46,17 @@ internal class MarksExchange(
     }
 
     private fun Mark.isAtPlaceOf(other: Mark) =
-        at.isNotEmpty() && at == other.at && kind == other.kind && inAudio == other.inAudio
+        at.isNotEmpty() && spot() == other.spot() && kind == other.kind && inAudio == other.inAudio
+
+    /** Some servers know only the second in a recording. */
+    private fun Mark.spot() = if (inAudio) at.toLongOrNull()?.div(Second)?.toString() ?: at else at
 
     /** False when the server didn't take it. */
     private suspend fun settle(mine: Mark?, there: RemoteMark?): Boolean {
         if (mine != null && !server.takes(mine)) return true
         val known = mine?.let { agreed[it.id] }
         val seen = there?.let { it.copy(changedAt = it.changedAt - server.ahead()) }
-        val step = stepFor(mine, seen, known, clock.millis())
+        val step = stepFor(mine, seen, known, clock.millis(), server.sync.namesGone)
         val now = write(step, mine, there) ?: return true
         val isNews = step == Step.Send || step is Step.Join
         if (isNews && !tell(now, there?.id)) return false
@@ -96,6 +99,7 @@ internal class MarksExchange(
     }
 
     private companion object {
+        const val Second = 1_000
         val Uuid = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
     }
 }
