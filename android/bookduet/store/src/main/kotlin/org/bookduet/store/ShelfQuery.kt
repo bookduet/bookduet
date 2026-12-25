@@ -50,7 +50,10 @@ object ShelfQuery {
         notMyTaste: Boolean = false,
         sources: Set<String> = emptySet(),
         list: Long? = null,
-        author: String? = null
+        author: String? = null,
+        genre: String? = null,
+        languages: Set<String> = emptySet(),
+        ratings: IntRange? = null
     ): Question {
         val bound = mutableListOf<Any>()
         val where = mutableListOf("works.gone = 0")
@@ -76,6 +79,15 @@ object ShelfQuery {
             where += "works.id IN (SELECT work FROM listed WHERE list = ?)"
             bound += list
         }
+        if (genre != null) {
+            where += "char(10) || works.genres || char(10) LIKE '%' || char(10) || ? || char(10) || '%'"
+            bound += genre
+        }
+        if (languages.isNotEmpty()) {
+            where += "(works.language IS NULL OR works.language IN (${languages.joinToString { "?" }}))"
+            bound.addAll(languages)
+        }
+        if (ratings != null) where += "works.ratings BETWEEN ${ratings.first} AND ${ratings.last}"
         val from = "FROM works LEFT JOIN readings ON readings.work = works.id WHERE ${where.joinToString(" AND ")}"
         return Question(
             question("SELECT works.* $from ORDER BY ${order.sql}", bound),

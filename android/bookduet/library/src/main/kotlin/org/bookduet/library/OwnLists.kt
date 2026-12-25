@@ -61,6 +61,12 @@ class OwnLists(private val lists: Lists, private val clock: Clock) {
 
     suspend fun take(list: Long, books: Listable) = lists.take(list, books.works, books.others)
 
+    /** Puts [work] on every list that has [other]: the reader got the book they wanted. */
+    suspend fun got(other: Long, work: Long) = lists.withOthers(listOf(other)).first().forEach { list ->
+        add(list, Listable(listOf(work)))
+        take(list, Listable(others = listOf(other)))
+    }
+
     /** The lists that have every one of [books]. */
     fun with(books: Listable): Flow<Set<Long>> =
         combine(lists.withWorks(books.works), lists.withOthers(books.others)) { works, others ->

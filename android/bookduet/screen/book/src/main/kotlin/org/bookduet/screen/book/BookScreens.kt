@@ -30,20 +30,23 @@ import org.bookduet.store.Other
 import org.bookduet.store.Others
 import org.bookduet.store.Work
 import org.bookduet.store.isAudio
-import org.bookduet.ui.EmptyScreen
 import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.R as UiR
 
 @ContributesIntoSet(AppScope::class)
 @Inject
-class BookScreens(private val parts: BookParts, private val more: BookAdvice, private val others: Others) : Screens {
+class BookScreens(
+    private val parts: BookParts,
+    private val more: BookAdvice,
+    private val others: Others,
+    private val elsewhere: ElsewhereScreens
+) : Screens {
 
     override fun EntryProviderScope<To>.screens(go: Go) {
         entry<To.Book> { place ->
             when (val book = place.book) {
                 is BookRef.Yours -> Yours(book, go)
-                // D2 and D9: a book the reader doesn't have.
-                is BookRef.Elsewhere -> EmptyScreen(UiR.drawable.ic_clock, place.toString(), "")
+                is BookRef.Elsewhere -> elsewhere.Book(book, go)
             }
         }
         entry<To.BookMenu> { Menu(it.work, go) }

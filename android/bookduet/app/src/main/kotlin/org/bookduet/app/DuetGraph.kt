@@ -10,6 +10,7 @@ import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.OkHttpClient
 import org.bookduet.library.AtStart
+import org.bookduet.library.BroughtFiles
 import org.bookduet.library.Listening
 import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
@@ -53,6 +54,7 @@ interface DuetGraph {
     val shelf: Shelf
     val playing: PlayerParts
     val whenReady: WhenReady
+    val brought: BroughtFiles
 
     /** The one that knows the reader's servers. */
     val http: OkHttpClient

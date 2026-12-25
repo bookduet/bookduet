@@ -37,6 +37,7 @@ export interface BestAsked {
   languages: string[];
   atLeast: number;
   audio: boolean;
+  skip: number;
 }
 
 /** Answers the app from what is known of books: whose work it is, what the sites say, and our score of that. */
@@ -136,10 +137,10 @@ export class AdviceService {
     const used = await this.info.usedBy(userId);
     const counted = countedOf(used).filter((each) => !asked.from || each.source === asked.from);
     const genre = asked.genre ? genreOf(asked.genre) : null;
-    const { order, languages, atLeast, audio } = asked;
+    const { order, languages, atLeast, audio, skip } = asked;
     // A genre nobody has heard of has no books, rather than those of all.
     const none = asked.genre && !genre;
-    const wish = { order, genre, languages, atLeast, audio };
+    const wish = { order, genre, languages, atLeast, audio, skip };
     const { ids, count } = none ? { ids: [], count: 0 } : await this.bestOf(counted, wish);
     const books = await this.known(await this.works.inOrder(ids), used, languages, counted);
     return { id: order, name: asked.genre ?? '', books, count };

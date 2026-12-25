@@ -1,0 +1,188 @@
+package org.bookduet.screen.discover
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import org.bookduet.library.Country
+import org.bookduet.library.FreeBooks
+import org.bookduet.library.NextReads
+import org.bookduet.library.RoomShelf
+import org.bookduet.library.Settings
+import org.bookduet.library.history.SaidOfOthers
+import org.bookduet.server.About
+import org.bookduet.server.Advice
+import org.bookduet.server.AuthorBooks
+import org.bookduet.server.Authors
+import org.bookduet.server.BestAsked
+import org.bookduet.server.BookList
+import org.bookduet.server.BookLists
+import org.bookduet.server.BookName
+import org.bookduet.server.Found
+import org.bookduet.server.InfoSources
+import org.bookduet.server.KnownBook
+import org.bookduet.server.Matches
+import org.bookduet.server.Offers
+import org.bookduet.server.OffersAsked
+import org.bookduet.server.ReadersTaste
+import org.bookduet.server.ScoreDetails
+import org.bookduet.server.ScoreOf
+import org.bookduet.server.Scores
+import org.bookduet.server.SeriesBooks
+import org.bookduet.server.SourceChange
+import org.bookduet.server.Suggestions
+import org.bookduet.server.SuggestionsAsked
+import org.bookduet.server.Told
+import org.bookduet.sources.Catalogue
+import org.bookduet.sources.Opened
+import org.bookduet.sources.Source
+import org.bookduet.sources.SourceKind
+import org.bookduet.sources.SourceProblem
+import org.bookduet.sources.Sources
+import org.bookduet.store.Connected
+import org.bookduet.store.Copy
+import org.bookduet.store.DuetDatabase
+import org.bookduet.store.FoundBook
+import org.bookduet.store.FoundFile
+import org.bookduet.store.Other
+import org.bookduet.store.Reading
+
+/** A phone with real parts of the app. What is outside of it, a test says. */
+internal class TestPhone {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    val database = Room.inMemoryDatabaseBuilder(context, DuetDatabase::class.java).build()
+    val clock = TestClock()
+    val server = TestServer(clock)
+    val library = TestLibrary()
+
+    private val settings = Settings(database.settings())
+    private val next = NextReads(database.nexts(), database.tastes())
+    private val shelf = RoomShelf(database.books(), database.readings())
+    val ways = ReadersWays(database.books(), database.nexts(), database.tastes(), Country(settings, context))
+    val said = SaidOfOthers(database.imports(), database.pastBooks(), clock)
+    private val hand = BooksAtHand(next, database.others(), said)
+    val free = FreeShelf(FreeBooks(library, database.books(), clock), server, hand, database.answers(), clock)
+    val lists = BestLists(server, shelf, free, hand)
+
+    fun discoveries(scope: CoroutineScope) = Discoveries(
+        SuggestionParts(
+            server,
+            ReadersTaste(database.tastes(), database.pastBooks(), database.settings()),
+            ways,
+            hand,
+            PhoneRows(next, shelf),
+            database.answers(),
+            database.tastes()
+        ),
+        clock,
+        scope
+    )
+
+    fun later(scope: CoroutineScope) = Later(settings, server, free, ways, clock, scope)
+
+    /** Puts books in the reader's library that share a genre, which other books don't. */
+    suspend fun own(vararg titles: String, genre: String = "Sea") {
+        val other = List(10) { found("Other $it", "Nobody $it").copy(genres = listOf("Air")) }
+        database.books().add("s", titles.map { found(it, "$it's author").copy(genres = listOf(genre)) } + other, 1)
+        titles.forEach { database.books().setScore(id(it), 4.0, 2_000) }
+    }
+
+    suspend fun id(title: String) = database.books().search(title).first { it.title == title }.id
+
+    suspend fun finish(title: String) =
+        database.readings().put(Reading(id(title), fraction = 1.0, finishedAt = clock.millis()))
+}
+
+internal fun found(title: String, author: String) = FoundBook(title, title, author, listOf(FoundFile("epub")))
+
+internal fun other(book: KnownBook) = Other(key = book.key, title = book.title, author = book.author)
+
+internal class TestClock : Clock() {
+    private var now = Instant.parse("2026-12-24T20:00:00Z")
+
+    fun pass(time: Duration) {
+        now += time
+    }
+
+    override fun instant(): Instant = now
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+    override fun withZone(zone: ZoneId): Clock = this
+}
+
+/** Our server. What it doesn't know, or while it is [silent], it doesn't answer. */
+internal class TestServer(private val clock: Clock) : Advice {
+    override val there = MutableStateFlow(true)
+    var silent = false
+
+    var rows = emptyList<Suggestions.Row>()
+    var suggestionsAsked = 0
+    var best = emptyList<KnownBook>()
+    var found = emptyList<KnownBook>()
+    var scores = emptyMap<String, ScoreOf>()
+
+    private fun <T> tell(what: () -> T): Flow<Told<T>> = flow {
+        if (there.value && !silent) emit(Told(what(), clock.millis()))
+    }
+
+    override fun suggestions(ask: SuggestionsAsked) = tell {
+        suggestionsAsked++
+        Suggestions(rows)
+    }
+
+    override fun best(ask: BestAsked) = tell {
+        BookList(ask.order.name, "", best.drop(ask.skip).take(ServersPage), count = best.size)
+    }
+
+    override fun search(text: String, country: String, languages: List<String>) = tell { Found(found) }
+
+    override fun scores(books: List<BookName>) = tell { Scores(books.map { scores[it.title] }) }
+
+    override fun score(book: BookName): Flow<Told<ScoreDetails>> = emptyFlow()
+    override fun about(book: BookName): Flow<Told<About>> = emptyFlow()
+    override fun authors(genre: String?): Flow<Told<Authors>> = emptyFlow()
+    override fun author(name: String): Flow<Told<AuthorBooks>> = emptyFlow()
+    override fun series(name: String, author: String): Flow<Told<SeriesBooks>> = emptyFlow()
+    override fun bestsellers(country: String): Flow<Told<BookLists>> = emptyFlow()
+    override fun offers(ask: OffersAsked): Flow<Told<Offers>> = emptyFlow()
+    override fun sources(): Flow<Told<InfoSources>> = emptyFlow()
+    override suspend fun match(books: List<BookName>): Matches? = null
+    override suspend fun change(source: String, change: SourceChange) = false
+
+    private companion object {
+        const val ServersPage = 50
+    }
+}
+
+/** One free library. */
+internal class TestLibrary : Sources, SourceKind, Source, Catalogue {
+    var books: List<FoundBook>? = emptyList()
+
+    override val id = "free"
+    override val shown = SourceKind.Shown(0, 0, 0, SourceKind.Group.Free)
+    override val signIn = null
+    override suspend fun connect(answers: SourceKind.Answers) = error("unused")
+    override fun open(connected: Connected, secrets: Map<String, String>) = this
+
+    override val kinds = setOf<SourceKind>(this)
+    override val connected = MutableStateFlow(listOf(Connected("library", id, "Library", addedAt = 1)))
+    override suspend fun source(id: String) = this
+    override suspend fun connect(kind: String, answers: SourceKind.Answers, change: String?) = error("unused")
+    override suspend fun check(id: String?) = Unit
+    override suspend fun remove(id: String) = Unit
+
+    override fun books(): Flow<List<FoundBook>> = emptyFlow()
+    override suspend fun open(copy: Copy): Opened = error("unused")
+    override val catalogue = this
+
+    override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int): List<FoundBook> =
+        books?.filter { text in it.title }?.take(limit) ?: throw SourceProblem.NotFound()
+}

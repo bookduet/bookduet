@@ -74,6 +74,9 @@ data class Import(
     companion object {
         /** The [format] of the books the reader picked by hand as liked. */
         const val Liked = "liked"
+
+        /** The [format] of what the reader said here of books they don't have: read, rated, or not for them. */
+        const val Said = "said"
     }
 }
 
@@ -143,7 +146,12 @@ data class PastNote(
 
 /** What the reader doesn't want to see again in suggestions: a row, or a book. */
 @Entity(tableName = "hidden", primaryKeys = ["kind", "key"])
-data class Hidden(val kind: String, val key: String, val at: Long)
+data class Hidden(val kind: String, val key: String, val at: Long) {
+    companion object {
+        /** The [kind] of a row of Discover. */
+        const val Row = "row"
+    }
+}
 
 /** A source the reader has connected. Passwords and keys are never in here. */
 @Entity(tableName = "connected")

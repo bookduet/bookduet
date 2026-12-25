@@ -128,6 +128,14 @@ export class BestAskedDto {
   @IsOptional()
   @IsIn(['true', 'false'])
   audio?: string;
+
+  /** How many of the list the reader has already seen. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  skip?: number;
 }
 
 export class AuthorsAskedDto {

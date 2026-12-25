@@ -104,7 +104,7 @@ abstract class PastBooks {
 
     @Query(
         "SELECT imports.*, count(past.id) AS books, coalesce(sum(past.counts), 0) AS counting FROM imports " +
-            "LEFT JOIN past ON past.import = imports.id WHERE format != '${Import.Liked}' " +
+            "LEFT JOIN past ON past.import = imports.id WHERE format NOT IN ('${Import.Liked}', '${Import.Said}') " +
             "GROUP BY imports.id ORDER BY imports.at DESC, imports.id DESC"
     )
     abstract fun imports(): Flow<List<ImportRow>>
@@ -354,6 +354,21 @@ abstract class PastBooks {
     @Query("UPDATE readings SET notMyTaste = :not WHERE work IN (:works)")
     abstract suspend fun notMyTaste(works: List<Long>, not: Boolean)
 
+    /** The names of the books not to suggest: those kept out, but not those only bought and never opened. */
+    @Query("SELECT DISTINCT same FROM kept_out WHERE part != 'Unopened'")
+    abstract fun refused(): Flow<List<String>>
+
+    /** The names of the books read elsewhere. */
+    @Query("SELECT DISTINCT same FROM past JOIN imports ON imports.id = past.import WHERE imports.done AND finished")
+    abstract fun readElsewhere(): Flow<List<String>>
+
+    /** What the reader said here of a book they don't have. */
+    @Query(
+        "SELECT past.* FROM past JOIN imports ON imports.id = past.import " +
+            "WHERE format = '${Import.Said}' AND same = :same LIMIT 1"
+    )
+    abstract fun said(same: String): Flow<Past?>
+
     // What suggestions start from
 
     /** Only the day of a book that isn't finished: the question must not change with every page. */
@@ -377,8 +392,9 @@ abstract class PastBooks {
             "coalesce(past.finishedAt, past.startedAt) AS at " +
             "FROM past JOIN imports ON imports.id = past.import " +
             "LEFT JOIN works ON works.id = past.work AND past.`match` != 'Unsure' " +
-            "WHERE imports.done AND past.counts AND NOT EXISTS (SELECT 1 FROM works AS mine " +
-            "JOIN readings ON readings.work = mine.id " +
+            "WHERE imports.done AND past.counts " +
+            "AND (format != '${Import.Said}' OR past.finished OR past.stars IS NOT NULL) " +
+            "AND NOT EXISTS (SELECT 1 FROM works AS mine JOIN readings ON readings.work = mine.id " +
             "WHERE notMyTaste AND (mine.id = works.id OR mine.same = past.same))"
     )
     abstract suspend fun pastSignals(): List<PastSignal>

@@ -66,6 +66,14 @@ class Country(private val settings: Settings, private val context: Context) {
         /** "United Kingdom" */
         fun nameOf(country: String): String = Locale.forLanguageTag("und-$country").displayCountry
 
+        /** "the United Kingdom", for the middle of a sentence. */
+        fun inTextOf(country: String): String {
+            val name = nameOf(country)
+            return if (country in WithArticle && Locale.getDefault().language == "en") "the $name" else name
+        }
+
+        private val WithArticle = setOf("GB", "US", "NL", "AE", "PH", "CF", "DO", "BS", "GM", "MV")
+
         /** "UK" */
         fun shortNameOf(country: String): String =
             LocaleDisplayNames.getInstance(ULocale.getDefault(), DisplayContext.LENGTH_SHORT).regionDisplayName(country)

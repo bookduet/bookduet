@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A folder, beside those the reader picked on their phone -->
+    <string name="brought_folder">Files you brought</string>
+</resources>

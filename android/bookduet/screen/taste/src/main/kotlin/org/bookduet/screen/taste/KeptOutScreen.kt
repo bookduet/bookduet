@@ -43,7 +43,7 @@ import org.bookduet.store.Others
 import org.bookduet.store.PastBooks
 import org.bookduet.store.PastGroup
 import org.bookduet.store.wordsToFind
-import org.bookduet.ui.EmptyScreen
+import org.bookduet.ui.Heading
 import org.bookduet.ui.LinkText
 import org.bookduet.ui.Note
 import org.bookduet.ui.Page
@@ -53,7 +53,7 @@ import org.bookduet.ui.SearchField
 import org.bookduet.ui.Side
 
 /** How many are kept out, how many of these were never opened, and whether those were bought. */
-data class KeptOutShown(val all: Int, val neverOpened: Int, val bought: Boolean)
+data class KeptOutShown(val all: Int, val neverOpened: Int, val bought: Boolean, val hiddenRows: Int = 0)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Inject
@@ -61,6 +61,7 @@ class KeptOutModel(
     private val books: PastBooks,
     private val back: KeptOutBooks,
     private val others: Others,
+    private val hidden: HiddenRows,
     histories: Histories
 ) : ViewModel() {
     val text = MutableStateFlow("")
@@ -68,8 +69,13 @@ class KeptOutModel(
     val neverOpenedIsOpen = MutableStateFlow(false)
 
     val shown: StateFlow<KeptOutShown?> =
-        combine(books.keptOutCount(), books.neverOpenedCount(), books.imports()) { all, never, imports ->
-            KeptOutShown(all, never, imports.any { histories.buys(it.from.format) })
+        combine(
+            books.keptOutCount(),
+            books.neverOpenedCount(),
+            books.imports(),
+            hidden.count
+        ) { all, never, imports, rows ->
+            KeptOutShown(all, never, imports.any { histories.buys(it.from.format) }, rows)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StaysMillis), null)
 
     /** An author with all of their books, or one book. */
@@ -95,6 +101,10 @@ class KeptOutModel(
         viewModelScope.launch { then(back.what()) }
     }
 
+    fun bringBackRows(then: (Undo) -> Unit) {
+        viewModelScope.launch { then(hidden.bringBack()) }
+    }
+
     /** The page of a book, which may be one the reader only has in a history. */
     fun open(book: KeptOut, go: (To) -> Unit) {
         viewModelScope.launch {
@@ -116,6 +126,7 @@ interface KeptOutActions {
     fun bringBack(book: KeptOut)
     fun bringBackAuthor(author: String)
     fun bringBackNeverOpened()
+    fun bringBackRows()
     fun back()
 }
 
@@ -129,14 +140,9 @@ fun KeptOutScreen(
     does: KeptOutActions
 ) {
     Page("G6", stringResource(R.string.taste_not_mine_title), does::back) {
+        if (shown.hiddenRows > 0) item(key = "rows") { HiddenRowsRow(shown.hiddenRows, does::bringBackRows) }
         if (shown.all == 0) {
-            item {
-                EmptyScreen(
-                    UiR.drawable.ic_eye,
-                    stringResource(R.string.out_none),
-                    stringResource(R.string.out_none_text)
-                )
-            }
+            item { NothingKeptOut(isEmpty = shown.hiddenRows == 0) }
             return@Page
         }
         item {
@@ -149,24 +155,7 @@ fun KeptOutScreen(
             )
         }
         items(rows.itemCount, rows.itemKey { "${it.author} ${it.same}" }) { index ->
-            rows[index]?.let { row ->
-                if (row.books == 1) {
-                    OneBook(row.toBook(), does)
-                } else {
-                    Column(Modifier.animateContentSize()) {
-                        PlainRow(
-                            row.author,
-                            Modifier.clickable(role = Role.Button) { does.openAuthor(row) },
-                            text = books(row.books)
-                        ) { LinkText(stringResource(R.string.out_back), { does.bringBackAuthor(row.author) }) }
-                        if (row.author == opened.first) {
-                            ManyOf(opened.second) {
-                                OneBook(it, does, Modifier.padding(start = 28.dp), ofAuthor = true)
-                            }
-                        }
-                    }
-                }
-            }
+            rows[index]?.let { OneRow(it, opened, does) }
         }
         // Not before what is over it, which would push it away from under a finger.
         val loaded = rows.itemCount > 0 || rows.isNothing
@@ -186,6 +175,29 @@ fun KeptOutScreen(
             item { Note(stringResource(R.string.counts_nothing)) }
         }
     }
+}
+
+/** One book, or an author with those of theirs when it is the [opened] one. */
+@Composable
+private fun OneRow(row: KeptOutRow, opened: Pair<String?, List<KeptOut>>, does: KeptOutActions) {
+    if (row.books == 1) return OneBook(row.toBook(), does)
+    Column(Modifier.animateContentSize()) {
+        PlainRow(
+            row.author,
+            Modifier.clickable(role = Role.Button) { does.openAuthor(row) },
+            text = books(row.books)
+        ) { LinkText(stringResource(R.string.out_back), { does.bringBackAuthor(row.author) }) }
+        if (row.author == opened.first) {
+            ManyOf(opened.second) { OneBook(it, does, Modifier.padding(start = 28.dp), ofAuthor = true) }
+        }
+    }
+}
+
+/** [isEmpty] when there isn't even a hidden row. */
+@Composable
+private fun NothingKeptOut(isEmpty: Boolean) = Column {
+    if (isEmpty) Heading(stringResource(R.string.out_none))
+    Note(stringResource(R.string.out_none_text))
 }
 
 @Composable

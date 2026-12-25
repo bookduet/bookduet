@@ -40,6 +40,7 @@ sealed interface ReadNext {
  */
 @SingleIn(AppScope::class)
 @Inject
+@Suppress("TooManyFunctions") // One for each thing a screen may ask for.
 class NextReads(private val nexts: Nexts, private val tastes: Tastes) {
 
     /** One part for each series the reader is in, the series they read last first. */
@@ -99,6 +100,24 @@ class NextReads(private val nexts: Nexts, private val tastes: Tastes) {
     /** Which of the books named by title and author the reader has, by its place in [books]. */
     suspend fun yours(books: List<Pair<String, String>>): Map<Int, Long> = nexts.yours(books)
 
+    /** The same, with what the shelf knows of each. */
+    suspend fun yoursOnShelf(books: List<Pair<String, String>>): Map<Int, ShelfBook> {
+        val found = yours(books)
+        val shelf = onShelf(found.values.distinct()).associateBy { it.work.id }
+        return found.mapNotNull { (index, work) -> shelf[work]?.let { index to it } }.toMap()
+    }
+
+    /** The best of the unread books. */
+    suspend fun bestUnread(limit: Int): List<ShelfBook> = onShelf(nexts.bestUnread(limit))
+
+    /** The best unread ones for one evening. */
+    suspend fun short(limit: Int): List<ShelfBook> = onShelf(nexts.shortUnread(ShortPages, ShortMinutes, limit))
+
+    private suspend fun onShelf(works: List<Long>): List<ShelfBook> {
+        val found = works.chunked(AtOnce).flatMap { nexts.works(it) }.associateBy { it.work.id }
+        return works.mapNotNull { found[it]?.toShelfBook() }
+    }
+
     /** Null when the reader doesn't have the very next one, or refused it: part 5 is no use without part 4. */
     private suspend fun partAfter(last: Work): ShelfBook? {
         val number = last.seriesNumber ?: return null
@@ -141,6 +160,9 @@ class NextReads(private val nexts: Nexts, private val tastes: Tastes) {
         const val Enough = 3
         const val Candidates = 200
         const val OfOneAuthor = 3
+        const val ShortPages = 200
+        const val ShortMinutes = 5 * 60
+        const val AtOnce = 500
 
         /** Some sources give a book thirty; the first ones say the most. */
         const val MostGenres = 8

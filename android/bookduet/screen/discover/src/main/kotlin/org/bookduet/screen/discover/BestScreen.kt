@@ -1,0 +1,169 @@
+package org.bookduet.screen.discover
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.paging.LoadState
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.itemKey
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import org.bookduet.nav.To
+import org.bookduet.server.BestAsked.Order
+import org.bookduet.ui.Chips
+import org.bookduet.ui.Heading
+import org.bookduet.ui.IconAction
+import org.bookduet.ui.LinkText
+import org.bookduet.ui.Note
+import org.bookduet.ui.NumberedRow
+import org.bookduet.ui.Page
+import org.bookduet.ui.R as UiR
+import org.bookduet.ui.RowCover
+import org.bookduet.ui.SoftText
+import org.bookduet.ui.numberText
+import org.bookduet.ui.scoreText
+
+data class BestState(
+    val genre: String?,
+    val order: Order = Order.Loved,
+    /** Without a server, and not by the reader's own wish. */
+    val onlyYours: Boolean = false
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BestModel(lists: BestLists, private val filter: KeptFilter, genre: String?) : ViewModel() {
+    init {
+        filter.order.value = Order.Loved
+    }
+
+    private val ask = combine(filter.order, filter.now) { order, now -> BestAsk(genre, order, now) }
+        .distinctUntilChanged()
+
+    val state: StateFlow<BestState> =
+        combine(filter.order, ask.flatMapLatest(lists::isOnlyYours)) { order, own -> BestState(genre, order, own) }
+            .stateIn(viewModelScope, whileShown, BestState(genre))
+
+    val books: Flow<PagingData<Suggestion>> = ask.flatMapLatest(lists::books).cachedIn(viewModelScope)
+
+    fun show(order: Order) {
+        filter.order.value = order
+    }
+}
+
+/** C3 */
+@Composable
+internal fun BestScreen(
+    state: BestState,
+    books: LazyPagingItems<Suggestion>,
+    onOrder: (Order) -> Unit,
+    onOpen: (Suggestion) -> Unit,
+    go: (To) -> Unit,
+    onBack: () -> Unit
+) {
+    val title = state.genre?.let { stringResource(R.string.best_of, it.replaceFirstChar(Char::lowercase)) }
+        ?: stringResource(R.string.best_books)
+    // The first of the list are enough to see the rule by.
+    val example = if (state.order == Order.Loved) lowerDespiteScore(books.itemSnapshotList.items.take(Page)) else null
+    Page("C3", title, onBack, actions = { FilterAction(state.genre, go) }) {
+        item(key = "orders") { Chips(Order.entries, setOf(state.order), { nameOf(it) }, onOrder) }
+        if (state.onlyYours) item(key = "yours") { Note(stringResource(R.string.best_yours)) }
+        items(books.itemCount, key = books.itemKey { "book ${it.same}" }) { index ->
+            books[index]?.let { one ->
+                Column {
+                    BestRow(index + 1, one, onOpen)
+                    if (index == example) Note(stringResource(R.string.ranks_lower))
+                }
+            }
+        }
+        whatFollows(books)
+    }
+}
+
+/** What stands after the books that are there: more to come, a server that is silent, or that none fits. */
+private fun LazyListScope.whatFollows(books: LazyPagingItems<Suggestion>) {
+    val loading = books.loadState.refresh
+    when {
+        loading is LoadState.Loading && books.itemCount == 0 -> item(key = "waiting") { Waiting() }
+        books.loadState.append is LoadState.Loading -> item(key = "waiting") { Waiting() }
+        loading is LoadState.Error || books.loadState.append is LoadState.Error ->
+            item(key = "silent") { Silent(books::retry) }
+        loading is LoadState.NotLoading && books.itemCount == 0 && books.loadState.append.endOfPaginationReached ->
+            item(key = "none") { NoneFits() }
+    }
+}
+
+/** Every book of one row of Discover, for who wants to see them all at once. */
+@Composable
+internal fun WholeRow(row: SuggestionRow?, onOpen: (Suggestion) -> Unit, onBack: () -> Unit) =
+    Page("C3", row?.let { titleOf(it) }.orEmpty(), onBack) {
+        itemsIndexed(
+            row?.books.orEmpty(),
+            key = { _, one -> one.same }
+        ) { index, one -> BestRow(index + 1, one, onOpen) }
+    }
+
+@Composable
+internal fun BestRow(number: Int, one: Suggestion, onOpen: (Suggestion) -> Unit) = NumberedRow(
+    numberText(number),
+    one.book.title,
+    { onOpen(one) },
+    one.book.author,
+    one.score,
+    one.ratings,
+    { RowCover(one.book.title, one.cover) }
+) {
+    if (one.yours != null) {
+        SoftText(stringResource(R.string.yours))
+    } else {
+        LinkText(stringResource(R.string.get), { onOpen(one) })
+    }
+}
+
+@Composable
+internal fun FilterAction(genre: String?, go: (To) -> Unit) =
+    IconAction(UiR.drawable.ic_filter, stringResource(R.string.sort_and_filter), { go(To.Filter(genre)) })
+
+@Composable
+internal fun Silent(onAgain: () -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
+    Note(stringResource(R.string.server_silent))
+    LinkText(stringResource(R.string.try_again), onAgain, Modifier.padding(start = 8.dp))
+}
+
+@Composable
+internal fun NoneFits() = Column {
+    Heading(stringResource(R.string.best_none))
+    Note(stringResource(R.string.best_none_text))
+}
+
+/** The first that is below one of the same score, which many more have read: it could look like a mistake. */
+internal fun lowerDespiteScore(books: List<Suggestion>): Int? = books.withIndex().firstOrNull { (index, one) ->
+    one.score != null && books.take(index).any { above ->
+        above.score?.let(::scoreText) == scoreText(one.score!!) && above.ratings > one.ratings * FarFewer
+    }
+}?.index
+
+private const val FarFewer = 10
+private const val Page = 100
+
+@Composable
+private fun nameOf(order: Order) = stringResource(
+    when (order) {
+        Order.Loved -> R.string.loved_by_many
+        Order.Highest -> R.string.highest_rated
+        Order.Gems -> R.string.hidden_gems
+    }
+)

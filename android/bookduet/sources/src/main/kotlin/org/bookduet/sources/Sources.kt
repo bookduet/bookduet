@@ -34,8 +34,11 @@ suspend fun Sources.open(copy: Copy): Opened =
     copy.saved?.takeUnless { it.isElsewhere() }?.let(Opened::Here) ?: source(copy.source)?.open(copy)
         ?: throw SourceProblem.NotFound()
 
-/** Whether this is in a folder of the reader's own, not a file of the app's. Only its source knows how to open it. */
-internal fun String.isElsewhere() = startsWith("content:")
+/**
+ * Whether this belongs to a source on the phone, as a file in one of the reader's own folders does. Only its source
+ * knows how to open it. What the app fetched is a path.
+ */
+internal fun String.isElsewhere() = !startsWith("/")
 
 /** Where the picture at [address] is: the source that wrote the address knows, and says how to be let in. */
 suspend fun Sources.cover(address: String): Opened? =

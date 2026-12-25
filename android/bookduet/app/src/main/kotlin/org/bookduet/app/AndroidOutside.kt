@@ -6,9 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
-import android.net.Uri
 import android.os.StatFs
-import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
@@ -75,7 +73,7 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
     }?.toString()
 
     override suspend fun file(vararg types: String): PickedFile? =
-        ask(OpenDocument(), types.toList().toTypedArray())?.let { PickedFile(it.toString(), nameOf(it)) }
+        ask(OpenDocument(), types.toList().toTypedArray())?.let { activity.contentResolver.picked(it) }
 
     override suspend fun save(name: String, type: String, bytes: ByteArray): Boolean =
         save(name, type) { it.write(bytes) }
@@ -115,11 +113,6 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
     } catch (_: ActivityNotFoundException) {
         false
     }
-
-    private fun nameOf(file: Uri): String =
-        activity.contentResolver.query(file, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { rows ->
-            if (rows.moveToFirst()) rows.getString(0) else null
-        } ?: file.lastPathSegment.orEmpty()
 
     private suspend fun <I, O> ask(what: ActivityResultContract<I, O>, input: I): O =
         suspendCancellableCoroutine { answer ->

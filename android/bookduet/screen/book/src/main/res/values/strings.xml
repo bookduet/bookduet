@@ -82,4 +82,76 @@
     <string name="also_by">Also by %1$s</string>
     <!-- "Discworld 2" -->
     <string name="part_of">%1$s %2$s</string>
+
+    <!-- A book the reader doesn't have -->
+    <string name="not_in_library">Not in your library</string>
+    <string name="in_library">In your library</string>
+    <string name="read_free">Read it free</string>
+    <string name="open">Open</string>
+    <string name="no_shop">No shop here has it as a book.</string>
+    <string name="rights_kept">Yours to keep</string>
+    <string name="rights_unprotected">Opens here if not protected</string>
+    <!-- "Kindle app only" -->
+    <string name="rights_app">%1$s app only</string>
+    <string name="prices_need_server">Prices, scores and more shops need your own BookDuet server.</string>
+    <string name="prices_from">The prices are from %1$s.</string>
+    <string name="add_server">Add a server</string>
+    <string name="server_silent">Your server doesn\'t answer now.</string>
+    <string name="try_again">Try again</string>
+    <string name="add_to_my_list">Add to my list</string>
+    <string name="on_my_list">On my list</string>
+    <string name="was_listed">Added to Want to read</string>
+    <string name="was_unlisted">Taken from Want to read</string>
+
+    <!-- A free book -->
+    <string name="free_book">Free book</string>
+    <string name="get_and_read">Get and read</string>
+    <string name="getting">Getting it</string>
+    <string name="getting_at">Getting it, %1$s</string>
+    <string name="get_failed">It didn\'t arrive. Check your connection.</string>
+    <string name="where_from">Where from</string>
+    <!-- "LibriVox audiobook" -->
+    <string name="library_audiobook">%1$s audiobook</string>
+    <string name="one_of_readings">1 of %1$s readings</string>
+    <string name="free_silent">Some free libraries don\'t answer now.</string>
+    <string name="free_gone">The free libraries that are on don\'t have it any more.</string>
+    <string name="free_since_died">Free in %1$s: the author died over %2$s years ago.</string>
+    <string name="free_somewhere">Free in the country of its library. In %1$s it may still be protected.</string>
+
+    <!-- Behind the score -->
+    <string name="ratings">Ratings</string>
+    <plurals name="all_ratings">
+        <item quantity="one">%1$s rating</item>
+        <item quantity="other">%1$s ratings</item>
+    </plurals>
+    <!-- "48,000 ratings from 4 sources" -->
+    <plurals name="from_sources">
+        <item quantity="one">%1$s from %2$s source</item>
+        <item quantity="other">%1$s from %2$s sources</item>
+    </plurals>
+    <string name="typical">A typical book gets %1$s</string>
+    <!-- "4.5 of 5, 30K ratings" -->
+    <string name="of_most">%1$s of %2$s, %3$s</string>
+    <string name="same_scale">Some sites rate higher than others, so each score is put on the same scale first.</string>
+    <string name="narrators">Narrators</string>
+    <string name="no_ratings">Nobody we know of has rated it yet, or your server doesn\'t answer now.</string>
+    <string name="scores_need_server">What other readers think comes from your own BookDuet server.</string>
+
+    <!-- Back from a shop -->
+    <string name="did_you_buy">Did you buy it?</string>
+    <string name="opened_at">You opened it at %1$s</string>
+    <string name="bring_it">Bring it here</string>
+    <string name="download_there">Download it in the shop</string>
+    <plurals name="these_let_save">
+        <item quantity="one">%1$s lets you save the file when it isn\'t protected.</item>
+        <item quantity="other">%1$s let you save the file when it isn\'t protected.</item>
+    </plurals>
+    <string name="some_let_save">Some shops let you save the file when it isn\'t protected.</string>
+    <string name="choose_file">Choose the file</string>
+    <string name="or_share_it">Or share it to BookDuet from your browser.</string>
+    <string name="not_yet">Not yet</string>
+    <string name="read_in_app">I read it in their app</string>
+    <string name="in_their_app">In their app: we mark it as yours and keep it for suggestions.</string>
+    <string name="was_read">Marked as read</string>
+    <string name="no_book_in_file">There is no book in this file. BookDuet opens EPUB, FB2, PDF, MOBI and audio files.</string>
 </resources>

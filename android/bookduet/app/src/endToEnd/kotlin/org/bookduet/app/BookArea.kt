@@ -1,5 +1,6 @@
 package org.bookduet.app
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.DrawnNarrators
@@ -7,14 +8,13 @@ import org.bookduet.app.world.DrawnVoices
 import org.bookduet.app.world.GuardFetched
 import org.bookduet.app.world.GuardInShops
 import org.bookduet.app.world.HomeServer
+import org.bookduet.app.world.OtherReaders
 import org.bookduet.app.world.PiHeard
 import org.bookduet.app.world.ReadLately
 import org.bookduet.app.world.work
 import org.bookduet.nav.To
 
 object BookArea : Area('D') {
-
-    override val notBuilt = "D2 D3 D9 D10"
 
     init {
         walkFrom("B2", "D1", ReadLately) { tap("B2", "Белая гвардия") }
@@ -28,6 +28,8 @@ object BookArea : Area('D') {
         from("D1", "D6", "[more menu]", parts = listOf(GuardFetched))
         from("D1", "D7", "About this book")
         from("D1", "D11", "Book", parts = listOf(GuardInShops))
+
+        elsewhere()
 
         tapping("D6", "Not my taste", "keep it out of suggestions") { reading("Белая гвардия")?.notMyTaste == true }
         tapping("D6", "Remove from this phone", "take the server's file from the phone") {
@@ -56,5 +58,42 @@ object BookArea : Area('D') {
         tapping("D8", "Stop", "end the making") { !exists("Being made, 40%") }
         tapping("D8", "Save", "ask for the chapter") { sees("D8", "Waiting for its turn") }
         tapping("D8", "Save the whole book", "ask for the rest") { sees("D8", "Waiting for its turn") }
+    }
+
+    private fun elsewhere() {
+        from("C2", "D2", "Get")
+        differs(
+            "D2",
+            "Roger Zelazny, Amber 5",
+            "Roger Zelazny, Chronicles of Amber 5",
+            "the whole name of the series, as everywhere else in the app"
+        )
+        tapping("D2", "Add to my list", "put it there") {
+            runBlocking { world.database.lists().run { othersOn(wanted()!!).first() } }.any { it.key == "w7" }
+        }
+
+        walkFrom("D1", "D3", OtherReaders) { tap("D1", "48K") }
+        differs(
+            "D3",
+            "48,000 ratings from 4 sourcesA typical book gets 4.0",
+            "48,100 ratings from 4 sources\nA typical book gets 4.0",
+            "the four add up to 48,100, and the list of texts has lost the new line that is in the drawing"
+        )
+
+        from("C7", "D9", "Alice in Wonderland")
+        differs(
+            "D9",
+            "Alice's Adventures in Wonderland",
+            "Alice in Wonderland",
+            "the cover beside it has the short title, and one book has one title"
+        )
+        tapping("D9", "Project Gutenberg", "take it from there") { isOn("D9", "Project Gutenberg") == true }
+
+        from("D2", "D10", "Kobo")
+        tapping("D10", "Not yet", "go back to the book") { "D2" in shown() }
+        tapping("D10", "I read it in their app", "count it as read") {
+            runBlocking { world.database.pastBooks().pastSignals() }
+                .any { it.title == "The Courts of Chaos" && it.finished }
+        }
     }
 }

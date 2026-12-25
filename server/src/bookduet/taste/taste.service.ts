@@ -127,7 +127,7 @@ export class TasteService {
   private async pool(taste: Taste<Book>, usual: ReadonlyMap<string, number>, used: readonly Used[], languages: readonly string[]) {
     const counted = countedOf(used);
     const best = (genre: string | null, order: 'loved' | 'gems' = 'loved') =>
-      this.advice.bestOf(counted, { order, genre, languages, atLeast: 0, audio: false });
+      this.advice.bestOf(counted, { order, genre, languages, atLeast: 0, audio: false, skip: 0 });
     const liked = likedGenres(taste, usual).slice(0, FROM_GENRES);
     const genres = liked.length > 0 ? liked : usualGenres(usual);
     // Who wants fewer popular books gets to see those that few people know.

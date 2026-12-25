@@ -37,7 +37,9 @@ import org.bookduet.library.Shown
 import org.bookduet.server.KnownBook
 import org.bookduet.store.Work
 import org.bookduet.ui.LinkText
+import org.bookduet.ui.NumberedRow
 import org.bookduet.ui.Page
+import org.bookduet.ui.RowCover
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.Tabs
@@ -129,7 +131,8 @@ fun AuthorScreen(state: AuthorState, books: LazyPagingItems<ShelfBook>, taps: Au
                     book.work.title,
                     { taps.onOpen(book.work.id) },
                     book.work.year?.toString(),
-                    book.score,
+                    book.score?.stars,
+                    book.score?.ratings ?: 0,
                     { RowCover(book.work.title, book.work.cover) }
                 ) { SoftText(stringResource(R.string.yours)) }
             }
@@ -140,7 +143,8 @@ fun AuthorScreen(state: AuthorState, books: LazyPagingItems<ShelfBook>, taps: Au
                 book.title,
                 { taps.onGet(book) },
                 book.year?.toString(),
-                book.ourScore(),
+                book.score,
+                book.ratings,
                 { RowCover(book.title, book.cover) }
             ) { LinkText(stringResource(R.string.get), { taps.onGet(book) }) }
         }

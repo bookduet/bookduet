@@ -68,7 +68,8 @@ class HttpAdvice(
         "from" to ask.from,
         "languages" to ask.languages.joinToString(","),
         "atLeast" to ask.atLeast.takeIf { it > 0 }?.toString(),
-        "audio" to ask.audio.takeIf { it }?.toString()
+        "audio" to ask.audio.takeIf { it }?.toString(),
+        "skip" to ask.skip.takeIf { it > 0 }?.toString()
     )
 
     override fun authors(genre: String?): Flow<Told<Authors>> = get("authors", "genre" to genre)

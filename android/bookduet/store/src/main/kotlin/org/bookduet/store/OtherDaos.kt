@@ -200,6 +200,10 @@ interface Answers {
     @Upsert
     suspend fun put(answer: Answer)
 
+    /** Forgets the answers to every question that begins with [start]. */
+    @Query("DELETE FROM answers WHERE substr(question, 1, length(:start)) = :start AND at < :before")
+    suspend fun forget(start: String, before: Long)
+
     @Query("DELETE FROM answers WHERE at < :before")
     suspend fun forgetBefore(before: Long)
 }

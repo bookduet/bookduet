@@ -12,6 +12,7 @@ import org.bookduet.store.Copy
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
+import org.bookduet.store.Other
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,6 +67,17 @@ class OwnListsTest {
         assertThat(lists.all.first().last().yours).isEqualTo(1)
         lists.delete(lists.wanted())
         assertThat(lists.all.first()).hasSize(2)
+    }
+
+    @Test
+    fun `a book the reader got takes the place of the one they wanted, on every list`() = runTest {
+        two()
+        val other = database.others().remember(Other(key = "w", title = "War", author = "Ann"))
+        val holiday = lists.make("Holiday")
+        listOf(lists.wanted(), holiday).forEach { lists.add(it, Listable(others = listOf(other))) }
+        lists.got(other, work = 1)
+        assertThat(lists.with(Listable(listOf(1))).first()).containsExactly(lists.wanted(), holiday)
+        assertThat(lists.with(Listable(others = listOf(other))).first()).isEmpty()
     }
 
     @Test

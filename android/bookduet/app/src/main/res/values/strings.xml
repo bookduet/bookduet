@@ -4,4 +4,5 @@
     <string name="tab_library">Library</string>
     <string name="tab_discover">Discover</string>
     <string name="tab_more">More</string>
+    <string name="no_book_in_file">There is no book in this file. BookDuet opens EPUB, FB2, PDF, MOBI and audio files.</string>
 </resources>

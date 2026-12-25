@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import java.io.File
 
 /** A file or a folder as Android's document providers list it. */
 internal data class Doc(
@@ -16,12 +17,16 @@ internal data class Doc(
     val changedAt: Long
 )
 
-/** One question for each folder. Asking about each file by itself takes a hundred times as long. */
+/**
+ * One question for each folder. Asking about each file by itself takes a hundred times as long. A folder of the app's
+ * own, for files the reader brought one by one, has a `file:` address.
+ */
 internal class Documents(private val resolver: ContentResolver) {
 
     /** The folder the reader picked. Null when Android can't show it now. */
     fun root(tree: String): Doc? {
         val uri = Uri.parse(tree)
+        uri.ownFile()?.let { return it.takeIf(File::exists)?.toDoc() }
         val id = DocumentsContract.getTreeDocumentId(uri)
         return ask(uri, DocumentsContract.buildDocumentUriUsingTree(uri, id))?.singleOrNull()
     }
@@ -29,6 +34,7 @@ internal class Documents(private val resolver: ContentResolver) {
     /** What is in [folder]. Null when Android can't show it now. */
     fun inside(folder: Doc): List<Doc>? {
         val uri = Uri.parse(folder.address)
+        uri.ownFile()?.let { return it.listFiles()?.map(File::toDoc)?.filterNot { file -> file.name.startsWith('.') } }
         return ask(uri, DocumentsContract.buildChildDocumentsUriUsingTree(uri, DocumentsContract.getDocumentId(uri)))
             ?.filterNot { it.name.startsWith('.') }
     }
@@ -68,3 +74,9 @@ internal class Documents(private val resolver: ContentResolver) {
         )
     }
 }
+
+/** The file at a `file:` address. */
+internal fun Uri.ownFile(): File? = path?.takeIf { scheme == ContentResolver.SCHEME_FILE }?.let(::File)
+
+private fun File.toDoc() =
+    Doc("file:$name", Uri.fromFile(this).toString(), name, isDirectory, if (isFile) length() else 0, lastModified())

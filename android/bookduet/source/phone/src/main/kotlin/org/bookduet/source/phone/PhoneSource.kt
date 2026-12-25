@@ -71,9 +71,9 @@ internal class PhoneSource(
             Opened.Parts(parts.map { Opened.Part(Opened.Here(it.address), it.what.title, it.what.millis) })
         } else {
             val file = folderFiles.of(id, listOf(copy.key)).firstOrNull() ?: throw SourceProblem.NotFound()
-            Opened.Here(
-                if (isZippedFictionBook(file.name)) context.unzipped(file) else file.address.also(::checkIsThere)
-            )
+            if (isZippedFictionBook(file.name)) return@withContext Opened.Here(context.unzipped(file))
+            checkIsThere(file.address)
+            Opened.Here(Uri.parse(file.address).ownFile()?.path ?: file.address)
         }
     }
 

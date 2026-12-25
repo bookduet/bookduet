@@ -67,6 +67,8 @@ class CountryTest {
         RuntimeEnvironment.setQualifiers("en-rGB")
         assertThat(Country.nameOf("GB")).isEqualTo("United Kingdom")
         assertThat(Country.shortNameOf("GB")).isEqualTo("UK")
+        assertThat(Country.inTextOf("GB")).isEqualTo("the United Kingdom")
+        assertThat(Country.inTextOf("FR")).isEqualTo("France")
         assertThat(Country.currencyOf("RU")).isEqualTo("₽")
         assertThat(Country.all()).containsAtLeast("GB", "RU", "US")
         assertThat(ShopSite.Amazon.siteIn("GB")).isEqualTo("amazon.co.uk")

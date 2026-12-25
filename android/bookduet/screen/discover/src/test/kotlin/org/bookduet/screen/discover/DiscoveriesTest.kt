@@ -1,0 +1,109 @@
+package org.bookduet.screen.discover
+
+import com.google.common.truth.Truth.assertThat
+import java.time.Duration
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.bookduet.server.KnownBook
+import org.bookduet.server.Suggestions
+import org.bookduet.server.Suggestions.Kind
+import org.bookduet.store.Taste
+import org.bookduet.store.TasteKind
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class DiscoveriesTest {
+
+    private val phone = TestPhone()
+    private val loved = says(Kind.LovedInGenres, null, listOf(courts, avalon))
+
+    @After
+    fun close() = phone.database.close()
+
+    private fun says(kind: Kind, about: String?, books: List<KnownBook>) =
+        Suggestions.Row(kind.name, kind, about, books)
+
+    private fun TestScope.start() = phone.discoveries(backgroundScope)
+
+    private suspend fun StateFlow<Board>.answered(fits: (Board) -> Boolean = { true }) = first { !it.busy && fits(it) }
+
+    private fun Board.titles(row: String) = row(row)?.books?.map { it.book.title }
+
+    @Test
+    fun `the phone suggests by itself where there is no server`() = runTest {
+        phone.server.there.value = false
+        phone.own("Read", "One", "Two", "Three")
+        phone.finish("Read")
+        val board = start().mine.answered { it.rows.isNotEmpty() }
+        assertThat(board.titles("BecauseOf Read")).containsExactly("One", "Two", "Three")
+        assertThat(board.row("BecauseOf Read")!!.reading).isFalse()
+        assertThat(board.titles("Pick")).isNotEmpty()
+        assertThat(board.there).isFalse()
+        assertThat(board.failed).isFalse()
+    }
+
+    @Test
+    fun `what the server says of the reader's own books comes before the phone's, and only of those`() = runTest {
+        phone.own("Read", "One", "Two", "Three")
+        phone.finish("Read")
+        val two = known("Two", "Two's author")
+        phone.server.rows = listOf(says(Kind.BecauseOf, "Read", listOf(courts, two)))
+        val board = start().mine.answered { it.rows.isNotEmpty() }
+        assertThat(board.rows.map { it.kind }).containsExactly(Kind.BecauseOf, Kind.Pick).inOrder()
+        assertThat(board.titles("BecauseOf Read")).containsExactly("Two")
+    }
+
+    @Test
+    fun `a hidden row is gone at once, until it is shown again`() = runTest {
+        phone.server.rows = listOf(loved)
+        val found = start()
+        found.all.answered { it.row(loved.kind.name) != null }
+        found.hide(loved.kind.name)
+        found.all.answered { it.rows.isEmpty() }
+        found.show(loved.kind.name)
+        found.all.answered { it.row(loved.kind.name) != null }
+    }
+
+    @Test
+    fun `a refused or read book leaves every row, but one that was read can be news to the ears`() = runTest {
+        phone.server.rows = listOf(loved, says(Kind.NowAsAudio, null, listOf(courts, avalon)))
+        val found = start()
+        found.all.answered { it.rows.size == 2 }
+        phone.said.refuse(other(courts))
+        found.all.answered { board -> board.rows.all { row -> row.books.map { it.book } == listOf(avalon) } }
+        phone.said.read(other(avalon))
+        val board = found.all.answered { it.rows.size == 1 }
+        assertThat(board.titles("NowAsAudio")).containsExactly(avalon.title)
+    }
+
+    @Test
+    fun `while the server is silent, there is its last answer with the time of it`() = runTest {
+        phone.server.rows = listOf(loved)
+        val at = phone.clock.millis()
+        start().all.answered { it.rows.isNotEmpty() }
+        phone.server.silent = true
+        phone.clock.pass(Duration.ofDays(3))
+        val board = start().all.answered()
+        assertThat(board.titles(loved.kind.name)).hasSize(2)
+        assertThat(board.failed to board.since).isEqualTo(true to at)
+    }
+
+    @Test
+    fun `the server is asked again after half a day, or when the reader's taste is another`() = runTest {
+        phone.server.rows = listOf(loved)
+        suspend fun asked(): Int {
+            start().all.answered { it.rows.isNotEmpty() }
+            return phone.server.suggestionsAsked
+        }
+        assertThat(listOf(asked(), asked())).isEqualTo(listOf(1, 1))
+        phone.clock.pass(Duration.ofHours(13))
+        assertThat(asked()).isEqualTo(2)
+        phone.database.tastes().put(Taste(kind = TasteKind.Genre, name = "Fantasy", liked = true))
+        assertThat(asked()).isEqualTo(3)
+    }
+}

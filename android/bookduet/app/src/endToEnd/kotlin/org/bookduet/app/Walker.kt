@@ -1,5 +1,6 @@
 package org.bookduet.app
 
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -16,9 +18,13 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import org.bookduet.nav.To
 import org.junit.Assert.fail
@@ -57,6 +63,20 @@ class Walker(val app: ComposeTestRule, val world: World) {
         app.waitForIdle()
     }
 
+    /** Types into the only field on [code]. */
+    fun write(code: String, text: String) {
+        expect(code)
+        find(code, hasSetTextAction())!!.performTextInput(text)
+        app.waitForIdle()
+    }
+
+    /** Presses [label] for a while. */
+    fun hold(code: String, label: String) {
+        expect(code)
+        find(code, has(label))!!.performTouchInput { longClick() }
+        app.waitForIdle()
+    }
+
     /** The state of a switch, a tick, a chip or a tab. Null when there is none with this label. */
     fun isOn(code: String, label: String): Boolean? {
         val matcher = (isToggleable() or isSelectable()) and (has(label) or hasAnyDescendant(has(label)))
@@ -90,8 +110,8 @@ class Walker(val app: ComposeTestRule, val world: World) {
 
     /** Finds a node on [code]. What a list hasn't laid out yet is scrolled to. */
     fun find(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
-        val inside = matcher and hasAnyAncestor(hasTestTag("drawn:$code"))
-        return if (findNow(code, matcher) != null || soon { exists(inside) }) inSight(code, matcher) else null
+        // What comes late may come further down a list.
+        return if (soon { findNow(code, matcher) != null }) inSight(code, matcher) else null
     }
 
     private fun findNow(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
@@ -101,7 +121,11 @@ class Walker(val app: ComposeTestRule, val world: World) {
         return generateSequence(0) { it + 1 }.takeWhile { it < lists.fetchSemanticsNodes(false).size }
             .firstNotNullOfOrNull { index ->
                 val _ = runCatching { lists[index].performScrollToNode(matcher or hasAnyDescendant(matcher)) }
-                now(code, matcher)
+                // At its start is what it still knows and doesn't show, and perhaps a row that has it further on.
+                now(code, matcher) ?: run {
+                    val _ = runCatching { lists[index].performScrollToIndex(0) }
+                    now(code, matcher)
+                }
             }
     }
 
@@ -115,8 +139,8 @@ class Walker(val app: ComposeTestRule, val world: World) {
     private fun now(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
         val inside = matcher and hasAnyAncestor(hasTestTag("drawn:$code"))
         return listOf(false, true).firstNotNullOfOrNull { unmerged ->
-            app.onAllNodes(inside, useUnmergedTree = unmerged)
-                .takeIf { it.fetchSemanticsNodes(false).isNotEmpty() }?.get(0)
+            val nodes = app.onAllNodes(inside, useUnmergedTree = unmerged)
+            nodes.fetchSemanticsNodes(false).indexOfFirst(::isShown).takeIf { it >= 0 }?.let(nodes::get)
         }
     }
 
@@ -132,7 +156,10 @@ class Walker(val app: ComposeTestRule, val world: World) {
     }.isSuccess
 
     private fun exists(matcher: SemanticsMatcher) =
-        app.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes(false).isNotEmpty()
+        app.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes(false).any(::isShown)
+
+    /** A list keeps what was scrolled away for a while, and tells of it. */
+    private fun isShown(node: SemanticsNode) = node.layoutInfo.isPlaced
 
     companion object {
         private val isDrawn = SemanticsMatcher("is part of a drawing") {

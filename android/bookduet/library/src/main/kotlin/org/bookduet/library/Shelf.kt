@@ -34,7 +34,12 @@ data class Shown(
     val sources: Set<String> = emptySet(),
     val list: Long? = null,
     /** Only the books of this author. */
-    val author: String? = null
+    val author: String? = null,
+    val genre: String? = null,
+    /** Empty for all of them. A book that doesn't say its own is never left out. */
+    val languages: Set<String> = emptySet(),
+    /** Only the books with so many ratings. */
+    val ratings: IntRange? = null
 )
 
 data class SeriesOnShelf(

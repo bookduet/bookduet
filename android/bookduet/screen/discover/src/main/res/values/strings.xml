@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="more_options">More options</string>
+    <string name="sort_and_filter">Sort and filter</string>
+    <string name="yours">Yours</string>
+    <string name="get">Get</string>
+    <string name="read">Read</string>
+    <string name="listen">Listen</string>
+    <string name="try_again">Try again</string>
+
+    <!-- The four parts -->
+    <string name="mine">Mine</string>
+    <string name="for_free">Free</string>
+    <string name="shops">Shops</string>
+    <string name="all">All</string>
+    <string name="search_anything">Title, author, or a mood</string>
+    <string name="search_free">Search free books</string>
+    <string name="search_shops">Search shops</string>
+
+    <!-- What rows are called -->
+    <string name="row_finished">Because you finished %1$s</string>
+    <string name="row_reading">Because you are reading %1$s</string>
+    <string name="row_loved">Loved in your genres</string>
+    <string name="row_genre">Loved in %1$s</string>
+    <string name="row_short">Short, for one evening</string>
+    <string name="row_pick">Pick one for me</string>
+    <string name="row_audio">Yours, now as audiobooks</string>
+    <string name="row_new">New from authors you read</string>
+    <string name="row_listed">From your list, now in shops</string>
+
+    <!-- What is in a row -->
+    <string name="about_because">Books close to %1$s, by what they are about, who wrote them and what readers think.</string>
+    <string name="about_loved">Popular and well rated books in %1$s, the genres you finish most.</string>
+    <string name="about_loved_all">Popular and well rated books in the genres you finish most.</string>
+    <string name="about_genre">Popular and well rated books in %1$s.</string>
+    <string name="about_short">Unread books of yours that take a few hours.</string>
+    <string name="about_pick">Unread books of yours that fit you best, one at a time.</string>
+    <string name="about_audio">Books of yours that someone has read aloud. See what each narrator offers.</string>
+    <string name="about_new">Books that came out lately, by authors you read or follow.</string>
+    <string name="about_listed">Books you want to read, in the shops of your country.</string>
+    <string name="see_all">See all</string>
+    <string name="change_genres">Change my genres</string>
+    <string name="hide_row">Hide this row</string>
+    <string name="hide_row_text">You can bring it back in Your taste</string>
+    <string name="row_hidden">Row hidden</string>
+
+    <!-- Why a book is suggested -->
+    <string name="why">Why this?</string>
+    <string name="why_book">You liked %1$s.</string>
+    <string name="why_book_theme">You liked %1$s, also %2$s.</string>
+    <string name="why_theme">You like %1$s.</string>
+    <string name="why_author">You liked other books by %1$s.</string>
+    <plurals name="why_author_count">
+        <item quantity="one">You liked %1$s other book by %2$s.</item>
+        <item quantity="other">You liked %1$s other books by %2$s.</item>
+    </plurals>
+    <plurals name="why_liked">
+        <item quantity="one">%1$s person rated this one, and liked it.</item>
+        <item quantity="other">%1$s people rated this one, and most liked it.</item>
+    </plurals>
+    <plurals name="why_rated">
+        <item quantity="one">%1$s person rated this one.</item>
+        <item quantity="other">%1$s people rated this one.</item>
+    </plurals>
+    <string name="why_unread">You haven\'t read it yet.</string>
+    <string name="more_like_this">More like this</string>
+    <string name="already_read">Already read</string>
+    <string name="rate_it">Rate it</string>
+    <string name="not_for_me">Not for me</string>
+    <string name="not_for_me_text">Hides it. You can undo this.</string>
+    <string name="book_hidden">Hidden from suggestions</string>
+    <string name="book_read">Marked as read</string>
+
+    <!-- Mine -->
+    <string name="another">Another</string>
+    <string name="mine_empty">Nothing to suggest yet</string>
+    <string name="mine_empty_text">Add a place that has your books, and this page picks from what you haven\'t read. Until then there are free books.</string>
+    <string name="mine_read_all">You have read or put away every book here. Look at All or Free for more.</string>
+    <string name="add_source">Add a source</string>
+    <string name="now_there">Now there: %1$s</string>
+    <string name="now_there_text">You asked to remember it</string>
+
+    <!-- With and without our server -->
+    <string name="no_server">Scores, shops and suggestions from other readers\' ratings need your own BookDuet server.</string>
+    <string name="add_server">Add a server</string>
+    <string name="server_silent">Your server doesn\'t answer now.</string>
+    <string name="from_day">This is from %1$s.</string>
+
+    <!-- All -->
+    <string name="best_rated">Best rated</string>
+    <string name="bestsellers">Bestsellers</string>
+    <string name="by_authors">By author</string>
+    <string name="by_service">By service</string>
+    <plurals name="from_places">
+        <item quantity="one">From %1$s place</item>
+        <item quantity="other">From %1$s places</item>
+    </plurals>
+    <string name="see">See</string>
+    <string name="free_loved">Free books others love</string>
+
+    <!-- Free -->
+    <string name="everything">Everything</string>
+    <string name="books">Books</string>
+    <string name="audiobooks">Audiobooks</string>
+    <string name="free_audiobooks">Free audiobooks</string>
+    <plurals name="from_libraries">
+        <item quantity="one">From %1$s free library</item>
+        <item quantity="other">From %1$s free libraries</item>
+    </plurals>
+    <string name="choose_which">Choose which</string>
+    <string name="no_libraries">No free library is on</string>
+    <string name="no_libraries_text">Turn one on to read and hear books that are free for everyone.</string>
+    <string name="free_none">Nothing free with these words.</string>
+    <string name="free_silent">Some free libraries don\'t answer now.</string>
+
+    <!-- Shops -->
+    <string name="shops_in">Shops in %1$s</string>
+    <string name="change_shops">Change country or shops</string>
+    <string name="shops_empty">Books you put on your list show here when a shop near you has them.</string>
+
+    <!-- The best -->
+    <string name="best_of">Best %1$s</string>
+    <string name="best_books">Best books</string>
+    <string name="loved_by_many">Loved by many</string>
+    <string name="highest_rated">Highest rated</string>
+    <string name="hidden_gems">Hidden gems</string>
+    <string name="ranks_lower">Same score, fewer readers: it ranks lower.</string>
+    <string name="best_yours">These are your own books. With a server you see the best of all.</string>
+    <string name="best_none">No book fits</string>
+    <string name="best_none_text">Ask for fewer things in the filter, or for fewer ratings.</string>
+
+    <!-- The filter -->
+    <string name="filter">Filter</string>
+    <string name="ratings_from">Ratings from</string>
+    <string name="all_combined">All combined</string>
+    <string name="language">Language</string>
+    <string name="show">Show</string>
+    <string name="unread">Unread</string>
+    <string name="has_audiobook">Has audiobook</string>
+    <string name="at_least">At least this many ratings</string>
+    <string name="any">Any</string>
+    <string name="show_them">Show the books</string>
+    <plurals name="show_books">
+        <item quantity="one">Show %1$s book</item>
+        <item quantity="other">Show %1$s books</item>
+    </plurals>
+
+    <!-- Bestsellers and authors -->
+    <string name="updated_today">Updated today.</string>
+    <string name="updated_on">Updated %1$s.</string>
+    <string name="change_country">Change country</string>
+    <string name="bestsellers_none">No shop in this country tells its bestsellers.</string>
+    <string name="best_authors">Best authors</string>
+    <string name="your_genres">Your genres</string>
+    <plurals name="author_score">
+        <item quantity="one">%1$s across %2$s book, %3$s yours</item>
+        <item quantity="other">%1$s across %2$s books, %3$s yours</item>
+    </plurals>
+    <string name="averaged">Averaged over all their books, so one hit isn\'t enough.</string>
+    <string name="authors_none">No author fits.</string>
+
+    <!-- Search -->
+    <string name="is_on_phone">On phone</string>
+    <string name="on_your_server">On server</string>
+    <string name="free_books">Free books</string>
+    <string name="other_books">Other books</string>
+    <string name="for_mood">For this mood</string>
+    <string name="authors">Authors</string>
+    <string name="genres">Genres</string>
+    <string name="book_and_audio">book and audiobook</string>
+    <string name="audiobook">Audiobook</string>
+    <string name="yours_count">%1$s yours</string>
+    <string name="yours_and_more">%1$s yours, %2$s more</string>
+    <string name="nothing_for">Nothing for «%1$s»</string>
+    <string name="nothing_for_text">In your books, free libraries or shops.</string>
+    <string name="did_you_mean">Did you mean</string>
+    <string name="or">Or</string>
+    <string name="remember_it">Remember it for later</string>
+    <string name="remember_it_text">We look again when catalogues change</string>
+    <string name="remembered">Remembered: %1$s</string>
+    <string name="remembered_title">Remembered for later</string>
+    <string name="forget_it">Forget %1$s</string>
+    <string name="search_elsewhere">Search other shops</string>
+    <string name="search_elsewhere_text">All shops, any language</string>
+</resources>

@@ -143,6 +143,12 @@ class TastePicturesTest {
     }
 
     @Test
+    fun hiddenRowsOnly() = checkPictures("kept_out_rows") {
+        val shown = KeptOutShown(0, 0, bought = false, hiddenRows = 2)
+        KeptOutScreen(shown, paged(), "", null to emptyList(), paged(), still())
+    }
+
+    @Test
     fun amazon() = checkPictures("amazon") { AmazonScreen("amazon.co.uk", true, Work(), still()) }
 
     @Test

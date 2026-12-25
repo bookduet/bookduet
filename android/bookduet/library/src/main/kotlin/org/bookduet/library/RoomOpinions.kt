@@ -4,8 +4,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import java.time.Clock
-import org.bookduet.store.Places
 import org.bookduet.library.history.HearsRatings
+import org.bookduet.store.Places
 import org.bookduet.store.Reading
 import org.bookduet.store.Readings
 

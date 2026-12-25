@@ -4,6 +4,7 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import org.bookduet.store.Hidden
 import org.bookduet.store.PastBooks
 import org.bookduet.store.PastSignal
 import org.bookduet.store.SettingRows
@@ -22,7 +23,6 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
 
     private suspend fun taste(): TasteSent {
         val chosen = settings.all().first().associate { it.name to it.value }
-        val hidden = tastes.hidden().first().sortedByDescending { it.at }.map { it.key }
         // Themes and authors are liked in the same way as genres: the server tells them apart by itself.
         val (likes, never) = tastes.all().first().sortedBy { Order.indexOf(it.kind) }.partition { it.liked }
         return TasteSent(
@@ -31,9 +31,13 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
             never = never.map { it.name },
             popular = chosen[Popular]?.toIntOrNull() ?: PopularAtFirst,
             past = past(),
-            hidden = (hidden + books.keptOutKeys()).distinct().take(MostNamed)
+            hidden = (hiddenBooks() + books.keptOutKeys()).distinct().take(MostNamed)
         )
     }
+
+    /** The latest first. */
+    private suspend fun hiddenBooks() =
+        tastes.hidden().first().filter { it.kind != Hidden.Row }.sortedByDescending { it.at }.map { it.key }
 
     /** Each book once, what the reader said of it here before what a history says. The strongest signs first. */
     private suspend fun past(): List<PastSent> =
