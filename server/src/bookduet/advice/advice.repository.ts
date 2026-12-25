@@ -14,6 +14,7 @@ export interface Wish {
   languages: readonly string[];
   atLeast: number;
   audio: boolean;
+  skip: number;
 }
 
 export interface RankedAuthor {
@@ -38,7 +39,7 @@ export class AdviceRepository {
     const { rows } = await this.db.execute<{ id: number; count: number }>(sql`
       with ${ranked(counted)}
       select r.work_id as id, count(*) over ()::int as count from ranked r join ${works} on ${works.id} = r.work_id
-      where ${sql.join(fits, sql` and `)} order by ${inOrder(wish.order)} limit ${most}`);
+      where ${sql.join(fits, sql` and `)} order by ${inOrder(wish.order)} limit ${most} offset ${wish.skip}`);
     return { ids: rows.map((row) => row.id), count: rows[0]?.count ?? 0 };
   }
 

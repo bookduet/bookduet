@@ -4,6 +4,7 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import org.bookduet.store.Hidden
 import org.bookduet.store.PastBooks
 import org.bookduet.store.PastSignal
 import org.bookduet.store.SettingRows
@@ -28,9 +29,11 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
             never = never.map { it.name },
             popular = chosen[Popular]?.toIntOrNull() ?: PopularAtFirst,
             past = past(),
-            hidden = (tastes.hidden().first().map { it.key } + books.keptOutKeys()).distinct()
+            hidden = (hiddenBooks() + books.keptOutKeys()).distinct()
         )
     }
+
+    private suspend fun hiddenBooks() = tastes.hidden().first().filter { it.kind != Hidden.Row }.map { it.key }
 
     /** Each book once, what the reader said of it here before what a history says. The strongest signs first. */
     private suspend fun past(): List<PastSent> =

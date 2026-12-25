@@ -187,4 +187,32 @@ class BooksTest {
         val page = list.load(LoadParams.Refresh(null, 10, false)) as LoadResult.Page
         return page.data.map { it.work.title }
     }
+
+    @Test
+    fun `the best of a genre, in the languages asked for, by as many readers as asked for`() = runTest {
+        fun of(title: String, language: String?, vararg genres: String) =
+            FoundBook(title, title, "A", listOf(FoundFile("epub")), language = language, genres = genres.toList())
+        books.add(
+            "s",
+            listOf(
+                of("Few", "en", "Fantasy"),
+                of("Many", null, "Air", "fantasy"),
+                of("Dark", "en", "Dark fantasy"),
+                of("Other", "de", "Fantasy"),
+                of("Unread", "en", "Fantasy")
+            ),
+            1
+        )
+        mapOf("Few" to 10, "Many" to 90_000, "Dark" to 90, "Other" to 90, "Unread" to 9)
+            .forEach { (title, ratings) -> books.setScore(books.search(title).first().id, 4.6, ratings) }
+        val question = ShelfQuery.of(
+            ShelfQuery.Order.Score,
+            genre = "Fantasy",
+            languages = setOf("en"),
+            ratings = 10..Int.MAX_VALUE
+        )
+        val page = books.shelf(question).load(androidx.paging.PagingSource.LoadParams.Refresh(null, 9, false))
+        val found = (page as androidx.paging.PagingSource.LoadResult.Page).data.map { it.work.title }
+        assertThat(found).containsExactly("Many", "Few").inOrder()
+    }
 }

@@ -61,6 +61,24 @@ abstract class Nexts {
     )
     abstract suspend fun unreadOf(sortAuthor: String, limit: Int): List<Long>
 
+    /** The unread books, the best first. */
+    @Query("SELECT id FROM works WHERE gone = 0 AND $Unread ORDER BY score DESC, ratings DESC LIMIT :limit")
+    abstract suspend fun bestUnread(limit: Int): List<Long>
+
+    /** The same, of those that take no more than so many pages or minutes. */
+    @Query(
+        "SELECT id FROM works WHERE gone = 0 AND (pages BETWEEN 1 AND :pages OR (pages IS NULL " +
+            "AND minutes BETWEEN 1 AND :minutes)) AND $Unread ORDER BY score DESC, ratings DESC LIMIT :limit"
+    )
+    abstract suspend fun shortUnread(pages: Int, minutes: Int, limit: Int): List<Long>
+
+    /** The genres of what the reader reads, one line each, the last book first. */
+    @Query(
+        "SELECT genres FROM readings JOIN works ON works.id = work WHERE genres IS NOT NULL AND notMyTaste = 0 " +
+            "AND (finishedAt IS NOT NULL OR fraction > 0) ORDER BY readings.openedAt DESC LIMIT :limit"
+    )
+    abstract fun genresRead(limit: Int): Flow<List<String>>
+
     @Transaction
     @Query("SELECT * FROM works WHERE id IN (:works)")
     abstract suspend fun works(works: List<Long>): List<WorkOnShelf>

@@ -51,7 +51,7 @@ export class AdviceController {
   }
 
   @Get('best')
-  best(@CurrentUser() user: RequestUser, @Query() { genre, order, from, languages, atLeast, audio }: BestAskedDto) {
+  best(@CurrentUser() user: RequestUser, @Query() { genre, order, from, languages, atLeast, audio, skip }: BestAskedDto) {
     return this.advice.best(user.id, {
       genre,
       order: order ?? 'loved',
@@ -59,6 +59,7 @@ export class AdviceController {
       languages: languages ?? [],
       atLeast: atLeast ?? 0,
       audio: audio === 'true',
+      skip: skip ?? 0,
     });
   }
 

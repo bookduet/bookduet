@@ -318,4 +318,18 @@ class PhoneSourceTest {
         override suspend fun keep(source: String, secrets: Map<String, String>) = Unit
         override suspend fun forget(source: String) = Unit
     }
+
+    @Test
+    fun `a folder of the app's own is read like the others, and its files opened by their path`() = runBlocking<Unit> {
+        files.put("Books/town.epub", sample("town.epub"))
+        pick("Books")
+        val own = File(context.filesDir, "brought").apply { mkdirs() }
+        File(own, "alice.epub").writeBytes(sample("alice.epub"))
+        folders().add(Uri.fromFile(own).toString())
+        sources.check(id)
+        val copy = copies("alice").single()
+        assertThat((sources.open(copy) as Opened.Here).address).isEqualTo(File(own, "alice.epub").path)
+        assertThat(books.count()).isEqualTo(2)
+        assertThat(problem()).isNull()
+    }
 }

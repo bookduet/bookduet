@@ -28,7 +28,9 @@ data class FoundBook(
     val minutes: Int? = null,
     val year: Int? = null,
     val isbn: String? = null,
-    val cover: String? = null
+    val cover: String? = null,
+    /** For a book in the public domain, which it is by this year. */
+    val authorDied: Int? = null
 )
 
 data class FoundFile(
@@ -171,6 +173,20 @@ abstract class Books {
      */
     suspend fun removeSource(source: String, keepSaved: Boolean) = dropUnseen(source, Long.MAX_VALUE, keepSaved)
 
+    /** Forgets what was only looked at in a catalogue, unless the reader has done something with it. */
+    @Transaction
+    open suspend fun dropUntouched(source: String, keys: List<String>) {
+        deleteUnsaved(source, keys)
+        dropWorksWithoutCopies()
+    }
+
+    @Query(
+        "DELETE FROM copies WHERE source = :source AND `key` IN (:keys) AND saved IS NULL " +
+            "AND id NOT IN (SELECT copy FROM saving) AND work NOT IN (SELECT work FROM readings) " +
+            "AND work NOT IN (SELECT work FROM places)"
+    )
+    protected abstract suspend fun deleteUnsaved(source: String, keys: List<String>)
+
     private suspend fun dropWorksWithoutCopies() {
         deleteWordsWithoutCopies()
         deleteUntouchedWorksWithoutCopies()
@@ -294,6 +310,13 @@ abstract class Books {
     protected abstract suspend fun copiesIn(works: List<Long>): List<Copy>
     @Query("SELECT * FROM copies WHERE id = :copy")
     abstract suspend fun copy(copy: Long): Copy?
+
+    @Query("SELECT * FROM copies WHERE saved = :address LIMIT 1")
+    abstract fun copyAt(address: String): Flow<Copy?>
+
+    /** The copies of what a source calls [key]. */
+    @Query("SELECT * FROM copies WHERE source = :source AND `key` = :key")
+    abstract suspend fun copiesNamed(source: String, key: String): List<Copy>
 
     /** What is on the phone of [sources], the largest first. */
     @Transaction

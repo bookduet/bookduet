@@ -49,7 +49,9 @@ data class BestAsked(
     val from: String? = null,
     val languages: List<String> = emptyList(),
     val atLeast: Int = 0,
-    val audio: Boolean = false
+    val audio: Boolean = false,
+    /** How many of the list were had already: the server gives it in pieces. */
+    val skip: Int = 0
 ) {
     /** Many happy readers, the highest score whatever the number, or few readers and a high score. */
     enum class Order { Loved, Highest, Gems }

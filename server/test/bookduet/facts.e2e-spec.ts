@@ -216,6 +216,9 @@ describe('The lists over all books', () => {
     expect(shown.map((book) => book.score)).toEqual(right.map((each) => each.score));
     // The database counts with the same precision but adds in another order.
     expect(shown.slice(0, 20).map((book) => book.key)).toEqual(right.slice(0, 20).map((each) => each.key));
+    // The next piece begins where this one ended.
+    const next = await world.ask('GET', 'best?order=highest&atLeast=50&skip=90');
+    expect((next.body as { books: KnownBook[] }).books.slice(0, 10).map((book) => book.key)).toEqual(shown.slice(90).map((book) => book.key));
   });
 
   it('puts loved books and their authors in the order of the same sums', async () => {

@@ -121,4 +121,26 @@ class NextReadsTest {
         assertThat(after.book.work.title).isEqualTo("Other")
         assertThat(after.common).isEqualTo(Common.Genre("Sea"))
     }
+
+    @Test
+    fun `the best unread books, and those for one evening, without what was read`() = runTest {
+        add(
+            book("Long", "A").copy(pages = 900),
+            book("Short", "B").copy(pages = 90),
+            book("Heard", "C").copy(minutes = 100),
+            book("Read", "D").copy(pages = 80)
+        )
+        books.setScore(id("Short"), 4.1, 5)
+        books.setScore(id("Long"), 4.5, 5)
+        finish("Read", at = 1)
+        assertThat(next.bestUnread(2).map { it.work.title }).containsExactly("Long", "Short").inOrder()
+        assertThat(next.short(9).map { it.work.title }).containsExactly("Short", "Heard").inOrder()
+    }
+
+    @Test
+    fun `finds the reader's own among books named by title and author`() = runTest {
+        add(book("Emma", "Jane Austen"))
+        val found = next.yoursOnShelf(listOf("Dracula" to "Bram Stoker", "EMMA" to "Austen, Jane"))
+        assertThat(found.mapValues { it.value.work.title }).containsExactly(1, "Emma")
+    }
 }
