@@ -6,6 +6,17 @@ path = "**"
 SPDX-FileCopyrightText = "2026 François-Xavier Payet and contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
+# BookDuet's own modules.
+[[annotations]]
+path = "bookduet/**"
+SPDX-FileCopyrightText = "2026 BookDuet contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "bookduet/config/aboutlibraries/licenses/GPL-3.0-or-later.json"
+SPDX-FileCopyrightText = "2007 Free Software Foundation, Inc. <https://fsf.org/>"
+SPDX-License-Identifier = "LicenseRef-FSF-verbatim"
+
 # The reading engine, taken byte for byte from foliate-js (see its VERSION file).
 [[annotations]]
 path = "feature/reader/src/main/assets/reader/foliate/**"

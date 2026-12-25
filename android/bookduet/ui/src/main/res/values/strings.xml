@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">BookDuet</string>
+    <string name="back">Back</string>
+    <string name="no_browser">No app here can open %1$s</string>
+</resources>

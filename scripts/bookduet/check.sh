@@ -35,7 +35,8 @@ part_app-lint() {
 part_app-test() {
   cd "$root/android"
   # The app's own modules are tested by the first task, the shared ones by the second.
-  ./gradlew testDebugUnitTest testAndroidHostTest
+  # verifyRoborazziDebug compares the pictures of our screens with the approved ones.
+  ./gradlew testDebugUnitTest testAndroidHostTest verifyRoborazziDebug
 }
 
 part_reader-page() {

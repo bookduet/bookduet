@@ -1,0 +1,14 @@
+dependencyResolutionManagement {
+    repositories {
+        google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    versionCatalogs {
+        create("libs") { from(files("../../gradle/libs.versions.toml")) }
+        create("duet") { from(files("../duet.versions.toml")) }
+    }
+}
+
+rootProject.name = "build-logic"

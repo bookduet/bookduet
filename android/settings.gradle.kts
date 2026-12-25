@@ -24,6 +24,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "lirelle"
 
+apply(from = "bookduet/settings.gradle.kts")
+
 include(":app")
 include(":ios-shell")
 include(":core:designsystem")

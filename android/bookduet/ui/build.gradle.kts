@@ -1,0 +1,4 @@
+plugins {
+    id("bookduet.library")
+    id("bookduet.compose")
+}

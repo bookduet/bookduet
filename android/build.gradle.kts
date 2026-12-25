@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.aboutLibraries) apply false
     alias(libs.plugins.aboutLibraries.android) apply false
     alias(libs.plugins.detekt)
+    alias(duet.plugins.roborazzi) apply false
 }
 
 // Robolectric downloads its Android images itself, from Maven Central unless told: through the same mirror.

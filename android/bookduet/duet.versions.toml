@@ -1,0 +1,10 @@
+# What only BookDuet's modules use. Everything shared with Lirelle stays in ../gradle/libs.versions.toml.
+[versions]
+roborazzi = "1.83.0"
+
+[libraries]
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
+
+[plugins]
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
