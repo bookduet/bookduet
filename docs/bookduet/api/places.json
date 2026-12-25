@@ -1,0 +1,30 @@
+{
+ "places": [
+  {
+   "device": "tablet-1",
+   "name": "Tablet",
+   "kind": "text",
+   "fraction": 0.131,
+   "at": "epubcfi(/6/8!/4/2)",
+   "page": 41,
+   "seenAt": 1798150200000
+  },
+  {
+   "device": "tablet-1",
+   "name": "Tablet",
+   "kind": "audio",
+   "fraction": 0.155,
+   "at": "7080000",
+   "page": 44,
+   "seenAt": 1798146000000
+  },
+  {
+   "device": "web",
+   "name": "Web reader",
+   "kind": "text",
+   "fraction": 0.038,
+   "page": 12,
+   "seenAt": 1797870000000
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "taste": {
+  "words": "Умная проза с юмором, без ужасов.",
+  "likes": [
+   "Fantasy",
+   "Зелазны"
+  ],
+  "never": [
+   "Horror"
+  ],
+  "popular": 2,
+  "past": [
+   {
+    "book": {
+     "title": "Жизнь Пи",
+     "author": "Янн Мартел",
+     "language": "ru"
+    },
+    "stars": 5,
+    "finished": true,
+    "at": 1797000000000
+   }
+  ],
+  "hidden": []
+ },
+ "country": "GB",
+ "languages": [
+  "ru",
+  "en"
+ ]
+}

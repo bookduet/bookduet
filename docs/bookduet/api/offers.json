@@ -1,0 +1,32 @@
+{
+ "books": [
+  {
+   "shop": "kobo",
+   "name": "Kobo",
+   "address": "https://www.kobo.com/gb/en/search?query=The+Courts+of+Chaos",
+   "price": "£4.99",
+   "rights": "KeptIfUnprotected"
+  },
+  {
+   "shop": "amazon",
+   "name": "Amazon",
+   "address": "https://www.amazon.co.uk/s?k=The+Courts+of+Chaos&i=digital-text",
+   "rights": "TheirAppOnly"
+  }
+ ],
+ "audiobooks": [
+  {
+   "shop": "librofm",
+   "name": "Libro.fm",
+   "address": "https://libro.fm/search?q=The+Courts+of+Chaos",
+   "price": "£9.99",
+   "rights": "Kept"
+  },
+  {
+   "shop": "audible",
+   "name": "Audible",
+   "address": "https://www.audible.co.uk/search?keywords=The+Courts+of+Chaos",
+   "rights": "TheirAppOnly"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "book": {
+  "title": "The Courts of Chaos",
+  "author": "Roger Zelazny",
+  "language": "en"
+ },
+ "country": "GB",
+ "shops": [
+  "kobo",
+  "amazon",
+  "librofm",
+  "audible"
+ ]
+}

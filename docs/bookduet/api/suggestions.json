@@ -1,0 +1,242 @@
+{
+ "rows": [
+  {
+   "id": "because:w2",
+   "kind": "BecauseOf",
+   "about": "Жизнь Пи",
+   "books": [
+    {
+     "key": "w5",
+     "title": "Ананасная вода",
+     "author": "Виктор Пелевин",
+     "score": 4.1,
+     "ratings": 31000,
+     "language": "ru",
+     "year": 2010,
+     "because": [
+      "Жизнь Пи"
+     ],
+     "themes": [
+      "magical realism"
+     ]
+    },
+    {
+     "key": "w4",
+     "title": "Ампир «В»",
+     "author": "Виктор Пелевин",
+     "score": 4.0,
+     "ratings": 44000,
+     "language": "ru",
+     "year": 2006,
+     "audio": true,
+     "because": [
+      "Жизнь Пи"
+     ],
+     "themes": [
+      "magical realism"
+     ]
+    },
+    {
+     "key": "w6",
+     "title": "Черный маг",
+     "author": "Михаил Булгаков",
+     "score": 4.3,
+     "ratings": 210,
+     "language": "ru",
+     "year": 1928
+    },
+    {
+     "key": "w1",
+     "title": "Белая гвардия",
+     "author": "Михаил Булгаков",
+     "score": 4.3,
+     "ratings": 48000,
+     "language": "ru",
+     "year": 1925
+    }
+   ]
+  },
+  {
+   "id": "pick",
+   "kind": "Pick",
+   "books": [
+    {
+     "key": "w1",
+     "title": "Белая гвардия",
+     "author": "Михаил Булгаков",
+     "score": 4.3,
+     "ratings": 48000,
+     "language": "ru",
+     "year": 1925,
+     "because": [
+      "Михаил Булгаков"
+     ]
+    },
+    {
+     "key": "w3",
+     "title": "The Guns of Avalon",
+     "author": "Roger Zelazny",
+     "score": 4.3,
+     "ratings": 62000,
+     "series": "Chronicles of Amber",
+     "number": 2,
+     "language": "en",
+     "year": 1972
+    }
+   ]
+  },
+  {
+   "id": "short",
+   "kind": "Short",
+   "books": [
+    {
+     "key": "w6",
+     "title": "Черный маг",
+     "author": "Михаил Булгаков",
+     "score": 4.3,
+     "ratings": 210,
+     "language": "ru",
+     "year": 1928
+    },
+    {
+     "key": "w3",
+     "title": "The Guns of Avalon",
+     "author": "Roger Zelazny",
+     "score": 4.3,
+     "ratings": 62000,
+     "series": "Chronicles of Amber",
+     "number": 2,
+     "language": "en",
+     "year": 1972
+    },
+    {
+     "key": "w5",
+     "title": "Ананасная вода",
+     "author": "Виктор Пелевин",
+     "score": 4.1,
+     "ratings": 31000,
+     "language": "ru",
+     "year": 2010
+    }
+   ]
+  },
+  {
+   "id": "loved",
+   "kind": "LovedInGenres",
+   "about": "fantasy and classics",
+   "books": [
+    {
+     "key": "w5",
+     "title": "Ананасная вода",
+     "author": "Виктор Пелевин",
+     "score": 4.1,
+     "ratings": 31000,
+     "language": "ru",
+     "year": 2010,
+     "because": [
+      "Жизнь Пи"
+     ],
+     "themes": [
+      "magical realism"
+     ]
+    },
+    {
+     "key": "w4",
+     "title": "Ампир «В»",
+     "author": "Виктор Пелевин",
+     "score": 4.0,
+     "ratings": 44000,
+     "language": "ru",
+     "year": 2006,
+     "audio": true
+    },
+    {
+     "key": "w7",
+     "title": "The Courts of Chaos",
+     "author": "Roger Zelazny",
+     "score": 4.2,
+     "ratings": 49000,
+     "series": "Chronicles of Amber",
+     "number": 5,
+     "language": "en",
+     "year": 1978,
+     "shops": [
+      "Kobo"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "audio",
+   "kind": "NowAsAudio",
+   "books": [
+    {
+     "key": "w1",
+     "title": "Белая гвардия",
+     "author": "Михаил Булгаков",
+     "score": 4.3,
+     "ratings": 48000,
+     "language": "ru",
+     "year": 1925,
+     "audio": true,
+     "shops": [
+      "Litres",
+      "Home server"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "new",
+   "kind": "NewByAuthors",
+   "books": [
+    {
+     "key": "w14",
+     "title": "A new novel",
+     "author": "Янн Мартел",
+     "language": "en"
+    },
+    {
+     "key": "w7",
+     "title": "The Courts of Chaos",
+     "author": "Roger Zelazny",
+     "score": 4.2,
+     "ratings": 49000,
+     "series": "Chronicles of Amber",
+     "number": 5,
+     "language": "en",
+     "year": 1978,
+     "shops": [
+      "Kobo"
+     ]
+    },
+    {
+     "key": "w15",
+     "title": "Новый роман",
+     "author": "Виктор Пелевин",
+     "language": "ru"
+    }
+   ]
+  },
+  {
+   "id": "list",
+   "kind": "FromListInShops",
+   "books": [
+    {
+     "key": "w7",
+     "title": "The Courts of Chaos",
+     "author": "Roger Zelazny",
+     "score": 4.2,
+     "ratings": 49000,
+     "series": "Chronicles of Amber",
+     "number": 5,
+     "language": "en",
+     "year": 1978,
+     "shops": [
+      "Kobo, £4.99"
+     ]
+    }
+   ]
+  }
+ ]
+}

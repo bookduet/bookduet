@@ -1,0 +1,59 @@
+{
+ "key": "w1",
+ "score": 4.3,
+ "ratings": 48100,
+ "typical": 4.0,
+ "sources": [
+  {
+   "id": "livelib",
+   "name": "LiveLib",
+   "value": 4.5,
+   "outOf": 5,
+   "ratings": 30000,
+   "ours": 4.4,
+   "address": "https://www.livelib.ru/book/1000000001"
+  },
+  {
+   "id": "goodreads",
+   "name": "Goodreads",
+   "value": 4.1,
+   "outOf": 5,
+   "ratings": 15000,
+   "ours": 4.2,
+   "address": "https://www.goodreads.com/book/show/1000001"
+  },
+  {
+   "id": "fantlab",
+   "name": "FantLab",
+   "value": 8.7,
+   "outOf": 10,
+   "ratings": 3000,
+   "ours": 4.4,
+   "address": "https://fantlab.ru/work1000001"
+  },
+  {
+   "id": "openlibrary",
+   "name": "Open Library",
+   "value": 4.1,
+   "outOf": 5,
+   "ratings": 100,
+   "ours": 4.1,
+   "address": "https://openlibrary.org/works/OL1W"
+  }
+ ],
+ "narrations": [
+  {
+   "narrator": "Первый чтец",
+   "score": 4.6,
+   "ratings": 2000,
+   "minutes": 760
+  },
+  {
+   "narrator": "Второй чтец",
+   "score": 3.1,
+   "ratings": 90,
+   "minutes": 665,
+   "shop": "Litres"
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "books": [
+  {
+   "key": "w11",
+   "title": "Омон Ра",
+   "author": "Виктор Пелевин",
+   "score": 4.2,
+   "ratings": 52000,
+   "language": "ru",
+   "year": 1992,
+   "audio": true,
+   "shops": [
+    "Litres"
+   ]
+  },
+  {
+   "key": "w12",
+   "title": "Generation «П»",
+   "author": "Виктор Пелевин",
+   "score": 4.1,
+   "ratings": 90000,
+   "language": "ru",
+   "year": 1999,
+   "shops": [
+    "Litres",
+    "Yandex Books"
+   ]
+  }
+ ],
+ "authors": [
+  {
+   "name": "Виктор Пелевин",
+   "books": 42,
+   "score": 4.1
+  }
+ ],
+ "meant": []
+}

@@ -1,0 +1,41 @@
+{
+ "id": "loved",
+ "name": "fantasy",
+ "books": [
+  {
+   "key": "w3",
+   "title": "The Guns of Avalon",
+   "author": "Roger Zelazny",
+   "score": 4.3,
+   "ratings": 62000,
+   "series": "Chronicles of Amber",
+   "number": 2,
+   "language": "en",
+   "year": 1972
+  },
+  {
+   "key": "w7",
+   "title": "The Courts of Chaos",
+   "author": "Roger Zelazny",
+   "score": 4.2,
+   "ratings": 49000,
+   "series": "Chronicles of Amber",
+   "number": 5,
+   "language": "en",
+   "year": 1978,
+   "shops": [
+    "Kobo"
+   ]
+  },
+  {
+   "key": "w6",
+   "title": "Черный маг",
+   "author": "Михаил Булгаков",
+   "score": 4.3,
+   "ratings": 210,
+   "language": "ru",
+   "year": 1928
+  }
+ ],
+ "count": 214
+}

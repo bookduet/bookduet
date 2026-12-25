@@ -1,0 +1,100 @@
+{
+ "sources": [
+  {
+   "id": "openlibrary",
+   "name": "Open Library",
+   "kind": "Ratings",
+   "on": true
+  },
+  {
+   "id": "fantlab",
+   "name": "FantLab",
+   "kind": "Ratings",
+   "on": true
+  },
+  {
+   "id": "hardcover",
+   "name": "Hardcover",
+   "kind": "Ratings",
+   "on": true,
+   "needsLogin": true,
+   "signedIn": true
+  },
+  {
+   "id": "livelib",
+   "name": "LiveLib",
+   "kind": "Ratings",
+   "on": false,
+   "unofficial": true
+  },
+  {
+   "id": "goodreads",
+   "name": "Goodreads",
+   "kind": "Ratings",
+   "on": false,
+   "unofficial": true
+  },
+  {
+   "id": "amazon",
+   "name": "Amazon",
+   "kind": "Ratings",
+   "on": false,
+   "unofficial": true
+  },
+  {
+   "id": "audible",
+   "name": "Audible",
+   "kind": "Ratings",
+   "on": false,
+   "unofficial": true,
+   "narration": true
+  },
+  {
+   "id": "litres",
+   "name": "Litres",
+   "kind": "Ratings",
+   "on": false,
+   "unofficial": true
+  },
+  {
+   "id": "yandexbooks",
+   "name": "Yandex Books",
+   "kind": "Ratings",
+   "on": false,
+   "unofficial": true,
+   "reactionsOnly": true
+  },
+  {
+   "id": "kobo",
+   "name": "Kobo",
+   "kind": "Shop",
+   "on": true
+  },
+  {
+   "id": "librofm",
+   "name": "Libro.fm",
+   "kind": "Shop",
+   "on": true,
+   "countries": [
+    "GB",
+    "US",
+    "CA"
+   ]
+  },
+  {
+   "id": "amazon-shop",
+   "name": "Amazon and Audible",
+   "kind": "Shop",
+   "on": true
+  },
+  {
+   "id": "litres-shop",
+   "name": "Litres",
+   "kind": "Shop",
+   "on": true,
+   "countries": [
+    "RU"
+   ]
+  }
+ ]
+}

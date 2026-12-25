@@ -1,0 +1,50 @@
+{
+ "name": "Виктор Пелевин",
+ "books": [
+  {
+   "key": "w5",
+   "title": "Ананасная вода",
+   "author": "Виктор Пелевин",
+   "score": 4.1,
+   "ratings": 31000,
+   "language": "ru",
+   "year": 2010
+  },
+  {
+   "key": "w4",
+   "title": "Ампир «В»",
+   "author": "Виктор Пелевин",
+   "score": 4.0,
+   "ratings": 44000,
+   "language": "ru",
+   "year": 2006,
+   "audio": true
+  },
+  {
+   "key": "w11",
+   "title": "Омон Ра",
+   "author": "Виктор Пелевин",
+   "score": 4.2,
+   "ratings": 52000,
+   "language": "ru",
+   "year": 1992,
+   "audio": true,
+   "shops": [
+    "Litres"
+   ]
+  },
+  {
+   "key": "w12",
+   "title": "Generation «П»",
+   "author": "Виктор Пелевин",
+   "score": 4.1,
+   "ratings": 90000,
+   "language": "ru",
+   "year": 1999,
+   "shops": [
+    "Litres",
+    "Yandex Books"
+   ]
+  }
+ ]
+}

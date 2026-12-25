@@ -1,0 +1,33 @@
+{
+ "matches": [
+  {
+   "book": {
+    "key": "w1",
+    "title": "Белая гвардия",
+    "author": "Михаил Булгаков",
+    "score": 4.3,
+    "ratings": 48000,
+    "language": "ru",
+    "year": 1925
+   },
+   "sure": false
+  },
+  {
+   "book": {
+    "key": "w3",
+    "title": "The Guns of Avalon",
+    "author": "Roger Zelazny",
+    "score": 4.3,
+    "ratings": 62000,
+    "series": "Chronicles of Amber",
+    "number": 2,
+    "language": "en",
+    "year": 1972
+   },
+   "sure": true
+  },
+  {
+   "sure": false
+  }
+ ]
+}

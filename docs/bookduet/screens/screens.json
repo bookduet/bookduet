@@ -1,0 +1,7849 @@
+[
+ {
+  "code": "A1",
+  "title": "Start",
+  "about": "Nothing is required. Every choice can wait.",
+  "way": "first start",
+  "taps": [
+   {
+    "label": "Books on this phone",
+    "leads": "screen",
+    "to": [
+     "A2"
+    ]
+   },
+   {
+    "label": "My server",
+    "leads": "screen",
+    "to": [
+     "I2"
+    ]
+   },
+   {
+    "label": "Free books",
+    "leads": "screen",
+    "to": [
+     "C7"
+    ]
+   },
+   {
+    "label": "Look around first",
+    "leads": "screen",
+    "to": [
+     "A3"
+    ]
+   }
+  ],
+  "texts": [
+   "BookDuet",
+   "Read and listen in one place.",
+   "Books on this phone",
+   "Pick a folder",
+   "My server",
+   "BookOrbit, Calibre and others",
+   "Free books",
+   "LibriVox, Gutenberg",
+   "Look around first",
+   "No account needed."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "A2",
+  "title": "Phone folders",
+  "about": "What was found, and what can't open.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Remove",
+    "leads": "undo",
+    "to": []
+   },
+   {
+    "label": "Download",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add a folder",
+    "leads": "android",
+    "to": []
+   },
+   {
+    "label": "3 can't be opened",
+    "leads": "screen",
+    "to": [
+     "A4"
+    ]
+   },
+   {
+    "label": "Done",
+    "leads": "screen",
+    "to": [
+     "B1"
+    ]
+   }
+  ],
+  "texts": [
+   "Books on this phone",
+   "Folders",
+   "Books",
+   "Remove",
+   "Download",
+   "Add a folder",
+   "214 books found",
+   "120 FB2, 71 EPUB, 9 AZW3, 14 audiobooks",
+   "3 can't be opened",
+   "Protected by Amazon. Read them in Kindle.",
+   "Done"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "A3",
+  "title": "Nothing yet",
+  "about": "Home before the first book.",
+  "way": "Home without books",
+  "taps": [
+   {
+    "label": "Search everything",
+    "leads": "screen",
+    "to": [
+     "C5"
+    ]
+   },
+   {
+    "label": "Choose a folder",
+    "leads": "screen",
+    "to": [
+     "A2"
+    ]
+   },
+   {
+    "label": "Connect a server",
+    "leads": "screen",
+    "to": [
+     "I2"
+    ]
+   },
+   {
+    "label": "Find a free book",
+    "leads": "screen",
+    "to": [
+     "C7"
+    ]
+   }
+  ],
+  "texts": [
+   "Search everything",
+   "No books yet",
+   "Start with your own, or a free one.",
+   "Choose a folder",
+   "Connect a server",
+   "Find a free book"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": "Home",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "A4",
+  "title": "Files that can't open",
+  "about": "Each with its reason.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Dune.azw",
+    "leads": "screen",
+    "to": [
+     "B6"
+    ]
+   },
+   {
+    "label": "Emma.azw3",
+    "leads": "screen",
+    "to": [
+     "B6"
+    ]
+   },
+   {
+    "label": "old-scan.fb2",
+    "leads": "screen",
+    "to": [
+     "B6"
+    ]
+   }
+  ],
+  "texts": [
+   "Can't be opened",
+   "Dune.azw",
+   "Protected by Amazon",
+   "Emma.azw3",
+   "old-scan.fb2",
+   "The file is damaged",
+   "These files stay where they are. They just aren't shown in your library."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B1",
+  "title": "Home",
+  "about": "Only your books. Pull down to check all sources and devices.",
+  "way": "the Home tab",
+  "taps": [
+   {
+    "label": "Search everything",
+    "leads": "screen",
+    "to": [
+     "C5"
+    ]
+   },
+   {
+    "label": "Listen",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   },
+   {
+    "label": "Read",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   }
+  ],
+  "texts": [
+   "Search everything",
+   "Continue",
+   "Жизнь Пи",
+   "Янн Мартел",
+   "Listen",
+   "Read",
+   "Next in your series",
+   "The Guns of Avalon",
+   "Amber 2, after Nine Princes in Amber",
+   "Unread, close to Белая гвардия"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Жизнь Пи",
+   "The Guns of Avalon",
+   "Черный маг",
+   "Ампир «В»",
+   "Ананасная вода"
+  ],
+  "tab": "Home",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B2",
+  "title": "Library",
+  "about": "Everything from all sources, once.",
+  "way": "the Library tab",
+  "taps": [
+   {
+    "label": "Search my books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "[sort icon]",
+    "leads": "screen",
+    "to": [
+     "B7"
+    ]
+   },
+   {
+    "label": "Series",
+    "leads": "screen",
+    "to": [
+     "B8"
+    ]
+   },
+   {
+    "label": "Authors",
+    "leads": "screen",
+    "to": [
+     "B9"
+    ]
+   },
+   {
+    "label": "Lists",
+    "leads": "screen",
+    "to": [
+     "B10"
+    ]
+   },
+   {
+    "label": "On this phone",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Audiobooks",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Unread",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Search my books",
+   "2%, saved",
+   "34%",
+   "Unread",
+   "Finished"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Books",
+    "on": true
+   },
+   {
+    "label": "Series",
+    "on": false
+   },
+   {
+    "label": "Authors",
+    "on": false
+   },
+   {
+    "label": "Lists",
+    "on": false
+   },
+   {
+    "label": "All",
+    "on": true
+   },
+   {
+    "label": "On this phone",
+    "on": false
+   },
+   {
+    "label": "Audiobooks",
+    "on": false
+   },
+   {
+    "label": "Unread",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Белая гвардия",
+   "Жизнь Пи",
+   "The Guns of Avalon",
+   "Ампир «В»",
+   "Ананасная вода",
+   "Черный маг"
+  ],
+  "tab": "Library",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B3",
+  "title": "Series",
+  "about": "What's next and what's missing.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Nine Princes in Amber",
+    "leads": "screen",
+    "to": [
+     "D1"
+    ]
+   },
+   {
+    "label": "The Guns of Avalon",
+    "leads": "screen",
+    "to": [
+     "D1"
+    ]
+   },
+   {
+    "label": "Read",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Sign of the Unicorn",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Find",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "The Hand of Oberon",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "The Courts of Chaos",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   }
+  ],
+  "texts": [
+   "Chronicles of Amber",
+   "Roger Zelazny. You have 2 of 10.",
+   "1",
+   "Nine Princes in Amber",
+   "Finished 14 December",
+   "2",
+   "The Guns of Avalon",
+   "4.3",
+   "62K",
+   "Read",
+   "3",
+   "Sign of the Unicorn",
+   "Not in your library",
+   "Find",
+   "4",
+   "The Hand of Oberon",
+   "5",
+   "The Courts of Chaos"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "The Guns of Avalon",
+   "The Courts of Chaos"
+  ],
+  "tab": "Library",
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B4",
+  "title": "Select several",
+  "about": "Long-press a book in the library.",
+  "way": "long-press a book in B2",
+  "taps": [
+   {
+    "label": "All",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Save to this phone",
+    "leads": "screen",
+    "to": [
+     "F7"
+    ]
+   },
+   {
+    "label": "Add to a list",
+    "leads": "screen",
+    "to": [
+     "B12"
+    ]
+   },
+   {
+    "label": "Mark as finished",
+    "leads": "undo",
+    "to": []
+   },
+   {
+    "label": "Not my taste",
+    "leads": "undo",
+    "to": []
+   }
+  ],
+  "texts": [
+   "2 selected",
+   "All",
+   "Save to this phone",
+   "Books and audio, 640 MB",
+   "Add to a list",
+   "Mark as finished",
+   "Not my taste",
+   "Keep them, but don't suggest from them"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Белая гвардия",
+    "on": false
+   },
+   {
+    "label": "Жизнь Пи",
+    "on": false
+   },
+   {
+    "label": "The Guns of Avalon",
+    "on": true
+   },
+   {
+    "label": "Ампир «В»",
+    "on": false
+   },
+   {
+    "label": "Черный маг",
+    "on": true
+   },
+   {
+    "label": "Ананасная вода",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Белая гвардия",
+   "Жизнь Пи",
+   "The Guns of Avalon",
+   "Ампир «В»",
+   "Черный маг",
+   "Ананасная вода"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "B5",
+  "title": "Offline",
+  "about": "Same Home, only saved books.",
+  "way": "Home without a connection",
+  "taps": [
+   {
+    "label": "Search everything",
+    "leads": "screen",
+    "to": [
+     "C5"
+    ]
+   },
+   {
+    "label": "Listen",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   },
+   {
+    "label": "Read",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   }
+  ],
+  "texts": [
+   "Search everything",
+   "Offline. Showing what's on this phone.",
+   "Continue",
+   "Жизнь Пи",
+   "Янн Мартел",
+   "Listen",
+   "Read",
+   "Saved on this phone",
+   "Your place syncs later."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Жизнь Пи",
+   "Белая гвардия",
+   "The Guns of Avalon",
+   "Ампир «В»"
+  ],
+  "tab": "Home",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B6",
+  "title": "Protected file",
+  "about": "Says why and what to do.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Open in Kindle",
+    "leads": "browser",
+    "to": []
+   },
+   {
+    "label": "Find it elsewhere",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   }
+  ],
+  "texts": [
+   "Can't open this book",
+   "Protected by Amazon",
+   "This AZW file opens only in the Kindle app. AZW and AZW3 files without protection open here.",
+   "Open in Kindle",
+   "Find it elsewhere"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B7",
+  "title": "Sort and filter",
+  "about": "Also hides or shows a source.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Title",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Author",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Score",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Added",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Unread",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Finished",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Has audiobook",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Not my taste",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "This phone",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Home server",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Show 403 books",
+    "leads": "screen",
+    "to": [
+     "B2"
+    ]
+   }
+  ],
+  "texts": [
+   "Sort and filter",
+   "Sort by",
+   "Show",
+   "From",
+   "Show 403 books"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Last opened",
+    "on": true
+   },
+   {
+    "label": "Title",
+    "on": false
+   },
+   {
+    "label": "Author",
+    "on": false
+   },
+   {
+    "label": "Score",
+    "on": false
+   },
+   {
+    "label": "Added",
+    "on": false
+   },
+   {
+    "label": "Unread",
+    "on": false
+   },
+   {
+    "label": "Finished",
+    "on": false
+   },
+   {
+    "label": "Has audiobook",
+    "on": false
+   },
+   {
+    "label": "Not my taste",
+    "on": false
+   },
+   {
+    "label": "All sources",
+    "on": true
+   },
+   {
+    "label": "This phone",
+    "on": false
+   },
+   {
+    "label": "Home server",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "B8",
+  "title": "Library: series",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Search my books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "[sort icon]",
+    "leads": "screen",
+    "to": [
+     "B7"
+    ]
+   },
+   {
+    "label": "Books",
+    "leads": "screen",
+    "to": [
+     "B2"
+    ]
+   },
+   {
+    "label": "Authors",
+    "leads": "screen",
+    "to": [
+     "B9"
+    ]
+   },
+   {
+    "label": "Lists",
+    "leads": "screen",
+    "to": [
+     "B10"
+    ]
+   },
+   {
+    "label": "Chronicles of Amber 1 of 10 read, you have 2",
+    "leads": "screen",
+    "to": [
+     "B3"
+    ]
+   },
+   {
+    "label": "Дозоры 3 of 6 read, you have 6",
+    "leads": "screen",
+    "to": [
+     "B3"
+    ]
+   },
+   {
+    "label": "Discworld 12 of 41 read, you have 41",
+    "leads": "screen",
+    "to": [
+     "B3"
+    ]
+   }
+  ],
+  "texts": [
+   "Search my books",
+   "Chronicles of Amber",
+   "1 of 10 read, you have 2",
+   "Дозоры",
+   "3 of 6 read, you have 6",
+   "Discworld",
+   "12 of 41 read, you have 41"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Books",
+    "on": false
+   },
+   {
+    "label": "Series",
+    "on": true
+   },
+   {
+    "label": "Authors",
+    "on": false
+   },
+   {
+    "label": "Lists",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "The Guns of Avalon",
+   "Дозоры",
+   "Discworld"
+  ],
+  "tab": "Library",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B9",
+  "title": "Library: authors",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Search my books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "[sort icon]",
+    "leads": "screen",
+    "to": [
+     "B7"
+    ]
+   },
+   {
+    "label": "Books",
+    "leads": "screen",
+    "to": [
+     "B2"
+    ]
+   },
+   {
+    "label": "Series",
+    "leads": "screen",
+    "to": [
+     "B8"
+    ]
+   },
+   {
+    "label": "Lists",
+    "leads": "screen",
+    "to": [
+     "B10"
+    ]
+   },
+   {
+    "label": "Михаил Булгаков",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
+    "label": "Янн Мартел",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
+    "label": "Виктор Пелевин",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
+    "label": "Roger Zelazny",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   }
+  ],
+  "texts": [
+   "Search my books",
+   "Михаил Булгаков",
+   "4 books",
+   "Янн Мартел",
+   "1 book",
+   "Виктор Пелевин",
+   "2 books",
+   "Roger Zelazny"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Books",
+    "on": false
+   },
+   {
+    "label": "Series",
+    "on": false
+   },
+   {
+    "label": "Authors",
+    "on": true
+   },
+   {
+    "label": "Lists",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": "Library",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B10",
+  "title": "Library: lists",
+  "about": "Your own lists, and two that are always there.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Search my books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "[sort icon]",
+    "leads": "screen",
+    "to": [
+     "B7"
+    ]
+   },
+   {
+    "label": "Books",
+    "leads": "screen",
+    "to": [
+     "B2"
+    ]
+   },
+   {
+    "label": "Series",
+    "leads": "screen",
+    "to": [
+     "B8"
+    ]
+   },
+   {
+    "label": "Authors",
+    "leads": "screen",
+    "to": [
+     "B9"
+    ]
+   },
+   {
+    "label": "Want to read",
+    "leads": "screen",
+    "to": [
+     "B2"
+    ]
+   },
+   {
+    "label": "Summer holiday",
+    "leads": "screen",
+    "to": [
+     "B2"
+    ]
+   },
+   {
+    "label": "Not my taste",
+    "leads": "screen",
+    "to": [
+     "G6"
+    ]
+   },
+   {
+    "label": "New list",
+    "leads": "screen",
+    "to": [
+     "B12"
+    ]
+   }
+  ],
+  "texts": [
+   "Search my books",
+   "Want to read",
+   "11 books, 4 not yours yet",
+   "Summer holiday",
+   "6 books",
+   "Not my taste",
+   "161 books, kept out of suggestions",
+   "New list"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Books",
+    "on": false
+   },
+   {
+    "label": "Series",
+    "on": false
+   },
+   {
+    "label": "Authors",
+    "on": false
+   },
+   {
+    "label": "Lists",
+    "on": true
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": "Library",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B11",
+  "title": "An author",
+  "about": "Yours first, then the rest.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Follow",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Yours",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Audiobooks",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Ананасная вода",
+    "leads": "screen",
+    "to": [
+     "D1"
+    ]
+   },
+   {
+    "label": "Ампир «В»",
+    "leads": "screen",
+    "to": [
+     "D1"
+    ]
+   },
+   {
+    "label": "Омон Ра",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Get",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   }
+  ],
+  "texts": [
+   "Виктор Пелевин",
+   "2 yours, 40 more",
+   "Follow",
+   "1",
+   "Ананасная вода",
+   "2010",
+   "4.1",
+   "31K",
+   "Yours",
+   "2",
+   "Ампир «В»",
+   "2006",
+   "4.0",
+   "44K",
+   "3",
+   "Омон Ра",
+   "1992",
+   "4.2",
+   "52K",
+   "Get"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "All",
+    "on": true
+   },
+   {
+    "label": "Yours",
+    "on": false
+   },
+   {
+    "label": "Audiobooks",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Ананасная вода",
+   "Ампир «В»",
+   "Омон Ра"
+  ],
+  "tab": "Library",
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B12",
+  "title": "Add to a list",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "New list",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Done",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Add to a list",
+   "Want to read",
+   "Summer holiday",
+   "New list",
+   "Done"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Want to read",
+    "on": true
+   },
+   {
+    "label": "Summer holiday",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "B13",
+  "title": "Playing while you browse",
+  "about": "On every tab. Tap it to go back to the book.",
+  "way": "leaving a book that is playing",
+  "taps": [
+   {
+    "label": "Search everything",
+    "leads": "screen",
+    "to": [
+     "C5"
+    ]
+   },
+   {
+    "label": "Listen",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   },
+   {
+    "label": "Read",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "[mini player]",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   },
+   {
+    "label": "[pause]",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Search everything",
+   "Continue",
+   "Жизнь Пи",
+   "Янн Мартел",
+   "Listen",
+   "Read",
+   "Next in your series",
+   "The Guns of Avalon",
+   "Amber 2, after Nine Princes in Amber",
+   "Unread, close to Белая гвардия",
+   "Глава 31, 19 min left"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Жизнь Пи",
+   "The Guns of Avalon",
+   "Черный маг",
+   "Ампир «В»",
+   "Ананасная вода"
+  ],
+  "tab": "Home",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C1",
+  "title": "My books",
+  "about": "Discover opens here.",
+  "way": "the Discover tab",
+  "taps": [
+   {
+    "label": "Title, author, or a mood",
+    "leads": "screen",
+    "to": [
+     "C5"
+    ]
+   },
+   {
+    "label": "Free",
+    "leads": "screen",
+    "to": [
+     "C7"
+    ]
+   },
+   {
+    "label": "Shops",
+    "leads": "screen",
+    "to": [
+     "C8"
+    ]
+   },
+   {
+    "label": "All",
+    "leads": "screen",
+    "to": [
+     "C2"
+    ]
+   },
+   {
+    "label": "[more menu]",
+    "leads": "screen",
+    "to": [
+     "C9"
+    ]
+   },
+   {
+    "label": "Read",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Another",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Title, author, or a mood",
+   "Because you finished Жизнь Пи",
+   "Pick one for me",
+   "Белая гвардия",
+   "4.3",
+   "48K",
+   "You liked two other Bulgakov books.",
+   "Read",
+   "Another",
+   "Short, for one evening"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Mine",
+    "on": true
+   },
+   {
+    "label": "Free",
+    "on": false
+   },
+   {
+    "label": "Shops",
+    "on": false
+   },
+   {
+    "label": "All",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Ананасная вода",
+   "Ампир «В»",
+   "Черный маг",
+   "Белая гвардия",
+   "The Guns of Avalon"
+  ],
+  "tab": "Discover",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C2",
+  "title": "Everything",
+  "about": "Scores out of 5, with the number of ratings.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Title, author, or a mood",
+    "leads": "screen",
+    "to": [
+     "C5"
+    ]
+   },
+   {
+    "label": "Mine",
+    "leads": "screen",
+    "to": [
+     "C1"
+    ]
+   },
+   {
+    "label": "Free",
+    "leads": "screen",
+    "to": [
+     "C7"
+    ]
+   },
+   {
+    "label": "Shops",
+    "leads": "screen",
+    "to": [
+     "C8"
+    ]
+   },
+   {
+    "label": "[more menu]",
+    "leads": "screen",
+    "to": [
+     "C9"
+    ]
+   },
+   {
+    "label": "Get",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Bestsellers",
+    "leads": "screen",
+    "to": [
+     "C10"
+    ]
+   },
+   {
+    "label": "Fantasy",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "By author",
+    "leads": "screen",
+    "to": [
+     "C11"
+    ]
+   },
+   {
+    "label": "By service",
+    "leads": "screen",
+    "to": [
+     "C4"
+    ]
+   },
+   {
+    "label": "See",
+    "leads": "screen",
+    "to": [
+     "D4"
+    ]
+   }
+  ],
+  "texts": [
+   "Title, author, or a mood",
+   "Loved in your genres",
+   "4.1",
+   "31K",
+   "Yours",
+   "4.0",
+   "44K",
+   "4.2",
+   "49K",
+   "Get",
+   "Best rated",
+   "Yours, now as audiobooks",
+   "Белая гвардия",
+   "From 2 places",
+   "See"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Mine",
+    "on": false
+   },
+   {
+    "label": "Free",
+    "on": false
+   },
+   {
+    "label": "Shops",
+    "on": false
+   },
+   {
+    "label": "All",
+    "on": true
+   },
+   {
+    "label": "Bestsellers",
+    "on": false
+   },
+   {
+    "label": "Fantasy",
+    "on": false
+   },
+   {
+    "label": "By author",
+    "on": false
+   },
+   {
+    "label": "By service",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Ананасная вода",
+   "Ампир «В»",
+   "The Courts of Chaos",
+   "Белая гвардия"
+  ],
+  "tab": "Discover",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C3",
+  "title": "Best of a genre",
+  "about": "Many happy readers come first.",
+  "way": null,
+  "taps": [
+   {
+    "label": "[sort icon]",
+    "leads": "screen",
+    "to": [
+     "C4"
+    ]
+   },
+   {
+    "label": "Highest rated",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Hidden gems",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "The Guns of Avalon",
+    "leads": "screen",
+    "to": [
+     "D1"
+    ]
+   },
+   {
+    "label": "The Courts of Chaos",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Get",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Черный маг",
+    "leads": "screen",
+    "to": [
+     "D1"
+    ]
+   }
+  ],
+  "texts": [
+   "Best fantasy",
+   "1",
+   "The Guns of Avalon",
+   "Roger Zelazny",
+   "4.3",
+   "62K",
+   "Yours",
+   "2",
+   "The Courts of Chaos",
+   "4.2",
+   "49K",
+   "Get",
+   "3",
+   "Черный маг",
+   "Михаил Булгаков",
+   "210",
+   "Same score, fewer readers: it ranks lower."
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Loved by many",
+    "on": true
+   },
+   {
+    "label": "Highest rated",
+    "on": false
+   },
+   {
+    "label": "Hidden gems",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "The Guns of Avalon",
+   "The Courts of Chaos",
+   "Черный маг"
+  ],
+  "tab": "Discover",
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C4",
+  "title": "Filter",
+  "about": "Pick one source here for its own list.",
+  "way": null,
+  "taps": [
+   {
+    "label": "FantLab",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "LiveLib",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Hardcover",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Has audiobook",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Free",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Yours",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "100",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "1K",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "10K",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Show 214 books",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   }
+  ],
+  "texts": [
+   "Filter",
+   "Ratings from",
+   "Language",
+   "Show",
+   "At least this many ratings",
+   "Show 214 books"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "All combined",
+    "on": true
+   },
+   {
+    "label": "FantLab",
+    "on": false
+   },
+   {
+    "label": "LiveLib",
+    "on": false
+   },
+   {
+    "label": "Hardcover",
+    "on": false
+   },
+   {
+    "label": "Русский",
+    "on": true
+   },
+   {
+    "label": "English",
+    "on": true
+   },
+   {
+    "label": "Unread",
+    "on": true
+   },
+   {
+    "label": "Has audiobook",
+    "on": false
+   },
+   {
+    "label": "Free",
+    "on": false
+   },
+   {
+    "label": "Yours",
+    "on": false
+   },
+   {
+    "label": "Any",
+    "on": true
+   },
+   {
+    "label": "100",
+    "on": false
+   },
+   {
+    "label": "1K",
+    "on": false
+   },
+   {
+    "label": "10K",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "C5",
+  "title": "Search",
+  "about": "Yours first, then free, then shops.",
+  "way": null,
+  "taps": [
+   {
+    "label": "пелевин",
+    "leads": "screen",
+    "to": [
+     "C13"
+    ]
+   },
+   {
+    "label": "Омон Ра",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Get",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Generation «П»",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Виктор Пелевин",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   }
+  ],
+  "texts": [
+   "пелевин",
+   "Yours",
+   "Ампир «В»",
+   "4.0",
+   "44K",
+   "On phone",
+   "Ананасная вода",
+   "4.1",
+   "31K",
+   "On server",
+   "Other books",
+   "Омон Ра",
+   "Litres, book and audiobook",
+   "Get",
+   "Generation «П»",
+   "Litres, Yandex Books",
+   "Authors",
+   "Виктор Пелевин",
+   "2 yours, 40 more"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Ампир «В»",
+   "Ананасная вода"
+  ],
+  "tab": "Discover",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C6",
+  "title": "Why this book?",
+  "about": "Long-press a suggestion.",
+  "way": "long-press a suggestion in C1 or C2",
+  "taps": [
+   {
+    "label": "More like this",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "Already read",
+    "leads": "screen",
+    "to": [
+     "D5"
+    ]
+   },
+   {
+    "label": "Not for me",
+    "leads": "undo",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Ананасная вода для прекрасной дамы",
+   "4.1",
+   "31K",
+   "You liked Жизнь Пи, also magical realism. 31,000 people rated this one, and most liked it.",
+   "Why this?",
+   "More like this",
+   "Already read",
+   "Rate it",
+   "Not for me",
+   "Hides it. You can undo this."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Ананасная вода"
+  ],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "C7",
+  "title": "Free books",
+  "about": "One search over all the free libraries you keep on.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Search free books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Mine",
+    "leads": "screen",
+    "to": [
+     "C1"
+    ]
+   },
+   {
+    "label": "Shops",
+    "leads": "screen",
+    "to": [
+     "C8"
+    ]
+   },
+   {
+    "label": "All",
+    "leads": "screen",
+    "to": [
+     "C2"
+    ]
+   },
+   {
+    "label": "Books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Audiobooks",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Русский",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "From 4 free libraries",
+    "leads": "screen",
+    "to": [
+     "I11"
+    ]
+   }
+  ],
+  "texts": [
+   "Search free books",
+   "Free books others love",
+   "Free audiobooks",
+   "From 4 free libraries",
+   "Choose which"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Mine",
+    "on": false
+   },
+   {
+    "label": "Free",
+    "on": true
+   },
+   {
+    "label": "Shops",
+    "on": false
+   },
+   {
+    "label": "All",
+    "on": false
+   },
+   {
+    "label": "Everything",
+    "on": true
+   },
+   {
+    "label": "Books",
+    "on": false
+   },
+   {
+    "label": "Audiobooks",
+    "on": false
+   },
+   {
+    "label": "Русский",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Alice in Wonderland",
+   "Белые ночи",
+   "Dracula",
+   "Sherlock Holmes",
+   "Детство",
+   "Emma"
+  ],
+  "tab": "Discover",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C8",
+  "title": "Shops",
+  "about": "For your country only.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Search shops",
+    "leads": "screen",
+    "to": [
+     "C5"
+    ]
+   },
+   {
+    "label": "Mine",
+    "leads": "screen",
+    "to": [
+     "C1"
+    ]
+   },
+   {
+    "label": "Free",
+    "leads": "screen",
+    "to": [
+     "C7"
+    ]
+   },
+   {
+    "label": "All",
+    "leads": "screen",
+    "to": [
+     "C2"
+    ]
+   },
+   {
+    "label": "See",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Shops in the United Kingdom",
+    "leads": "screen",
+    "to": [
+     "I11"
+    ]
+   }
+  ],
+  "texts": [
+   "Search shops",
+   "New from authors you read",
+   "From your list, now in shops",
+   "The Courts of Chaos",
+   "Kobo, £4.99",
+   "See",
+   "Shops in the United Kingdom",
+   "Change country or shops"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Mine",
+    "on": false
+   },
+   {
+    "label": "Free",
+    "on": false
+   },
+   {
+    "label": "Shops",
+    "on": true
+   },
+   {
+    "label": "All",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "A new novel",
+   "The Courts of Chaos",
+   "Новый роман"
+  ],
+  "tab": "Discover",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C9",
+  "title": "Options for a row",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "See all",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "Change my genres",
+    "leads": "screen",
+    "to": [
+     "G1"
+    ]
+   },
+   {
+    "label": "Hide this row",
+    "leads": "undo",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Loved in your genres",
+   "Popular and well rated books in fantasy and classics, the genres you finish most.",
+   "See all",
+   "Change my genres",
+   "Hide this row",
+   "You can bring it back in Your taste"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "C10",
+  "title": "Bestsellers",
+  "about": "Per shop and country.",
+  "way": null,
+  "taps": [
+   {
+    "label": "[sort icon]",
+    "leads": "screen",
+    "to": [
+     "C4"
+    ]
+   },
+   {
+    "label": "Audible UK",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Litres",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Change country",
+    "leads": "screen",
+    "to": [
+     "H6"
+    ]
+   },
+   {
+    "label": "Bestseller one",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Get",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "The Courts of Chaos",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "The Guns of Avalon",
+    "leads": "screen",
+    "to": [
+     "D1"
+    ]
+   }
+  ],
+  "texts": [
+   "Bestsellers",
+   "Updated today.",
+   "Change country",
+   "1",
+   "Bestseller one",
+   "An author",
+   "4.2",
+   "9K",
+   "Get",
+   "2",
+   "The Courts of Chaos",
+   "Roger Zelazny",
+   "49K",
+   "3",
+   "The Guns of Avalon",
+   "4.3",
+   "62K",
+   "Yours"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Amazon UK",
+    "on": true
+   },
+   {
+    "label": "Audible UK",
+    "on": false
+   },
+   {
+    "label": "Litres",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Bestseller one",
+   "The Courts of Chaos",
+   "The Guns of Avalon"
+  ],
+  "tab": "Discover",
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C11",
+  "title": "Best authors",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "[sort icon]",
+    "leads": "screen",
+    "to": [
+     "C4"
+    ]
+   },
+   {
+    "label": "Fantasy",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Классика",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Михаил Булгаков",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
+    "label": "Terry Pratchett",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
+    "label": "Roger Zelazny",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
+    "label": "Виктор Пелевин",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   }
+  ],
+  "texts": [
+   "Best authors",
+   "Михаил Булгаков",
+   "4.5 across 12 books, 4 yours",
+   "Terry Pratchett",
+   "4.4 across 41 books, 41 yours",
+   "Roger Zelazny",
+   "4.2 across 30 books, 2 yours",
+   "Виктор Пелевин",
+   "4.1 across 42 books, 2 yours",
+   "Averaged over all their books, so one hit isn't enough."
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Your genres",
+    "on": true
+   },
+   {
+    "label": "Fantasy",
+    "on": false
+   },
+   {
+    "label": "Классика",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": "Discover",
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C12",
+  "title": "Undo",
+  "about": "The same short message after every hide, finish or remove.",
+  "way": "after any action with undo",
+  "taps": [
+   {
+    "label": "Title, author, or a mood",
+    "leads": "screen",
+    "to": [
+     "C5"
+    ]
+   },
+   {
+    "label": "Mine",
+    "leads": "screen",
+    "to": [
+     "C1"
+    ]
+   },
+   {
+    "label": "Free",
+    "leads": "screen",
+    "to": [
+     "C7"
+    ]
+   },
+   {
+    "label": "Shops",
+    "leads": "screen",
+    "to": [
+     "C8"
+    ]
+   },
+   {
+    "label": "[more menu]",
+    "leads": "screen",
+    "to": [
+     "C9"
+    ]
+   },
+   {
+    "label": "Get",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Bestsellers",
+    "leads": "screen",
+    "to": [
+     "C10"
+    ]
+   },
+   {
+    "label": "Fantasy",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "By author",
+    "leads": "screen",
+    "to": [
+     "C11"
+    ]
+   },
+   {
+    "label": "By service",
+    "leads": "screen",
+    "to": [
+     "C4"
+    ]
+   },
+   {
+    "label": "See",
+    "leads": "screen",
+    "to": [
+     "D4"
+    ]
+   },
+   {
+    "label": "Hidden from suggestions",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Undo",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Title, author, or a mood",
+   "Loved in your genres",
+   "4.1",
+   "31K",
+   "Yours",
+   "4.0",
+   "44K",
+   "4.2",
+   "49K",
+   "Get",
+   "Best rated",
+   "Yours, now as audiobooks",
+   "Белая гвардия",
+   "From 2 places",
+   "See",
+   "Hidden from suggestions",
+   "Undo"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Mine",
+    "on": false
+   },
+   {
+    "label": "Free",
+    "on": false
+   },
+   {
+    "label": "Shops",
+    "on": false
+   },
+   {
+    "label": "All",
+    "on": true
+   },
+   {
+    "label": "Bestsellers",
+    "on": false
+   },
+   {
+    "label": "Fantasy",
+    "on": false
+   },
+   {
+    "label": "By author",
+    "on": false
+   },
+   {
+    "label": "By service",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Ананасная вода",
+   "Ампир «В»",
+   "The Courts of Chaos",
+   "Белая гвардия"
+  ],
+  "tab": "Discover",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C13",
+  "title": "Nothing found",
+  "about": "",
+  "way": "a search with no result",
+  "taps": [
+   {
+    "label": "пилевен",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Виктор Пелевин",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
+    "label": "Remember it for later",
+    "leads": "undo",
+    "to": []
+   },
+   {
+    "label": "Search other shops",
+    "leads": "browser",
+    "to": []
+   }
+  ],
+  "texts": [
+   "пилевен",
+   "Nothing for «пилевен»",
+   "In your books, free libraries or shops.",
+   "Did you mean",
+   "Виктор Пелевин",
+   "42 books",
+   "Or",
+   "Remember it for later",
+   "We look again when catalogues change",
+   "Search other shops",
+   "All shops, any language"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": "Discover",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D1",
+  "title": "Yours",
+  "about": "Tap the score for details.",
+  "way": null,
+  "taps": [
+   {
+    "label": "[more menu]",
+    "leads": "screen",
+    "to": [
+     "D6"
+    ]
+   },
+   {
+    "label": "4.3 48K ratings",
+    "leads": "screen",
+    "to": [
+     "D3"
+    ]
+   },
+   {
+    "label": "Continue at 2%",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Book",
+    "leads": "screen",
+    "to": [
+     "D11"
+    ]
+   },
+   {
+    "label": "Audiobook",
+    "leads": "screen",
+    "to": [
+     "D4"
+    ]
+   },
+   {
+    "label": "310 MB",
+    "leads": "screen",
+    "to": [
+     "F7"
+    ]
+   },
+   {
+    "label": "About this book",
+    "leads": "screen",
+    "to": [
+     "D7"
+    ]
+   }
+  ],
+  "texts": [
+   "Белая гвардия",
+   "Михаил Булгаков",
+   "4.3",
+   "48K ratings",
+   "Continue at 2%",
+   "Book",
+   "FB2, on this phone",
+   "Audiobook",
+   "12 h 40 min, on your server",
+   "310 MB",
+   "About this book"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Белая гвардия"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D2",
+  "title": "Not yours yet",
+  "about": "Prices for your country. Says what you can really keep.",
+  "way": null,
+  "taps": [
+   {
+    "label": "United Kingdom",
+    "leads": "screen",
+    "to": [
+     "H6"
+    ]
+   },
+   {
+    "label": "Kobo",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "£4.99",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "Amazon",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "Open",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "Libro.fm",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "£9.99",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "Audible",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "Add to my list",
+    "leads": "undo",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Not in your library",
+   "The Courts of Chaos",
+   "Roger Zelazny, Amber 5",
+   "4.2",
+   "49K",
+   "Book",
+   "United Kingdom",
+   "Kobo",
+   "Opens here if not protected",
+   "£4.99",
+   "Amazon",
+   "Kindle app only",
+   "Open",
+   "Audiobook",
+   "Libro.fm",
+   "Yours to keep",
+   "£9.99",
+   "Audible",
+   "Audible app only",
+   "Add to my list"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "The Courts of Chaos"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D3",
+  "title": "Behind the score",
+  "about": "Every source, its own number and ours.",
+  "way": null,
+  "taps": [
+   {
+    "label": "LiveLib",
+    "leads": "browser",
+    "to": []
+   },
+   {
+    "label": "Goodreads",
+    "leads": "browser",
+    "to": []
+   },
+   {
+    "label": "FantLab",
+    "leads": "browser",
+    "to": []
+   },
+   {
+    "label": "Open Library",
+    "leads": "browser",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Ratings",
+   "4.3",
+   "48,000 ratings from 4 sourcesA typical book gets 4.0",
+   "LiveLib",
+   "4.5 of 5, 30K ratings",
+   "4.4",
+   "Goodreads",
+   "4.1 of 5, 15K ratings",
+   "4.2",
+   "FantLab",
+   "8.7 of 10, 3K ratings",
+   "Open Library",
+   "4.1 of 5, 100 ratings",
+   "4.1",
+   "Some sites rate higher than others, so each score is put on the same scale first.",
+   "Yours"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D4",
+  "title": "Choose a narrator",
+  "about": "Narration has its own score.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Buy",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "Try",
+    "leads": "screen",
+    "to": [
+     "D8"
+    ]
+   }
+  ],
+  "texts": [
+   "Listen with",
+   "Белая гвардия",
+   "Первый чтец",
+   "12 h 40 min, your server",
+   "4.6",
+   "narration, 2K",
+   "Второй чтец",
+   "11 h 5 min, Litres",
+   "3.1",
+   "narration, 90",
+   "Buy",
+   "AI voice",
+   "Made on your server, save by chapter",
+   "Try",
+   "This phone's voice",
+   "Always works offline",
+   "Narration never changes the book's own score."
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Первый чтец",
+    "on": true
+   },
+   {
+    "label": "Второй чтец",
+    "on": false
+   },
+   {
+    "label": "AI voice",
+    "on": false
+   },
+   {
+    "label": "This phone's voice",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D5",
+  "title": "Finished",
+  "about": "Book and narrator rated separately.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Read",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   }
+  ],
+  "texts": [
+   "Finished!",
+   "Жизнь Пи, 12 days, 11 h 20 min",
+   "How was the book?",
+   "And the narrator?",
+   "Read next",
+   "Ананасная вода",
+   "4.1",
+   "31K",
+   "Also magical realism",
+   "Read"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Жизнь Пи",
+   "Ананасная вода"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D6",
+  "title": "Book menu",
+  "about": "Checking other devices comes first.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Check other devices",
+    "leads": "screen",
+    "to": [
+     "E9"
+    ]
+   },
+   {
+    "label": "Add to a list",
+    "leads": "screen",
+    "to": [
+     "B12"
+    ]
+   },
+   {
+    "label": "Mark as finished",
+    "leads": "screen",
+    "to": [
+     "D5"
+    ]
+   },
+   {
+    "label": "My time with this book",
+    "leads": "screen",
+    "to": [
+     "F9"
+    ]
+   },
+   {
+    "label": "Other editions",
+    "leads": "screen",
+    "to": [
+     "D11"
+    ]
+   },
+   {
+    "label": "Not my taste",
+    "leads": "undo",
+    "to": []
+   },
+   {
+    "label": "Remove from this phone",
+    "leads": "undo",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Check other devices",
+   "Last checked 2 min ago",
+   "Add to a list",
+   "Mark as finished",
+   "My time with this book",
+   "Other editions",
+   "Not my taste",
+   "Don't suggest from it",
+   "Remove from this phone",
+   "It stays on your server"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "D7",
+  "title": "About this book",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Классика",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "Исторический роман",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "Author",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
+    "label": "Length",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "First published",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Language",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Белая гвардия",
+   "Киев, зима 1918 года. Семья Турбиных пытается сохранить дом, пока вокруг рушится прежний мир.",
+   "Genres",
+   "Details",
+   "Author",
+   "Михаил Булгаков",
+   "Length",
+   "312 pages, about 8 h",
+   "First published",
+   "1925",
+   "Language",
+   "Русский",
+   "If you like this"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Классика",
+    "on": false
+   },
+   {
+    "label": "Исторический роман",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Черный маг",
+   "Ананасная вода",
+   "Ампир «В»"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D8",
+  "title": "AI voice",
+  "about": "Listen at once, or save chapters.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Глава 1",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Глава 2",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Stop",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Глава 3",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Save",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Listen now",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   },
+   {
+    "label": "Save the whole book",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "AI voice",
+   "Белая гвардия",
+   "Voice",
+   "Анна",
+   "Дмитрий",
+   "Save for offline",
+   "Глава 1",
+   "Saved",
+   "Глава 2",
+   "Being made, 40%",
+   "Stop",
+   "Глава 3",
+   "31 min",
+   "Save",
+   "Listen now",
+   "Save the whole book"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Анна",
+    "on": true
+   },
+   {
+    "label": "Дмитрий",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D9",
+  "title": "A free book",
+  "about": "One tap to read. The source can be changed.",
+  "way": "a free cover in C7",
+  "taps": [
+   {
+    "label": "Get and read",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "LibriVox audiobook",
+    "leads": "screen",
+    "to": [
+     "D4"
+    ]
+   },
+   {
+    "label": "Get",
+    "leads": "screen",
+    "to": [
+     "F7"
+    ]
+   }
+  ],
+  "texts": [
+   "Free book",
+   "Alice's Adventures in Wonderland",
+   "Lewis Carroll",
+   "4.1",
+   "420K",
+   "Get and read",
+   "Where from",
+   "Standard Ebooks",
+   "Best typesetting, EPUB",
+   "Project Gutenberg",
+   "EPUB",
+   "LibriVox audiobook",
+   "3 h, 1 of 6 readings",
+   "Get",
+   "Free in the United Kingdom: the author died over 70 years ago."
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Standard Ebooks",
+    "on": true
+   },
+   {
+    "label": "Project Gutenberg",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Alice in Wonderland"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D10",
+  "title": "Back from a shop",
+  "about": "Asked once, when you return.",
+  "way": "coming back from a shop",
+  "taps": [
+   {
+    "label": "Choose the file",
+    "leads": "android",
+    "to": []
+   },
+   {
+    "label": "Not yet",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "I read it in their app",
+    "leads": "undo",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Did you buy it?",
+   "The Courts of Chaos",
+   "You opened it at Kobo",
+   "Bring it here",
+   "1",
+   "Download it in the shop",
+   "Kobo and Libro.fm let you save the file when it isn't protected.",
+   "2",
+   "Choose the file",
+   "Or share it to BookDuet from your browser.",
+   "Not yet",
+   "I read it in their app",
+   "In their app: we mark it as yours and keep it for suggestions."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "The Courts of Chaos"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D11",
+  "title": "Other editions",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "FB2, Русский",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "EPUB, Русский",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Audiobook",
+    "leads": "screen",
+    "to": [
+     "E7"
+    ]
+   },
+   {
+    "label": "The White Guard, English",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Get",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   },
+   {
+    "label": "Second narrator",
+    "leads": "screen",
+    "to": [
+     "D2"
+    ]
+   }
+  ],
+  "texts": [
+   "Other editions",
+   "Yours",
+   "FB2, Русский",
+   "This phone, 312 pages",
+   "EPUB, Русский",
+   "Home server, 2016 edition",
+   "Audiobook",
+   "Home server, 12 h 40 min",
+   "To get",
+   "The White Guard, English",
+   "Kobo UK",
+   "Get",
+   "Second narrator",
+   "Litres, 11 h 5 min",
+   "Your place carries over between editions in the same language."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "E1",
+  "title": "Just the page",
+  "about": "Tap the middle for controls.",
+  "way": null,
+  "taps": [],
+  "texts": [
+   "9 min left in chapter",
+   "2%"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": true,
+  "sheet": false
+ },
+ {
+  "code": "E2",
+  "title": "Tap: play is at the bottom",
+  "about": "Hold play to choose a narrator (D4).",
+  "way": "tap the middle of E1",
+  "taps": [
+   {
+    "label": "Aa",
+    "leads": "screen",
+    "to": [
+     "E4"
+    ]
+   },
+   {
+    "label": "[search]",
+    "leads": "screen",
+    "to": [
+     "E11"
+    ]
+   },
+   {
+    "label": "[more menu]",
+    "leads": "screen",
+    "to": [
+     "E10"
+    ]
+   },
+   {
+    "label": "[play]",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   },
+   {
+    "label": "310 MB",
+    "leads": "screen",
+    "to": [
+     "F7"
+    ]
+   }
+  ],
+  "texts": [
+   "Белая гвардия",
+   "Aa",
+   "Chapter 1",
+   "Page 5 of 312",
+   "Listen",
+   "12 h left",
+   "310 MB"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": true,
+  "sheet": false
+ },
+ {
+  "code": "E3",
+  "title": "Playing",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "1.0×",
+    "leads": "screen",
+    "to": [
+     "E12"
+    ]
+   },
+   {
+    "label": "−15",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "[pause]",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "+15",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "[sleep timer]",
+    "leads": "screen",
+    "to": [
+     "E13"
+    ]
+   },
+   {
+    "label": "Saved",
+    "leads": "screen",
+    "to": [
+     "F7"
+    ]
+   }
+  ],
+  "texts": [
+   "1.0×",
+   "−15",
+   "+15",
+   "12 min left in chapter",
+   "Saved"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": true,
+  "sheet": false
+ },
+ {
+  "code": "E4",
+  "title": "Aa",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Sans",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "PT Serif",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Text size",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Line spacing",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Margins",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "When unfolded",
+    "leads": "screen",
+    "to": [
+     "E16"
+    ]
+   },
+   {
+    "label": "More page settings",
+    "leads": "screen",
+    "to": [
+     "H3"
+    ]
+   }
+  ],
+  "texts": [
+   "Page",
+   "Text size",
+   "− 18 +",
+   "Line spacing",
+   "− 1.5 +",
+   "Margins",
+   "− M +",
+   "When unfolded",
+   "Two pages",
+   "More page settings"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Literata",
+    "on": true
+   },
+   {
+    "label": "Sans",
+    "on": false
+   },
+   {
+    "label": "PT Serif",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": true,
+  "sheet": true
+ },
+ {
+  "code": "E5",
+  "title": "Contents",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Notes",
+    "leads": "screen",
+    "to": [
+     "E15"
+    ]
+   },
+   {
+    "label": "Bookmarks",
+    "leads": "screen",
+    "to": [
+     "E15"
+    ]
+   },
+   {
+    "label": "Часть первая",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Глава 1",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "5",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Глава 2",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Глава 3",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Глава 4",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Глава 5",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   }
+  ],
+  "texts": [
+   "Белая гвардия",
+   "Часть первая",
+   "Глава 1",
+   "You are here",
+   "5",
+   "Глава 2",
+   "31 min",
+   "19",
+   "Глава 3",
+   "48 min",
+   "38",
+   "Глава 4",
+   "40 min",
+   "61",
+   "Глава 5",
+   "35 min",
+   "79"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Contents",
+    "on": true
+   },
+   {
+    "label": "Notes",
+    "on": false
+   },
+   {
+    "label": "Bookmarks",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "E6",
+  "title": "Selected words",
+  "about": "Copy, highlight and translate happen in place.",
+  "way": "long-press a word in E1",
+  "taps": [
+   {
+    "label": "Highlight",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Note",
+    "leads": "screen",
+    "to": [
+     "E14"
+    ]
+   },
+   {
+    "label": "Copy",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Listen",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   },
+   {
+    "label": "Translate",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Highlight",
+   "Note",
+   "Copy",
+   "Listen",
+   "пастушеская",
+   "Translate",
+   "«Пастушеская звезда»: old name for Venus, seen at dusk when the herds come home."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": true,
+  "sheet": true
+ },
+ {
+  "code": "E7",
+  "title": "Audio only",
+  "about": "For audiobooks, or with the screen away.",
+  "way": null,
+  "taps": [
+   {
+    "label": "[more menu]",
+    "leads": "screen",
+    "to": [
+     "E10"
+    ]
+   },
+   {
+    "label": "1.0×",
+    "leads": "screen",
+    "to": [
+     "E12"
+    ]
+   },
+   {
+    "label": "−15",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "[pause]",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "+15",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "[sleep timer]",
+    "leads": "screen",
+    "to": [
+     "E13"
+    ]
+   },
+   {
+    "label": "Chapters",
+    "leads": "screen",
+    "to": [
+     "E5"
+    ]
+   },
+   {
+    "label": "Bookmark",
+    "leads": "undo",
+    "to": []
+   },
+   {
+    "label": "Show text",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   }
+  ],
+  "texts": [
+   "Жизнь Пи",
+   "Глава 31",
+   "14:05",
+   "−19:32",
+   "1.0×",
+   "−15",
+   "+15",
+   "Chapters",
+   "Bookmark",
+   "Show text"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Жизнь Пи"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "E8",
+  "title": "Two devices",
+  "about": "Asks by itself when they disagree.",
+  "way": "opening a book that is further along elsewhere",
+  "taps": [
+   {
+    "label": "Go to page 41",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Stay on page 5",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "See all devices",
+    "leads": "screen",
+    "to": [
+     "E9"
+    ]
+   }
+  ],
+  "texts": [
+   "You were further on the tablet",
+   "Page 41 there, yesterday at 22:10. Page 5 here.",
+   "Go to page 41",
+   "Stay on page 5",
+   "See all devices"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "E9",
+  "title": "Check other devices",
+  "about": "Any time, from the book or the reader.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Check again",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "This phone",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Tablet",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Go",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Audiobook, tablet",
+    "leads": "screen",
+    "to": [
+     "E7"
+    ]
+   },
+   {
+    "label": "Web reader",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   }
+  ],
+  "texts": [
+   "Your other devices",
+   "Checked just now",
+   "Check again",
+   "This phone",
+   "Page 5, now",
+   "Tablet",
+   "Page 41, yesterday 22:10",
+   "Go",
+   "Audiobook, tablet",
+   "1 h 58 min, about page 44",
+   "Web reader",
+   "Page 12, Monday",
+   "After a jump, \"Back to page 5\" stays at the bottom until you turn a few pages."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "E10",
+  "title": "Reader menu",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Contents",
+    "leads": "screen",
+    "to": [
+     "E5"
+    ]
+   },
+   {
+    "label": "Bookmark this page",
+    "leads": "undo",
+    "to": []
+   },
+   {
+    "label": "Notes and bookmarks",
+    "leads": "screen",
+    "to": [
+     "E15"
+    ]
+   },
+   {
+    "label": "Check other devices",
+    "leads": "screen",
+    "to": [
+     "E9"
+    ]
+   },
+   {
+    "label": "Listen with",
+    "leads": "screen",
+    "to": [
+     "D4"
+    ]
+   },
+   {
+    "label": "Page settings",
+    "leads": "screen",
+    "to": [
+     "H3"
+    ]
+   },
+   {
+    "label": "About this book",
+    "leads": "screen",
+    "to": [
+     "D7"
+    ]
+   }
+  ],
+  "texts": [
+   "Contents",
+   "Bookmark this page",
+   "Notes and bookmarks",
+   "Check other devices",
+   "Last checked 2 min ago",
+   "Listen with",
+   "Audiobook",
+   "Page settings",
+   "About this book"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "E11",
+  "title": "Search in the book",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "звезда",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "…две звезды: пастушеская… звезда",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "… Венера… звезда",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "…красная над… звезда",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "… играла… звезда",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   }
+  ],
+  "texts": [
+   "звезда",
+   "9 places",
+   "…две звезды: пастушеская…",
+   "Глава 1, page 5",
+   "… Венера…",
+   "Глава 1, page 9",
+   "…красная над…",
+   "Глава 13, page 211",
+   "… играла…",
+   "Глава 20, page 310"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "E12",
+  "title": "Speed",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "0.8×",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "1.2×",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "1.5×",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "2.0×",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Speed",
+   "1.0×",
+   "Use for every book"
+  ],
+  "switches": [
+   {
+    "label": "Use for every book",
+    "on": false
+   }
+  ],
+  "choices": [
+   {
+    "label": "0.8×",
+    "on": false
+   },
+   {
+    "label": "1.0×",
+    "on": true
+   },
+   {
+    "label": "1.2×",
+    "on": false
+   },
+   {
+    "label": "1.5×",
+    "on": false
+   },
+   {
+    "label": "2.0×",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "E13",
+  "title": "Sleep timer",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "End of chapter",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "15 minutes",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "30 minutes",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Other time",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Stop playing",
+   "End of chapter",
+   "in 12 min",
+   "15 minutes",
+   "30 minutes",
+   "Other time",
+   "Fade out, step back on resume"
+  ],
+  "switches": [
+   {
+    "label": "Fade out, step back on resume",
+    "on": true
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "E14",
+  "title": "Write a note",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Save",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Note",
+   "звезда пастушеская — вечерняя Венера",
+   "Save"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": true,
+  "sheet": true
+ },
+ {
+  "code": "E15",
+  "title": "Notes in this book",
+  "about": "Bookmarks are below.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Contents",
+    "leads": "screen",
+    "to": [
+     "E5"
+    ]
+   },
+   {
+    "label": "Bookmarks",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Page 38",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "1 h 12 min",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   },
+   {
+    "label": "Share these notes",
+    "leads": "screen",
+    "to": [
+     "F11"
+    ]
+   }
+  ],
+  "texts": [
+   "Белая гвардия",
+   "звезда пастушеская — вечерняя Венера",
+   "Page 5. Ask grandfather about this.",
+   "Но дни и в мирные и в кровавые годы летят как стрела…",
+   "Page 5",
+   "Bookmarks",
+   "Page 38",
+   "Глава 3",
+   "1 h 12 min",
+   "Audiobook, глава 2",
+   "Share these notes"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Contents",
+    "on": false
+   },
+   {
+    "label": "Notes",
+    "on": true
+   },
+   {
+    "label": "Bookmarks",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "E16",
+  "title": "One or two pages",
+  "about": "Now lasts until the book is closed.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Now",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "All books",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "When unfolded",
+   "Two pages",
+   "One wide page",
+   "Use for",
+   "A book's own choice wins over the general one."
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Two pages",
+    "on": true
+   },
+   {
+    "label": "One wide page",
+    "on": false
+   },
+   {
+    "label": "Now",
+    "on": false
+   },
+   {
+    "label": "This book",
+    "on": true
+   },
+   {
+    "label": "All books",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "F1",
+  "title": "More",
+  "about": "",
+  "way": "the More tab",
+  "taps": [
+   {
+    "label": "Last 7 days 5 h 40 min",
+    "leads": "screen",
+    "to": [
+     "F2"
+    ]
+   },
+   {
+    "label": "Notes and highlights",
+    "leads": "screen",
+    "to": [
+     "F6"
+    ]
+   },
+   {
+    "label": "Finished books",
+    "leads": "screen",
+    "to": [
+     "F8"
+    ]
+   },
+   {
+    "label": "Your taste",
+    "leads": "screen",
+    "to": [
+     "G1"
+    ]
+   },
+   {
+    "label": "Sources",
+    "leads": "screen",
+    "to": [
+     "I1"
+    ]
+   },
+   {
+    "label": "Downloads",
+    "leads": "screen",
+    "to": [
+     "F7"
+    ]
+   },
+   {
+    "label": "Settings",
+    "leads": "screen",
+    "to": [
+     "H1"
+    ]
+   },
+   {
+    "label": "Help and about",
+    "leads": "screen",
+    "to": [
+     "F12"
+    ]
+   }
+  ],
+  "texts": [
+   "More",
+   "Last 7 days",
+   "5 h 40 min",
+   "12 days in a row",
+   "Notes and highlights",
+   "38",
+   "Finished books",
+   "17",
+   "Your taste",
+   "Sources",
+   "2 connected",
+   "Downloads",
+   "2.1 GB",
+   "Settings",
+   "Help and about"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": "More",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F2",
+  "title": "Week",
+  "about": "Reading and listening in one total.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Month",
+    "leads": "screen",
+    "to": [
+     "F3"
+    ]
+   },
+   {
+    "label": "Year",
+    "leads": "screen",
+    "to": [
+     "F4"
+    ]
+   },
+   {
+    "label": "All",
+    "leads": "screen",
+    "to": [
+     "F13"
+    ]
+   },
+   {
+    "label": "12 days in a row, best 31",
+    "leads": "screen",
+    "to": [
+     "F5"
+    ]
+   },
+   {
+    "label": "17 of 24 books this year",
+    "leads": "screen",
+    "to": [
+     "F8"
+    ]
+   },
+   {
+    "label": "42 pages an hour",
+    "leads": "screen",
+    "to": [
+     "F9"
+    ]
+   },
+   {
+    "label": "21:00 your usual time",
+    "leads": "screen",
+    "to": [
+     "F3"
+    ]
+   },
+   {
+    "label": "By book",
+    "leads": "screen",
+    "to": [
+     "F9"
+    ]
+   }
+  ],
+  "texts": [
+   "Reading stats",
+   "5 h 40 min",
+   "50 min up",
+   "Read 2 h 10",
+   "Listened 3 h 30",
+   "12 days",
+   "in a row, best 31",
+   "17 of 24",
+   "books this year",
+   "42 pages",
+   "an hour",
+   "21:00",
+   "your usual time",
+   "By book"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Week",
+    "on": true
+   },
+   {
+    "label": "Month",
+    "on": false
+   },
+   {
+    "label": "Year",
+    "on": false
+   },
+   {
+    "label": "All",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F3",
+  "title": "Month",
+  "about": "Tap a day to see its books.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Week",
+    "leads": "screen",
+    "to": [
+     "F2"
+    ]
+   },
+   {
+    "label": "Year",
+    "leads": "screen",
+    "to": [
+     "F4"
+    ]
+   },
+   {
+    "label": "All",
+    "leads": "screen",
+    "to": [
+     "F13"
+    ]
+   },
+   {
+    "label": "Белая гвардия",
+    "leads": "screen",
+    "to": [
+     "F9"
+    ]
+   },
+   {
+    "label": "Жизнь Пи",
+    "leads": "screen",
+    "to": [
+     "F9"
+    ]
+   }
+  ],
+  "texts": [
+   "Reading stats",
+   "December",
+   "Thursday 24",
+   "Белая гвардия",
+   "Read 15 min",
+   "Жизнь Пи",
+   "Listened 15 min"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Week",
+    "on": false
+   },
+   {
+    "label": "Month",
+    "on": true
+   },
+   {
+    "label": "Year",
+    "on": false
+   },
+   {
+    "label": "All",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F4",
+  "title": "Year",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Week",
+    "leads": "screen",
+    "to": [
+     "F2"
+    ]
+   },
+   {
+    "label": "Month",
+    "leads": "screen",
+    "to": [
+     "F3"
+    ]
+   },
+   {
+    "label": "All",
+    "leads": "screen",
+    "to": [
+     "F13"
+    ]
+   },
+   {
+    "label": "Awards",
+    "leads": "screen",
+    "to": [
+     "F10"
+    ]
+   }
+  ],
+  "texts": [
+   "Reading stats",
+   "17 books",
+   "7 to go",
+   "196 h: 74 read, 122 listened",
+   "What you read",
+   "Fantasy",
+   "72 h",
+   "Классика",
+   "49 h",
+   "Проза",
+   "36 h",
+   "Other",
+   "39 h",
+   "Your best rated",
+   "Awards",
+   "9 earned"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Week",
+    "on": false
+   },
+   {
+    "label": "Month",
+    "on": false
+   },
+   {
+    "label": "Year",
+    "on": true
+   },
+   {
+    "label": "All",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Жизнь Пи",
+   "Белая гвардия",
+   "The Guns of Avalon",
+   "Ананасная вода"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F5",
+  "title": "Goals and streak",
+  "about": "Forgiving, and all of it can be off.",
+  "way": null,
+  "taps": [
+   {
+    "label": "A day counts from",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Rest days a week",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Clear my stats",
+    "leads": "screen",
+    "to": [
+     "I17"
+    ]
+   }
+  ],
+  "texts": [
+   "Goals and streak",
+   "Yearly goal",
+   "24 books",
+   "Daily goal",
+   "Off",
+   "Days in a row",
+   "Count my streak",
+   "Shown in More and in stats",
+   "A day counts from",
+   "5 min",
+   "Rest days a week",
+   "2",
+   "Reading, listening and any book count, even offline. A rest day doesn't break the streak.",
+   "Remind me",
+   "Clear my stats"
+  ],
+  "switches": [
+   {
+    "label": "Yearly goal",
+    "on": true
+   },
+   {
+    "label": "Daily goal",
+    "on": false
+   },
+   {
+    "label": "Count my streak",
+    "on": true
+   },
+   {
+    "label": "Remind me",
+    "on": false
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F6",
+  "title": "All notes",
+  "about": "Tap one to open its page.",
+  "way": null,
+  "taps": [
+   {
+    "label": "[share icon]",
+    "leads": "screen",
+    "to": [
+     "F11"
+    ]
+   },
+   {
+    "label": "Search 38 notes",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Bookmark at 5:12:40",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   },
+   {
+    "label": "Play",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   }
+  ],
+  "texts": [
+   "Notes and highlights",
+   "Search 38 notes",
+   "Белая гвардия",
+   "Но дни и в мирные и в кровавые годы летят как стрела…",
+   "Глава 1, today",
+   "звезда пастушеская — вечерняя Венера",
+   "Глава 1. Note: ask grandfather about this.",
+   "Жизнь Пи",
+   "Bookmark at 5:12:40",
+   "Глава 31",
+   "Play"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F7",
+  "title": "Downloads",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Жизнь Пи",
+    "leads": "screen",
+    "to": [
+     "D6"
+    ]
+   },
+   {
+    "label": "The Guns of Avalon",
+    "leads": "screen",
+    "to": [
+     "D6"
+    ]
+   }
+  ],
+  "texts": [
+   "Downloads",
+   "2.1 GB",
+   "48 GB free on this phone",
+   "Now",
+   "Белая гвардия",
+   "Audiobook, 124 of 310 MB",
+   "Saved",
+   "Жизнь Пи",
+   "Audiobook, 402 MB",
+   "The Guns of Avalon",
+   "Book, 1 MB",
+   "Rules",
+   "Wi-Fi only",
+   "Remove when finished"
+  ],
+  "switches": [
+   {
+    "label": "Wi-Fi only",
+    "on": true
+   },
+   {
+    "label": "Remove when finished",
+    "on": false
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Белая гвардия"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F8",
+  "title": "Finished books",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "[sort icon]",
+    "leads": "screen",
+    "to": [
+     "B7"
+    ]
+   },
+   {
+    "label": "Rate",
+    "leads": "screen",
+    "to": [
+     "D5"
+    ]
+   },
+   {
+    "label": "Add a book I read elsewhere",
+    "leads": "screen",
+    "to": [
+     "G10"
+    ]
+   }
+  ],
+  "texts": [
+   "Finished books",
+   "December",
+   "Ананасная вода",
+   "18 December, 6 h",
+   "4",
+   "Nine Princes in Amber",
+   "14 December, 5 h",
+   "5",
+   "November",
+   "Emma",
+   "20 November, 11 h",
+   "Rate",
+   "Add a book I read elsewhere"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Ананасная вода",
+   "Nine Princes in Amber",
+   "Emma"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F9",
+  "title": "Time by book",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "3 h 55 so far",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "9 days since you began",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Белая гвардия",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Ананасная вода",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Nine Princes in Amber",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Time by book",
+   "Жизнь Пи",
+   "34%, about 7 h 40 left",
+   "3 h 55",
+   "so far",
+   "9 days",
+   "since you began",
+   "At your pace you finish around 8 January.",
+   "Also this month",
+   "Белая гвардия",
+   "15 min",
+   "Ананасная вода",
+   "6 h, finished",
+   "Nine Princes in Amber",
+   "5 h, finished"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Жизнь Пи"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F10",
+  "title": "Awards",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "25 books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Discworld",
+    "leads": "screen",
+    "to": [
+     "B3"
+    ]
+   }
+  ],
+  "texts": [
+   "Awards",
+   "9 earned",
+   "10 books",
+   "May",
+   "100 hours",
+   "July",
+   "31 days",
+   "August",
+   "2 languages",
+   "March",
+   "A series",
+   "October",
+   "Night owl",
+   "June",
+   "Next",
+   "25 books",
+   "17 so far",
+   "Discworld",
+   "12 of 41",
+   "Tell me when I earn one"
+  ],
+  "switches": [
+   {
+    "label": "Tell me when I earn one",
+    "on": false
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F11",
+  "title": "Share notes",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "One book",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Text file",
+    "leads": "android",
+    "to": []
+   },
+   {
+    "label": "Markdown",
+    "leads": "android",
+    "to": []
+   },
+   {
+    "label": "Table (CSV)",
+    "leads": "android",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Share 38 notes",
+   "From",
+   "As",
+   "Text file",
+   "Easy to read anywhere",
+   "Markdown",
+   "For Obsidian and others",
+   "Table (CSV)",
+   "Also for Readwise"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "All books",
+    "on": true
+   },
+   {
+    "label": "One book",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "F12",
+  "title": "Help and about",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "How things work",
+    "leads": "browser",
+    "to": []
+   },
+   {
+    "label": "Report a problem",
+    "leads": "browser",
+    "to": []
+   },
+   {
+    "label": "Source code",
+    "leads": "browser",
+    "to": []
+   },
+   {
+    "label": "Licences",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Privacy",
+    "leads": "screen",
+    "to": [
+     "H7"
+    ]
+   }
+  ],
+  "texts": [
+   "Help and about",
+   "BookDuet",
+   "Version 1.0",
+   "How things work",
+   "Short guides",
+   "Report a problem",
+   "You see what is sent",
+   "Source code",
+   "GitHub",
+   "Licences",
+   "Lirelle and others",
+   "Privacy",
+   "Server powered by BookOrbit. App based on Lirelle. Both are free software, changed by BookDuet."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "F13",
+  "title": "All years",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Week",
+    "leads": "screen",
+    "to": [
+     "F2"
+    ]
+   },
+   {
+    "label": "Month",
+    "leads": "screen",
+    "to": [
+     "F3"
+    ]
+   },
+   {
+    "label": "Year",
+    "leads": "screen",
+    "to": [
+     "F4"
+    ]
+   },
+   {
+    "label": "Terry Pratchett",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
+    "label": "Roger Zelazny",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
+    "label": "Сергей Лукьяненко",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   }
+  ],
+  "texts": [
+   "Reading stats",
+   "61 books",
+   "since 2024",
+   "702 h: 288 read, 414 listened",
+   "Read",
+   "Listened",
+   "Most read",
+   "Terry Pratchett",
+   "12 books, 96 h",
+   "Roger Zelazny",
+   "6 books, 41 h",
+   "Сергей Лукьяненко",
+   "3 books, 30 h"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Week",
+    "on": false
+   },
+   {
+    "label": "Month",
+    "on": false
+   },
+   {
+    "label": "Year",
+    "on": false
+   },
+   {
+    "label": "All",
+    "on": true
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G1",
+  "title": "Your taste",
+  "about": "What suggestions use. All editable.",
+  "way": null,
+  "taps": [
+   {
+    "label": "[my words]",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "+ Add",
+    "leads": "screen",
+    "to": [
+     "G11"
+    ]
+   },
+   {
+    "label": "Horror",
+    "leads": "undo",
+    "to": []
+   },
+   {
+    "label": "Prefer popular books",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Bring my history",
+    "leads": "screen",
+    "to": [
+     "G2"
+    ]
+   },
+   {
+    "label": "Not my taste",
+    "leads": "screen",
+    "to": [
+     "G6"
+    ]
+   }
+  ],
+  "texts": [
+   "Your taste",
+   "Used only for suggestions.",
+   "In your words",
+   "Умная проза с юмором, без ужасов.",
+   "You like",
+   "Never show",
+   "Prefer popular books",
+   "A lot",
+   "Bring my history",
+   "412 books from Kindle",
+   "Not my taste",
+   "161 books kept out"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Fantasy",
+    "on": true
+   },
+   {
+    "label": "Зелазны",
+    "on": true
+   },
+   {
+    "label": "+ Add",
+    "on": false
+   },
+   {
+    "label": "Horror",
+    "on": true
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G2",
+  "title": "Bring my history",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Kindle and Audible",
+    "leads": "screen",
+    "to": [
+     "G7"
+    ]
+   },
+   {
+    "label": "Goodreads or StoryGraph",
+    "leads": "android",
+    "to": [
+     "G3"
+    ]
+   },
+   {
+    "label": "LiveLib or FantLab",
+    "leads": "screen",
+    "to": [
+     "G8"
+    ]
+   },
+   {
+    "label": "Hardcover",
+    "leads": "screen",
+    "to": [
+     "I7"
+    ]
+   },
+   {
+    "label": "From a source I added",
+    "leads": "screen",
+    "to": [
+     "G3"
+    ]
+   },
+   {
+    "label": "Another file",
+    "leads": "android",
+    "to": [
+     "G9"
+    ]
+   },
+   {
+    "label": "No history?",
+    "leads": "screen",
+    "to": [
+     "G10"
+    ]
+   }
+  ],
+  "texts": [
+   "Bring my history",
+   "Kindle and Audible",
+   "Amazon's data file, takes days",
+   "Goodreads or StoryGraph",
+   "CSV file",
+   "LiveLib or FantLab",
+   "Your public profile name",
+   "Hardcover",
+   "Sign in",
+   "From a source I added",
+   "Calibre, Audiobookshelf",
+   "Another file",
+   "Any CSV",
+   "Pick 10 books you liked, or describe your taste.",
+   "No history?"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G3",
+  "title": "Choose what counts",
+  "about": "Children's and unopened books start unticked.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Authors",
+    "leads": "screen",
+    "to": [
+     "G4"
+    ]
+   },
+   {
+    "label": "Books",
+    "leads": "screen",
+    "to": [
+     "G4"
+    ]
+   },
+   {
+    "label": "Finished or rated",
+    "leads": "screen",
+    "to": [
+     "G4"
+    ]
+   },
+   {
+    "label": "Started",
+    "leads": "screen",
+    "to": [
+     "G4"
+    ]
+   },
+   {
+    "label": "Look like children's books",
+    "leads": "screen",
+    "to": [
+     "G4"
+    ]
+   },
+   {
+    "label": "Bought, never opened",
+    "leads": "screen",
+    "to": [
+     "G4"
+    ]
+   },
+   {
+    "label": "Use 251 books",
+    "leads": "screen",
+    "to": [
+     "G12"
+    ]
+   }
+  ],
+  "texts": [
+   "What is your taste?",
+   "412 books from Kindle. Untick what you didn't choose for yourself.",
+   "Finished or rated",
+   "186 books",
+   "Started",
+   "65 books",
+   "Look like children's books",
+   "64 books",
+   "Bought, never opened",
+   "97 books",
+   "Use 251 books"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Groups",
+    "on": true
+   },
+   {
+    "label": "Authors",
+    "on": false
+   },
+   {
+    "label": "Books",
+    "on": false
+   },
+   {
+    "label": "Finished or rated",
+    "on": true
+   },
+   {
+    "label": "Started",
+    "on": true
+   },
+   {
+    "label": "Look like children's books",
+    "on": false
+   },
+   {
+    "label": "Bought, never opened",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G4",
+  "title": "Down to one book",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Find an author or book",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Roger Zelazny",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Julia Donaldson",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Agatha Christie",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Виктор Пелевин",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Use 251 books",
+    "leads": "screen",
+    "to": [
+     "G12"
+    ]
+   }
+  ],
+  "texts": [
+   "Authors",
+   "Find an author or book",
+   "Roger Zelazny",
+   "11 books",
+   "Julia Donaldson",
+   "14 books, children's",
+   "−",
+   "Agatha Christie",
+   "3 of 9 books",
+   "And Then There Were None",
+   "Nemesis",
+   "Not mine",
+   "Виктор Пелевин",
+   "6 books",
+   "Use 251 books"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Roger Zelazny",
+    "on": true
+   },
+   {
+    "label": "Julia Donaldson",
+    "on": false
+   },
+   {
+    "label": "Agatha Christie",
+    "on": true
+   },
+   {
+    "label": "And Then There Were None",
+    "on": true
+   },
+   {
+    "label": "Nemesis",
+    "on": false
+   },
+   {
+    "label": "Виктор Пелевин",
+    "on": true
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G5",
+  "title": "Unsure matches",
+  "about": "Another book opens a search like C5.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Yes, next",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Skip, keep it as it is",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Check 7 books",
+   "We weren't sure about these.",
+   "From your file",
+   "The White Guard, Bulgakov",
+   "Is it one of these?",
+   "Белая гвардия",
+   "Михаил Булгаков. Yours.",
+   "Another book",
+   "Search",
+   "Yes, next",
+   "Skip, keep it as it is"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Белая гвардия",
+    "on": true
+   },
+   {
+    "label": "Another book",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Белая гвардия"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G6",
+  "title": "Not my taste",
+  "about": "Everything kept out, in one place.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Find a book",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Julia Donaldson",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Bring back",
+    "leads": "undo",
+    "to": []
+   },
+   {
+    "label": "Nemesis",
+    "leads": "screen",
+    "to": [
+     "D1"
+    ]
+   },
+   {
+    "label": "Bought, never opened",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Not my taste",
+   "161 books. They stay in your library but never shape a suggestion.",
+   "Find a book",
+   "Julia Donaldson",
+   "14 books",
+   "Bring back",
+   "Nemesis",
+   "Agatha Christie",
+   "Bought, never opened",
+   "97 books"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G7",
+  "title": "Kindle and Audible",
+  "about": "The steps, and a reminder.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Your Amazon",
+    "leads": "screen",
+    "to": [
+     "I12"
+    ]
+   },
+   {
+    "label": "Open Amazon's page",
+    "leads": "browser",
+    "to": []
+   },
+   {
+    "label": "I have the file",
+    "leads": "android",
+    "to": [
+     "G3"
+    ]
+   }
+  ],
+  "texts": [
+   "Kindle and Audible",
+   "Amazon sends your data as a file.",
+   "1",
+   "Ask Amazon",
+   "Choose Kindle and Audible on their page.",
+   "2",
+   "Confirm the email",
+   "Or it never starts.",
+   "3",
+   "Wait",
+   "Days, or up to a month.",
+   "4",
+   "Choose the file",
+   "We read only the book lists.",
+   "Your Amazon",
+   "amazon.co.uk",
+   "Remind me in 3 days",
+   "Open Amazon's page",
+   "I have the file"
+  ],
+  "switches": [
+   {
+    "label": "Remind me in 3 days",
+    "on": true
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G8",
+  "title": "A public profile",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "FantLab",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Bring 248 books",
+    "leads": "screen",
+    "to": [
+     "G3"
+    ]
+   }
+  ],
+  "texts": [
+   "LiveLib or FantLab",
+   "Your profile name or link",
+   "Your shelves must be public. No password needed.",
+   "Found: reader",
+   "248 read, 201 rated",
+   "Read slowly and only once, about 10 minutes. LiveLib has no official way to do this, so it may stop working.",
+   "Bring 248 books"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "LiveLib",
+    "on": true
+   },
+   {
+    "label": "FantLab",
+    "on": false
+   }
+  ],
+  "fields": [
+   "Your profile name or link"
+  ],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G9",
+  "title": "Any other file",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Title",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Author",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "My rating",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Finished on",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "ISBN",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Looks right",
+    "leads": "screen",
+    "to": [
+     "G3"
+    ]
+   }
+  ],
+  "texts": [
+   "Which column is what?",
+   "books.csv, 312 rows",
+   "Title",
+   "Name",
+   "Author",
+   "Writer",
+   "My rating",
+   "Stars, out of 10",
+   "Finished on",
+   "Date",
+   "ISBN",
+   "Not used",
+   "First row, as we read it",
+   "Dracula",
+   "Bram Stoker. 8 of 10. Finished 3 May 2025.",
+   "Looks right"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G10",
+  "title": "No history",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Find a book",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Describe my taste instead",
+    "leads": "screen",
+    "to": [
+     "G1"
+    ]
+   },
+   {
+    "label": "Done",
+    "leads": "screen",
+    "to": [
+     "G1"
+    ]
+   }
+  ],
+  "texts": [
+   "Books you liked",
+   "Pick up to 10. 3 so far.",
+   "Find a book",
+   "Describe my taste instead",
+   "Done"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Белая гвардия",
+    "on": true
+   },
+   {
+    "label": "Жизнь Пи",
+    "on": true
+   },
+   {
+    "label": "The Guns of Avalon",
+    "on": false
+   },
+   {
+    "label": "Ампир «В»",
+    "on": false
+   },
+   {
+    "label": "The Courts of Chaos",
+    "on": false
+   },
+   {
+    "label": "Ананасная вода",
+    "on": true
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Белая гвардия",
+   "Жизнь Пи",
+   "The Guns of Avalon",
+   "Ампир «В»",
+   "The Courts of Chaos",
+   "Ананасная вода"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G11",
+  "title": "Add a like or dislike",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "дет",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add 1",
+    "leads": "screen",
+    "to": [
+     "G1"
+    ]
+   }
+  ],
+  "texts": [
+   "дет",
+   "Genres",
+   "Детектив",
+   "Детская литература",
+   "Authors",
+   "Dette Example",
+   "Themes",
+   "Detectives in space",
+   "Add 1"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Детектив",
+    "on": true
+   },
+   {
+    "label": "Детская литература",
+    "on": false
+   },
+   {
+    "label": "Dette Example",
+    "on": false
+   },
+   {
+    "label": "Detectives in space",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G12",
+  "title": "Import done",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "238 found in our catalogues",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "7 need a look",
+    "leads": "screen",
+    "to": [
+     "G5"
+    ]
+   },
+   {
+    "label": "6 not recognised",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "See suggestions",
+    "leads": "screen",
+    "to": [
+     "C1"
+    ]
+   },
+   {
+    "label": "Undo this import",
+    "leads": "screen",
+    "to": [
+     "I17"
+    ]
+   }
+  ],
+  "texts": [
+   "Your history is here",
+   "251 books shape your suggestions.161 are kept out.",
+   "238 found in our catalogues",
+   "7 need a look",
+   "6 not recognised",
+   "Kept as they are",
+   "See suggestions",
+   "Undo this import"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H1",
+  "title": "Settings",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Look",
+    "leads": "screen",
+    "to": [
+     "H2"
+    ]
+   },
+   {
+    "label": "Page",
+    "leads": "screen",
+    "to": [
+     "H3"
+    ]
+   },
+   {
+    "label": "Listening",
+    "leads": "screen",
+    "to": [
+     "H4"
+    ]
+   },
+   {
+    "label": "Downloads",
+    "leads": "screen",
+    "to": [
+     "F7"
+    ]
+   },
+   {
+    "label": "Goals and streak",
+    "leads": "screen",
+    "to": [
+     "F5"
+    ]
+   },
+   {
+    "label": "Notifications",
+    "leads": "screen",
+    "to": [
+     "H5"
+    ]
+   },
+   {
+    "label": "Language and country",
+    "leads": "screen",
+    "to": [
+     "H6"
+    ]
+   },
+   {
+    "label": "Privacy",
+    "leads": "screen",
+    "to": [
+     "H7"
+    ]
+   },
+   {
+    "label": "Back up and restore",
+    "leads": "screen",
+    "to": [
+     "H8"
+    ]
+   }
+  ],
+  "texts": [
+   "Settings",
+   "Look",
+   "Dark",
+   "Page",
+   "Literata, 18",
+   "Listening",
+   "1.0×",
+   "Downloads",
+   "Wi-Fi only",
+   "Goals and streak",
+   "24 books",
+   "Notifications",
+   "Off",
+   "Language and country",
+   "UK",
+   "Privacy",
+   "Back up and restore"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H2",
+  "title": "Look",
+  "about": "Dark is the default.",
+  "way": null,
+  "taps": [
+   {
+    "label": "In dark",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "In light",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   }
+  ],
+  "texts": [
+   "Look",
+   "App",
+   "Dark",
+   "Light",
+   "Like phone",
+   "True black",
+   "Colour",
+   "Book page",
+   "In dark",
+   "Same as app",
+   "In light",
+   "Sepia"
+  ],
+  "switches": [
+   {
+    "label": "True black",
+    "on": false
+   }
+  ],
+  "choices": [
+   {
+    "label": "Pine",
+    "on": true
+   },
+   {
+    "label": "Ink",
+    "on": false
+   },
+   {
+    "label": "Plum",
+    "on": false
+   },
+   {
+    "label": "Clay",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H3",
+  "title": "Page",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Tap zones",
+    "leads": "screen",
+    "to": [
+     "H10"
+    ]
+   },
+   {
+    "label": "Volume keys",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Two pages when unfolded",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Bottom line",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Font",
+    "leads": "screen",
+    "to": [
+     "H9"
+    ]
+   },
+   {
+    "label": "Add my own font",
+    "leads": "android",
+    "to": []
+   },
+   {
+    "label": "Dictionary",
+    "leads": "screen",
+    "to": [
+     "H12"
+    ]
+   }
+  ],
+  "texts": [
+   "Page",
+   "Turning",
+   "Tap zones",
+   "Left, menu, right",
+   "Volume keys",
+   "Off",
+   "Layout",
+   "Two pages when unfolded",
+   "On",
+   "Bottom line",
+   "Time left, percent",
+   "Fonts",
+   "Font",
+   "Literata",
+   "Add my own font",
+   "Words",
+   "Dictionary",
+   "2 languages"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H4",
+  "title": "Listening",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Speed",
+    "leads": "screen",
+    "to": [
+     "E12"
+    ]
+   },
+   {
+    "label": "Skip back",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Skip forward",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Sleep timer",
+    "leads": "screen",
+    "to": [
+     "E13"
+    ]
+   },
+   {
+    "label": "Choose voices",
+    "leads": "screen",
+    "to": [
+     "H11"
+    ]
+   }
+  ],
+  "texts": [
+   "Listening",
+   "Speed",
+   "1.0×",
+   "Skip back",
+   "15 s",
+   "Skip forward",
+   "Sleep timer",
+   "End of chapter",
+   "Step back after a pause",
+   "No audiobook? Read aloud with",
+   "AI voice on my server",
+   "Best quality, can be saved",
+   "This phone's voice",
+   "Works offline",
+   "Choose voices",
+   "Русский, English"
+  ],
+  "switches": [
+   {
+    "label": "Step back after a pause",
+    "on": true
+   }
+  ],
+  "choices": [
+   {
+    "label": "AI voice on my server",
+    "on": true
+   },
+   {
+    "label": "This phone's voice",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H5",
+  "title": "Notifications",
+  "about": "Almost all off at first.",
+  "way": null,
+  "taps": [],
+  "texts": [
+   "Notifications",
+   "Next book in my series",
+   "When it comes out",
+   "New from authors I follow",
+   "A book of mine gets an audiobook",
+   "Reading reminder",
+   "21:00",
+   "Downloads and AI voice ready",
+   "At most one a day, gathered together. Nothing from shops."
+  ],
+  "switches": [
+   {
+    "label": "Next book in my series",
+    "on": false
+   },
+   {
+    "label": "New from authors I follow",
+    "on": false
+   },
+   {
+    "label": "A book of mine gets an audiobook",
+    "on": false
+   },
+   {
+    "label": "Reading reminder",
+    "on": false
+   },
+   {
+    "label": "Downloads and AI voice ready",
+    "on": true
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H6",
+  "title": "Language and country",
+  "about": "Your phone's country, until you change it.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Language",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "United Kingdom",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Change",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Litres",
+    "leads": "screen",
+    "to": [
+     "I12"
+    ]
+   },
+   {
+    "label": "Amazon",
+    "leads": "screen",
+    "to": [
+     "I12"
+    ]
+   },
+   {
+    "label": "Audible",
+    "leads": "screen",
+    "to": [
+     "I12"
+    ]
+   }
+  ],
+  "texts": [
+   "Language and country",
+   "App",
+   "Language",
+   "English",
+   "Country for shops",
+   "United Kingdom",
+   "Taken from your phone",
+   "Change",
+   "Decides which shops, prices and bestsellers you see, and which old books are free. We never ask for your location.",
+   "A shop in another country",
+   "Litres",
+   "Russia, ₽",
+   "Amazon",
+   "Same, amazon.co.uk",
+   "Audible",
+   "Same, audible.co.uk"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H7",
+  "title": "Privacy",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Rating sites",
+    "leads": "screen",
+    "to": [
+     "I8"
+    ]
+   },
+   {
+    "label": "Shops",
+    "leads": "screen",
+    "to": [
+     "I11"
+    ]
+   },
+   {
+    "label": "Online dictionary",
+    "leads": "screen",
+    "to": [
+     "H12"
+    ]
+   }
+  ],
+  "texts": [
+   "Privacy",
+   "Stays on your phone and server",
+   "Your books, notes, history, taste and reading times.",
+   "Leaves only when you use it",
+   "Rating sites",
+   "Get the title or its number",
+   "Shops",
+   "Open in your browser",
+   "Online dictionary",
+   "Gets the word",
+   "Off unless you turn it on",
+   "Crash reports",
+   "AI outside my server"
+  ],
+  "switches": [
+   {
+    "label": "Crash reports",
+    "on": false
+   },
+   {
+    "label": "AI outside my server",
+    "on": false
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H8",
+  "title": "Back up and restore",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Save to a file",
+    "leads": "android",
+    "to": []
+   },
+   {
+    "label": "Restore from a file",
+    "leads": "android",
+    "to": [
+     "I17"
+    ]
+   }
+  ],
+  "texts": [
+   "Back up and restore",
+   "Keep a copy on my server",
+   "Every night",
+   "Save to a file",
+   "Notes, history, taste, settings",
+   "Restore from a file",
+   "Books and passwords aren't included. Last copy: today, 03:10."
+  ],
+  "switches": [
+   {
+    "label": "Keep a copy on my server",
+    "on": true
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H9",
+  "title": "Fonts",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Add my own font",
+    "leads": "android",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Font",
+   "Literata",
+   "Велик был год и страшен",
+   "PT Serif",
+   "Georgia style",
+   "Sans",
+   "OpenDyslexic",
+   "Add my own font",
+   "From a file"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Literata",
+    "on": true
+   },
+   {
+    "label": "PT Serif",
+    "on": false
+   },
+   {
+    "label": "Georgia style",
+    "on": false
+   },
+   {
+    "label": "Sans",
+    "on": false
+   },
+   {
+    "label": "OpenDyslexic",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H10",
+  "title": "Tap zones",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Try it here",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Tap zones",
+   "Back",
+   "Menu",
+   "Next",
+   "Left, menu, right",
+   "Next on both sides",
+   "For one hand",
+   "Right to left",
+   "Try it here"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Left, menu, right",
+    "on": true
+   },
+   {
+    "label": "Next on both sides",
+    "on": false
+   },
+   {
+    "label": "Right to left",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H11",
+  "title": "Voices",
+  "about": "Separate for each language.",
+  "way": null,
+  "taps": [
+   {
+    "label": "English",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "More phone voices",
+    "leads": "android",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Voices",
+   "On my server",
+   "Анна",
+   "Calm",
+   "Дмитрий",
+   "Deep",
+   "On this phone",
+   "Phone voice 1",
+   "Offline",
+   "More phone voices",
+   "Android settings"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Русский",
+    "on": true
+   },
+   {
+    "label": "English",
+    "on": false
+   },
+   {
+    "label": "Анна",
+    "on": true
+   },
+   {
+    "label": "Дмитрий",
+    "on": false
+   },
+   {
+    "label": "Phone voice 1",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H12",
+  "title": "Dictionaries",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Русский толковый",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Remove",
+    "leads": "undo",
+    "to": []
+   },
+   {
+    "label": "English",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "English to Russian",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Get",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Deutsch",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add my own",
+    "leads": "android",
+    "to": []
+   },
+   {
+    "label": "Translate to",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   }
+  ],
+  "texts": [
+   "Dictionaries",
+   "Русский толковый",
+   "On this phone, 38 MB",
+   "Remove",
+   "English",
+   "On this phone, 21 MB",
+   "English to Russian",
+   "17 MB",
+   "Get",
+   "Deutsch",
+   "24 MB",
+   "Add my own",
+   "StarDict file",
+   "Translate to"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "H13",
+  "title": "Any short choice",
+  "about": "Every setting with a few values looks like this.",
+  "way": "any setting with a few values",
+  "taps": [],
+  "texts": [
+   "Skip back",
+   "5 seconds",
+   "10 seconds",
+   "15 seconds",
+   "30 seconds"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "5 seconds",
+    "on": false
+   },
+   {
+    "label": "10 seconds",
+    "on": false
+   },
+   {
+    "label": "15 seconds",
+    "on": true
+   },
+   {
+    "label": "30 seconds",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "I1",
+  "title": "Sources",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "This phone",
+    "leads": "screen",
+    "to": [
+     "A2"
+    ]
+   },
+   {
+    "label": "Home server",
+    "leads": "screen",
+    "to": [
+     "I10"
+    ]
+   },
+   {
+    "label": "Shops and free books",
+    "leads": "screen",
+    "to": [
+     "I11"
+    ]
+   },
+   {
+    "label": "3 sources on",
+    "leads": "screen",
+    "to": [
+     "I8"
+    ]
+   },
+   {
+    "label": "Add a source",
+    "leads": "screen",
+    "to": [
+     "I2"
+    ]
+   }
+  ],
+  "texts": [
+   "Sources",
+   "Your books",
+   "This phone",
+   "2 folders, 214 books",
+   "Home server",
+   "BookOrbit, 189 books",
+   "Places to get books",
+   "Shops and free books",
+   "8 on, United Kingdom",
+   "Ratings",
+   "3 sources on",
+   "Add a source"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I2",
+  "title": "First choose what it is",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "BookOrbit",
+    "leads": "screen",
+    "to": [
+     "I3"
+    ]
+   },
+   {
+    "label": "Calibre",
+    "leads": "screen",
+    "to": [
+     "I4"
+    ]
+   },
+   {
+    "label": "Audiobookshelf",
+    "leads": "screen",
+    "to": [
+     "I5"
+    ]
+   },
+   {
+    "label": "Komga or Kavita",
+    "leads": "screen",
+    "to": [
+     "I14"
+    ]
+   },
+   {
+    "label": "Another catalogue",
+    "leads": "screen",
+    "to": [
+     "I13"
+    ]
+   },
+   {
+    "label": "Folder on this phone",
+    "leads": "screen",
+    "to": [
+     "A2"
+    ]
+   },
+   {
+    "label": "Shops and free books",
+    "leads": "screen",
+    "to": [
+     "I11"
+    ]
+   }
+  ],
+  "texts": [
+   "Add a source",
+   "My server",
+   "BookOrbit",
+   "Books, audiobooks, reading aloud",
+   "Calibre",
+   "Content server",
+   "Audiobookshelf",
+   "Audiobooks and podcasts",
+   "Komga or Kavita",
+   "Books and comics",
+   "Another catalogue",
+   "Any OPDS address",
+   "Without a server",
+   "Folder on this phone",
+   "Shops and free books",
+   "Litres, Kobo, LibriVox…"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I3",
+  "title": "BookOrbit",
+  "about": "Port and path are shown as understood.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Sign in",
+    "leads": "screen",
+    "to": [
+     "I10",
+     "I6"
+    ]
+   },
+   {
+    "label": "Use the browser",
+    "leads": "browser",
+    "to": [
+     "I10"
+    ]
+   },
+   {
+    "label": "Connection details",
+    "leads": "screen",
+    "to": [
+     "I15"
+    ]
+   }
+  ],
+  "texts": [
+   "BookOrbit",
+   "Server address",
+   "Server",
+   "home.example",
+   "Port",
+   "8444",
+   "Path",
+   "/books",
+   "Username or email",
+   "Password",
+   "The last letter shows briefly.",
+   "Sign in",
+   "Use the browser",
+   "Connection details"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [
+   "Server address",
+   "Username or email",
+   "Password"
+  ],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I4",
+  "title": "Calibre",
+  "about": "Login is optional.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Connect",
+    "leads": "screen",
+    "to": [
+     "I10",
+     "I6"
+    ]
+   }
+  ],
+  "texts": [
+   "Calibre",
+   "Server address",
+   "Server",
+   "192.168.1.20",
+   "Port",
+   "8080",
+   "Path",
+   "none",
+   "Not encrypted. Fine at home, not over the internet.",
+   "Username",
+   "Password",
+   "Leave both empty if your server has no login.",
+   "Connect"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [
+   "Server address",
+   "Username",
+   "Password"
+  ],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I5",
+  "title": "Audiobookshelf",
+  "about": "The eye is open here.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Browser",
+    "leads": "browser",
+    "to": [
+     "I10"
+    ]
+   },
+   {
+    "label": "API key",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Sign in",
+    "leads": "screen",
+    "to": [
+     "I10",
+     "I6"
+    ]
+   }
+  ],
+  "texts": [
+   "Audiobookshelf",
+   "Server address",
+   "Server",
+   "home.example",
+   "Port",
+   "443, the usual",
+   "Path",
+   "/audio",
+   "Username",
+   "Password",
+   "Sign in"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Password",
+    "on": true
+   },
+   {
+    "label": "Browser",
+    "on": false
+   },
+   {
+    "label": "API key",
+    "on": false
+   }
+  ],
+  "fields": [
+   "Server address",
+   "Username",
+   "Password"
+  ],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I6",
+  "title": "Three failures",
+  "about": "Each says what to do next.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Add it as Calibre",
+    "leads": "screen",
+    "to": [
+     "I4"
+    ]
+   }
+  ],
+  "texts": [
+   "BookOrbit",
+   "This is a Calibre server",
+   "The address works, but it isn't BookOrbit.",
+   "Add it as Calibre",
+   "Can't reach this server",
+   "home.example didn't answer on port 8444. Is Tailscale or your VPN on?",
+   "Wrong username or password",
+   "The server is fine. Tap the eye to check what you typed.",
+   "One of these at a time, above the form. What you typed stays."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I7",
+  "title": "Hardcover",
+  "about": "Signs in on its own site.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Sign in with the browser",
+    "leads": "browser",
+    "to": [
+     "G3"
+    ]
+   }
+  ],
+  "texts": [
+   "Hardcover",
+   "Adds its scores to yours and can bring in your shelves.",
+   "Sign in with the browser",
+   "On another screen?",
+   "Open hardcover.app/link and type",
+   "KXPD-42",
+   "Afterwards",
+   "Use its scores",
+   "Bring my shelves",
+   "You choose which",
+   "Send my ratings there"
+  ],
+  "switches": [
+   {
+    "label": "Use its scores",
+    "on": true
+   },
+   {
+    "label": "Bring my shelves",
+    "on": true
+   },
+   {
+    "label": "Send my ratings there",
+    "on": false
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I8",
+  "title": "Rating sources",
+  "about": "The lower group is off until chosen.",
+  "way": null,
+  "taps": [],
+  "texts": [
+   "Ratings",
+   "Open Library",
+   "FantLab",
+   "Hardcover",
+   "Signed in",
+   "Off until you choose",
+   "LiveLib",
+   "Goodreads",
+   "Amazon",
+   "Audible",
+   "Also rates narration",
+   "Litres",
+   "Yandex Books",
+   "Reactions, no scores"
+  ],
+  "switches": [
+   {
+    "label": "Open Library",
+    "on": true
+   },
+   {
+    "label": "FantLab",
+    "on": true
+   },
+   {
+    "label": "Hardcover",
+    "on": true
+   },
+   {
+    "label": "LiveLib",
+    "on": false
+   },
+   {
+    "label": "Goodreads",
+    "on": false
+   },
+   {
+    "label": "Amazon",
+    "on": false
+   },
+   {
+    "label": "Audible",
+    "on": false
+   },
+   {
+    "label": "Litres",
+    "on": false
+   },
+   {
+    "label": "Yandex Books",
+    "on": false
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I9",
+  "title": "Turning one on",
+  "about": "",
+  "way": "a switch in the lower group of I8",
+  "taps": [
+   {
+    "label": "Turn on",
+    "leads": "screen",
+    "to": [
+     "I8"
+    ]
+   },
+   {
+    "label": "Leave off",
+    "leads": "screen",
+    "to": [
+     "I8"
+    ]
+   }
+  ],
+  "texts": [
+   "Turn on Goodreads?",
+   "Goodreads has no official way for apps to read its ratings, and its terms don't allow automated reading. Your server would read a page when you open a book. It may stop working at any time.",
+   "Turn on",
+   "Leave off"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
+  "code": "I10",
+  "title": "A connected server",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Signed in as",
+    "leads": "screen",
+    "to": [
+     "I3"
+    ]
+   },
+   {
+    "label": "Updated 2 min ago",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Check now",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Libraries",
+    "leads": "screen",
+    "to": [
+     "I16"
+    ]
+   },
+   {
+    "label": "Change address or password",
+    "leads": "screen",
+    "to": [
+     "I3"
+    ]
+   },
+   {
+    "label": "Remove this source",
+    "leads": "screen",
+    "to": [
+     "I17"
+    ]
+   }
+  ],
+  "texts": [
+   "Home server",
+   "Connected",
+   "home.example:8444/books",
+   "Signed in as",
+   "reader",
+   "Updated 2 min ago",
+   "Check now",
+   "Libraries",
+   "2 of 2",
+   "Use for reading aloud",
+   "Keep my place in sync",
+   "Sync reading stats",
+   "Change address or password",
+   "Remove this source",
+   "Saved books stay on the phone"
+  ],
+  "switches": [
+   {
+    "label": "Use for reading aloud",
+    "on": true
+   },
+   {
+    "label": "Keep my place in sync",
+    "on": true
+   },
+   {
+    "label": "Sync reading stats",
+    "on": true
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I11",
+  "title": "Shops and free books",
+  "about": "Only what works in your country.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Change",
+    "leads": "screen",
+    "to": [
+     "H6"
+    ]
+   },
+   {
+    "label": "Kobo",
+    "leads": "screen",
+    "to": [
+     "I12"
+    ]
+   },
+   {
+    "label": "Libro.fm",
+    "leads": "screen",
+    "to": [
+     "I12"
+    ]
+   },
+   {
+    "label": "Amazon and Audible",
+    "leads": "screen",
+    "to": [
+     "I12"
+    ]
+   },
+   {
+    "label": "Litres",
+    "leads": "screen",
+    "to": [
+     "I12"
+    ]
+   }
+  ],
+  "texts": [
+   "Shops and free books",
+   "United Kingdom",
+   "Change",
+   "Free",
+   "Project Gutenberg",
+   "Classics, mostly English",
+   "LibriVox",
+   "Audiobooks",
+   "Wikisource",
+   "Best for Russian classics",
+   "Standard Ebooks",
+   "New releases",
+   "Shops",
+   "Kobo",
+   "Libro.fm",
+   "Amazon and Audible",
+   "Litres",
+   "Russia"
+  ],
+  "switches": [
+   {
+    "label": "Project Gutenberg",
+    "on": true
+   },
+   {
+    "label": "LibriVox",
+    "on": true
+   },
+   {
+    "label": "Wikisource",
+    "on": true
+   },
+   {
+    "label": "Standard Ebooks",
+    "on": true
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I12",
+  "title": "One shop",
+  "about": "Its own country, if yours differs.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Amazon",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Audible",
+    "leads": "screen",
+    "to": [
+     "H13"
+    ]
+   },
+   {
+    "label": "Bring my history",
+    "leads": "screen",
+    "to": [
+     "G7"
+    ]
+   },
+   {
+    "label": "Use their ratings",
+    "leads": "screen",
+    "to": [
+     "I8"
+    ]
+   }
+  ],
+  "texts": [
+   "Amazon and Audible",
+   "Show in search and Discover",
+   "Amazon",
+   "amazon.co.uk",
+   "Audible",
+   "audible.co.uk",
+   "Same as my country",
+   "Books bought here open only in Kindle and Audible.",
+   "More",
+   "Bring my history",
+   "From Amazon's data file",
+   "Use their ratings"
+  ],
+  "switches": [
+   {
+    "label": "Show in search and Discover",
+    "on": true
+   },
+   {
+    "label": "Same as my country",
+    "on": true
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I13",
+  "title": "Another catalogue",
+  "about": "Any OPDS address you use.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Connect",
+    "leads": "screen",
+    "to": [
+     "I10",
+     "I6"
+    ]
+   }
+  ],
+  "texts": [
+   "Another catalogue",
+   "Catalogue address",
+   "Server",
+   "home.example",
+   "Port",
+   "443, the usual",
+   "Path",
+   "/opds",
+   "Name",
+   "Username",
+   "Password",
+   "Leave empty if it's open.",
+   "Connect"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [
+   "Catalogue address",
+   "Name",
+   "Username",
+   "Password"
+  ],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I14",
+  "title": "Komga or Kavita",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Kavita",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Sign in",
+    "leads": "screen",
+    "to": [
+     "I10",
+     "I6"
+    ]
+   },
+   {
+    "label": "Use an API key",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Komga or Kavita",
+   "Server address",
+   "Server",
+   "home.example",
+   "Port",
+   "25600",
+   "Path",
+   "none",
+   "Email",
+   "Password",
+   "Sign in",
+   "Use an API key"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Komga",
+    "on": true
+   },
+   {
+    "label": "Kavita",
+    "on": false
+   }
+  ],
+  "fields": [
+   "Server address",
+   "Email",
+   "Password"
+  ],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I15",
+  "title": "Connection details",
+  "about": "For unusual servers.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Trust my certificate",
+    "leads": "android",
+    "to": []
+   },
+   {
+    "label": "Client certificate",
+    "leads": "android",
+    "to": []
+   },
+   {
+    "label": "X-Access-Id",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add a header",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Done",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Connection details",
+   "Certificate",
+   "Trust my certificate",
+   "Client certificate",
+   "Extra headers",
+   "X-Access-Id",
+   "••••",
+   "Add a header",
+   "At home",
+   "Address on my Wi-Fi",
+   "Used when it answers. Otherwise the usual one.",
+   "Done"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [
+   "Address on my Wi-Fi"
+  ],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I16",
+  "title": "Libraries to show",
+  "about": "",
+  "way": null,
+  "taps": [
+   {
+    "label": "Done",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Libraries to show",
+   "Books",
+   "189 books",
+   "Read and listen",
+   "2 books",
+   "Children",
+   "340 books",
+   "Hidden libraries don't appear anywhere and don't shape suggestions.",
+   "Done"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Books",
+    "on": true
+   },
+   {
+    "label": "Read and listen",
+    "on": true
+   },
+   {
+    "label": "Children",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I17",
+  "title": "Are you sure?",
+  "about": "Only before something that can't be undone.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Remove",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Keep it",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Remove Home server?",
+   "Its 189 books leave this app. 4 saved books stay on the phone. Nothing on the server changes.",
+   "Remove",
+   "Keep it"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ }
+]

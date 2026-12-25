@@ -1,0 +1,17 @@
+{
+ "books": [
+  {
+   "title": "The White Guard",
+   "author": "Bulgakov"
+  },
+  {
+   "title": "The Guns of Avalon",
+   "author": "Roger Zelazny",
+   "language": "en"
+  },
+  {
+   "title": "Zzz",
+   "author": "Nobody"
+  }
+ ]
+}

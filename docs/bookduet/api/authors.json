@@ -1,0 +1,24 @@
+{
+ "authors": [
+  {
+   "name": "Михаил Булгаков",
+   "books": 12,
+   "score": 4.5
+  },
+  {
+   "name": "Terry Pratchett",
+   "books": 41,
+   "score": 4.4
+  },
+  {
+   "name": "Roger Zelazny",
+   "books": 30,
+   "score": 4.2
+  },
+  {
+   "name": "Виктор Пелевин",
+   "books": 42,
+   "score": 4.1
+  }
+ ]
+}

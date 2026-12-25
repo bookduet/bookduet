@@ -1,0 +1,114 @@
+{
+ "name": "Chronicles of Amber",
+ "author": "Roger Zelazny",
+ "books": [
+  {
+   "key": "w8",
+   "title": "Nine Princes in Amber",
+   "author": "Roger Zelazny",
+   "score": 4.2,
+   "ratings": 81000,
+   "series": "Chronicles of Amber",
+   "number": 1,
+   "language": "en",
+   "year": 1970
+  },
+  {
+   "key": "w3",
+   "title": "The Guns of Avalon",
+   "author": "Roger Zelazny",
+   "score": 4.3,
+   "ratings": 62000,
+   "series": "Chronicles of Amber",
+   "number": 2,
+   "language": "en",
+   "year": 1972
+  },
+  {
+   "key": "w9",
+   "title": "Sign of the Unicorn",
+   "author": "Roger Zelazny",
+   "score": 4.2,
+   "ratings": 41000,
+   "series": "Chronicles of Amber",
+   "number": 3,
+   "language": "en",
+   "year": 1975
+  },
+  {
+   "key": "w10",
+   "title": "The Hand of Oberon",
+   "author": "Roger Zelazny",
+   "score": 4.3,
+   "ratings": 40000,
+   "series": "Chronicles of Amber",
+   "number": 4,
+   "language": "en",
+   "year": 1976
+  },
+  {
+   "key": "w7",
+   "title": "The Courts of Chaos",
+   "author": "Roger Zelazny",
+   "score": 4.2,
+   "ratings": 49000,
+   "series": "Chronicles of Amber",
+   "number": 5,
+   "language": "en",
+   "year": 1978,
+   "shops": [
+    "Kobo"
+   ]
+  },
+  {
+   "key": "w26",
+   "title": "Amber 6",
+   "author": "Roger Zelazny",
+   "score": 4.0,
+   "ratings": 20000,
+   "series": "Chronicles of Amber",
+   "number": 6,
+   "language": "en"
+  },
+  {
+   "key": "w27",
+   "title": "Amber 7",
+   "author": "Roger Zelazny",
+   "score": 4.0,
+   "ratings": 20000,
+   "series": "Chronicles of Amber",
+   "number": 7,
+   "language": "en"
+  },
+  {
+   "key": "w28",
+   "title": "Amber 8",
+   "author": "Roger Zelazny",
+   "score": 4.0,
+   "ratings": 20000,
+   "series": "Chronicles of Amber",
+   "number": 8,
+   "language": "en"
+  },
+  {
+   "key": "w29",
+   "title": "Amber 9",
+   "author": "Roger Zelazny",
+   "score": 4.0,
+   "ratings": 20000,
+   "series": "Chronicles of Amber",
+   "number": 9,
+   "language": "en"
+  },
+  {
+   "key": "w210",
+   "title": "Amber 10",
+   "author": "Roger Zelazny",
+   "score": 4.0,
+   "ratings": 20000,
+   "series": "Chronicles of Amber",
+   "number": 10,
+   "language": "en"
+  }
+ ]
+}

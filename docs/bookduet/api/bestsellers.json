@@ -1,0 +1,98 @@
+{
+ "lists": [
+  {
+   "id": "amazon",
+   "name": "Amazon UK",
+   "updatedAt": 1798099200000,
+   "count": 3,
+   "books": [
+    {
+     "key": "w13",
+     "title": "Bestseller one",
+     "author": "An author",
+     "score": 4.2,
+     "ratings": 9000,
+     "language": "en"
+    },
+    {
+     "key": "w7",
+     "title": "The Courts of Chaos",
+     "author": "Roger Zelazny",
+     "score": 4.2,
+     "ratings": 49000,
+     "series": "Chronicles of Amber",
+     "number": 5,
+     "language": "en",
+     "year": 1978,
+     "shops": [
+      "Kobo"
+     ]
+    },
+    {
+     "key": "w3",
+     "title": "The Guns of Avalon",
+     "author": "Roger Zelazny",
+     "score": 4.3,
+     "ratings": 62000,
+     "series": "Chronicles of Amber",
+     "number": 2,
+     "language": "en",
+     "year": 1972
+    }
+   ]
+  },
+  {
+   "id": "audible",
+   "name": "Audible UK",
+   "updatedAt": 1798099200000,
+   "count": 1,
+   "books": [
+    {
+     "key": "w3",
+     "title": "The Guns of Avalon",
+     "author": "Roger Zelazny",
+     "score": 4.3,
+     "ratings": 62000,
+     "series": "Chronicles of Amber",
+     "number": 2,
+     "language": "en",
+     "year": 1972
+    }
+   ]
+  },
+  {
+   "id": "litres",
+   "name": "Litres",
+   "updatedAt": 1798099200000,
+   "count": 2,
+   "books": [
+    {
+     "key": "w11",
+     "title": "Омон Ра",
+     "author": "Виктор Пелевин",
+     "score": 4.2,
+     "ratings": 52000,
+     "language": "ru",
+     "year": 1992,
+     "audio": true,
+     "shops": [
+      "Litres"
+     ]
+    },
+    {
+     "key": "w12",
+     "title": "Generation «П»",
+     "author": "Виктор Пелевин",
+     "score": 4.1,
+     "ratings": 90000,
+     "language": "ru",
+     "year": 1999,
+     "shops": [
+      "Litres",
+      "Yandex Books"
+     ]
+    }
+   ]
+  }
+ ]
+}
