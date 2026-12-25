@@ -153,6 +153,13 @@ internal class OneReader {
         database.places().put(Place(work, Place.ThisDevice, PlaceKind.Text, fraction, at, seenAt = 1))
     }
 
+    /** What a server has said of another device. */
+    fun tablet(work: Long, fraction: Double, seenAt: Long) = waitFor {
+        val before = database.places().of(work).first().find { it.device == "tablet" }
+        val place = Place(work, "tablet", PlaceKind.Text, fraction, "", seenAt = seenAt)
+        database.places().put(place.copy(answered = before?.fraction == fraction && before.answered))
+    }
+
     fun marks(work: Long): List<Mark> = waitFor { database.marks().of(work).first() }
 
     fun put(mark: Mark) = waitFor { database.marks().put(mark) }

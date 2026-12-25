@@ -104,6 +104,25 @@ class SyncingTest {
     }
 
     @Test
+    fun `what the reader has answered about a device holds until it moves`() = runBlocking<Unit> {
+        val phone = phone()
+        val war = phone.has()
+        fun tablet(fraction: Double, seenAt: Long) = RemotePlace("server", null, Text, fraction, null, null, seenAt)
+        home.put(tablet(0.5, 10))
+        phone.syncing.check(war)
+        assertThat(phone.others(war).single().answered).isFalse()
+        phone.database.places().answered(war)
+        // The server's clock is measured anew each time.
+        home.put(tablet(0.5, 20))
+        phone.syncing.check(war)
+        assertThat(phone.others(war).single().answered).isTrue()
+        assertThat(phone.others(war).single().seenAt).isEqualTo(20)
+        home.put(tablet(0.51, 30))
+        phone.syncing.check(war)
+        assertThat(phone.others(war).single().answered).isFalse()
+    }
+
+    @Test
     fun `a phone that comes online with an older place leaves the later one on the server`() = runBlocking<Unit> {
         val (phone, tablet) = phone() to phone("Tablet")
         val (here, there) = phone.has() to tablet.has()

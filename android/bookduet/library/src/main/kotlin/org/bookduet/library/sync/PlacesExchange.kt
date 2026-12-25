@@ -111,10 +111,14 @@ internal class PlacesExchange(
             minOf(there.seenAt - server.ahead(), clock.millis()),
             sent = true,
             copy = server.copyOf(there)
-        )
+        ).let { it.copy(answered = before?.answered == true && it.isStill(before)) }
         // Another server may know of a later one of the same device.
         if (before == null || new.seenAt >= before.seenAt) rows.replace(before, new)
     }
+
+    /** The server may count the same place a little differently, but not one of which it knows only how far it is. */
+    private fun Place.isStill(before: Place) =
+        at == before.at && (at.isNotEmpty() || fraction == before.fraction)
 
     /**
      * What has become of the places just sent. The server may have put them in words of its own, and one that keeps

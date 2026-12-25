@@ -65,7 +65,9 @@ data class Place(
     /** Whether the servers know it. */
     val sent: Boolean = false,
     /** The copy whose text [at] is a place in, as far as the phone knows. In another copy only [fraction] holds. */
-    val copy: Long? = null
+    val copy: Long? = null,
+    /** Of another device: whether the reader has said if they want to go on there, or has been further here. */
+    val answered: Boolean = false
 ) {
     companion object {
         const val ThisDevice = "this"

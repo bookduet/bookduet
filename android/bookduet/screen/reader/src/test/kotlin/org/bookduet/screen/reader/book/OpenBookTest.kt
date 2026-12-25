@@ -160,6 +160,76 @@ class OpenBookTest {
         soon("the way back") { now.wayBack?.at == cfi(0.6) }
     }
 
+    private fun isAskedOf(fraction: Double) = now.elsewhere?.fraction == fraction
+
+    private fun neverAsked() {
+        settle()
+        assertThat(now.elsewhere).isNull()
+    }
+
+    private fun closed(work: Long) {
+        settle()
+        reader.desk.putBack(work)
+    }
+
+    @Test
+    fun `the tablet is asked about, though the book was opened here since`() {
+        val work = reader.book("town.epub")
+        reader.leaveOff(work, 0.1)
+        // Offline, and nothing is read.
+        read(work)
+        soon("the place") { reader.place(work)!!.seenAt > 1 }
+        closed(work)
+        reader.tablet(work, 0.5, seenAt = 2)
+        read(work)
+        soon("the question") { isAskedOf(0.5) }
+        // The book is closed without an answer.
+        closed(work)
+        read(work)
+        soon("the question again") { isAskedOf(0.5) }
+        book.places.stay()
+        closed(work)
+        read(work)
+        neverAsked()
+        reader.tablet(work, 0.6, seenAt = 3)
+        soon("another question") { isAskedOf(0.6) }
+    }
+
+    @Test
+    fun `whoever reads on has answered, and whoever was further here has nothing to answer`() {
+        val work = reader.book("town.epub")
+        reader.tablet(work, 0.5, seenAt = 1)
+        read(work)
+        soon("the question") { isAskedOf(0.5) }
+        reader.page.turn(0.01)
+        soon("the turn") { now.elsewhere == null }
+        closed(work)
+        read(work)
+        neverAsked()
+        reader.page.turn(0.7, byHost = true)
+        soon("a leap") { reader.place(work)?.at == cfi(0.7) }
+        closed(work)
+        read(work)
+        reader.tablet(work, 0.6, seenAt = 2)
+        neverAsked()
+        reader.page.turn(0.2, byHost = true)
+        soon("the way back") { reader.place(work)?.at == cfi(0.2) }
+        closed(work)
+        read(work)
+        neverAsked()
+    }
+
+    @Test
+    fun `the same place told with another time is no other question`() {
+        val work = reader.book("town.epub")
+        reader.tablet(work, 0.5, seenAt = 1)
+        read(work)
+        soon("the question") { isAskedOf(0.5) }
+        book.places.stay()
+        reader.tablet(work, 0.5, seenAt = 2)
+        neverAsked()
+    }
+
     @Test
     fun `trying again asks for the same copy and place`() {
         val work = reader.book("town.epub", "town.fb2")
