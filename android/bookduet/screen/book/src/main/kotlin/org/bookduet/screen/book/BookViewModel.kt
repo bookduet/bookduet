@@ -1,0 +1,117 @@
+package org.bookduet.screen.book
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.zacsweers.metro.Inject
+import java.time.Clock
+import java.time.LocalDate
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import org.bookduet.library.DeviceCheck
+import org.bookduet.library.NextReads
+import org.bookduet.library.Opinions
+import org.bookduet.library.Shelf
+import org.bookduet.library.ShelfBook
+import org.bookduet.library.Undo
+import org.bookduet.server.Advice
+import org.bookduet.server.KeptScores
+import org.bookduet.sources.Saver
+import org.bookduet.sources.SourceKind
+import org.bookduet.sources.Sources
+import org.bookduet.store.Copy
+import org.bookduet.store.Place
+import org.bookduet.store.PlaceKind
+import org.bookduet.store.Places
+import org.bookduet.store.Saving
+import org.bookduet.store.Savings
+import org.bookduet.store.Sittings
+
+/** Where the page of a book gets it from. */
+@Inject
+class BookParts(
+    val shelf: Shelf,
+    val sources: Sources,
+    val places: Places,
+    val sittings: Sittings,
+    val savings: Savings,
+    val saver: Saver,
+    val clock: Clock
+)
+
+/** What is known of a book beyond its copies. */
+@Inject
+class BookAdvice(
+    val opinions: Opinions,
+    val next: NextReads,
+    val advice: Advice,
+    val scores: KeptScores,
+    val devices: DeviceCheck
+)
+
+data class BookState(
+    val book: ShelfBook,
+    /** The names of the sources, by their id. */
+    val sources: Map<String, String> = emptyMap(),
+    /** What is on its way to the phone, by its copy. */
+    val saving: Map<Long, Saving> = emptyMap(),
+    /** Whether the reader listened to it last, and didn't read. */
+    val heardLast: Boolean = false,
+    /** When a server last said where the other devices are. */
+    val checkedAt: Long? = null,
+    /** The copies the app fetched, which it can take from the phone again. */
+    val fetched: List<Copy> = emptyList(),
+    val now: Long = 0,
+    val today: LocalDate = LocalDate.EPOCH
+)
+
+/** One of the reader's books: its page and its menu. */
+class BookViewModel(private val parts: BookParts, private val more: BookAdvice, private val work: Long) : ViewModel() {
+
+    /** Null for the moment until the database has answered. */
+    val state: StateFlow<BookState?> = combine(
+        parts.shelf.book(work).onEach { found -> found?.let { more.scores.wanted(listOf(it.work)) } },
+        parts.sources.connected,
+        parts.savings.all(),
+        parts.places.of(work),
+        more.devices.checkedAt(work)
+    ) { book, connected, saving, places, checkedAt ->
+        val ownFolders = connected.filter { source ->
+            parts.sources.kinds.find { it.id == source.kind }?.shown?.group == SourceKind.Group.Phone
+        }.map { it.id }
+        book?.let {
+            BookState(
+                it,
+                connected.associate { source -> source.id to source.name },
+                saving.associateBy(Saving::copy),
+                heardLast(places),
+                checkedAt,
+                it.copies.filter { copy -> copy.saved != null && copy.source !in ownFolders },
+                parts.clock.millis(),
+                LocalDate.now(parts.clock)
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
+
+    private fun heardLast(places: List<Place>) =
+        places.filter { it.device == Place.ThisDevice }.maxByOrNull { it.seenAt }?.kind == PlaceKind.Audio
+
+    suspend fun save(copy: Copy) = parts.saver.save(listOf(copy))
+
+    suspend fun finish(finished: Boolean): Undo =
+        if (finished) more.opinions.finish(listOf(work)) else more.opinions.notFinished(listOf(work))
+
+    suspend fun refuse(not: Boolean): Undo = more.opinions.notMyTaste(listOf(work), not)
+
+    /** Undoing it fetches the files again. */
+    suspend fun removeFromPhone(): Undo {
+        val fetched = state.first { it != null }?.fetched.orEmpty()
+        parts.saver.remove(fetched)
+        return Undo { parts.saver.save(fetched.map { it.copy(saved = null) }) }
+    }
+}

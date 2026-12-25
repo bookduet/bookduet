@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="more_options">More options</string>
+    <string name="unknown_author">Unknown author</string>
+
+    <!-- The page of a book -->
+    <string name="continue_at">Continue at %1$s</string>
+    <string name="read">Read</string>
+    <string name="listen">Listen</string>
+    <string name="open_again">Open again</string>
+    <string name="nowhere">No source has this book any more. What you did with it is kept.</string>
+    <string name="book">Book</string>
+    <string name="audiobook">Audiobook</string>
+    <string name="here">%1$s, on this phone</string>
+    <string name="on_server">%1$s, on your server</string>
+    <string name="sound">Sound</string>
+    <string name="on_this_phone">On this phone</string>
+    <string name="save">Save</string>
+    <string name="saving">Waiting</string>
+    <string name="save_again">Try again</string>
+    <string name="listen_text">A voice reads it to you</string>
+    <string name="finished_on">Finished %1$s</string>
+    <plurals name="you_gave">
+        <item quantity="one">You gave it %1$d star</item>
+        <item quantity="other">You gave it %1$d stars</item>
+    </plurals>
+    <string name="about_book">About this book</string>
+
+    <!-- Its menu -->
+    <string name="check_devices">Check other devices</string>
+    <string name="last_checked">Last checked %1$s</string>
+    <string name="add_to_list">Add to a list</string>
+    <string name="mark_finished">Mark as finished</string>
+    <string name="mark_unfinished">Mark as not finished</string>
+    <string name="was_unfinished">Marked as not finished</string>
+    <string name="my_time">My time with this book</string>
+    <string name="other_editions">Other editions</string>
+    <string name="not_my_taste">Not my taste</string>
+    <string name="not_suggested_from">Don\'t suggest from it</string>
+    <string name="my_taste">Suggest from it again</string>
+    <string name="was_refused">Kept out of suggestions</string>
+    <string name="was_allowed">Counts for suggestions again</string>
+    <string name="remove_from_phone">Remove from this phone</string>
+    <string name="stays_on_server">It stays on your server</string>
+    <string name="was_removed">Removed from this phone</string>
+
+    <!-- About it -->
+    <string name="genres">Genres</string>
+    <string name="details">Details</string>
+    <string name="author">Author</string>
+    <string name="length">Length</string>
+    <!-- "312 pages, about 8 h" -->
+    <string name="pages_about">%1$s, about %2$s</string>
+    <plurals name="pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <string name="first_published">First published</string>
+    <string name="language">Language</string>
+    <string name="copied">Copied: %1$s</string>
+    <string name="alike">If you like this</string>
+    <string name="nothing_known">Nobody has told more about this book yet.</string>
+
+    <!-- Editions -->
+    <string name="yours">Yours</string>
+    <string name="to_get">To get</string>
+    <string name="get">Get</string>
+    <string name="this_phone">This phone</string>
+    <string name="edition">%1$s edition</string>
+    <string name="place_carries_over">Your place carries over between editions in the same language.</string>
+
+    <!-- Finished -->
+    <string name="you_finished">Finished!</string>
+    <plurals name="days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="how_was_book">How was the book?</string>
+    <string name="and_narrator">And the narrator?</string>
+    <string name="read_next">Read next</string>
+    <string name="also_genre">Also %1$s</string>
+    <string name="also_by">Also by %1$s</string>
+    <!-- "Discworld 2" -->
+    <string name="part_of">%1$s %2$s</string>
+</resources>
