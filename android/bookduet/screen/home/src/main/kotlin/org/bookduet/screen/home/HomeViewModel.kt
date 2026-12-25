@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -36,6 +37,8 @@ data class HomeState(
     val last: ShelfBook? = null,
     val nextParts: List<NextPart> = emptyList(),
     val close: CloseBooks? = null,
+    /** What to begin with, while nothing the reader has read says more. */
+    val unread: List<ShelfBook> = emptyList(),
     /** Whether a server waits for the reader's place. */
     val syncs: Boolean = false,
     val noBooks: Boolean = false
@@ -82,6 +85,9 @@ class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewM
         val above = next.map { it.book.work.id } + listOfNotNull(last?.work?.id)
         val others = close?.copy(books = close.books.filter { it.book.work.id !in above })
         HomeState(last = last, nextParts = next, close = others?.takeIf { it.books.isNotEmpty() }, noBooks = count == 0)
+    }.flatMapLatest { state ->
+        val nothing = state.last == null && state.nextParts.isEmpty() && state.close == null
+        if (nothing) parts.next.bestUnreadNow(MostClose).map { state.copy(unread = it) } else flowOf(state)
     }
 
     private fun offline(): Flow<HomeState> = combine(

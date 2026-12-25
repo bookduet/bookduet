@@ -10,7 +10,10 @@ import java.time.Duration
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.FirstStart
+import org.bookduet.app.world.Phone
 import org.bookduet.app.world.files
+import org.bookduet.store.FoundBook
+import org.bookduet.store.FoundFile
 import org.bookduet.testing.sample
 import org.junit.After
 import org.junit.Rule
@@ -45,6 +48,18 @@ class PhoneBooksTest {
         open {
             expect("A3")
             assertThat(shown()).containsExactly("A3")
+        }
+    }
+
+    @Test
+    fun `books that nobody has opened yet are on Home and lead to their pages`() {
+        val alice = FoundBook("a", "Alice", "Lewis Carroll", listOf(FoundFile("epub")))
+        World.now = World().with(listOf(World.Part { database.books().add(Phone.Id, listOf(alice), now = 1) }))
+        open {
+            expect("B1")
+            assertThat(soon { exists("Unread in your library") }).isTrue()
+            tap("B1", "Alice")
+            expect("D1")
         }
     }
 

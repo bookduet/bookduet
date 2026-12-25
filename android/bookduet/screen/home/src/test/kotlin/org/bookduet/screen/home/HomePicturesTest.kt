@@ -68,5 +68,8 @@ class HomePicturesTest {
     }
 
     @Test
+    fun firstBooks() = checkPictures("first_books") { Home(HomeState(unread = listOf(pi, ampir, avalon, guard))) }
+
+    @Test
     fun offline() = checkPictures("offline") { Home(HomeState(online = false, last = guard), listOf(guard, pi, ampir)) }
 }

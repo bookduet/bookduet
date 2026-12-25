@@ -110,6 +110,11 @@ class NextReads(private val nexts: Nexts, private val tastes: Tastes) {
     /** The best of the unread books. */
     suspend fun bestUnread(limit: Int): List<ShelfBook> = onShelf(nexts.bestUnread(limit))
 
+    /** The same, as they come and go. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun bestUnreadNow(limit: Int): Flow<List<ShelfBook>> =
+        nexts.bestUnreadNow(limit).distinctUntilChanged().mapLatest(::onShelf)
+
     /** The best unread ones for one evening. */
     suspend fun short(limit: Int): List<ShelfBook> = onShelf(nexts.shortUnread(ShortPages, ShortMinutes, limit))
 

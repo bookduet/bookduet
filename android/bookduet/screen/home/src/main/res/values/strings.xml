@@ -9,6 +9,7 @@
     <!-- "Amber 2, after Nine Princes in Amber" -->
     <string name="part_after">%1$s %2$s, after %3$s</string>
     <string name="close_to">Unread, close to %1$s</string>
+    <string name="unread_yours">Unread in your library</string>
     <string name="saved_here">Saved on this phone</string>
     <string name="syncs_later">Your place syncs later.</string>
     <string name="no_books">No books yet</string>

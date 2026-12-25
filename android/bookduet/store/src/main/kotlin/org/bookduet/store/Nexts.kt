@@ -62,8 +62,11 @@ abstract class Nexts {
     abstract suspend fun unreadOf(sortAuthor: String, limit: Int): List<Long>
 
     /** The unread books, the best first. */
-    @Query("SELECT id FROM works WHERE gone = 0 AND $Unread ORDER BY score DESC, ratings DESC LIMIT :limit")
+    @Query(BestUnread)
     abstract suspend fun bestUnread(limit: Int): List<Long>
+
+    @Query(BestUnread)
+    abstract fun bestUnreadNow(limit: Int): Flow<List<Long>>
 
     /** The same, of those that take no more than so many pages or minutes. */
     @Query(
@@ -116,6 +119,9 @@ abstract class Nexts {
         internal const val Unread =
             "id NOT IN (SELECT work FROM readings WHERE finishedAt IS NOT NULL OR fraction > 0 OR notMyTaste = 1) " +
                 "AND id NOT IN (SELECT work FROM past WHERE work IS NOT NULL AND finishedAt IS NOT NULL)"
+
+        private const val BestUnread =
+            "SELECT id FROM works WHERE gone = 0 AND $Unread ORDER BY score DESC, ratings DESC LIMIT :limit"
     }
 }
 

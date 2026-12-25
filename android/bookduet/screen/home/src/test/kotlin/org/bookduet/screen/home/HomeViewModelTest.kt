@@ -109,4 +109,19 @@ class HomeViewModelTest {
         val shown = withTimeout(5_000) { home().state.first { it != null } }
         assertThat(shown?.last?.work?.title).isEqualTo("Emma")
     }
+
+    @Test
+    fun `before anything is read there are books to begin with, and none afterwards`() = runBlocking<Unit> {
+        val books = listOf("Emma" to "Jane Austen", "Dune" to "Frank Herbert")
+            .map { (title, author) -> FoundBook(title, title, author, listOf(FoundFile("epub"))) }
+        database.books().add("s", books, now = 1)
+        val dune = database.books().search("Dune").single()
+        database.books().setScore(dune.id, 4.3, 100)
+        val before = withTimeout(5_000) { home().state.first { it?.unread.orEmpty().isNotEmpty() } }
+        assertThat(before!!.unread.map { it.work.title }).containsExactly("Dune", "Emma").inOrder()
+        database.readings().put(Reading(dune.id, fraction = 0.3, openedAt = 1))
+        database.books().setOpened(dune.id, 1)
+        val after = withTimeout(5_000) { home().state.first { it?.last != null } }
+        assertThat(after!!.unread).isEmpty()
+    }
 }

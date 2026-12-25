@@ -63,7 +63,7 @@ fun HomeScreen(state: HomeState, saved: LazyPagingItems<ShelfBook>, checking: Bo
     LaunchedEffect(state) {
         taps.onSeen(
             listOfNotNull(state.last?.work) + state.nextParts.map { it.book.work } +
-                state.close?.books.orEmpty().map { it.book.work }
+                (state.close?.books.orEmpty().map { it.book } + state.unread).map { it.work }
         )
     }
     val inside = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -74,6 +74,9 @@ fun HomeScreen(state: HomeState, saved: LazyPagingItems<ShelfBook>, checking: Bo
                 val wide = maxWidth >= TwoColumns
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                     if (!state.online) item { OfflineNote() }
+                    if (state.unread.isNotEmpty()) {
+                        item { Covers(stringResource(R.string.unread_yours), state.unread, taps, wrap = wide) }
+                    }
                     if (wide) {
                         item {
                             Row {
@@ -176,22 +179,26 @@ private fun NextInSeries(part: NextPart, taps: HomeTaps) {
     )
 }
 
+@Composable
+private fun CloseCovers(close: CloseBooks, taps: HomeTaps, wrap: Boolean) =
+    Covers(stringResource(R.string.close_to, close.to.title), close.books.map { it.book }, taps, wrap)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CloseCovers(close: CloseBooks, taps: HomeTaps, wrap: Boolean) {
-    Heading(stringResource(R.string.close_to, close.to.title))
+private fun Covers(title: String, books: List<ShelfBook>, taps: HomeTaps, wrap: Boolean) {
+    Heading(title)
     if (wrap) {
         FlowRow(
             Modifier.padding(Side, 8.dp),
             Arrangement.spacedBy(12.dp),
             Arrangement.spacedBy(12.dp)
-        ) { close.books.forEach { CoverDoor(it.book, taps) } }
+        ) { books.forEach { CoverDoor(it, taps) } }
     } else {
         LazyRow(
             contentPadding = PaddingValues(Side, 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(close.books, key = { it.book.work.id }) { CoverDoor(it.book, taps) }
+            items(books, key = { it.work.id }) { CoverDoor(it, taps) }
         }
     }
 }
