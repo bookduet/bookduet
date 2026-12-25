@@ -1,0 +1,27 @@
+{
+ "responseHeader": {
+  "status": 0
+ },
+ "response": {
+  "numFound": 2,
+  "start": 0,
+  "docs": [
+   {
+    "creator": "Jack London",
+    "description": "Librivox's public domain recording of Jack London's White Fang from Project Gutenberg's etext #910 . White Fang (1906) was written as a companion to Jack London's successful Call of the Wild (1903). It is the tale of a wild dog born in the wild and eventually brought to civilization. The story is viewed primarily through the eyes of its canine protagonist and deals with themes of morality and redemption. (Summary by  For further information, including links to online text, reader information, RSS feeds, CD cover or other formats (if available), please go to the LibriVox catalog page for this recording.",
+    "identifier": "white_fang_librivox",
+    "language": "eng",
+    "runtime": "08:28.25",
+    "title": "White Fang"
+   },
+   {
+    "creator": "Jack London",
+    "description": "LibriVox recording of White Fang by Jack London. Read by Mark F. Smith When White Fang is birthed in a cave to a wolf sire and a wolf/dog halfbreed dam, he is heir to two traditions. At first he is content to explore and learn laws of the Wild. But then his mother is caught and held by old memories of a past relationship with Man, and White Fang follows her into service with the Indians. Life among sled dogs is hardl For further information, including links to online text, reader information, RSS feeds, CD cover or other formats (if available), please go to the LibriVox catalog page for this recording.",
+    "identifier": "whitefang2_1010_librivox",
+    "language": "eng",
+    "runtime": "7:43:49",
+    "title": "White Fang, version 2"
+   }
+  ]
+ }
+}
