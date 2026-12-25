@@ -18,6 +18,7 @@ import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 
 /** Where the reader is in the open book, on this device and on others. */
+@Suppress("TooManyFunctions") // What the reader does about the other devices, and how each is kept.
 class BookPlaces internal constructor(
     private val work: Long,
     private val parts: Parts,

@@ -117,7 +117,8 @@ abstract class Copying {
             .associate { it.same to it.id }
         val taken = byName.values.toSet() + known.values
         // The files of a set often have one ISBN, that of the set.
-        val claims = books.zip(names).groupBy({ (book, _) -> isbnKey(book.isbn) }) { (book, name) -> name ?: book.title }
+        val named = books.zip(names) { book, name -> isbnKey(book.isbn) to (name ?: book.title) }
+        val claims = named.groupBy({ (isbn, _) -> isbn }) { (_, name) -> name }
             .filter { (isbn, by) -> isbn != null && by.distinct().size == 1 }
         val byIsbn = claims.keys.filterNotNull().chunked(MaxVariables).flatMap { withIsbn(it) }
             .filter { it.id !in taken }.groupBy { it.isbnKey }

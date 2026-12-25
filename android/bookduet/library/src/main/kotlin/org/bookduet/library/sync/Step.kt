@@ -27,13 +27,7 @@ internal fun Mark.inShort(): String = if (deleted) "gone" else "$colour ${note.o
  * note that the other reader's device wrote and this one never showed isn't lost: it is kept below the later one.
  * [namesGone] as in [org.bookduet.sources.Sync.namesGone].
  */
-internal fun stepFor(
-    mine: Mark?,
-    there: RemoteMark?,
-    agreed: Exchanged?,
-    now: Long,
-    namesGone: Boolean = false
-): Step {
+internal fun stepFor(mine: Mark?, there: RemoteMark?, agreed: Exchanged?, now: Long, namesGone: Boolean = false): Step {
     val alive = there?.takeUnless { it.mark.deleted }
     if (mine == null) return alive?.let { Step.Take(it.mark.copy(sent = false)) } ?: Step.Agreed
     val changedHere = agreed == null || agreed.here != mine.inShort()

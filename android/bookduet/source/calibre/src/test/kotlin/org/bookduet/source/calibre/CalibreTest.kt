@@ -194,14 +194,19 @@ class CalibreTest : KindTest() {
     private fun converted(vararg formats: String) {
         server.answer(
             "GET /books/ajax/book/1/lib3",
-            recorded("book.json").replace(Regex(""""formats": ?\[[^]]*]"""), """"formats":["${formats.joinToString("\",\"")}"]""")
+            recorded(
+                "book.json"
+            ).replace(Regex(""""formats": ?\[[^]]*]"""), """"formats":["${formats.joinToString("\",\"")}"]""")
         )
         val marks = """{"highlight": [{"type": "highlight", "timestamp": "1970-01-01T00:00:05Z", "uuid": "a1", """ +
             """"highlighted_text": "Велик", "start_cfi": "/2/4/1:0", "end_cfi": "/2/4/1:5", "spine_index": 1}], """ +
             """"bookmark": [{"type": "bookmark", "timestamp": "1970-01-01T00:00:06Z", "title": "Bookmark 1", """ +
             """"pos_type": "epubcfi", "pos": "epubcfi(/4/2/4)"}]}"""
         server.answerWith { request ->
-            val asked = request.target.substringAfter("/book-get-annotations/lib3/", "").ifEmpty { return@answerWith null }
+            val asked = request.target.substringAfter(
+                "/book-get-annotations/lib3/",
+                ""
+            ).ifEmpty { return@answerWith null }
             val all = asked.split('_').joinToString(",") {
                 val format = it.substringAfter('-')
                 """"1:$format": {"annotations_map": ${if (format == "AZW3") marks else "{}"}}"""
