@@ -47,4 +47,10 @@ internal fun matchOf(text: String): String? =
     separated(text).split(' ').filter { it.isNotEmpty() }.take(MostWords).joinToString(" ") { "\"$it*\"" }
         .ifEmpty { null }
 
+/** Whether every word of [search] is in [text], whatever its capitals and accents. */
+fun hasWords(text: String, search: String): Boolean {
+    val plain = plainText(text)
+    return plainText(search).split(' ').all { it in plain }
+}
+
 private fun separated(text: String) = plainText(text).replace(OneLetterWords, " $0 ").replace(NotWords, " ").trim()
