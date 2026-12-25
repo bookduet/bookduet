@@ -1,0 +1,177 @@
+package org.bookduet.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TriStateCheckbox
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+/** The parts a row can start and end with, around a title and a line of text. The whole row is one thing to tap. */
+@Composable
+fun PlainRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    text: String? = null,
+    @DrawableRes icon: Int? = null,
+    start: (@Composable () -> Unit)? = null,
+    end: (@Composable RowScope.() -> Unit)? = null
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Side, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        start?.invoke()
+        if (icon != null) Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (text != null) SoftText(text)
+        }
+        end?.invoke(this)
+    }
+}
+
+/** Leads to a screen, and may say what is there: "Look  Dark >". */
+@Composable
+fun GoRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    text: String? = null,
+    value: String? = null,
+    @DrawableRes icon: Int? = null
+) {
+    PlainRow(title, modifier.clickable(role = Role.Button, onClick = onClick), text, icon) {
+        if (value != null) SoftText(value)
+        Icon(painterResource(R.drawable.ic_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun SwitchRow(
+    title: String,
+    on: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    text: String? = null,
+    @DrawableRes icon: Int? = null
+) {
+    PlainRow(title, modifier.toggleable(on, role = Role.Switch, onValueChange = onChange), text, icon) {
+        Switch(on, onCheckedChange = null)
+    }
+}
+
+@Composable
+fun RadioRow(
+    title: String,
+    chosen: Boolean,
+    onChoose: () -> Unit,
+    modifier: Modifier = Modifier,
+    text: String? = null,
+    end: (@Composable RowScope.() -> Unit)? = null
+) {
+    PlainRow(
+        title,
+        modifier.selectable(chosen, role = Role.RadioButton, onClick = onChoose),
+        text,
+        start = { RadioButton(chosen, onClick = null) },
+        end = end
+    )
+}
+
+@Composable
+fun TickRow(
+    title: String,
+    ticked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    text: String? = null,
+    end: (@Composable RowScope.() -> Unit)? = null
+) {
+    PlainRow(
+        title,
+        modifier.toggleable(ticked, role = Role.Checkbox, onValueChange = onChange),
+        text,
+        start = { Checkbox(ticked, onCheckedChange = null) },
+        end = end
+    )
+}
+
+/** For a group of which only some are ticked. */
+@Composable
+fun GroupTick(state: ToggleableState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TriStateCheckbox(state, onClick, modifier)
+}
+
+/** A setting and its value; tapping lets one choose another. */
+@Composable
+fun ValueRow(title: String, value: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val tap = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
+    Row(
+        modifier.fillMaxWidth().then(tap).heightIn(min = 48.dp).padding(horizontal = Side, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SoftText(title, Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** A word that does something at the end of a row or a heading. */
+@Composable
+fun LinkText(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick, modifier) { Text(text) }
+}
+
+@Composable
+fun Heading(text: String, modifier: Modifier = Modifier, end: (@Composable RowScope.() -> Unit)? = null) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 40.dp).padding(
+            start = Side,
+            end = if (end ==
+                null
+            ) Side else 8.dp,
+            top = 12.dp
+        ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text,
+            Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 2
+        )
+        end?.invoke(this)
+    }
+}
+
+/** Something to know, below what it is about. */
+@Composable
+fun Note(text: String, modifier: Modifier = Modifier) {
+    SoftText(text, modifier.padding(horizontal = Side, vertical = 10.dp))
+}

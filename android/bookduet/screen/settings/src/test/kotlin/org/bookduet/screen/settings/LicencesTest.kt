@@ -24,7 +24,7 @@ class LicencesTest {
         val licence = listOf(Licence("X licence", "Do as you like."))
         assertThat(componentsOf(list)).containsExactly(
             Component("a:ant", "ant", "Ann", licence),
-            Component("b:zoo", "Zoo", "Zoo Org", licence),
+            Component("b:zoo", "Zoo", "Zoo Org", licence)
         ).inOrder()
     }
 }

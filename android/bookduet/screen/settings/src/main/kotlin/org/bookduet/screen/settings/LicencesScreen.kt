@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import org.bookduet.ui.ListRow
+import org.bookduet.ui.GoRow
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.TopBar
 import org.bookduet.ui.besideCutoutAndBars
@@ -24,7 +24,7 @@ fun LicencesScreen(components: List<Component>, onOpen: (Component) -> Unit, onB
         LazyColumn(Modifier.besideCutoutAndBars()) {
             items(components, key = { it.id }) { component ->
                 val about = listOfNotNull(component.author) + component.licences.map { it.name }
-                ListRow(component.name, text = about.joinToString(" · "), onClick = { onOpen(component) })
+                GoRow(component.name, { onOpen(component) }, text = about.joinToString(" · "))
             }
         }
     }

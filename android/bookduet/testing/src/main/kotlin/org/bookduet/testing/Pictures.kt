@@ -14,7 +14,7 @@ private enum class Shown(val size: String, val look: Look = Look.Dark, val fontS
     Dark("w393dp-h851dp"),
     Light("w393dp-h851dp", Look.Light),
     Unfolded("w832dp-h907dp"),
-    LargeText("w393dp-h851dp", fontScale = 2f),
+    LargeText("w393dp-h851dp", fontScale = 2f)
 }
 
 /**

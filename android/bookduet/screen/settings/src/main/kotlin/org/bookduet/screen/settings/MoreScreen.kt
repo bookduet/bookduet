@@ -6,17 +6,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import org.bookduet.ui.ListRow
+import org.bookduet.ui.GoRow
 import org.bookduet.ui.R as UiR
 import org.bookduet.ui.TopBar
 import org.bookduet.ui.besideCutoutAndBars
+import org.bookduet.ui.drawn
 
 @Composable
 fun MoreScreen(onAbout: () -> Unit) {
-    Column {
+    Column(Modifier.drawn("F1")) {
         TopBar(stringResource(R.string.more))
         Column(Modifier.verticalScroll(rememberScrollState()).besideCutoutAndBars()) {
-            ListRow(stringResource(R.string.about), icon = UiR.drawable.ic_info, onClick = onAbout)
+            GoRow(stringResource(R.string.about), onAbout, icon = UiR.drawable.ic_info)
         }
     }
 }

@@ -1,15 +1,12 @@
 package org.bookduet.ui
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -28,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -37,7 +33,7 @@ import androidx.compose.ui.unit.dp
 /** The top of a screen, with a way back unless [onBack] is null. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TopBar(title: String, onBack: (() -> Unit)? = null) {
+fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
         title = { Text(title, Modifier.semantics { heading() }) },
         navigationIcon = {
@@ -45,6 +41,7 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null) {
                 IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
             }
         },
+        actions = actions
     )
 }
 
@@ -63,42 +60,16 @@ fun EmptyScreen(@DrawableRes icon: Int, title: String, text: String, modifier: M
             .besideCutoutAndBars()
             .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(painterResource(icon), null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
         Text(
             title,
             Modifier.semantics { heading() },
             style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Center
         )
         SoftText(text, textAlign = TextAlign.Center)
-    }
-}
-
-/** A line of a menu or a list, with an arrow when it leads somewhere. */
-@Composable
-fun ListRow(
-    title: String,
-    modifier: Modifier = Modifier,
-    text: String? = null,
-    @DrawableRes icon: Int? = null,
-    onClick: (() -> Unit)? = null,
-) {
-    val tap = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
-    Row(
-        modifier.fillMaxWidth().then(tap).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            if (text != null) SoftText(text)
-        }
-        if (onClick != null) {
-            Icon(painterResource(R.drawable.ic_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
@@ -110,6 +81,6 @@ fun SoftText(text: String, modifier: Modifier = Modifier, textAlign: TextAlign? 
         modifier,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
-        textAlign = textAlign,
+        textAlign = textAlign
     )
 }

@@ -1,9 +1,3 @@
-plugins {
-    id("bookduet.library")
-    id("bookduet.compose")
-}
+plugins { id("bookduet.screens") }
 
-dependencies {
-    implementation(project(":bookduet:ui"))
-    implementation(libs.aboutlibraries.core)
-}
+dependencies { implementation(libs.aboutlibraries.core) }

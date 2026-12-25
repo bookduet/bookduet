@@ -41,7 +41,7 @@ class PartsTest {
         screen.setContent {
             CompositionLocalProvider(LocalUriHandler provides noBrowser) {
                 val open = linkOpener()
-                ListRow("Go", onClick = { open("https://example.org") })
+                GoRow("Go", { open("https://example.org") })
             }
         }
         screen.onNodeWithText("Go").performClick()

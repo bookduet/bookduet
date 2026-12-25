@@ -19,7 +19,7 @@ fun componentsOf(json: String): List<Component> = Libs.Builder().withJson(json).
             name = library.name,
             author = library.developers.firstNotNullOfOrNull { it.name?.ifBlank { null } }
                 ?: library.organization?.name?.ifBlank { null },
-            licences = library.licenses.map { Licence(it.name, it.licenseContent.orEmpty()) },
+            licences = library.licenses.map { Licence(it.name, it.licenseContent.orEmpty()) }
         )
     }
     .sortedBy { it.id }

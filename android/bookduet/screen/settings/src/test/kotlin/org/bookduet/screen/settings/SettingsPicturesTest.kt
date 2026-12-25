@@ -12,14 +12,14 @@ class SettingsPicturesTest {
         id = "bundled:lirelle",
         name = "Lirelle",
         author = "François-Xavier Payet and contributors",
-        licences = listOf(Licence("GNU General Public License, version 3 or later", "The text of the licence.")),
+        licences = listOf(Licence("GNU General Public License, version 3 or later", "The text of the licence."))
     )
 
     @Test
     fun more() = checkPictures("more") { MoreScreen(onAbout = {}) }
 
     @Test
-    fun about() = checkPictures("about") { AboutScreen("1.0", onLicences = {}, onBack = {}) }
+    fun about() = checkPictures("about") { AboutScreen("1.0", open = {}, go = {}, onBack = {}) }
 
     @Test
     fun licences() = checkPictures("licences") { LicencesScreen(listOf(lirelle), onOpen = {}, onBack = {}) }

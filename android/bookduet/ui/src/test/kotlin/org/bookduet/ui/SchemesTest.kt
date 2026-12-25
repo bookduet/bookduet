@@ -22,7 +22,7 @@ class SchemesTest {
                 "accent on tint" to (onPrimaryContainer to primaryContainer),
                 "text on accent" to (onPrimary to primary),
                 "error on page" to (error to surface),
-                "error on its tint" to (onErrorContainer to errorContainer),
+                "error on its tint" to (onErrorContainer to errorContainer)
             )
         }
         pairs.forEach { (what, colours) ->

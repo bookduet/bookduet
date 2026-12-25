@@ -17,12 +17,12 @@ enum class Accent(
     internal val onDarkText: Color,
     internal val darkTint: Color,
     internal val onLight: Color,
-    internal val lightTint: Color,
+    internal val lightTint: Color
 ) {
     Pine(Color(0xFF7CC7BD), Color(0xFF0E2422), Color(0xFF1D3330), Color(0xFF17635D), Color(0xFFE3F0EE)),
     Ink(Color(0xFF9DB8E8), Color(0xFF111B33), Color(0xFF232C42), Color(0xFF2F4F9E), Color(0xFFE6ECFA)),
     Plum(Color(0xFFDCA3C6), Color(0xFF32112A), Color(0xFF3A2434), Color(0xFF8A3A72), Color(0xFFF7E6F1)),
-    Clay(Color(0xFFE6AB8B), Color(0xFF34160A), Color(0xFF3B271E), Color(0xFF9A4522), Color(0xFFFAE9E1)),
+    Clay(Color(0xFFE6AB8B), Color(0xFF34160A), Color(0xFF3B271E), Color(0xFF9A4522), Color(0xFFFAE9E1))
 }
 
 /** The colours that no accent changes. */
@@ -39,7 +39,7 @@ private class Ground(
     val star: Color,
     val bad: Color,
     val onBad: Color,
-    val badTint: Color,
+    val badTint: Color
 )
 
 private val DarkGround = Ground(
@@ -54,7 +54,7 @@ private val DarkGround = Ground(
     star = Color(0xFFE0B15C),
     bad = Color(0xFFF0A294),
     onBad = Color(0xFF3A211D),
-    badTint = Color(0xFF3A211D),
+    badTint = Color(0xFF3A211D)
 )
 
 private val LightGround = Ground(
@@ -69,15 +69,14 @@ private val LightGround = Ground(
     star = Color(0xFFB7791F),
     bad = Color(0xFFA63D2F),
     onBad = Color.White,
-    badTint = Color(0xFFFBEAE7),
+    badTint = Color(0xFFFBEAE7)
 )
 
-internal fun schemeOf(dark: Boolean, accent: Accent): ColorScheme =
-    if (dark) {
-        darkColorScheme().with(DarkGround, accent.onDark, accent.onDarkText, accent.darkTint, accent.onLight)
-    } else {
-        lightColorScheme().with(LightGround, accent.onLight, Color.White, accent.lightTint, accent.onDark)
-    }
+internal fun schemeOf(dark: Boolean, accent: Accent): ColorScheme = if (dark) {
+    darkColorScheme().with(DarkGround, accent.onDark, accent.onDarkText, accent.darkTint, accent.onLight)
+} else {
+    lightColorScheme().with(LightGround, accent.onLight, Color.White, accent.lightTint, accent.onDark)
+}
 
 /** The drawings' colours under the names Material's own parts look for, so that no part needs colours of its own. */
 private fun ColorScheme.with(ground: Ground, accent: Color, onAccent: Color, tint: Color, inverse: Color) = copy(
@@ -110,5 +109,5 @@ private fun ColorScheme.with(ground: Ground, accent: Color, onAccent: Color, tin
     surfaceContainerLow = ground.sheet,
     surfaceContainer = ground.sheet,
     surfaceContainerHigh = ground.field,
-    surfaceContainerHighest = ground.sheetField,
+    surfaceContainerHighest = ground.sheetField
 )
