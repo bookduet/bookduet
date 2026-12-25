@@ -37,7 +37,7 @@ private const val Named = "past.same LIKE :a AND past.same LIKE :b AND past.same
         "UNION ALL SELECT NULL, works.id, works.title, works.author, coalesce(works.same, works.sortTitle), NULL, " +
         "'Read' FROM readings JOIN works ON works.id = readings.work WHERE readings.notMyTaste " +
         "AND NOT EXISTS (SELECT 1 FROM past JOIN imports ON imports.id = past.import " +
-        "WHERE past.work = works.id AND imports.done AND NOT past.counts)"
+        "WHERE (past.work = works.id OR past.same = works.same) AND imports.done AND NOT past.counts)"
 )
 data class KeptOut(
     /** Null when only the reader's own library knows it. */
@@ -318,7 +318,13 @@ abstract class PastBooks {
     @Query("SELECT DISTINCT `key` FROM kept_out WHERE `key` IS NOT NULL")
     abstract suspend fun keptOutKeys(): List<String>
 
-    // What is offered to like
+    // What is offered to like, and what was picked
+
+    @Query(
+        "SELECT past.* FROM past JOIN imports ON imports.id = past.import WHERE format = '${Import.Liked}' " +
+            "ORDER BY past.id"
+    )
+    abstract fun liked(): Flow<List<Past>>
 
     @Query(
         "SELECT DISTINCT genres FROM works WHERE gone = 0 AND " +
@@ -335,7 +341,7 @@ abstract class PastBooks {
     abstract suspend fun authorsWith(plain: String, limit: Int): List<String>
 
     /** The reader's own books that many people know, the first to offer when asking what they liked. */
-    @Query("SELECT * FROM works WHERE gone = 0 ORDER BY openedAt IS NULL, openedAt DESC, score DESC LIMIT :limit")
+    @Query("SELECT * FROM works WHERE gone = 0 ORDER BY openedAt DESC, score DESC LIMIT :limit")
     abstract suspend fun wellKnown(limit: Int): List<Work>
 }
 

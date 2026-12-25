@@ -34,13 +34,12 @@ class SourceHistory(
 
     /** Reads them all into one import. Throws [HistoryProblem.Empty] when none knows of anything read. */
     suspend fun bring(): Long {
-        val read = sources.connected.first().flatMap { read(it.id, it.kind) }
+        val read = sources.connected.first().flatMap { read(it.id) }
         return histories.bring(Format, names.first().joinToString(", "), read)
     }
 
-    private suspend fun read(id: String, kind: String): List<FoundPast> {
-        // The source may be of a kind that this version doesn't have.
-        val source = if (sources.kinds.any { it.id == kind }) sources.source(id) else null
+    private suspend fun read(id: String): List<FoundPast> {
+        val source = sources.source(id)
         val found = books.ofSource(id, all = source?.sync != null, MostAsked)
         return (source?.let { asked(it, found) } ?: found).filter { it.touched }.map { it.toFound() }
     }

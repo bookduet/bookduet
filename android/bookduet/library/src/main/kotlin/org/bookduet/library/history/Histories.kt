@@ -42,6 +42,9 @@ class Histories(
     private val gifts = Gifts(books)
     private val waiting = WaitingTables(formats, imports, books, File(context.filesDir, "history"), clock)
 
+    /** As [HistoryFormat.buys]. A library of one's own has only books one has. */
+    fun buys(format: String): Boolean = format == SourceHistory.Format || formats.any { it.id == format && it.buys }
+
     /** Reads [file], whatever it is. Throws a [HistoryProblem]. */
     suspend fun open(file: HistoryFile): Came = withContext(Dispatchers.IO) {
         val read = readSafely { formats.mapNotNull { format -> format.read(file)?.let { format to it } } }

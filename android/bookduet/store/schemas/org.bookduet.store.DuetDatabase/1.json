@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "a19b6a86f5eb090a77614f267b5528c7",
+    "identityHash": "3d7a9d1cba66fbed6d79ab8272b118b6",
     "entities": [
       {
         "tableName": "works",
@@ -1472,12 +1472,12 @@
     "views": [
       {
         "viewName": "kept_out",
-        "createSql": "CREATE VIEW `${VIEW_NAME}` AS SELECT past.id AS past, past.work, past.title, past.author, past.same, past.`key`, CASE WHEN past.forChildren THEN 'Children' WHEN past.finished OR past.stars IS NOT NULL THEN 'Read' WHEN past.opened THEN 'Started' ELSE 'Unopened' END AS part FROM past JOIN imports ON imports.id = past.import WHERE imports.done AND NOT past.counts AND NOT EXISTS (SELECT 1 FROM past AS other JOIN imports AS its ON its.id = other.import WHERE other.same = past.same AND its.done AND (other.counts OR other.id < past.id)) AND NOT (CASE WHEN past.forChildren THEN 'Children' WHEN past.finished OR past.stars IS NOT NULL THEN 'Read' WHEN past.opened THEN 'Started' ELSE 'Unopened' END = 'Unopened' AND EXISTS (SELECT 1 FROM readings WHERE readings.work = past.work AND NOT notMyTaste AND fraction > 0)) UNION ALL SELECT NULL, works.id, works.title, works.author, coalesce(works.same, works.sortTitle), NULL, 'Read' FROM readings JOIN works ON works.id = readings.work WHERE readings.notMyTaste AND NOT EXISTS (SELECT 1 FROM past JOIN imports ON imports.id = past.import WHERE past.work = works.id AND imports.done AND NOT past.counts)"
+        "createSql": "CREATE VIEW `${VIEW_NAME}` AS SELECT past.id AS past, past.work, past.title, past.author, past.same, past.`key`, CASE WHEN past.forChildren THEN 'Children' WHEN past.finished OR past.stars IS NOT NULL THEN 'Read' WHEN past.opened THEN 'Started' ELSE 'Unopened' END AS part FROM past JOIN imports ON imports.id = past.import WHERE imports.done AND NOT past.counts AND NOT EXISTS (SELECT 1 FROM past AS other JOIN imports AS its ON its.id = other.import WHERE other.same = past.same AND its.done AND (other.counts OR other.id < past.id)) AND NOT (CASE WHEN past.forChildren THEN 'Children' WHEN past.finished OR past.stars IS NOT NULL THEN 'Read' WHEN past.opened THEN 'Started' ELSE 'Unopened' END = 'Unopened' AND EXISTS (SELECT 1 FROM readings WHERE readings.work = past.work AND NOT notMyTaste AND fraction > 0)) UNION ALL SELECT NULL, works.id, works.title, works.author, coalesce(works.same, works.sortTitle), NULL, 'Read' FROM readings JOIN works ON works.id = readings.work WHERE readings.notMyTaste AND NOT EXISTS (SELECT 1 FROM past JOIN imports ON imports.id = past.import WHERE (past.work = works.id OR past.same = works.same) AND imports.done AND NOT past.counts)"
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a19b6a86f5eb090a77614f267b5528c7')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3d7a9d1cba66fbed6d79ab8272b118b6')"
     ]
   }
 }

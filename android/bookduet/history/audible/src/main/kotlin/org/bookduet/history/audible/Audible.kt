@@ -32,6 +32,7 @@ private val Part = Regex("(?:,| -|:)? Part \\d+$")
 class Audible : HistoryFormat {
     override val id = "audible"
     override val name = R.string.audible
+    override val buys = true
 
     override fun read(file: HistoryFile): List<FoundPast>? {
         val books = mutableMapOf<String, Heard>()

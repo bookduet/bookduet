@@ -15,6 +15,9 @@ interface HistoryFormat {
     /** Where the history is from, as shown: "Kindle". */
     @get:StringRes val name: Int
 
+    /** Whether a book in it that was never opened was bought. Other histories have lists of wishes instead. */
+    val buys: Boolean get() = false
+
     /**
      * The books in [file], or null when it is something else: every format is asked about every file. Throws a
      * [HistoryProblem] when it is this format's, but can't be read.

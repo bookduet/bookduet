@@ -29,6 +29,7 @@ private val NotBooks = Regex("Kindle.*(User.s Guide|Dictionary)|Oxford Dictionar
 class Kindle : HistoryFormat {
     override val id = "kindle"
     override val name = R.string.kindle
+    override val buys = true
 
     override fun read(file: HistoryFile): List<FoundPast>? {
         val books = mutableMapOf<String, KindleBook>()
