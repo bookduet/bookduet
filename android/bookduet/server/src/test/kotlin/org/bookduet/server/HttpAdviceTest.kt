@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
@@ -42,8 +43,9 @@ class HttpAdviceTest {
     ).build()
     private val server = MockWebServer().apply { start() }
     private var connected = true
-    private val clock = Clock.fixed(Instant.ofEpochMilli(7), ZoneOffset.UTC)
-    private val advice = HttpAdvice(Ours(), database.answers(), OkHttpClient(), clock)
+    private var day = 0L
+    private val clock get() = Clock.fixed(Instant.EPOCH.plus(Duration.ofDays(day)), ZoneOffset.UTC)
+    private val advice get() = HttpAdvice(Ours(), database.answers(), OkHttpClient(), clock)
 
     @After
     fun close() {
@@ -72,6 +74,20 @@ class HttpAdviceTest {
         assertThat(
             advice.search("пелевин", "GB", emptyList()).toList().map { it.old }
         ).containsExactly(true, false).inOrder()
+    }
+
+    @Test
+    fun `what wasn't asked for three months isn't kept`() = runTest {
+        suspend fun ask(text: String) = advice.search(text, "GB", emptyList()).toList()
+        repeat(3) { server.enqueue(MockResponse(body = sample("search"))) }
+        ask("пелевин")
+        day = 60
+        ask("булгаков")
+        day = 100
+        ask("толстой")
+        repeat(2) { server.enqueue(MockResponse(code = 500)) }
+        assertThat(ask("пелевин")).isEmpty()
+        assertThat(ask("булгаков").single().old).isTrue()
     }
 
     @Test

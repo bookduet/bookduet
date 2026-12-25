@@ -121,6 +121,7 @@ class HttpAdvice(
         val text = fetch(method, path, asked, body) ?: return@flow
         val new = read(type, text) ?: return@flow
         answers.put(Answer(question, text, clock.millis()))
+        answers.forget("$path?", clock.millis() - KeptFor)
         emit(Told(new, clock.millis()))
     }
 
@@ -156,5 +157,8 @@ class HttpAdvice(
     private companion object {
         /** Our server takes no more in one question. */
         const val MostBooks = 2_000
+
+        /** Three months: what isn't asked for any more would only fill the phone. */
+        const val KeptFor = 90 * 86_400_000L
     }
 }
