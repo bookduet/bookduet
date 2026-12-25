@@ -47,6 +47,7 @@ internal fun audiobooksIn(tracks: List<Track>, isPicked: Boolean): List<Audioboo
 private fun plain(text: String) = text.lowercase().filter { it.isLetter() }
 
 /** "Метро 2033" and "Метро 2034" are two books, "Dune (Disc 1)" and "Dune, CD 2" are one. */
-private fun plainAlbum(album: String) = album.replace(DiscAtEnd, "").lowercase().filter { it.isLetterOrDigit() }
+private fun plainAlbum(album: String) = album.replace(DiscOf, "").lowercase().filter { it.isLetterOrDigit() }
 
-private val DiscAtEnd = Regex("(?iu)(?<!\\p{L})(cd|dvd|disc|disk|диск)[ _.-]*\\d+\\W*$")
+/** "CD 2", "Disc 2 of 3", "диск 2 из 3". */
+private val DiscOf = Regex("(?iu)(?<!\\p{L})(cd|dvd|disc|disk|диск)[ _.-]*\\d+(\\s*(of|из|/)\\s*\\d+)?")
