@@ -23,4 +23,11 @@ class MoodTest {
         assertThat(asked.asAsked().map { it.key }).containsExactly("A funny ghost", "Ghosts", "Jokes").inOrder()
         assertThat(Suggestions(rows).asAsked()).isEmpty()
     }
+
+    @Test
+    fun `the genres take turns`() {
+        val rows = listOf(row("genre:horror", "H1", "H2", "H3"), row("genre:crime", "C1", "C2"))
+        val asked = Suggestions(rows, listOf("horror", "crime")).asAsked()
+        assertThat(asked.map { it.key }).containsExactly("H1", "C1", "H2", "C2", "H3").inOrder()
+    }
 }

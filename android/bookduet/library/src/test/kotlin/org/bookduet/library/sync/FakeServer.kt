@@ -59,6 +59,9 @@ class FakeServer(override val eachDevice: Boolean = false) :
     /** Audiobookshelf and Calibre have no room for a note with a bookmark. */
     var keepsNotes = true
 
+    /** BookOrbit and Kavita date a place by when they were told of it, not by when it was made. */
+    var hearsAt: (() -> Long)? = null
+
     /** What it does with a time: its own clock is not the phone's. */
     var ahead = 0L
     private var number = 0
@@ -89,7 +92,8 @@ class FakeServer(override val eachDevice: Boolean = false) :
         sent += "${place.kind} ${place.fraction} ${place.at}".trim()
         val whose = if (eachDevice) place.device else "server"
         val name = place.deviceName.takeIf { eachDevice }
-        val told = with(place) { RemotePlace(whose, name, kind, fraction, at.ifEmpty { null }, null, seenAt) }
+        val at = hearsAt?.invoke() ?: place.seenAt
+        val told = with(place) { RemotePlace(whose, name, kind, fraction, this.at.ifEmpty { null }, null, at) }
         put(told)
         // Only our own server is told apart from the place that a book is finished. Elsewhere it is begun anew.
         if (!eachDevice && place.fraction < 1) finish = null

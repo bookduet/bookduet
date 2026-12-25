@@ -15,6 +15,9 @@ describe('genres', () => {
     ['Детективы', 'crime'],
     ['Russia, History', 'history'],
     ['New York Times bestseller', null],
+    ['Убить пересмешника', null],
+    ['Бесстрашный', null],
+    ['Очень страшные книги', 'horror'],
     ['', null],
   ])('%s is %s', (word, genre) => expect(genreOf(word)).toBe(genre));
 
@@ -32,6 +35,8 @@ describe('genres', () => {
     expect(genresIn('Clever science fiction, smart and with some humour')).toEqual(['science-fiction', 'humour']);
     expect(genresIn('Исторические романы, фантастику и науку')).toEqual(['historical', 'science-fiction']);
     expect(genresIn('Whatever is good')).toEqual([]);
+    expect(genresIn('Сойка-пересмешница')).toEqual([]);
+    expect(genresIn('Что-нибудь смешное')).toEqual(['humour']);
   });
 
   it('names one in the language of the book', () => {

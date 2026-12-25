@@ -21,8 +21,12 @@ internal class PlacesExchange(
     /** The places on the server, as they were last seen here. */
     private var last = emptyList<RemotePlace>()
 
+    /** Those of them that others had left there before this phone told its own. */
+    private var ofOthers = emptyList<RemotePlace>()
+
     suspend fun run() {
         last = server.sync.places(server.key)
+        ofOthers = last.filterNot(::isOwn)
         val there = last.filter { it.device != phone.id && it.device != Place.ThisDevice }
         learn(there.filterNot(::isOwn))
         val mine = rows.places(work).filter { it.device == Place.ThisDevice }
@@ -63,11 +67,13 @@ internal class PlacesExchange(
         seenAt = minOf(place.seenAt, clock.millis()) + server.ahead()
     )
 
-    /** One that is dated in the future was made by a wrong clock: nobody knows when, and it is in nobody's way. */
     private fun List<RemotePlace>.isAfter(mine: Place): Boolean = any {
         val seenAt = it.seenAt - server.ahead()
-        it.kind == mine.kind && !isOwn(it) && seenAt > mine.seenAt && seenAt < clock.millis() + WrongClock
+        it.kind == mine.kind && !isOwn(it) && seenAt > mine.seenAt && !isInFuture(seenAt)
     }
+
+    /** What is dated in the future was made by a wrong clock: nobody knows when, and it is in nobody's way. */
+    private fun isInFuture(seenAt: Long) = seenAt >= clock.millis() + WrongClock
 
     private fun isAtItsEnd(mine: Place): Boolean = agreed[finishOf(work)]?.isEndedAt(mine) == true
 
@@ -168,9 +174,18 @@ internal class PlacesExchange(
         if (new.at.isNotEmpty()) rows.replace(mine, new)
     }
 
-    /** Whether somebody reads on the server after a finish [said] at that time. Our own server says so itself. */
-    fun goesOnAfter(said: Long): Boolean =
-        !server.sync.eachDevice && last.any { it.fraction < 1 && it.seenAt - server.ahead() > said + SoonAfter }
+    /**
+     * Whether the book is read again after a finish [said] at that time. Our own server says so itself. Many others
+     * date a place by when they were told, so this phone's own count by when they were made.
+     */
+    suspend fun goesOnAfter(said: Long): Boolean {
+        if (server.sync.eachDevice) return false
+        val there = ofOthers.filter { it.fraction < 1 }
+            .map { it.seenAt - server.ahead() }.filterNot(::isInFuture)
+        val here = rows.places(work)
+            .filter { it.device == Place.ThisDevice && it.fraction < 1 && server.has(it.kind) }.map { it.seenAt }
+        return (there + here).any { it > said + SoonAfter }
+    }
 
     /** Where the reader goes on in a book that isn't finished any more. Null for its beginning. */
     suspend fun lastBeforeEnd(): Place? = rows.places(work).filter { it.fraction < 1 }.sortedByDescending { it.seenAt }

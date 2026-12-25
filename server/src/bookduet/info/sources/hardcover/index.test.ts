@@ -38,6 +38,17 @@ describe('Hardcover', () => {
     expect((await hardcover.find(book, fakeAsk({ graphql: answer(BOOK) }, { token: 't' }).ask))!.id).toBe('7');
   });
 
+  it("stays with the entry it is known by, whatever the number of the reader's copy says", async () => {
+    const main = { ...BOOK, isbns: [], ratings_count: 9000 };
+    const lesser = { ...BOOK, id: 8, ratings_count: 3 };
+    const { ask } = fakeAsk({ graphql: answer(lesser, main) }, { token: 't' });
+    const book = wanted('The Fifth Kingdom', 'John Green', { isbns: BOOK.isbns });
+    expect((await hardcover.find({ ...book, id: '7' }, ask))!.ratings).toBe(9000);
+    // Nothing under that name: its number still finds it.
+    const other = wanted('Пятое королевство', 'Джон Грин', { isbns: BOOK.isbns });
+    expect((await hardcover.find({ ...other, id: '9' }, ask))!.id).toBe('8');
+  });
+
   it('gives nothing for another book, and says so when it answers with an error', async () => {
     const ask = (body: unknown) => fakeAsk({ graphql: body }, { token: 't' }).ask;
     expect(await hardcover.find(wanted('Towers', 'John Green'), ask(answer(BOOK)))).toBeNull();

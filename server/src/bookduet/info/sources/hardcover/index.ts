@@ -41,13 +41,22 @@ export class Hardcover implements InfoSource {
   readonly keepsDays = 30;
 
   async find(book: Wanted, ask: Ask): Promise<Found | null> {
+    // The number of the reader's copy may be that of a lesser entry than the one the book is known by.
+    if (book.id) return (await this.named(book, ask)) ?? this.numbered(book, ask);
+    return (await this.numbered(book, ask)) ?? this.named(book, ask);
+  }
+
+  private async numbered(book: Wanted, ask: Ask): Promise<Found | null> {
     const [isbn] = book.isbns;
-    if (isbn) {
-      const numbered = (await this.books(isbn, 3, ask)).find((each) => each.isbns?.includes(isbn) && byNumber(book, each));
-      if (numbered) return numbered;
-    }
+    if (!isbn) return null;
+    const books = await this.books(isbn, 3, ask);
+    return books.find((each) => each.isbns?.includes(isbn) && byNumber(book, each)) ?? null;
+  }
+
+  private async named(book: Wanted, ask: Ask): Promise<Found | null> {
     for (const { title, author } of book.names.slice(0, 2)) {
-      const found = theBook(book, await this.books(`${title} ${author}`, 10, ask));
+      const books = await this.books(`${title} ${author}`, 10, ask);
+      const found = books.find((each) => each.id === book.id) ?? theBook(book, books);
       if (found) return found;
     }
     return null;

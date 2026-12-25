@@ -28,6 +28,8 @@ class FinishedTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val phones = mutableListOf<TestPhone>()
 
+    private val now = { time.clock().millis() }
+
     private fun phone(
         name: String = "Phone",
         servers: Map<String, FakeServer> = mapOf("home" to home),
@@ -407,6 +409,56 @@ class FinishedTest {
             phone.syncing.all()
             assertThat(listOf(old, new).map { it.finish }).doesNotContain(null)
         }
+    }
+
+    @Test
+    fun `a server that dates a place by when it was told hears of a finish from before`() = runBlocking<Unit> {
+        for (last in listOf(0.4, 0.97)) {
+            val (old, new) = List(2) { FakeServer().apply { hearsAt = now } }
+            val phone = phone("$last", mapOf("home" to old, "new" to new))
+            val war = phone.has()
+            old.offline = true
+            phone.reads(war, last)
+            phone.finishes(war)
+            phone.syncing.all()
+            time.pass(10)
+            old.offline = false
+            repeat(2) { phone.syncing.all() }
+            assertWithMessage("after a time without a connection, $last").that(old.finish).isNotNull()
+            time.pass(24 * 60)
+            phone.has(from = "new")
+            phone.database.connections().tellAll()
+            repeat(2) { phone.syncing.all() }
+            assertWithMessage("connected later, $last").that(new.finish).isNotNull()
+            assertThat(old.finish).isNotNull()
+        }
+    }
+
+    @Test
+    fun `a book read again here isn't ended on a server that comes later`() = runBlocking<Unit> {
+        val (old, new) = List(2) { FakeServer().apply { hearsAt = now } }
+        val phone = phone(servers = mapOf("home" to old, "new" to new))
+        val war = phone.has()
+        phone.finishes(war)
+        phone.syncing.all()
+        time.pass(60)
+        phone.reads(war, 0.1)
+        phone.syncing.all()
+        phone.has(from = "new")
+        phone.database.connections().tellAll()
+        repeat(2) { phone.syncing.all() }
+        assertThat(listOf(old, new).map { it.finish }).containsExactly(null, null)
+        assertThat(listOf(old, new).map { it.places.single().fraction }).containsExactly(0.1, 0.1)
+    }
+
+    @Test
+    fun `a place dated in the future doesn't keep a finish from a server`() = runBlocking<Unit> {
+        val phone = phone()
+        val war = phone.has()
+        home.put(RemotePlace("server", null, Text, 0.3, null, null, time.clock().millis() + 1_000_000_000))
+        phone.finishes(war)
+        phone.syncing.all()
+        assertThat(home.finish).isNotNull()
     }
 
     @Test

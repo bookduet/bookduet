@@ -164,7 +164,11 @@ class SearchModel(private val parts: SearchParts, start: String) : ViewModel() {
     }
 }
 
-/** The books of the genres named in the words, first those of most of them. None when the words name no genre. */
+/**
+ * The books of the genres named in the words, first those of most of them, and then in turn from each genre. None when
+ * the words name no genre.
+ */
 internal fun Suggestions.asAsked(): List<KnownBook> =
     rows.filter { it.kind == Suggestions.Kind.Genre && it.id.substringAfter(':') in genres }
-        .flatMap { it.books }.groupBy { it.key }.values.sortedByDescending { it.size }.map { it.first() }
+        .flatMap { it.books.withIndex() }.groupBy { it.value.key }.values
+        .sortedWith(compareBy({ -it.size }, { it.first().index })).map { it.first().value }

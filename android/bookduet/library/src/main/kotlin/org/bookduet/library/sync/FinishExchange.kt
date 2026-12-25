@@ -75,7 +75,7 @@ internal class FinishExchange(
     }
 
     /** A server that hears of an earlier finish only now would end the reading that has begun since. */
-    private fun isReadAgain(mine: Reading): Boolean {
+    private suspend fun isReadAgain(mine: Reading): Boolean {
         val finishedAt = mine.finishedAt ?: return false
         return places.goesOnAfter(mine.finishSaidAt ?: finishedAt)
     }
