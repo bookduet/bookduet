@@ -85,7 +85,8 @@ class LightTest : Checks() {
     private fun coloursOf(text: SemanticsNodeInteraction): Pair<Color, Color>? {
         if (text.fetchSemanticsNode().boundsInRoot.size == Size.Zero) return null
         val pixels = pixelsOf(text)
-        val page = pageOf(pixels)
+        // Below the edge of a small screen there is only a see-through picture of it.
+        val page = pageOf(pixels).takeIf { it.alpha > 0 } ?: return null
         val drawn = pixels.distinct().map(::Color).maxBy { contrast(it, page) }
         // Thin letters are blurred at their edges, so that no pixel need have their full colour.
         val meant = layoutOf(text)?.layoutInput?.style?.color?.takeIf { it.isSpecified }?.compositeOver(page)

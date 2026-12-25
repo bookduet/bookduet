@@ -63,6 +63,7 @@ class LibraryWorkTest : Checks() {
     @Test
     fun `ticking a book far down leaves it in sight`() = walk("B2", FourHundredBooks) {
         val book = "Том 367"
+        assertThat(soon { exists("Белая гвардия") }).isTrue()
         find("B2", has(book))!!.performTouchInput { longClick() }
         expect("B4")
         app.onNode(has(book)).assertIsDisplayed()

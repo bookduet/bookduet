@@ -27,6 +27,8 @@ object LibraryArea : Area('B') {
         at("B5", DrawnLibrary, ReadLately, InFlight) {}
         at("B2", DrawnLibrary) { tab("Library") }
         walkFrom("B2", "B4", LargeBooks) {
+            // It is found by scrolling, which can't begin before the books are there.
+            soon { exists("Белая гвардия") }
             find("B2", has("The Guns of Avalon"))!!.performTouchInput { longClick() }
             expect("B4")
             tap("B4", "Черный маг")
