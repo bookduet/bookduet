@@ -27,7 +27,7 @@ Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's 
 | `source/<name>`               | One place that has books                                         | `sources`, `server` (only our own)  |
 | `history/<name>`              | One reading history format                                       | `store`                             |
 | `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `library`, `server`, `sources`, `store` |
-| `testing`                     | Test support, never shipped                                      | `ui`                                |
+| `testing`                     | Test support, never shipped                                      | `ui`, `sources`                     |
 
 A source, a history format and an area of screens join the app by being there: `settings.gradle.kts` finds the first two, and each adds itself to the app's sets with `@ContributesIntoSet`. An area's build file is one line, `plugins { id("bookduet.screens") }`.
 

@@ -13,6 +13,9 @@ import org.bookduet.library.Listening
 import org.bookduet.library.Settings
 import org.bookduet.nav.Screens
 import org.bookduet.screen.settings.AboutApp
+import org.bookduet.sources.Bare
+import org.bookduet.sources.ByBrowser
+import org.bookduet.sources.Chores
 import org.bookduet.sources.Secrets
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.Sources
@@ -23,6 +26,8 @@ import org.bookduet.store.DuetDatabase
 interface DuetGraph {
     val listening: Listening
     val sources: Sources
+    val chores: Chores
+    val byBrowser: ByBrowser
     val screens: Set<Screens>
     val settings: Settings
 
@@ -38,7 +43,7 @@ interface DuetGraph {
         fun create(
             @Provides app: Application,
             @Provides database: DuetDatabase,
-            @Provides http: OkHttpClient,
+            @Provides @Bare http: OkHttpClient,
             @Provides clock: Clock,
             @Provides secrets: Secrets,
             @Provides about: AboutApp,

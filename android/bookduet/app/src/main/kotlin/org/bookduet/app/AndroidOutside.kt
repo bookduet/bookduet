@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.StatFs
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
@@ -42,6 +43,8 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
             activity.contentResolver.openOutputStream(file)?.use { it.write(bytes) } != null
         }
     }
+
+    override fun free() = StatFs(activity.filesDir.path).availableBytes
 
     override suspend fun allow(permission: String): Boolean =
         activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED ||

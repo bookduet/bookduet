@@ -23,7 +23,7 @@ MAY_USE = {
     "source": {"sources", "server"},
     "history": {"store"},
     "screen": {"ui", "nav", "library", "server", "sources", "store"},
-    "testing": {"ui"},
+    "testing": {"ui", "sources"},
 }
 # Any module named in a build file, however it is written: project(":x"), project(path = ":x"), over several lines.
 MODULE = re.compile(r'(\w*)\s*\(\s*project\(\s*(?:path\s*=\s*)?":([\w:-]+)"')

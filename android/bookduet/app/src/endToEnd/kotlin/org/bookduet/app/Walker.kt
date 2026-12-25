@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
@@ -40,7 +41,7 @@ class Walker(val app: ComposeTestRule, val world: World) {
     /** Whether [label] is on [code], after scrolling to it when it must. */
     fun sees(code: String, label: String): Boolean = find(code, has(label)) != null
 
-    fun tap(code: String, label: String, which: SemanticsMatcher = hasClickAction()) {
+    fun tap(code: String, label: String, which: SemanticsMatcher = hasClickAction() and isEnabled()) {
         val target = find(code, has(label) and which)
             ?: find(code, which and hasAnyDescendant(has(label)))
             ?: return fail("$code: \"$label\" isn't there, or can't be tapped")
@@ -93,7 +94,13 @@ class Walker(val app: ComposeTestRule, val world: World) {
     /** Whether [label] is anywhere, on a drawing or not. */
     fun exists(label: String): Boolean = exists(has(label))
 
-    fun soon(what: () -> Boolean): Boolean = runCatching { app.waitUntil(Patience) { what() } }.isSuccess
+    /** The app goes on meanwhile: a [what] that doesn't look at the screen gives it no time of its own. */
+    fun soon(what: () -> Boolean): Boolean = runCatching {
+        app.waitUntil(Patience) {
+            app.waitForIdle()
+            what()
+        }
+    }.isSuccess
 
     private fun exists(matcher: SemanticsMatcher) =
         app.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes(false).isNotEmpty()

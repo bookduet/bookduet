@@ -96,13 +96,32 @@ interface Imports {
     suspend fun delete(import: Long)
 }
 
+data class SourceSize(val source: String, val books: Int, val saved: Int)
+
 @Dao
 interface Connections {
     @Query("SELECT * FROM connected ORDER BY addedAt")
     fun all(): Flow<List<Connected>>
 
+    @Query("SELECT * FROM connected WHERE id = :id")
+    suspend fun one(id: String): Connected?
+
     @Upsert
     suspend fun put(connected: Connected)
+
+    /** Says how a check went. A source that was removed meanwhile stays removed. */
+    @Query("UPDATE connected SET checkedAt = :at, problem = :problem WHERE id = :id")
+    suspend fun checked(id: String, at: Long, problem: String?)
+
+    @Query("UPDATE connected SET options = :options WHERE id = :id")
+    suspend fun setOptions(id: String, options: String?)
+
+    /** How many books each source has, and how many of them are on the phone. */
+    @Query(
+        "SELECT source, count(DISTINCT `key`) AS books, " +
+            "count(DISTINCT CASE WHEN saved IS NOT NULL THEN `key` END) AS saved FROM copies GROUP BY source"
+    )
+    fun sizes(): Flow<List<SourceSize>>
 
     @Query("DELETE FROM connected WHERE id = :id")
     suspend fun delete(id: String)
@@ -124,6 +143,13 @@ interface Savings {
 
     @Upsert
     suspend fun put(saving: Saving)
+
+    /** Only while it is still wanted: what the reader stopped doesn't come back. */
+    @Query("UPDATE saving SET state = :state, bytes = :bytes WHERE copy = :copy")
+    suspend fun update(copy: Long, state: SavingState, bytes: Long)
+
+    @Query("UPDATE saving SET state = 'Waiting' WHERE state = 'Running'")
+    suspend fun pause()
 
     @Query("DELETE FROM saving WHERE copy = :copy")
     suspend fun delete(copy: Long)

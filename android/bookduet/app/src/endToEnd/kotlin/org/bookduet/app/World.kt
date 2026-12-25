@@ -4,12 +4,18 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -34,6 +40,9 @@ class World {
     val phone = TestPhone()
     val secrets = TestSecrets()
 
+    /** What the app does without a screen. It ends with the world. */
+    val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     /** What the network answers, by the start of the path; the first that knows an answer gives it. */
     val network = CopyOnWriteArrayList<(RecordedRequest) -> MockResponse?>()
     var offline = false
@@ -43,12 +52,22 @@ class World {
             override fun dispatch(request: RecordedRequest): MockResponse =
                 network.takeUnless { offline }?.firstNotNullOfOrNull { it(request) } ?: MockResponse(code = NotFound)
         }
+        start()
     }
+
+    /** Every address is this world's [server]. The path says what is asked. */
+    fun http(): OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
+        val asked = chain.request()
+        val here = asked.url.newBuilder().scheme("http").host(server.hostName).port(server.port).build()
+        if (offline) throw IOException("offline")
+        chain.proceed(asked.newBuilder().url(here).build()).newBuilder().request(asked).build()
+    }.build()
 
     /** Adds to the world, in order. Each area of the app has its own parts: see the `world` folder. */
     fun with(parts: List<Part>) = apply { runBlocking { parts.forEach { with(it) { add() } } } }
 
     fun close() {
+        runBlocking { work.coroutineContext.job.cancelAndJoin() }
         database.close()
         server.close()
     }
@@ -84,7 +103,16 @@ class TestPhone : Outside {
     var folder: String? = null
     var file: PickedFile? = null
 
-    override fun open(address: String) = opened.add(address)
+    /** What happens in the browser once a page is open, such as signing in and coming back. */
+    var inBrowser: (String) -> Unit = {}
+
+    override fun open(address: String): Boolean {
+        opened.add(address)
+        inBrowser(address)
+        return true
+    }
+
+    override fun free() = 48_000_000_000
 
     override suspend fun folder(): String? = folder.also { asked += "folder" }
 
@@ -124,12 +152,15 @@ class TestDuet : DuetApplication() {
             world = it
             graphWith(
                 it.database,
-                OkHttpClient(),
+                it.http(),
                 it.clock,
                 it.secrets,
-                version = "1.0"
+                version = "1.0",
+                scope = it.work
             ).also { graph -> built = graph }
         }
+
+    override fun begin() = Unit
 
     override fun outside(activity: ComponentActivity): Outside = World.now.phone
 }

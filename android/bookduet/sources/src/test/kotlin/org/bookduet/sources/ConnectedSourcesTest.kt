@@ -7,10 +7,26 @@ import com.google.common.truth.Truth.assertThat
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
 import org.bookduet.store.Connected
 import org.bookduet.store.Copy
 import org.bookduet.store.DuetDatabase
@@ -36,21 +52,40 @@ class ConnectedSourcesTest {
         override fun withZone(zone: java.time.ZoneId) = this
         override fun instant(): Instant = Instant.ofEpochMilli(now)
     }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val secrets = MemorySecrets()
     private val one = Kind("one")
     private val two = Kind("two", at = "http://two")
-    private val sources =
-        ConnectedSources(setOf(one, two), database.connections(), database.books(), secrets, clock)
+    private var signature: String? = null
+    private val http = OkHttpClient().newBuilder().addInterceptor { chain ->
+        // Every address in these tests is there.
+        signature = chain.request().header("Authorization")
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("").build()
+    }.build()
+    private val reach: Reach = Reach(http, database.connections(), secrets, lazy { sources })
+    private val sources: ConnectedSources = ConnectedSources(
+        setOf(one, two),
+        database.connections(),
+        database.books(),
+        database.answers(),
+        secrets,
+        reach,
+        clock,
+        scope
+    )
 
     @After
-    fun close() = database.close()
+    fun close() {
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+        database.close()
+    }
 
     private fun answers(address: String = "http://one") =
         SourceKind.Answers(SourceKind.Way.Password, address, user = "me", password = "secret")
 
     @Test
     fun `a password is kept apart from the database, and the source gets it`() = runTest {
-        val connected = sources.connect("one", answers())
+        val connected = connect("one", answers())
         assertThat(connected.toString()).doesNotContain("secret")
         assertThat(secrets.of(connected.id)).containsExactly("password", "secret")
         sources.source(connected.id)
@@ -59,7 +94,7 @@ class ConnectedSourcesTest {
 
     @Test
     fun `a check adds what is new and drops what is gone`() = runTest {
-        val id = sources.connect("one", answers()).id
+        val id = connect("one", answers()).id
         one.has = listOf(book("1", "War"), book("2", "Peace"))
         sources.check()
         now++
@@ -73,7 +108,7 @@ class ConnectedSourcesTest {
 
     @Test
     fun `a check that breaks off drops nothing and says what went wrong`() = runTest {
-        sources.connect("one", answers())
+        connect("one", answers())
         one.has = listOf(book("1", "War"), book("2", "Peace"))
         sources.check()
         now++
@@ -92,7 +127,7 @@ class ConnectedSourcesTest {
     fun `a server of another kind is recognised`() = runTest {
         one.refuses = SourceProblem.OtherServer(null)
         val problem = assertThrows(SourceProblem.OtherServer::class.java) {
-            kotlinx.coroutines.runBlocking { sources.connect("one", answers("http://two")) }
+            runBlocking { connect("one", answers("http://two")) }
         }
         assertThat(problem.kind).isEqualTo("two")
         assertThat(sources.connected.first()).isEmpty()
@@ -100,17 +135,108 @@ class ConnectedSourcesTest {
 
     @Test
     fun `a changed password opens the source anew under the same name`() = runTest {
-        val id = sources.connect("one", answers()).id
+        val id = connect("one", answers()).id
         sources.source(id)
-        sources.connect("one", answers().copy(password = "other"), change = id)
+        connect("one", answers().copy(password = "other"), change = id)
         sources.source(id)
         assertThat(one.opened.last().second).containsExactly("password", "other")
         assertThat(sources.connected.first()).hasSize(1)
+        assertThat(connected().addedAt).isEqualTo(1_000L)
+    }
+
+    @Test
+    fun `an address without a scheme is completed, and at home it may be without encryption`() = runTest {
+        assertThat(connect("one", answers("home.example/x/")).address).isEqualTo("https://home.example/x")
+        assertThrows(SourceProblem.NotAnAddress::class.java) {
+            runBlocking { connect("one", answers("no address")) }
+        }
+    }
+
+    @Test
+    fun `details are kept with the secrets, and a header reaches the server`() = runTest {
+        val details = SourceKind.ConnectionDetails(headers = mapOf("X-Access-Id" to "x"), atHome = "nas:80")
+        val connected = connect("one", answers().copy(details = details))
+        assertThat(connected.toString()).doesNotContain("nas")
+        assertThat(detailsOf(secrets.of(connected.id))).isEqualTo(details)
+        val asked = reach.http.newCall(Request.Builder().url("http://one/cover").build()).execute().request
+        assertThat(asked.header("X-Access-Id")).isEqualTo("x")
+        val elsewhere = reach.http.newCall(Request.Builder().url("http://two/cover").build()).execute().request
+        assertThat(elsewhere.header("X-Access-Id")).isNull()
+    }
+
+    @Test
+    fun `whatever is asked of a source's server is signed`() = runTest {
+        connect("one", answers("http://one/books"))
+        fun signed(address: String) =
+            reach.http.newCall(Request.Builder().url(address).build()).execute().request.header("Authorization")
+        assertThat(signed("http://one/books/cover/1")).isEqualTo("Bearer secret")
+        assertThat(signed("http://one/other")).isNull()
+    }
+
+    @Test
+    fun `signing in anew at the same address doesn't use the old login`() = runTest {
+        connect("one", answers("http://one/books"))
+        Web(reach.http, "http://one/books".toHttpUrl()).ask("POST", "login", "{}")
+        assertThat(signature).isNull()
+    }
+
+    @Test
+    fun `two checks at once ask the server once`() = runBlocking<Unit> {
+        connect("one", answers())
+        one.wait = CompletableDeferred()
+        val both = listOf(async { sources.check() }, async { sources.check() })
+        while (one.asked == 0) delay(1)
+        one.wait!!.complete(Unit)
+        both.awaitAll()
+        assertThat(one.asked).isEqualTo(1)
+        sources.check()
+        assertThat(one.asked).isEqualTo(2)
+    }
+
+    @Test
+    fun `a source removed during a check stays removed`() = runBlocking<Unit> {
+        val id = connect("one", answers()).id
+        one.has = listOf(book("1", "War"))
+        one.wait = CompletableDeferred()
+        val check = async { sources.check() }
+        while (one.asked == 0) delay(1)
+        sources.remove(id)
+        check.await()
+        assertThat(sources.connected.first()).isEmpty()
+        assertThat(database.books().count()).isEqualTo(0)
+    }
+
+    @Test
+    fun `a server that tells what changed is asked only for that`() = runTest {
+        val id = connect("one", answers()).id
+        one.has = listOf(book("1", "War"), book("2", "Peace"))
+        one.changes = Changing("1")
+        sources.check()
+        sources.check()
+        assertThat(one.asked).isEqualTo(1)
+        now++
+        one.changes = Changing("2", Changes.Changed(flowOf(listOf(book("3", "Rest"))), listOf("2", "3")))
+        one.has = emptyList()
+        sources.check()
+        assertThat(one.asked).isEqualTo(1)
+        assertThat(
+            listOf("War", "Peace", "Rest").map { database.books().search(it).size }
+        ).containsExactly(0, 1, 1).inOrder()
+        // Other libraries are another question.
+        now++
+        database.connections().setOptions(id, "x")
+        sources.check()
+        assertThat(database.books().count()).isEqualTo(0)
+    }
+
+    private class Changing(val state: String, val changed: Changes.Changed? = null) : Changes {
+        override suspend fun state() = state
+        override suspend fun since(before: String) = changed
     }
 
     @Test
     fun `a source that is removed takes its books, files and password`() = runTest {
-        val id = sources.connect("one", answers()).id
+        val id = connect("one", answers()).id
         one.has = listOf(book("1", "War"))
         one.refused = listOf(Refused(id, "x", "x.azw", Refused.Why.ProtectedByAmazon))
         sources.check()
@@ -120,6 +246,14 @@ class ConnectedSourcesTest {
         assertThat(database.connections().refused().first()).isEmpty()
         assertThat(secrets.of(id)).isEmpty()
         assertThat(sources.source(id)).isNull()
+    }
+
+    /** Connects, and lets the check that follows by itself come to its end. */
+    private suspend fun connect(kind: String, answers: SourceKind.Answers, change: String? = null): Connected {
+        val connected = sources.connect(kind, answers, change)
+        scope.coroutineContext.job.children.forEach { it.join() }
+        one.asked = 0
+        return connected
     }
 
     private suspend fun connected() = sources.connected.first().single()
@@ -137,10 +271,13 @@ class ConnectedSourcesTest {
 
     private class Kind(override val id: String, val at: String? = null) : SourceKind {
         override val shown = SourceKind.Shown(0, 0, 0)
-        override val signIn = null
+        override val signIn = SourceKind.SignIn(address = 0, example = "", user = null, action = 0)
         val opened = mutableListOf<Pair<Connected, Map<String, String>>>()
         var has = emptyList<FoundBook>()
         var refused = emptyList<Refused>()
+        var changes: Changes? = null
+        var wait: CompletableDeferred<Unit>? = null
+        var asked = 0
         var breaks: SourceProblem? = null
         var refuses: SourceProblem? = null
 
@@ -154,12 +291,16 @@ class ConnectedSourcesTest {
             )
         }
 
-        override suspend fun isAt(address: String) = address == at
+        override suspend fun isAt(address: String) = address == "$at/"
 
         override fun open(connected: Connected, secrets: Map<String, String>): Source {
             opened += connected to secrets
             return object : Source {
+                override val login = KeyLogin.bearer(secrets["password"].orEmpty())
+                override val changes get() = this@Kind.changes
                 override fun books(): Flow<List<FoundBook>> = flow {
+                    asked++
+                    wait?.await()
                     emit(has)
                     breaks?.let { throw it }
                 }

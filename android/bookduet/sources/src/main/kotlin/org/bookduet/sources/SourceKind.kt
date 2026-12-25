@@ -2,6 +2,7 @@ package org.bookduet.sources
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.bookduet.store.Connected
 
 /**
@@ -23,8 +24,17 @@ interface SourceKind {
     /** Tries the answers. Gives what to remember, or throws the [SourceProblem] to show above the form. */
     suspend fun connect(answers: Answers): Connection
 
+    /** For [Way.Browser]: the page to sign in on. What it comes back with is in [Answers.back]. */
+    suspend fun browse(answers: Answers): Browse = throw SourceProblem.NoPage()
+
+    /** Its books may be anywhere on its server, not only under the address the reader typed. */
+    val scattered: Boolean get() = false
+
     /** Whether the server at this address is of this kind, asked when another kind found it isn't its own. */
     suspend fun isAt(address: String): Boolean = false
+
+    /** How many folders it reads, for one that is the phone itself. */
+    fun folders(connected: Connected): Int? = null
 
     fun open(connected: Connected, secrets: Map<String, String>): Source
 
@@ -32,10 +42,16 @@ interface SourceKind {
         @param:StringRes val name: Int,
         @param:StringRes val about: Int,
         @param:DrawableRes val icon: Int,
-        val group: Group = Group.Server
+        val group: Group = Group.Server,
+        /** Where it stands among the others of its group, the lowest first. */
+        val place: Int = Last
     )
 
     enum class Group { Server, Free, Phone }
+
+    private companion object {
+        const val Last = 100
+    }
 
     /** The form. A field that is null isn't asked for. */
     data class SignIn(
@@ -47,8 +63,10 @@ interface SourceKind {
         /** The login may be left out. */
         val optional: Boolean = false,
         @param:StringRes val action: Int,
-        /** Shown together with another kind on one screen, one tab each. */
-        val together: String? = null
+        /** Kinds with the same word here are on one screen, one tab each. */
+        val together: String? = null,
+        /** Under the form, when there is something to know. */
+        @param:StringRes val note: Int? = null
     )
 
     enum class Way { Password, Browser, ApiKey }
@@ -60,10 +78,21 @@ interface SourceKind {
         val user: String? = null,
         val password: String? = null,
         val apiKey: String? = null,
+        val back: Back? = null,
         val details: ConnectionDetails = ConnectionDetails()
     )
 
-    /** For unusual servers. */
+    /** [page] is to be opened in the browser. [kept] is secret, and needed again when the reader comes back. */
+    data class Browse(val page: String, val kept: Map<String, String>)
+
+    /** The reader is back from the browser, at [address], which has what the server said in its query. */
+    data class Back(val address: String, val kept: Map<String, String>) {
+        /** What it said of [name]. "bookduet://oauth?…" is no web address, but its query is read in the same way. */
+        fun said(name: String): String? =
+            "http://x/?${address.substringAfter('?', "")}".toHttpUrlOrNull()?.queryParameter(name)
+    }
+
+    /** For unusual servers. [certificate] and [clientCertificate] are as [Certificates] writes them. */
     data class ConnectionDetails(
         val certificate: String? = null,
         val clientCertificate: String? = null,

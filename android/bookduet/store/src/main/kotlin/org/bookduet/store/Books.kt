@@ -2,9 +2,11 @@ package org.bookduet.store
 
 import androidx.paging.PagingSource
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.RawQuery
+import androidx.room.Relation
 import androidx.room.RoomRawQuery
 import androidx.room.Transaction
 import androidx.room.Update
@@ -38,6 +40,14 @@ data class FoundFile(
     val edition: String? = null,
     val saved: String? = null
 )
+
+/** A file, and the book it is of. */
+data class CopyOfWork(
+    @Embedded val copy: Copy,
+    @Relation(parentColumn = "work", entityColumn = "id") val work: Work
+)
+
+data class FinishedCopy(val copy: Long, val at: Long)
 
 private fun FoundBook.toWork(now: Long) = Work(
     0, title, author, series, seriesNumber, language, now, about = about, genres = genresText(), pages = pages,
@@ -113,6 +123,11 @@ abstract class Books {
         insertWords(changed.values.map { it.words() })
         return known
     }
+
+    /** [source] still has the books it calls [keys]. */
+    @Transaction
+    open suspend fun seen(source: String, keys: Collection<String>, now: Long) =
+        keys.chunked(MaxVariables).forEach { setSeen(source, it, now) }
 
     /**
      * Forgets the copies [source] hasn't named since [since]: it was asked for everything, and doesn't have them any
@@ -203,6 +218,27 @@ abstract class Books {
     @Query("SELECT * FROM copies WHERE work = :work")
     abstract suspend fun copies(work: Long): List<Copy>
 
+    @Query("SELECT * FROM copies WHERE id = :copy")
+    abstract suspend fun copy(copy: Long): Copy?
+
+    /** What is on the phone of [sources], the largest first. */
+    @Transaction
+    @Query("SELECT * FROM copies WHERE saved IS NOT NULL AND source IN (:sources) ORDER BY bytes DESC, id")
+    abstract fun savedFrom(sources: List<String>): Flow<List<CopyOfWork>>
+
+    /** What is on its way to the phone, in the order it was asked for. */
+    @Transaction
+    @Query("SELECT copies.* FROM saving JOIN copies ON copies.id = saving.copy ORDER BY saving.askedAt, copies.id")
+    abstract fun beingSaved(): Flow<List<CopyOfWork>>
+
+    /** On the phone, and the reader is done with it. */
+    @Query(
+        "SELECT copies.id AS copy, readings.finishedAt AS at " +
+            "FROM copies JOIN readings ON readings.work = copies.work " +
+            "WHERE saved IS NOT NULL AND readings.finishedAt IS NOT NULL"
+    )
+    abstract fun savedAndFinished(): Flow<List<FinishedCopy>>
+
     @Query("SELECT count(*) FROM works WHERE gone = 0")
     abstract suspend fun count(): Int
 
@@ -233,6 +269,9 @@ abstract class Books {
 
     @Query(Search)
     protected abstract suspend fun match(match: String, start: String, end: String, limit: Int): List<Work>
+
+    @Query("UPDATE copies SET seenAt = :now WHERE source = :source AND `key` IN (:keys)")
+    protected abstract suspend fun setSeen(source: String, keys: List<String>, now: Long)
 
     @Query("DELETE FROM copies WHERE source = :source AND seenAt < :since AND (saved IS NULL OR NOT :keepSaved)")
     protected abstract suspend fun deleteCopies(source: String, since: Long, keepSaved: Boolean)
