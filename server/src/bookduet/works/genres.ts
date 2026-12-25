@@ -1,0 +1,86 @@
+import { normalizeTitleText } from '../../common/text-match/title-match';
+
+// One list of genres for every site and both languages: without it "Фантастика" and "Science Fiction" are two.
+
+interface Genre {
+  id: string;
+  en: string;
+  ru: string;
+  /** How sites and readers write it, beside its two names. */
+  also: RegExp;
+}
+
+// The first that fits wins, so the narrower ones come first.
+const GENRES: Genre[] = [
+  {
+    id: 'historical',
+    en: 'Historical fiction',
+    ru: 'Исторический роман',
+    also: /\bhistorical (fiction|novel|romance)|fiction historical|историческ\S* (роман|проз|приключ)/,
+  },
+  { id: 'magical', en: 'Magical realism', ru: 'Магический реализм', also: /magic\S* realism|магическ\S* реализм/ },
+  {
+    id: 'science-fiction',
+    en: 'Science fiction',
+    ru: 'Фантастика',
+    also: /science fiction|\bsci fi\b|\bsf\b|cyberpunk|space opera|dystopia|фантастик|киберпанк|космоопер|антиутопи/,
+  },
+  { id: 'fantasy', en: 'Fantasy', ru: 'Фэнтези', also: /fantasy|fantastic fiction|фэнтези|фентези/ },
+  { id: 'horror', en: 'Horror', ru: 'Ужасы', also: /horror|ghost stor|ужас|хоррор|мистик/ },
+  { id: 'crime', en: 'Crime', ru: 'Детективы', also: /detective|mystery|crime|\bnoir\b|детектив|криминал/ },
+  { id: 'thriller', en: 'Thriller', ru: 'Триллеры', also: /thriller|suspense|espionage|\bspy\b|триллер|боевик|шпионск/ },
+  { id: 'romance', en: 'Romance', ru: 'Любовные романы', also: /romance|love stor|любовн/ },
+  {
+    id: 'children',
+    en: 'Children',
+    ru: 'Детские книги',
+    also: /children|juvenile|picture book|fairy tale|детск\S* (книг|литератур|проз)|для детей|сказк/,
+  },
+  { id: 'young-adult', en: 'Young adult', ru: 'Для подростков', also: /young adult|teen|подрост/ },
+  { id: 'comics', en: 'Comics', ru: 'Комиксы', also: /comic|graphic novel|manga|комикс|манга/ },
+  { id: 'poetry', en: 'Poetry', ru: 'Поэзия', also: /poetry|poems|поэзи|стихи|стихотворени/ },
+  { id: 'plays', en: 'Plays', ru: 'Пьесы', also: /\bplays?\b|drama|театр|драматург|пьес/ },
+  { id: 'humour', en: 'Humour', ru: 'Юмор', also: /humou?r|satire|comedy|юмор|сатир/ },
+  { id: 'adventure', en: 'Adventure', ru: 'Приключения', also: /adventure|sea stor|приключен/ },
+  { id: 'biography', en: 'Biography and memoirs', ru: 'Биографии и мемуары', also: /biograph|memoir|autobiog|биограф|мемуар/ },
+  { id: 'psychology', en: 'Psychology', ru: 'Психология', also: /psychology|self help|психологи|саморазвит/ },
+  { id: 'philosophy', en: 'Philosophy', ru: 'Философия', also: /philosoph|философи/ },
+  { id: 'religion', en: 'Religion', ru: 'Религия', also: /religio|spiritual|theology|религи|православ/ },
+  { id: 'business', en: 'Business', ru: 'Бизнес', also: /business|economics|management|finance|бизнес|экономик|маркетинг/ },
+  { id: 'computing', en: 'Computing', ru: 'Компьютеры', also: /computer|programming|software|программирован|компьютер/ },
+  {
+    id: 'science',
+    en: 'Science',
+    ru: 'Наука',
+    also: /popular science|\bscience\b|physics|biology|mathematics|научпоп|научно популярн|физик|биологи|математик/,
+  },
+  { id: 'history', en: 'History', ru: 'История', also: /\bhistory\b|world war|истори\S*$/ },
+  { id: 'travel', en: 'Travel', ru: 'Путешествия', also: /travel|путешеств/ },
+  { id: 'cooking', en: 'Cooking', ru: 'Кулинария', also: /cook|recipes|кулинар|рецепт/ },
+  { id: 'art', en: 'Art', ru: 'Искусство', also: /\bart\b|\barts\b|music|photography|искусств|музык/ },
+  { id: 'classics', en: 'Classics', ru: 'Классика', also: /classic|классик|классическ/ },
+  {
+    id: 'fiction',
+    en: 'Fiction',
+    ru: 'Современная проза',
+    also: /literary fiction|contemporary fiction|general fiction|современн\S* (проз|русск|зарубеж)/,
+  },
+];
+
+/** The genre a site's or a reader's word stands for. */
+export function genreOf(word: string): string | null {
+  const plain = normalizeTitleText(word);
+  if (!plain) return null;
+  const named = GENRES.find((genre) => genre.id === word || normalizeTitleText(genre.en) === plain || normalizeTitleText(genre.ru) === plain);
+  return (named ?? GENRES.find((genre) => genre.also.test(plain)))?.id ?? null;
+}
+
+/** At most [most], in the order a site gives them, which is by weight. */
+export function genresOf(words: readonly string[] = [], most = 5): string[] {
+  return [...new Set(words.flatMap((word) => genreOf(word) ?? []))].slice(0, most);
+}
+
+export function genreName(id: string, language?: string | null): string {
+  const genre = GENRES.find((each) => each.id === id);
+  return (language === 'ru' ? genre?.ru : genre?.en) ?? id;
+}

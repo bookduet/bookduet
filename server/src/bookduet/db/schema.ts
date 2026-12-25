@@ -1,0 +1,214 @@
+import { sql } from 'drizzle-orm';
+import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, real, serial, smallint, text, timestamp } from 'drizzle-orm/pg-core';
+
+// BookDuet's own tables, in a schema of their own. After a change: `pnpm exec drizzle-kit generate --config src/bookduet/db/drizzle.config.ts --name <what>`.
+export const bookduet = pgSchema('bookduet');
+
+const at = (name: string) => timestamp(name, { withTimezone: true });
+const words = (name: string) =>
+  text(name)
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`);
+
+export const authors = bookduet.table('authors', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull(),
+});
+
+/** Every way an author's name is written, in any script, by its key. */
+export const authorNames = bookduet.table(
+  'author_names',
+  {
+    key: text('key').primaryKey(),
+    authorId: integer('author_id')
+      .notNull()
+      .references(() => authors.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** Its consonants, to find it when it is misspelt. */
+    sound: text('sound').notNull(),
+  },
+  (t) => [index('author_names_author_idx').on(t.authorId), index('author_names_sound_idx').on(t.sound)],
+);
+
+/** One book, whatever the edition or the language. Its key, `w` and the id, stays for good. */
+export const works = bookduet.table(
+  'works',
+  {
+    id: serial('id').primaryKey(),
+    /** The work this turned out to be. Its key keeps working. */
+    sameAs: integer('same_as'),
+    /** Whether a site knows it. Otherwise it is only what a reader's file says. */
+    known: boolean('known').notNull().default(false),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    authorId: integer('author_id').references(() => authors.id, { onDelete: 'set null' }),
+    language: text('language'),
+    /** Every language it can be read in, as far as known. */
+    languages: words('languages'),
+    year: integer('year'),
+    /** The name of its series, by language. */
+    series: jsonb('series').$type<Record<string, string>>().notNull().default({}),
+    seriesKeys: words('series_keys'),
+    number: real('number'),
+    genres: words('genres'),
+    /** What it is about, by language. */
+    texts: jsonb('texts').$type<Record<string, string>>().notNull().default({}),
+    pages: integer('pages'),
+    cover: text('cover'),
+    audio: boolean('audio').notNull().default(false),
+    minutes: integer('minutes'),
+    alike: integer('alike').array(),
+  },
+  (t) => [
+    index('works_author_idx').on(t.authorId),
+    index('works_series_idx').using('gin', t.seriesKeys),
+    index('works_genres_idx').using('gin', t.genres),
+    index('works_same_idx').on(t.sameAs),
+  ],
+);
+
+/** Every title a work goes by. */
+export const workNames = bookduet.table(
+  'work_names',
+  {
+    workId: integer('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    language: text('language'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workId, t.key] }),
+    index('work_names_key_idx').on(t.key),
+    index('work_names_search_idx').using('gin', t.key.op('gin_trgm_ops')),
+  ],
+);
+
+export const isbns = bookduet.table(
+  'isbns',
+  {
+    isbn: text('isbn').primaryKey(),
+    workId: integer('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+  },
+  (t) => [index('isbns_work_idx').on(t.workId)],
+);
+
+/** What each site calls a work. */
+export const workIds = bookduet.table(
+  'work_ids',
+  {
+    source: text('source').notNull(),
+    id: text('id').notNull(),
+    workId: integer('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.source, t.id] }), index('work_ids_work_idx').on(t.workId)],
+);
+
+/** What one site says about one work, in the site's own numbers. */
+export const facts = bookduet.table(
+  'facts',
+  {
+    workId: integer('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    /** Empty for a site that is the same everywhere. */
+    country: text('country').notNull().default(''),
+    value: real('value'),
+    outOf: smallint('out_of'),
+    ratings: integer('ratings').notNull().default(0),
+    readers: integer('readers'),
+    address: text('address'),
+    /** 0 from a search or a list, 1 when asked for this book, 2 when it was asked for all it knows. */
+    depth: smallint('depth').notNull(),
+    at: at('at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.workId, t.source, t.country] }), index('facts_source_idx').on(t.source, t.country)],
+);
+
+export const narrations = bookduet.table(
+  'narrations',
+  {
+    workId: integer('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    country: text('country').notNull().default(''),
+    /** The recording, as the site calls it. */
+    id: text('id').notNull(),
+    narrator: text('narrator').notNull(),
+    value: real('value').notNull(),
+    outOf: smallint('out_of').notNull(),
+    ratings: integer('ratings').notNull(),
+    minutes: integer('minutes'),
+    shop: text('shop'),
+  },
+  (t) => [primaryKey({ columns: [t.workId, t.source, t.country, t.id] })],
+);
+
+/** Bestseller lists, as last read. */
+export const lists = bookduet.table(
+  'lists',
+  {
+    source: text('source').notNull(),
+    country: text('country').notNull(),
+    id: text('id').notNull(),
+    name: text('name').notNull(),
+    place: integer('place').notNull(),
+    works: integer('works').array().notNull(),
+    at: at('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.source, t.country, t.id] })],
+);
+
+/** When a site was last asked something that isn't about one book, or its file was last read. */
+export const asked = bookduet.table(
+  'asked',
+  {
+    source: text('source').notNull(),
+    question: text('question').notNull(),
+    at: at('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.source, t.question] })],
+);
+
+/** Where a reader of the server is. No reference to BookOrbit's users: its tables aren't ours to migrate. */
+export const readers = bookduet.table('readers', {
+  userId: integer('user_id').primaryKey(),
+  country: text('country').notNull(),
+});
+
+/** What a reader changed about a source. */
+export const choices = bookduet.table(
+  'choices',
+  {
+    userId: integer('user_id').notNull(),
+    source: text('source').notNull(),
+    on: boolean('on'),
+    country: text('country'),
+    /** Encrypted with the server's key. */
+    token: text('token'),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.source] })],
+);
+
+/** Open Library's monthly files, counted. */
+export const openLibraryCounts = bookduet.table('open_library_counts', {
+  id: integer('id').primaryKey(),
+  average: real('average').notNull(),
+  ratings: integer('ratings').notNull(),
+  readers: integer('readers').notNull(),
+});
+
+/** LiveLib's own list of its pages: which one has which title and author. */
+export const liveLibPages = bookduet.table('live_lib_pages', {
+  key: bigint('key', { mode: 'bigint' }).primaryKey(),
+  id: bigint('id', { mode: 'number' }).notNull(),
+});
