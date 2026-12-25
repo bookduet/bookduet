@@ -32,7 +32,7 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
         xmlOf(opf)?.each { xml ->
             if (xml.depth == 2) step += 2
             when (xml.name) {
-                "language" -> told = told ?: Locale.forLanguageTag(xml.nextText().trim())
+                "language" -> told = told ?: localeOf(xml.nextText().trim())
                 "item" -> items[xml.getAttributeValue(null, "id").orEmpty()] = Item(
                     pathOf(opf, xml.getAttributeValue(null, "href").orEmpty()).first,
                     "nav" in xml.getAttributeValue(null, "properties").orEmpty().split(' '),
@@ -53,7 +53,7 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
     /** Which file comes after which, and whether it belongs to the running text. */
     private fun spineOf(xml: XmlPullParser): List<Pair<String, Boolean>> = buildList {
         val depth = xml.depth
-        while (xml.next() != XmlPullParser.END_TAG || xml.depth > depth) {
+        while (xml.goesOn(depth)) {
             if (xml.eventType == XmlPullParser.START_TAG && xml.name == "itemref") {
                 add(xml.getAttributeValue(null, "idref").orEmpty() to (xml.getAttributeValue(null, "linear") != "no"))
             }
@@ -109,8 +109,9 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
 
     private fun hear(xml: XmlPullParser, telling: Telling, onId: (String) -> Unit) {
         do {
-            val at = xml.next()
-        } while (at != XmlPullParser.START_TAG)
+            // A file may be empty.
+            if (xml.next() == XmlPullParser.END_DOCUMENT) return
+        } while (xml.eventType != XmlPullParser.START_TAG)
         while (xml.next() != XmlPullParser.END_DOCUMENT) {
             when (xml.eventType) {
                 XmlPullParser.START_TAG -> {
@@ -164,9 +165,13 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
         return null
     }
 
+    /** Whether more follows in the element at [outside]. A file may be cut short in the middle of it. */
+    private fun XmlPullParser.goesOn(outside: Int) =
+        next() != XmlPullParser.END_DOCUMENT && (eventType != XmlPullParser.END_TAG || depth > outside)
+
     private fun XmlPullParser.words(): String = buildString {
         val outside = depth
-        while (next() != XmlPullParser.END_TAG || depth > outside) if (eventType == XmlPullParser.TEXT) append(text)
+        while (goesOn(outside)) if (eventType == XmlPullParser.TEXT) append(text)
     }
 
     private companion object {

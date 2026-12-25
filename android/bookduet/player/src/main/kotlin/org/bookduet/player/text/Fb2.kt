@@ -65,7 +65,7 @@ internal class Fb2(private val language: Locale?) {
             while (xml.next() != XmlPullParser.END_DOCUMENT) {
                 if (xml.eventType != XmlPullParser.START_TAG) continue
                 when (xml.name) {
-                    "lang" -> told = told ?: Locale.forLanguageTag(xml.nextText().trim())
+                    "lang" -> told = told ?: localeOf(xml.nextText().trim())
                     "body" -> body(first = bodies++ == 0)
                     "binary" -> pass()
                 }

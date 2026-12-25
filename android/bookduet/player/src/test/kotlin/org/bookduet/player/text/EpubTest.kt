@@ -102,6 +102,30 @@ class EpubTest {
             .isEqualTo("epubcfi(/6/2!/4,/4/1:0,/4/3:6)")
     }
 
+    @Test(timeout = 10_000)
+    fun `files that are empty or cut short don't hold a voice up`() {
+        val text = read(
+            "OPS/book.opf" to packaged(
+                """<item id="n" href="nav.xhtml" properties="nav"/><item id="e" href="e.html"/>
+                <item id="a" href="a.html"/>""",
+                """<itemref idref="e"/><itemref idref="a"/>"""
+            ),
+            "OPS/nav.xhtml" to """<html xmlns="http://www.w3.org/1999/xhtml"><nav><a href="a.html">One""",
+            "OPS/e.html" to "",
+            "OPS/a.html" to page("<p>Here.</p>")
+        )
+        assertThat(text.said()).containsExactly(listOf("Here."))
+
+        val cut = packaged("", "").substringBefore("</spine>")
+        assertThat(read("OPS/book.opf" to cut, "OPS/a.html" to page("")).chapters).isEmpty()
+    }
+
+    @Test
+    fun `a language in three letters is the same as in two`() {
+        val file = packaged("""<item id="a" href="a.html"/>""", """<itemref idref="a"/>""").replace(">en<", ">eng<")
+        assertThat(read("OPS/book.opf" to file, "OPS/a.html" to page("<p>One.</p>")).language).isEqualTo(Locale.ENGLISH)
+    }
+
     @Test
     fun `a page that isn't quite right is read without places`() {
         val text = read(
