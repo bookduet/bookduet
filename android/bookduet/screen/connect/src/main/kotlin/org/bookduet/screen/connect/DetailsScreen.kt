@@ -25,6 +25,7 @@ import org.bookduet.ui.GoRow
 import org.bookduet.ui.Heading
 import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.MainButton
+import org.bookduet.ui.Note
 import org.bookduet.ui.Page
 import org.bookduet.ui.R as UiR
 import org.bookduet.ui.SheetContent
@@ -100,6 +101,9 @@ internal fun DetailsScreen(details: ConnectionDetails, actions: DetailsActions, 
                 about = stringResource(R.string.at_home_text),
                 keyboard = KeyboardType.Uri
             )
+            if (home.isNotBlank() && !home.trim().startsWith("https://", ignoreCase = true)) {
+                Note(stringResource(R.string.at_home_open))
+            }
         }
     }
     open?.let { name ->
@@ -151,7 +155,10 @@ private fun HeaderSheet(before: String, onSave: (Map<String, String>) -> Unit, o
 /** What HTTP allows in one. */
 private fun isHeader(name: String, value: TextFieldState) =
     name.isNotEmpty() && name.all { it in '!'..'~' && it != ':' } &&
-        value.text.isNotBlank() && value.text.all { it in ' '..'~' }
+        value.text.isNotBlank() && value.text.fitsHeader()
+
+/** A letter that only looks like a Latin one can't be sent in a header, and is in no key. */
+internal fun CharSequence.fitsHeader() = all { it in ' '..'~' }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

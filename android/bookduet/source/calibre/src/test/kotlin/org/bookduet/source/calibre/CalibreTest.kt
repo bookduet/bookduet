@@ -106,6 +106,10 @@ class CalibreTest : KindTest() {
         assertThat(changed.keys).hasSize(1_002)
         source.libraries.show(setOf("lib1", "lib2"))
         assertThat(source.changes.since(before)).isNull()
+        source.libraries.show(emptySet())
+        val nothing = source.changes.state()
+        source.libraries.show(setOf("lib1"))
+        assertThat(source.changes.since(nothing)).isNull()
     }
 
     private fun manyBooks(count: Int) {

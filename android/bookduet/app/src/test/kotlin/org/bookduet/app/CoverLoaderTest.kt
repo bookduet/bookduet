@@ -58,11 +58,21 @@ class CoverLoaderTest {
     @After
     fun close() = server.close()
 
-    private fun loginSentTo(address: String) = runBlocking {
+    private fun ask(address: String) = runBlocking {
         server.enqueue(MockResponse(code = 404))
         coverLoader(context, OkHttpClient()) { sources }
             .execute(ImageRequest.Builder(context).data(address).build())
-        server.takeRequest().headers["Authorization"]
+    }
+
+    private fun loginSentTo(address: String): String? {
+        ask(address)
+        return server.takeRequest().headers["Authorization"]
+    }
+
+    @Test
+    fun `a cover that couldn't be had is asked for again`() {
+        repeat(2) { ask(mine) }
+        assertThat(server.requestCount).isEqualTo(2)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.bookduet.sources
 
+import android.net.ConnectivityManager
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -8,9 +9,6 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
 import java.io.IOException
-import java.net.InetSocketAddress
-import java.net.Socket
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.flow.first
@@ -47,26 +45,30 @@ class Reach(
     private val secrets: Secrets,
     private val sources: Lazy<Sources>
 ) {
-    private class Server(val id: String?, at: HttpUrl, val details: ConnectionDetails, scattered: Boolean = false) {
-        val address = if (scattered) at.root() else at
-        val home = details.atHome?.let { addressesOf(it).firstOrNull() }?.let { if (scattered) it.root() else it }
-        val both = listOfNotNull(address, home)
+    private class Server(val id: String?, at: HttpUrl, val details: ConnectionDetails, kind: SourceKind?) {
+        private val isScattered = kind?.scattered == true
+        val address = if (isScattered) at.root() else at
+
+        /** Without a scheme there are two guesses. */
+        val homes = details.atHome?.let(::addressesOf).orEmpty().map { if (isScattered) it.root() else it }
+            .filter { it != address }.map { Home(it, at.moved(address, it), kind, details) }
+        val all = listOf(address) + homes.map { it.address }
     }
 
     /** A server the reader is trying to connect now. It isn't in the database yet. */
     @Volatile private var tried: Server? = null
 
     @Volatile private var known: List<Server>? = null
-    private val homes = ConcurrentHashMap<HttpUrl, Pair<Boolean, Long>>()
+    private val homes = Homes { http }
     private val trust = Trust(bare.hostnameVerifier) { host, port ->
-        servers().find { server -> server.both.any { it.host == host && it.port == port } }?.details
+        servers().find { server -> server.all.any { it.host == host && it.port == port } }?.details
     }
 
     val http: OkHttpClient = bare.newBuilder()
         .sslSocketFactory(trust, trust.phone)
         .hostnameVerifier(trust)
         .readTimeout(Patience, TimeUnit.SECONDS)
-        .addNetworkInterceptor(KeepSecrets)
+        .keepSecrets()
         // First of all, so that what the tests put in between sees the finished request.
         .apply { interceptors().addAll(0, listOf(Interceptor(::proceed), Signing(::loginAt))) }
         .build()
@@ -77,31 +79,44 @@ class Reach(
         http.connectionPool.evictAll()
     }
 
+    fun follow(networks: ConnectivityManager) = homes.follow(networks)
+
     /** The address that answers of those [typed] may mean. */
     @Suppress("ThrowsCount") // One for each thing that is wrong with an address.
-    suspend fun find(typed: String, details: ConnectionDetails): HttpUrl {
+    suspend fun find(typed: String, details: ConnectionDetails, kind: SourceKind? = null): HttpUrl {
         val all = addressesOf(typed).ifEmpty { throw SourceProblem.NotAnAddress() }
         if (all.size == 1) return all.single()
         val problems = mutableListOf<SourceProblem>()
         val address = all.find { address ->
+            // The reader hasn't agreed yet to send anything unencrypted.
+            val shown = if (address.isOpen()) ConnectionDetails() else details
             try {
-                trying(address, details) { Web(http, address).ask(address) }
+                trying(address, shown, kind) { Web(http, address).ask(address) }
                 true
             } catch (none: SourceProblem.Unreachable) {
                 problems += none
                 false
             }
         } ?: throw problems.first()
-        if (!address.isHttps && !isHome(address.host)) throw SourceProblem.NotEncrypted(address)
+        if (address.isOpen()) throw SourceProblem.NotEncrypted(address)
         return address
     }
 
-    /** Runs [connect] with [details] in force for [address]. */
-    suspend fun <T> trying(address: HttpUrl, details: ConnectionDetails, connect: suspend () -> T): T = try {
-        tried = Server(null, address, details)
+    private fun HttpUrl.isOpen() = !isHttps && !isHome(host)
+
+    /** Runs [connect] with [details] in force for the server of this [kind] at [address]. */
+    suspend fun <T> trying(
+        address: HttpUrl,
+        details: ConnectionDetails,
+        kind: SourceKind? = null,
+        connect: suspend () -> T
+    ): T = try {
+        tried = Server(null, address, details, kind)
         connect()
     } finally {
         tried = null
+        // The next try may come with other certificates, which only a new connection shows.
+        http.connectionPool.evictAll()
     }
 
     private fun servers(): List<Server> = listOfNotNull(tried) + (known ?: load().also { known = it })
@@ -109,13 +124,13 @@ class Reach(
     private fun load() = runBlocking {
         connections.all().first().mapNotNull { connected ->
             val address = connected.address?.toHttpUrlOrNull() ?: return@mapNotNull null
-            val scattered = sources.value.kinds.find { it.id == connected.kind }?.scattered == true
-            Server(connected.id, address, detailsOf(secrets.of(connected.id)), scattered)
+            val kind = sources.value.kinds.find { it.id == connected.kind }
+            Server(connected.id, address, detailsOf(secrets.of(connected.id)), kind)
         }.sortedByDescending { it.address.pathSize } // One may be inside another: "/" and "/audio".
     }
 
     private fun loginAt(address: HttpUrl): Login? =
-        servers().find { it.id != null && it.both.any(address::isUnder) }?.id?.let { id ->
+        servers().find { it.id != null && it.all.any(address::isUnder) }?.id?.let { id ->
             runBlocking { sources.value.source(id) }?.login
         }
 
@@ -123,41 +138,25 @@ class Reach(
         val asked = chain.request()
         val server = servers().find { asked.url.isUnder(it.address) } ?: return chain.proceed(asked)
         val headers = asked.headers.newBuilder().apply { server.details.headers.forEach(::set) }.build()
-        val request = asked.newBuilder().headers(headers).build().keepFor(server.address, server.details.headers.keys)
-        val home = server.home?.takeIf(::answers)
+        val request = asked.newBuilder().headers(headers).build()
+        // What asks whether the server is at home is there already.
+        val home = server.homes.find { !asked.url.isUnder(it.address) && homes.isThere(it) }
         try {
             if (home == null) return chain.proceed(request)
-            val there = asked.url.moved(server.address, home)
             return try {
-                chain.proceed(request.newBuilder().url(there).build().keepFor(home, server.details.headers.keys))
-            } catch (_: IOException) {
-                // The reader has just left home.
-                homes[home] = false to System.nanoTime()
+                chain.proceed(request.newBuilder().url(asked.url.moved(server.address, home.address)).build())
+            } catch (problem: IOException) {
+                if (chain.call().isCanceled()) throw problem
+                homes.left(home)
                 chain.proceed(request)
             }
         } catch (problem: SSLException) {
-            val certificate = trust.refusedBy(asked.url.host, asked.url.port) ?: throw problem
-            throw UntrustedServer(certificate, problem)
+            val certificate = trust.refusedBy(asked.url.host, asked.url.port)
+            throw certificate?.let { UntrustedServer(it, problem) } ?: problem
         }
-    }
-
-    /** Whether the server is at [home] now. It is asked again after a minute, not for each cover. */
-    private fun answers(home: HttpUrl): Boolean {
-        val now = System.nanoTime()
-        homes[home]?.let { (there, at) -> if (now - at < Minute) return there }
-        val there = try {
-            Socket().use { it.connect(InetSocketAddress(home.host, home.port), HomePatience) }
-            true
-        } catch (_: IOException) {
-            false
-        }
-        homes[home] = there to now
-        return there
     }
 
     private companion object {
         const val Patience = 30L
-        const val HomePatience = 700
-        val Minute = TimeUnit.MINUTES.toNanos(1)
     }
 }

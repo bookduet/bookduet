@@ -2,6 +2,10 @@ package org.bookduet.source.phone
 
 import kotlinx.serialization.Serializable
 
+private const val MostName = 1_000
+private const val MostAbout = 20_000
+private const val MostGenres = 50
+
 /** What a file says of itself. */
 @Serializable
 internal data class Info(
@@ -19,7 +23,19 @@ internal data class Info(
     val album: String? = null,
     val millis: Long? = null,
     val isFilm: Boolean = false
-)
+) {
+    /** A file can say anything at any length, and the database can't show a row of megabytes. */
+    fun cut() = copy(
+        title = title?.take(MostName),
+        author = author?.take(MostName),
+        series = series?.take(MostName),
+        language = language?.take(MostName),
+        about = about?.take(MostAbout),
+        genres = genres.take(MostGenres).map { it.take(MostName) },
+        narrator = narrator?.take(MostName),
+        album = album?.take(MostName)
+    )
+}
 
 /** With the picture still in it, as it was found. */
 internal class Found(val info: Info, val picture: ByteArray? = null)

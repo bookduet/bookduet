@@ -44,7 +44,7 @@ private val Pieces = Regex("\\d+|\\D+")
 
 /** A text without marks of its form, with an empty line between paragraphs at most. */
 internal fun plainOf(text: String): String? = text
-    .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), "\n").replace(Regex("<[^>]*>"), "")
+    .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), "\n").replace(Regex("<[^<>]*>"), "")
     .replace("&nbsp;", " ").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
     .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
     .lines().map { it.replace(Regex("\\s+"), " ").trim() }.joinToString("\n")
@@ -60,13 +60,14 @@ internal fun isbnOf(text: String?): String? = text?.substringAfterLast(':')?.fil
 
 /**
  * Russian tags of old programs, which say they are Western letters: "×åõîâ" is "Чехов". Text in a Western language has
- * more plain letters than accented ones.
+ * more plain letters than accented ones, but for a word such as "Été".
  */
 internal fun repaired(text: String): String {
     val letters = text.filter { it.isLetter() || it.code in HighLetters }
     val high = letters.count { it.code in HighLetters }
-    val all = text.all { it.code <= HighLetters.last }
-    return if (all && high * 2 > letters.length) String(text.toByteArray(Charsets.ISO_8859_1), Cyrillic) else text
+    val isWestern = text.all { it.code <= HighLetters.last }
+    val isRussian = isWestern && high >= FewestHigh && high * 2 > letters.length
+    return if (isRussian) String(text.toByteArray(Charsets.ISO_8859_1), Cyrillic) else text
 }
 
 /** How many printed pages [bytes] of text in [title]'s language are, about. */
@@ -79,6 +80,7 @@ internal val Cyrillic: Charset = Charset.forName("windows-1251")
 
 /** Calibre writes 0101-01-01 for a date it doesn't know, others 1000. */
 private const val UnknownYear = 1000
+private const val FewestHigh = 4
 private const val LettersOnPage = 1_800
 private const val TwoByteLetter = 1.8
 private const val LastLatin = 0x24F

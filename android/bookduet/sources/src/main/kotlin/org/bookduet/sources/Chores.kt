@@ -1,6 +1,7 @@
 package org.bookduet.sources
 
 import android.content.Context
+import android.net.ConnectivityManager
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -25,11 +26,13 @@ class Chores(
     private val context: Context,
     private val sources: Sources,
     internal val files: SavedFiles,
+    private val reach: Reach,
     private val clock: Clock,
     private val scope: CoroutineScope
 ) {
     /** When Android starts the app, also when nothing of it is seen. */
     fun begin() {
+        reach.follow(context.getSystemService(ConnectivityManager::class.java))
         scope.launch { files.start() }
         scope.launch { files.follow() }
         val daily = PeriodicWorkRequestBuilder<DailyCheck>(1, TimeUnit.DAYS)

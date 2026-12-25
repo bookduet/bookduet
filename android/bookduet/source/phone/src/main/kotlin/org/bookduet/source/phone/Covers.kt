@@ -31,7 +31,7 @@ internal class Covers(context: Context) {
         folder.mkdirs()
         // A new name for a changed file: who shows pictures remembers them by it.
         val file = folder.resolve(nameOf("${doc.key} ${doc.changedAt} ${doc.bytes}"))
-        file.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, Quality, it) }
+        file.writtenOrGone { small.compress(Bitmap.CompressFormat.JPEG, Quality, it) }
         small.recycle()
         return file.path
     }

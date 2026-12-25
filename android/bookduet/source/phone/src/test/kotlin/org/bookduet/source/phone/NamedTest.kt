@@ -42,6 +42,8 @@ class NamedTest {
             "Les misérables",
             "Каштанка",
             "Ångström",
+            "Été",
+            "Öö",
             ""
         ).forEach { assertThat(repaired(it)).isEqualTo(it) }
     }
@@ -50,6 +52,13 @@ class NamedTest {
     fun `text loses the marks of its form`() {
         assertThat(plainOf("<p>A &amp; B</p>\n<p>C<br/>D &lt;3</p>")).isEqualTo("A & B\n\nC\nD <3")
         assertThat(plainOf("<p> </p>")).isNull()
+    }
+
+    @Test(timeout = 5_000)
+    fun `marks that never end take no time`() {
+        val open = "<".repeat(200_000)
+        assertThat(plainOf("$open<b>x")).isEqualTo("${open}x")
+        assertThat(plainOf(open)).isEqualTo(open)
     }
 
     @Test

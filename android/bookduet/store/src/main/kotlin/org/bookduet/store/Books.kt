@@ -69,6 +69,10 @@ private fun Work.filledFrom(book: FoundBook) = copy(
 private fun Work.correctedBy(book: FoundBook) = book.toWork(addedAt)
     .copy(id = id, openedAt = openedAt, score = score, ratings = ratings, cover = book.cover ?: cover)
 
+private fun Work.isSame(book: FoundBook) = plainText(title) == plainText(book.title) &&
+    samenessOf(title, author) == samenessOf(book.title, book.author) ||
+    isbnKey(isbn).let { it != null && it == isbnKey(book.isbn) }
+
 private fun Work.words() = Words(id, wordsOf(listOfNotNull(title, author, series).joinToString(" ")))
 
 private fun FoundFile.toCopy(work: Long, source: String, key: String, now: Long) =
@@ -127,6 +131,23 @@ abstract class Books {
         deleteWords(changed.keys.toList())
         insertWords(changed.values.map { it.words() })
         return known
+    }
+
+    /**
+     * [source] is at another address now, and [found] is what it has there. When it calls another book by a key it had
+     * before, it isn't the server it was: of the old book only what is on the phone stays, as when a source is removed.
+     */
+    @Transaction
+    open suspend fun letGoOthers(source: String, found: List<FoundBook>) {
+        val books = found.associateBy { it.key }
+        val copies = books.keys.chunked(MaxVariables).flatMap { copiesOf(source, it) }
+        val works = copies.map { it.work }.distinct().chunked(MaxVariables).flatMap { works(it) }
+            .associate { it.work.id to it.work }
+        copies.filterNot { works.getValue(it.work).isSame(books.getValue(it.key)) }.map { it.id }
+            .chunked(MaxVariables).forEach {
+                leaveSaved(it)
+                deleteUnsaved(it)
+            }
     }
 
     /** [source] still has the books it calls [keys]. */
@@ -352,6 +373,13 @@ abstract class Books {
 
     @Query("DELETE FROM copies WHERE source = :source AND seenAt < :since AND (saved IS NULL OR NOT :keepSaved)")
     protected abstract suspend fun deleteCopies(source: String, since: Long, keepSaved: Boolean)
+
+    /** They belong to a source that isn't there any more. */
+    @Query("UPDATE copies SET source = source || ' ' || id WHERE id IN (:copies) AND saved IS NOT NULL")
+    protected abstract suspend fun leaveSaved(copies: List<Long>)
+
+    @Query("DELETE FROM copies WHERE id IN (:copies) AND saved IS NULL")
+    protected abstract suspend fun deleteUnsaved(copies: List<Long>)
 
     @Query("DELETE FROM words WHERE rowid NOT IN (SELECT work FROM copies)")
     protected abstract suspend fun deleteWordsWithoutCopies()

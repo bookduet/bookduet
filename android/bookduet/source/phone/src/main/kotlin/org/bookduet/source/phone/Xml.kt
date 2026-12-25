@@ -15,6 +15,8 @@ internal fun xmlOf(stream: InputStream, encoding: String? = null): XmlPullParser
     setInput(stream, encoding)
 }
 
+private const val MostText = 100_000
+
 /** Goes to the start of each element, until the end or until [each] returns false. */
 internal inline fun XmlPullParser.elements(each: XmlPullParser.() -> Boolean) {
     try {
@@ -30,11 +32,13 @@ internal inline fun XmlPullParser.elements(each: XmlPullParser.() -> Boolean) {
 internal fun XmlPullParser.of(name: String): String? =
     (0 until attributeCount).firstOrNull { getAttributeName(it).substringAfter(':') == name }?.let(::getAttributeValue)
 
-/** All the text inside this element, and the parser at its end. Each of [apart] starts on a new line. */
+/** The text inside this element, and the parser at its end. Each of [apart] starts on a new line. */
 internal fun XmlPullParser.textInside(apart: Set<String> = emptySet()): String {
     val start = depth
     val text = StringBuilder()
     while (next() != XmlPullParser.END_DOCUMENT && !(eventType == XmlPullParser.END_TAG && depth == start)) {
+        // No one reads more, and it would have to fit into the phone's memory.
+        if (text.length > MostText) continue
         if (eventType == XmlPullParser.TEXT) text.append(this.text)
         if (eventType == XmlPullParser.END_TAG && name in apart) text.append('\n')
     }

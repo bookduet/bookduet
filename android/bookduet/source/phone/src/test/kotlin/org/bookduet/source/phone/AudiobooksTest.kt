@@ -35,6 +35,16 @@ class AudiobooksTest {
     }
 
     @Test
+    fun `a number in an album's name is part of it, that of a disc isn't`() {
+        assertThat(books(track("a.mp3", "Метро 2033"), track("b.mp3", "Метро 2034"))).hasSize(2)
+        assertThat(books(track("a.mp3", "1984"), track("b.mp3", "2001"))).hasSize(2)
+        assertThat(
+            books(track("a.mp3", "Dune (Disc 1)"), track("b.mp3", "Dune, CD 2"), track("c.mp3", "Dune [диск 3]"))
+        ).hasSize(1)
+        assertThat(books(track("a.mp3", "ABCD 1"), track("b.mp3", "ABCD 2"))).hasSize(2)
+    }
+
+    @Test
     fun `discs follow each other`() {
         assertThat(books(track("1.mp3", disc = "CD10"), track("2.mp3", disc = "CD2"), track("1.mp3", disc = "CD2")))
             .containsExactly(listOf("CD2/1.mp3", "CD2/2.mp3", "CD10/1.mp3"))

@@ -97,7 +97,11 @@ class SignInModel(
     /** The addresses on the reader's own network, which Android asks a permission for. */
     internal val isAtHome get() = addressesOf(form.address).any { isHome(it.host) }
 
-    internal fun signIn() = attempt { sources.connect(form.kind.id, answers(), source).id }
+    internal fun signIn() = attempt {
+        val answers = answers()
+        if (answers.way == Way.ApiKey && !answers.apiKey.orEmpty().fitsHeader()) throw SourceProblem.WrongLogin()
+        sources.connect(form.kind.id, answers, source).id
+    }
 
     /** [open] shows a page in the browser, and says whether there is one. */
     internal fun browse(open: (String) -> Boolean) {

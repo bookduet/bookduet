@@ -30,7 +30,7 @@ internal class Scan(
     private val seen = HashSet<String>()
     private var missing = false
 
-    /** Throws at the end when a folder couldn't be shown, so that nothing in it counts as deleted. */
+    /** Throws at the end when a folder or a file couldn't be read, so that nothing there counts as deleted. */
     suspend fun through(trees: List<String>) {
         trees.forEach { tree ->
             val root = withContext(AtOnce) { documents.root(tree) }
@@ -81,7 +81,11 @@ internal class Scan(
         val read = coroutineScope {
             docs.map { doc ->
                 async(AtOnce) { known[doc.key]?.takeIf { it.isStill(doc) } ?: reader.read(source, doc) }
-            }.awaitAll().filterNotNull()
+            }.awaitAll()
+        }.mapIndexedNotNull { index, file ->
+            if (file == null) missing = true
+            // What it was is better than nothing until it can be read.
+            file ?: known[docs[index].key]
         }
         seen += read.map { it.key }
         files.put(read.filter { it !== known[it.key] })
@@ -100,9 +104,9 @@ internal class Scan(
         books.map { audioOf(it, place) }.chunked(Piece).forEach { out.emit(it) }
     }
 
-    /** That of its only file, or of the folder. */
+    /** That of its only file, or of the folder with what tells the book from others there. */
     private fun keyOf(book: Audiobook, place: Place) =
-        book.tracks.singleOrNull()?.file?.key ?: "${place.folder.key}#${book.album ?: book.tracks[0].withoutNumbers}"
+        book.tracks.singleOrNull()?.file?.key ?: "${place.folder.key}#${book.apart}"
 
     private fun audioOf(book: Audiobook, place: Place): FoundBook {
         val first = book.tracks.first()

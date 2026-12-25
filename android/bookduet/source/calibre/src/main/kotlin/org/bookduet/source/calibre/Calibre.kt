@@ -46,6 +46,8 @@ class Calibre internal constructor(private val web: Web, connected: Connected, c
     }.joinToString("\n")
 
     override suspend fun since(before: String): Changes.Changed? {
+        // Every library was hidden.
+        if (before.isEmpty()) return null
         val times = before.lines().associate { it.split(' ', limit = 3).let { (time, _, library) -> library to time } }
         val shown = libraries.shown().map { it.id }
         if (times.keys != shown.toSet()) return null

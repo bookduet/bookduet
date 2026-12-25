@@ -4,18 +4,23 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
+import okhttp3.Headers.Companion.headersOf
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceKind.Way
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Copy
 import org.bookduet.testing.KindTest
+import org.bookduet.testing.Recorded
 import org.junit.Assert.assertThrows
+import org.junit.Rule
 import org.junit.Test
 
 class OpdsTest : KindTest() {
 
     override val kind by lazy { OpdsKind(http, database.connections()) }
+    @get:Rule
+    val another = Recorded()
     private val origin get() = server.server.url("").toString().trimEnd('/')
     private val opds get() = "$origin/opds"
 
@@ -69,6 +74,25 @@ class OpdsTest : KindTest() {
         server.answer("GET /opds/a2", "<feed>${entry(2)}</feed>".asAtom())
         server.answer("GET /opds/b", "<feed>${entry(2)}${entry(3)}${list("a")}</feed>".asAtom())
         assertThat(open(to = "$opds/start").all().map { it.title }).containsExactly("Книга 1", "Книга 2", "Книга 3")
+    }
+
+    @Test
+    fun `a list on another server is read without the login`() = runBlocking<Unit> {
+        val login = """Basic realm="books""""
+        server.answerWith { request ->
+            if (request.headers["Authorization"] == null) MockResponse(401, headersOf("WWW-Authenticate", login))
+            else MockResponse(
+                body = """<feed><link rel="next" href="${another.server.url("/more")}"/>${entry(1)}</feed>""".asAtom()
+            )
+        }
+        another.answer("GET /more", "<feed>${entry(2)}</feed>".asAtom())
+        val seen = mutableListOf<String?>()
+        another.answerWith { request ->
+            seen += request.headers["Authorization"]
+            null
+        }
+        assertThat(open(to = opds).all().map { it.title }).containsExactly("Книга 1", "Книга 2")
+        assertThat(seen).containsExactly(null)
     }
 
     private fun String.asAtom() = replaceFirst("<feed", "<feed xmlns=\"http://www.w3.org/2005/Atom\"")

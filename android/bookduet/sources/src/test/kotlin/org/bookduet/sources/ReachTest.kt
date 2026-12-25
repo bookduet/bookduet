@@ -1,35 +1,48 @@
 package org.bookduet.sources
 
 import android.content.Context
+import android.net.ConnectivityManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.security.KeyStore
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.bookduet.sources.SourceKind.ConnectionDetails
+import org.bookduet.store.Connected
 import org.bookduet.store.DuetDatabase
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 class ReachTest {
 
-    private val database = Room.inMemoryDatabaseBuilder(
-        ApplicationProvider.getApplicationContext<Context>(),
-        DuetDatabase::class.java
-    ).build()
-    private val reach = Reach(OkHttpClient(), database.connections(), NoSecrets, lazy { error("Nothing to sign") })
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val database = Room.inMemoryDatabaseBuilder(context, DuetDatabase::class.java).build()
+    // Every name is this machine, so that a server can be anywhere.
+    private val bare = OkHttpClient.Builder().dns { listOf(InetAddress.getByName("127.0.0.1")) }.build()
+    private val reach = Reach(bare, database.connections(), NoSecrets, lazy { error("Nothing to sign") })
     private val server = MockWebServer()
     private val own = HeldCertificate.Builder().commonName("nas").addSubjectAlternativeName("nas").build()
 
@@ -49,7 +62,6 @@ class ReachTest {
 
     private fun ask(address: HttpUrl, details: ConnectionDetails = ConnectionDetails()) = runBlocking {
         server.enqueue(MockResponse(body = "there"))
-        reach.changed()
         reach.trying(address, details) { Web(reach.http, address).ask(address).text }
     }
 
@@ -97,18 +109,97 @@ class ReachTest {
         ) { ask(server.url("/"), details.copy(clientCertificate = null)) }
     }
 
+    /** Says what it is at "/who", and [name] everywhere else. */
+    private fun MockWebServer.says(name: String, who: String = "shelf") = apply {
+        dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) =
+                MockResponse(body = if (request.url.encodedPath.endsWith("/who")) who else name)
+        }
+        start(InetAddress.getByName("127.0.0.1"), 0)
+    }
+
+    private fun MockWebServer.seen() = List(requestCount) { takeRequest() }
+
+    /** A server at home, reached from anywhere at another address. */
+    private inner class AtHome(who: String = "shelf", typed: (MockWebServer) -> String = { "${it.url("/")}" }) {
+        private val shelf = Shelf(reach.http)
+        val home = server.says("home", who)
+        val away = MockWebServer().says("away")
+        val address = away.url("/books").newBuilder().host("books.example").build()
+        val details = ConnectionDetails(headers = mapOf("X-Access" to "secret"), atHome = typed(home))
+
+        fun ask(path: String = "a") = runBlocking {
+            reach.trying(address, details, shelf) {
+                Web(reach.http, address, KeyLogin.bearer("secret")).ask("GET", path).text
+            }
+        }
+    }
+
     @Test
-    fun `at home the other address is used while it answers`() {
-        server.start()
-        val away = MockWebServer().apply { start() }
-        val address = away.url("/books")
-        val details = ConnectionDetails(atHome = server.url("/").toString())
-        assertThat(ask(address, details)).isEqualTo("there")
-        assertThat(server.takeRequest().url.encodedPath).isEqualTo("/")
-        server.close()
-        away.enqueue(MockResponse(body = "away"))
-        assertThat(ask(address, details)).isEqualTo("away")
+    fun `at home the other address is used while it answers`() = with(AtHome()) {
+        assertThat(ask()).isEqualTo("home")
+        assertThat(home.seen().last().url.encodedPath).isEqualTo("/a")
+        home.close()
+        assertThat(ask()).isEqualTo("away")
         away.close()
+    }
+
+    @Test
+    fun `whoever else has the address at home sees no login`() = with(AtHome(who = "a printer")) {
+        assertThat(ask()).isEqualTo("away")
+        home.seen().forEach { assertThat(it.headers.names()).containsNoneOf("Authorization", "X-Access") }
+        assertThat(away.seen().last().headers["Authorization"]).isEqualTo("Bearer secret")
+    }
+
+    @Test
+    fun `on another network, or after a minute, the server at home has to show itself again`() = with(AtHome()) {
+        val networks = context.getSystemService(ConnectivityManager::class.java)
+        reach.follow(networks)
+        assertThat(ask()).isEqualTo("home")
+        val answers = home.dispatcher
+        home.dispatcher = NotThere
+        shadowOf(networks).networkCallbacks.forEach { it.onAvailable(networks.activeNetwork!!) }
+        assertThat(ask()).isEqualTo("away")
+        home.dispatcher = answers
+        assertThat(ask()).isEqualTo("away")
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(2))
+        assertThat(ask()).isEqualTo("home")
+    }
+
+    @Test
+    fun `an address at home may be typed without a scheme`() = with(AtHome { "127.0.0.1:${it.port}" }) {
+        assertThat(ask()).isEqualTo("home")
+    }
+
+    @Test
+    fun `a screen that is left while it loads doesn't turn the home address off`() = with(AtHome()) {
+        assertThat(ask()).isEqualTo("home")
+        val answers = home.dispatcher
+        val asked = CountDownLatch(1)
+        home.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                asked.countDown()
+                return MockResponse.Builder().headersDelay(1, TimeUnit.SECONDS).build()
+            }
+        }
+        runBlocking {
+            val screen = async(Dispatchers.IO) { runCatching { ask("slow") } }
+            withContext(Dispatchers.IO) { asked.await() }
+            reach.http.dispatcher.cancelAll()
+            assertThat(screen.await().isFailure).isTrue()
+        }
+        home.dispatcher = answers
+        assertThat(ask()).isEqualTo("home")
+    }
+
+    @Test
+    fun `without encryption nothing secret is sent before the reader agrees`() {
+        server.says("x")
+        val details = ConnectionDetails(headers = mapOf("X-Access" to "secret"))
+        assertThrows(SourceProblem.NotEncrypted::class.java) {
+            runBlocking { reach.find("books.example:${server.port}", details) }
+        }
+        assertThat(server.seen().mapNotNull { it.headers["X-Access"] }).isEmpty()
     }
 
     @Test
@@ -117,6 +208,20 @@ class ReachTest {
         repeat(2) { server.enqueue(MockResponse()) }
         assertThat(reach.find("127.0.0.1:${server.port}/x/", ConnectionDetails()).toString())
             .isEqualTo("http://127.0.0.1:${server.port}/x")
+    }
+
+    private object NotThere : Dispatcher() {
+        override fun dispatch(request: RecordedRequest) = MockResponse(404)
+    }
+
+    /** A kind of server that says what it is. */
+    private class Shelf(private val http: OkHttpClient) : SourceKind {
+        override val id = "shelf"
+        override val shown = SourceKind.Shown(0, 0, 0)
+        override val signIn = null
+        override suspend fun connect(answers: SourceKind.Answers) = error("Never")
+        override fun open(connected: Connected, secrets: Map<String, String>) = error("Never")
+        override suspend fun isAt(address: String) = Web(http, address.toHttpUrl()).ask("GET", "who").text == "shelf"
     }
 
     private object NoSecrets : Secrets {

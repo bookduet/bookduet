@@ -103,7 +103,8 @@ private fun packageOf(file: ByteArray): Package {
         }
         true
     }
-    refined.forEach { (id, property, text) -> said.find { it.id == id }?.more?.put(property, text) }
+    val byId = said.associateBy { it.id }
+    refined.forEach { (id, property, text) -> byId[id]?.more?.put(property, text) }
     return Package(infoOf(said.filter { it.text.isNotEmpty() }, old), files, pages, old["cover"])
 }
 

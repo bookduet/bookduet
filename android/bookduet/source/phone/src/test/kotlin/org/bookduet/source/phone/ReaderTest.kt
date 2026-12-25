@@ -192,11 +192,18 @@ class ReaderTest {
     @Test
     fun `names in a PDF`() {
         fun names(text: String) = namesInPdf(text).let { it.title to it.author }
+        fun named(info: String, more: String = "") =
+            names("2 0 obj <</Title (Bibliography)>> endobj 12 0 obj <<$info>> endobj $more trailer <</Info 12 0 R>>")
         assertThat(names(String(sample("raven.pdf"), Charsets.ISO_8859_1))).isEqualTo("The Raven" to "Edgar Allan Poe")
-        assertThat(names("/Title(A \\(short\\) \\101)/Author <FEFF04270435044504320020>")).isEqualTo(
-            "A (short) A" to "Чехв"
-        )
-        assertThat(names("/Title (Microsoft Word - raven.doc) /Author ()")).isEqualTo(null to null)
+        assertThat(named("/Title(A \\(short\\) \\101)/Author <FEFF04270435044504320020>"))
+            .isEqualTo("A (short) A" to "Чехв")
+        assertThat(named("/Title (Microsoft Word - raven.doc) /Author ()")).isEqualTo(null to null)
+        // Bookmarks have titles too.
+        assertThat(named("/Producer (x)", "112 0 obj <</Title (Notes)>> endobj")).isEqualTo(null to null)
+        assertThat(names("2 0 obj <</Title (Bibliography)>> endobj trailer <</Root 1 0 R>>")).isEqualTo(null to null)
+        // A corrected one is written after the first.
+        assertThat(named("/Title (Old)", "12 0 obj <</Title (New)>> endobj")).isEqualTo("New" to null)
+        assertThat(named("/Title (ab)", "<</Encrypt 9 0 R>>")).isEqualTo(null to null)
     }
 
     @Test

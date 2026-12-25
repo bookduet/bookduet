@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -76,8 +77,7 @@ internal class PhoneSource(
         }
     }
 
-    private fun checkIsThere(address: String) =
-        (resolver.bytesOf(address, context.cacheDir) ?: throw SourceProblem.NotFound()).close()
+    private fun checkIsThere(address: String) = (resolver.fileAt(address) ?: throw SourceProblem.NotFound()).close()
 
     private fun picked(): Flow<Picked?> = connections.all().map { all ->
         all.find { it.id == id }?.options?.let { Json.decodeFromString<Picked>(it) }
@@ -122,10 +122,17 @@ private fun Context.unzipped(file: FolderFile): String {
         .resolve("${file.key.hashCode()}-${file.changedAt}.fb2")
     if (to.exists()) return to.path
     val half = File("${to.path}.part")
-    val bytes = contentResolver.bytesOf(file.address, cacheDir) ?: throw SourceProblem.NotFound()
-    bytes.use { zip -> zippedFictionBook(zip) { from -> half.outputStream().use(from::copyTo) } }
-    half.renameTo(to)
-    return to.path
+    val problem = try {
+        val bytes = contentResolver.bytesOf(file.address, cacheDir) ?: throw SourceProblem.NotFound()
+        bytes.use { zip -> zippedFictionBook(zip) { from -> half.writtenOrGone { from.copyTo(it) } } }
+        half.renameTo(to)
+        return to.path
+    } catch (broken: IOException) {
+        broken
+    } catch (broken: Unreadable) {
+        broken
+    }
+    throw SourceProblem.Broken("Can't be unzipped", problem)
 }
 
 /** With one more folder, by name as they are shown. */

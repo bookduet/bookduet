@@ -1,10 +1,13 @@
-@file:Suppress("FunctionNaming", "MagicNumber")
+@file:Suppress("FunctionNaming", "MagicNumber", "TooManyFunctions")
 
 package org.bookduet.app
 
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.request.ImageRequest
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.HomeServer
@@ -34,6 +37,28 @@ class SourcesWalksTest : Checks() {
         tap("I3", "Sign in")
         see("I6", "Wrong username or password", "The server is fine. Tap the eye to check what you typed.", "reader")
         assertThat(connected()).hasSize(2)
+    }
+
+    @Test
+    fun `a key with a foreign letter is a wrong key`() = walk("I5") {
+        tap("I5", "API key")
+        // The first letter is a Russian one.
+        type("I5", "API key", "\u0441ecret")
+        tap("I5", "Sign in")
+        see("I6", "The server doesn't know this key", "Copy it again from the server's settings, all of it.")
+    }
+
+    @Test
+    fun `a cover comes from its server, with the login`() = walk("I1") {
+        val seen = CopyOnWriteArrayList<String?>()
+        world.network.add(0) { request ->
+            if (request.target.endsWith("/cover")) seen += request.headers["Authorization"]
+            null
+        }
+        val duet = ApplicationProvider.getApplicationContext<DuetApplication>()
+        val cover = "https://home.example:8444/books/api/v1/books/1/cover"
+        runBlocking { duet.newImageLoader(duet).execute(ImageRequest.Builder(duet).data(cover).build()) }
+        assertThat(seen).containsExactly("Bearer access")
     }
 
     @Test

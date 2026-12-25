@@ -1,9 +1,11 @@
 package org.bookduet.sources
 
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -21,7 +23,8 @@ import okhttp3.Response
 
 /**
  * One server, asked in JSON. Everything that can go wrong comes out as a [SourceProblem]. Without a [login] nothing is
- * signed, whatever is connected at this address: that is how one signs in, and gets new tokens for old ones.
+ * signed, whatever is connected at this address: that is how one signs in, and gets new tokens for old ones. The login
+ * is only for this server: a catalogue may link to any other.
  */
 class Web(private val http: OkHttpClient, val base: HttpUrl, val login: Login? = null) {
 
@@ -55,7 +58,7 @@ class Web(private val http: OkHttpClient, val base: HttpUrl, val login: Login? =
 
     private suspend fun <T> ask(address: HttpUrl, build: Request.Builder.() -> Unit, read: (Response) -> T): T {
         val request = Request.Builder().url(address).header("Accept", "application/json, */*;q=0.5").apply(build)
-        request.tag(Login::class.java, login ?: NoLogin)
+        request.tag(Login::class.java, login?.takeIf { address.isWith(base) } ?: NoLogin)
         try {
             return http.newCall(request.build()).answer().use {
                 withContext(Dispatchers.IO) { read(it) }
@@ -107,13 +110,25 @@ internal fun IOException.asProblem(address: HttpUrl): SourceProblem =
     if (this is UntrustedServer) SourceProblem.Untrusted(address.host, certificate)
     else SourceProblem.Unreachable(address.host, address.port, this)
 
-/** The answer, without a thread waiting for it. Leaving the screen ends the call. */
-private suspend fun Call.answer(): Response = suspendCancellableCoroutine { waiting ->
-    waiting.invokeOnCancellation { cancel() }
-    enqueue(object : Callback {
-        override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e)
+/**
+ * What is asked with this in its context is asked in the middle of another request, which waits for it. It can't wait
+ * for its turn like others: those who wait for it may have taken every turn there is.
+ */
+internal object InRequest : CoroutineContext.Element, CoroutineContext.Key<InRequest> {
+    override val key get() = this
+}
 
-        override fun onResponse(call: Call, response: Response) =
-            waiting.resume(response) { _, unwanted, _ -> unwanted.close() }
-    })
+/** The answer, without a thread waiting for it. Leaving the screen ends the call. */
+private suspend fun Call.answer(): Response = if (currentCoroutineContext()[InRequest] != null) {
+    execute()
+} else {
+    suspendCancellableCoroutine { waiting ->
+        waiting.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e)
+
+            override fun onResponse(call: Call, response: Response) =
+                waiting.resume(response) { _, unwanted, _ -> unwanted.close() }
+        })
+    }
 }
