@@ -180,7 +180,7 @@ object ReadingArea : Area('E') {
         tapping("E7", "[pause]", "stop") { sees("E7", "[play]") }
         tapping("E7", "Bookmark", "keep the place") {
             val marks = runBlocking { world.database.marks().of(world.work("Жизнь Пи")).first() }
-            marks.singleOrNull()?.run { inAudio && chapter == "Глава 31" } == true
+            marks.singleOrNull()?.run { inAudio && copy != null && chapter == "Глава 31" } == true
         }
 
         from("E7", "E12", "1.0×")

@@ -81,7 +81,8 @@ private fun LazyListScope.byBook(marks: List<NoteOn>, today: LocalDate, go: (To)
 }
 
 /** Where a mark leads: the page, or the voice when it was made while listening. */
-internal fun placeOf(mark: Mark): To = To.Read(mark.work, mark.at, listen = mark.inAudio)
+internal fun placeOf(mark: Mark): To =
+    To.Read(mark.work, mark.at, copy = mark.copy.takeIf { mark.inAudio }, listen = mark.inAudio)
 
 @Composable
 private fun OneNote(note: NoteOn, today: LocalDate, onOpen: () -> Unit) {

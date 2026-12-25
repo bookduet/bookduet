@@ -157,7 +157,8 @@ class ListenScreens internal constructor(
         at = "$atMillis",
         fraction = ofMillis?.let { atMillis.toDouble() / it } ?: 0.0,
         chapter = chapter,
-        madeAt = clock.millis()
+        madeAt = clock.millis(),
+        copy = (voice as? Voice.Narrator)?.copy
     )
 
     /** Of the book that is [playing], or of those without a speed of their own. */
