@@ -24,7 +24,7 @@ import org.bookduet.ui.Page
 import org.bookduet.ui.R as UiR
 import org.bookduet.ui.SoftText
 
-private const val OurSource = "https://github.com/bookduet/bookduet"
+internal const val OurSource = "https://github.com/bookduet/bookduet"
 private const val BookOrbitSource = "https://github.com/bookorbit/bookorbit"
 
 /** The notices here are conditions of the licences of Lirelle and BookOrbit (ADDITIONAL_TERMS.md): keep them. */

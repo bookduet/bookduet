@@ -1,0 +1,60 @@
+package org.bookduet.screen.settings.notices
+
+import android.app.ActivityManager
+import android.content.Context
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import org.bookduet.library.Ready
+import org.bookduet.library.Settings
+import org.bookduet.nav.To
+import org.bookduet.screen.settings.R
+import org.bookduet.store.Books
+import org.bookduet.store.NewsRows
+import org.bookduet.store.SavingState
+import org.bookduet.store.Savings
+
+/** Tells of downloads when the last of them is done, all in one notification, and of voices. */
+@ContributesBinding(AppScope::class)
+@SingleIn(AppScope::class)
+@Inject
+class WhenReady(
+    private val context: Context,
+    private val savings: Savings,
+    private val books: Books,
+    private val rows: NewsRows,
+    private val notices: Notices,
+    private val settings: Settings
+) : Ready {
+
+    /** Watches the downloads, for as long as the app runs. */
+    suspend fun watch() {
+        val asked = mutableSetOf<Long>()
+        val waited = savings.all().map { all -> all.filter { it.state != SavingState.Failed }.map { it.copy }.toSet() }
+        waited.collect { now ->
+            asked += now
+            if (now.isNotEmpty() || asked.isEmpty()) return@collect
+            val done = asked.mapNotNull { rows.savedAs(it) }.distinct().map { it.title }
+            asked.clear()
+            if (done.isNotEmpty()) tell(R.plurals.notice_saved, done, To.Downloads)
+        }
+    }
+
+    override suspend fun voice(work: Long) {
+        val title = books.work(work).first()?.title ?: return
+        tell(R.plurals.notice_voice, listOf(title), To.AiVoice(work))
+    }
+
+    private suspend fun tell(what: Int, titles: List<String>, opens: To) {
+        if (inFront() || !settings.of(NoticeChoices.Ready).first()) return
+        val title = context.resources.getQuantityString(what, titles.size, titles.first(), titles.size)
+        notices.show(Notice(Notice.About.Ready, title, if (titles.size > 1) titles else emptyList(), opens))
+    }
+
+    /** In the app the reader sees it happen. */
+    private fun inFront(): Boolean = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
+        .importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+}

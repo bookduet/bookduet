@@ -1,0 +1,116 @@
+package org.bookduet.screen.settings.notices
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import java.time.Clock
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import org.bookduet.library.Choices
+import org.bookduet.library.Settings
+import org.bookduet.screen.settings.backup.Backups
+import org.bookduet.server.Advice
+
+/** What is done once a day without the reader: the [Evening]'s notification, and the copy of the [Night]. */
+@SingleIn(AppScope::class)
+@Inject
+class Rounds(
+    private val context: Context,
+    private val settings: Settings,
+    private val advice: Advice,
+    private val evening: Evening,
+    private val backups: Backups,
+    private val clock: Clock
+) {
+    /** When the evening's round is. Null when nothing it could say is wanted. */
+    private val eveningAt: Flow<LocalTime?> = combine(
+        settings.of(Choices.Remind),
+        settings.of(NoticeChoices.NextInSeries),
+        settings.of(NoticeChoices.NewByAuthors),
+        settings.of(NoticeChoices.GetsAudio),
+        settings.of(Choices.RemindAt)
+    ) { remind, series, authors, audio, at ->
+        LocalTime.ofSecondOfDay(at * SecondsInMinute).takeIf { remind || series || authors || audio }
+    }.distinctUntilChanged()
+
+    private val nightAt: Flow<LocalTime?> =
+        combine(settings.of(Backups.OnServer), advice.there) { on, there -> Night.takeIf { on && there } }
+
+    /** Asks Android for the rounds that are wanted, now and whenever the reader changes their mind. */
+    suspend fun keep() =
+        combine(eveningAt, nightAt) { evening, night -> evening to night }.collect { (evening, night) ->
+            plan(EveningRound, evening)
+            plan(NightRound, night)
+        }
+
+    private fun plan(round: String, at: LocalTime?) {
+        val works = WorkManager.getInstance(context)
+        if (at == null) {
+            works.cancelUniqueWork(round)
+            return
+        }
+        // The next time is said each day anew, so that the clocks going forward or a slow phone don't shift it.
+        val request = PeriodicWorkRequestBuilder<Round>(1, TimeUnit.DAYS)
+            .setNextScheduleTimeOverride(nextAfter(ZonedDateTime.now(clock), at).toInstant().toEpochMilli())
+            .setInputData(workDataOf(Name to round))
+            .setConstraints(
+                Constraints(if (round == NightRound) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
+            ).build()
+        works.enqueueUniquePeriodicWork(round, ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    /** False when it is worth trying again before the next day. */
+    internal suspend fun run(round: String): Boolean {
+        val done = if (round == EveningRound) {
+            evening.notice()
+            true
+        } else {
+            backups.keepOnServer()
+        }
+        if (done) plan(round, if (round == EveningRound) eveningAt.first() else nightAt.first())
+        return done
+    }
+
+    companion object {
+        const val EveningRound = "evening"
+        const val NightRound = "night"
+        internal const val Name = "round"
+        private const val SecondsInMinute = 60L
+        private val Night = LocalTime.of(3, 10)
+
+        /** The next [at] that is later than [now], in the reader's own time. */
+        internal fun nextAfter(now: ZonedDateTime, at: LocalTime): ZonedDateTime =
+            now.with(at).let { if (it.isAfter(now)) it else now.plusDays(1).with(at) }
+    }
+}
+
+/** The app, for who is started by Android without it. */
+interface HasRounds {
+    val rounds: Rounds
+}
+
+class Round(context: Context, given: WorkerParameters) : CoroutineWorker(context, given) {
+    override suspend fun doWork(): Result {
+        val rounds = (applicationContext as? HasRounds)?.rounds ?: return Result.failure()
+        val done = rounds.run(inputData.getString(Rounds.Name) ?: return Result.failure())
+        return if (done || runAttemptCount >= MostTries) Result.success() else Result.retry()
+    }
+
+    private companion object {
+        const val MostTries = 5
+    }
+}
