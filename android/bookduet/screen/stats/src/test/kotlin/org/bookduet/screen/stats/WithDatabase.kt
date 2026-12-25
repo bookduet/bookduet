@@ -16,11 +16,11 @@ import org.bookduet.store.PlaceKind
 import org.bookduet.store.Sitting
 
 /** The area's own classes on a database in memory. It is Thursday 24 December 2026, 21:05 in London. */
-internal class WithDatabase {
+internal class WithDatabase(asked: (String) -> Unit = {}) {
     val database = Room.inMemoryDatabaseBuilder(
         ApplicationProvider.getApplicationContext<Context>(),
         DuetDatabase::class.java
-    ).build()
+    ).setQueryCallback({ question, _ -> asked(question) }, Runnable::run).build()
     var zone: ZoneId = ZoneId.of("Europe/London")
     var now = LocalDateTime.parse("2026-12-24T21:05")
     val clock = object : Clock() {
@@ -30,7 +30,15 @@ internal class WithDatabase {
     }
     val settings = Settings(database.settings())
     val time = ReadingTime(database.stats(), settings, clock)
-    val stats = ReadingStats(database.stats(), time, settings, database.books(), database.readings(), clock)
+    val stats = ReadingStats(
+        database.stats(),
+        time,
+        settings,
+        database.books(),
+        database.readings(),
+        database.sittings(),
+        clock
+    )
     val finished = FinishedBooks(database.stats(), database.readings(), database.places(), clock)
     val notes = Notes(database.stats(), clock)
 

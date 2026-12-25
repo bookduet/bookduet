@@ -125,15 +125,13 @@ class StatsTest {
     }
 
     @Test
-    fun `pages, the usual hour and the first night`() = runTest {
+    fun `pages and the first night`() = runTest {
         add(book("War"))
         sat("2026-12-01T21:10", "2026-12-01T21:40", 30, pages = 21, hours = 5)
         sat("2026-12-02T21:50", "2026-12-02T22:20", 30, pages = 21)
         sat("2026-12-03T08:00", "2026-12-03T08:50", 50, kind = PlaceKind.Audio)
         val all = day("2026-12-01") to day("2026-12-31")
         assertThat(stats.pages(all.first, all.second).first()).isEqualTo(PagesRead(42, 60 * Minute))
-        assertThat(stats.usualHour(all.first, all.second).first()).isEqualTo(21)
-        assertThat(stats.usualHour(0, 1).first()).isNull()
         assertThat(stats.pages(0, 1).first()).isEqualTo(PagesRead(0, 0))
         assertThat(stats.firstNight(all.first, all.second, 240 * Minute, 5 * Minute).first()).isNull()
         sat("2026-12-05T23:30", "2026-12-06T00:30", 60)
@@ -145,14 +143,24 @@ class StatsTest {
     fun `finished books come with their time, and a series with how far it is`() = runTest {
         add(book("One", series = "S"), book("Two", series = "S"), book("Three", series = "T"))
         sat("2026-12-01T10:00", "2026-12-01T11:00", 60, work = 1)
-        database.readings().put(Reading(1, finishedAt = 50, stars = 5, openedAt = 40))
+        database.readings().put(Reading(1, finishedAt = 50, stars = 5, openedAt = 40, finishedOffset = 0))
         database.readings().put(Reading(2, stars = 3, openedAt = 30))
         val finished = stats.finished().first().single()
         assertThat(finished.title to finished.millis).isEqualTo("One" to 60 * Minute)
-        assertThat(stats.finishedCount(50, 51).first()).isEqualTo(1)
-        assertThat(stats.finishedCount(0, 50).first()).isEqualTo(0)
+        assertThat(stats.finishedCount(0, 0).first()).isEqualTo(1)
+        assertThat(stats.finishedCount(1, 9).first()).isEqualTo(0)
         assertThat(stats.seriesFinishedIn().first()).containsExactly(SeriesSize("S", "A", 2))
         assertThat(stats.bestRated(0, 100, 4, 9).first().map { it.title }).containsExactly("One")
+    }
+
+    @Test
+    fun `a series keeps the books that were read and then removed`() = runTest {
+        add(*Array(6) { book("Book $it", series = "S") })
+        (1L..3L).forEach { database.readings().put(Reading(it, finishedAt = it)) }
+        database.books().add("s", (3..5).map { book("Book $it", series = "S") }, 2)
+        database.books().dropUnseen("s", 2, false)
+        assertThat(database.books().search("Book").size).isEqualTo(3)
+        assertThat(stats.seriesFinishedIn().first()).containsExactly(SeriesSize("S", "A", 6))
     }
 
     @Test

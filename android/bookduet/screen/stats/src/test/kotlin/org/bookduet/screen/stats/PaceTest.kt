@@ -2,6 +2,10 @@ package org.bookduet.screen.stats
 
 import com.google.common.truth.Truth.assertThat
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+import org.bookduet.store.PlaceKind
+import org.bookduet.store.Sitting
 import org.junit.Test
 
 class PaceTest {
@@ -42,6 +46,31 @@ class PaceTest {
         assertThat(finishDay(456 * Minute, 0, 7, today)).isNull()
         assertThat(finishDay(60_000 * Minute, Minute, 7, today)).isNull()
         assertThat(finishDay(0, Minute, 7, today)).isEqualTo(today)
+    }
+
+    private fun sat(day: Int, from: String, minutes: Long, ahead: Int = 0): Sitting {
+        val start = today.withDayOfMonth(day).atTime(LocalTime.parse(from)).toInstant(ZoneOffset.ofHours(ahead))
+        return Sitting(
+            "$day $from",
+            1,
+            PlaceKind.Text,
+            start.toEpochMilli(),
+            start.toEpochMilli() + minutes * Minute,
+            minutes * Minute,
+            utcOffset = ahead * 60 * Minute.toInt()
+        )
+    }
+
+    @Test
+    fun `the usual hour has the most time in it, on the reader's own clock`() {
+        assertThat(usualHour(emptyList())).isNull()
+        val evenings = (1..5).map { sat(it, "20:55", 60) }
+        assertThat(usualHour(evenings)).isEqualTo(21)
+        assertThat(usualHour(evenings + sat(6, "10:00", 8 * 60))).isEqualTo(21)
+        assertThat(usualHour(listOf(sat(1, "21:10", 30, ahead = 5), sat(2, "21:50", 10), sat(3, "08:00", 35))))
+            .isEqualTo(21)
+        // Past midnight, most of it after.
+        assertThat(usualHour(listOf(sat(1, "23:40", 70)))).isEqualTo(0)
     }
 
     private companion object {

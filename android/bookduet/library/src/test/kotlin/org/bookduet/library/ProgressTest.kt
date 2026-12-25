@@ -75,7 +75,36 @@ class ProgressTest {
         turn(0.1)
         minute = 60
         turn(0.2)
-        assertThat(database.sittings().of(1).first().single().millis).isEqualTo(5 * 60_000)
+        assertThat(database.sittings().of(1).first().sumOf { it.millis }).isEqualTo(5 * 60_000)
+    }
+
+    @Test
+    fun `one page after midnight isn't a day of reading`() = runTest {
+        two()
+        // From 22:30 to 23:00, a page each minute; the next one at 00:50.
+        for (at in 22 * 60 + 30..23 * 60) {
+            minute = at
+            turn(at / 2_000.0)
+        }
+        minute = 24 * 60 + 50
+        turn(0.8)
+        val days = database.stats().days().first()
+        assertThat(days.map { it.day to it.read / 60_000 }).containsExactly(0L to 35L)
+        assertThat(database.sittings().of(1).first().sumOf { it.pages }).isEqualTo(31)
+    }
+
+    @Test
+    fun `time that was cleared stays gone while the book goes on`() = runTest {
+        two()
+        turn(0.1, kind = PlaceKind.Audio)
+        minute = 1
+        turn(0.2, kind = PlaceKind.Audio)
+        progress.clear()
+        minute = 2
+        turn(0.3, kind = PlaceKind.Audio)
+        minute = 3
+        turn(0.4, kind = PlaceKind.Audio)
+        assertThat(database.sittings().of(1).first().single().millis).isEqualTo(60_000)
     }
 
     @Test

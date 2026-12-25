@@ -1,6 +1,7 @@
 package org.bookduet.screen.stats
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -24,7 +25,7 @@ class AwardsTest {
     private fun finished(date: String, language: String? = "en", series: String? = null, minutes: Int = 60) =
         FinishedBook(
             made++, "Book", "A", series, language, null,
-            LocalDate.parse(date).atTime(12, 0).toInstant(zone).toEpochMilli(), null, minutes * Hour / 60
+            LocalDate.parse(date).atTime(12, 0).toInstant(zone).toEpochMilli(), 0, null, minutes * Hour / 60
         )
 
     private fun year(
@@ -33,7 +34,7 @@ class AwardsTest {
         series: List<SeriesSize> = emptyList(),
         night: String? = null,
         habit: Habit? = Habit(5, 2, DayOfWeek.MONDAY)
-    ) = awardsOf(Year(2026, zone, days, finished, series, night?.let { LocalDate.parse(it).toEpochDay() }, habit))
+    ) = awardsOf(Year(2026, days, finished, series, night?.let { LocalDate.parse(it).toEpochDay() }, habit))
 
     private fun Awards.on(what: AwardFor, number: Int) =
         earned.find { it.what == what && it.number == number }?.on?.toString()
@@ -77,6 +78,11 @@ class AwardsTest {
     fun `languages count once, however a source writes them`() {
         val books = listOf(finished("2026-01-01", "en"), finished("2026-01-02", "eng"), finished("2026-01-03", "en-GB"))
         assertThat(year(finished = books + finished("2026-01-04", null)).earned).isEmpty()
+        listOf("es" to "spa", "de" to "ger", "de" to "deu", "ro" to "rum", "fa" to "per", "en" to "und", "en" to "mul")
+            .forEach { (one, other) ->
+                val both = listOf(finished("2026-01-01", one), finished("2026-01-02", other))
+                assertWithMessage("$one and $other").that(year(finished = both).earned).isEmpty()
+            }
         val more = books + finished("2026-01-05", "ru")
         assertThat(year(finished = more).on(AwardFor.Languages, 2)).isEqualTo("2026-01-05")
     }
@@ -106,8 +112,13 @@ class AwardsTest {
     fun `only an award that is new is news`() {
         val awards = year(finished = (1..5).map { finished("2026-03-0$it") }, night = "2026-01-01")
         assertThat(newsIn(awards, null)).isNull()
-        assertThat(newsIn(awards, setOf(AwardFor.Night to 1))?.what).isEqualTo(AwardFor.Books)
-        assertThat(newsIn(awards, awards.earned.map { it.what to it.number }.toSet())).isNull()
+        assertThat(
+            newsIn(awards, awards.earned.filter { it.what == AwardFor.Night }.toSet())?.what
+        ).isEqualTo(AwardFor.Books)
+        assertThat(newsIn(awards, awards.earned.toSet())).isNull()
+        // Finished a day later than it said before, or a year.
+        assertThat(newsIn(awards, awards.earned.map { it.copy(on = it.on.plusDays(1)) }.toSet())).isNull()
+        assertThat(newsIn(awards, awards.earned.map { it.copy(on = it.on.minusYears(1)) }.toSet())).isNotNull()
     }
 
     private companion object {

@@ -79,7 +79,12 @@ class Progress(
             Place(here.work, Place.ThisDevice, here.kind, here.fraction, here.at, here.page, here.chapter, null, now)
                 .copy(copy = here.copy)
         )
-        val sitting = open?.takeIf { it.work == here.work && it.kind == here.kind && now - movedAt < LongestPause }
+        val step = longestStep(here.kind)
+        val last = open?.takeIf { it.work == here.work && it.kind == here.kind && now - movedAt < LongestPause }
+        // Time is shared out over a sitting by the clock, so a pause must not be in one: it could be past midnight.
+        val paused = last?.takeIf { now - movedAt > step }
+        if (paused != null) sittings.put(paused.after(step))
+        val sitting = last.takeIf { paused == null }
             ?: Sitting(
                 UUID.randomUUID().toString(),
                 here.work,
@@ -89,15 +94,24 @@ class Progress(
                 0,
                 utcOffset = clock.zone.rules.getOffset(clock.instant()).totalSeconds * Second
             ).also { movedAt = now }
-        val since = (now - movedAt).coerceIn(0, longestStep(here.kind))
-        val turned = if (here.kind == PlaceKind.Text && movedAt != now) 1 else 0
-        open = sitting.copy(endedAt = now, millis = sitting.millis + since, pages = sitting.pages + turned)
-            .also { sittings.put(it) }
+        open = sitting.after(now - movedAt).also { sittings.put(it) }
         movedAt = now
+    }
+
+    /** It went on for [since] from the last time, to the next page when it is one that is read. */
+    private fun Sitting.after(since: Long): Sitting {
+        val turned = if (kind == PlaceKind.Text && since != 0L) 1 else 0
+        return copy(endedAt = movedAt + since, millis = millis + since.coerceAtLeast(0), pages = pages + turned)
     }
 
     /** The book was closed or the voice stopped: what follows is another sitting. */
     suspend fun stopped() = one.withLock { open = null }
+
+    /** Forgets all time spent. A book that is open begins anew. */
+    suspend fun clear() = one.withLock {
+        open = null
+        sittings.clear()
+    }
 
     /** A page left open while making tea isn't reading. A voice reports far more often than this. */
     private fun longestStep(kind: PlaceKind) = if (kind == PlaceKind.Text) LongestPage else LongestSilence

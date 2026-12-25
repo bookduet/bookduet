@@ -3,6 +3,7 @@ package org.bookduet.store
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Query
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 /** Time spent, in milliseconds, by eye and by ear. */
@@ -50,9 +51,13 @@ data class FinishedBook(
     val language: String?,
     val cover: String?,
     val finishedAt: Long,
+    /** As in [Reading.finishedOffset]. */
+    val finishedOffset: Int,
     val stars: Int?,
     val millis: Long
-)
+) {
+    val finishedOn: LocalDate get() = dayOf(finishedAt, finishedOffset)
+}
 
 data class RatedBook(val work: Long, val title: String, val cover: String?)
 
@@ -108,22 +113,22 @@ interface Stats {
     )
     fun lastRead(): Flow<Long?>
 
-    /** The hour of the day with the most time in it. */
-    @Query("$Parts SELECT timeOfDay / 3600000 $OfDays GROUP BY 1 ORDER BY sum(millis) DESC LIMIT 1")
-    fun usualHour(from: Long, to: Long): Flow<Int?>
-
     /** The first day with [least] milliseconds of reading between midnight and [until], also in milliseconds. */
     @Query("$Parts SELECT min(day) $OfDays AND timeOfDay < :until AND millis >= :least")
     fun firstNight(from: Long, to: Long, until: Long, least: Long): Flow<Long?>
 
     @Query(
-        "SELECT works.id AS work, title, author, series, language, cover, finishedAt, stars, " +
+        "SELECT works.id AS work, title, author, series, language, cover, finishedAt, finishedOffset, stars, " +
             "(SELECT coalesce(sum(millis), 0) FROM sittings WHERE sittings.work = works.id) AS millis " +
             "FROM readings JOIN works ON works.id = readings.work WHERE finishedAt IS NOT NULL ORDER BY finishedAt DESC"
     )
     fun finished(): Flow<List<FinishedBook>>
 
-    @Query("SELECT count(*) FROM readings WHERE finishedAt >= :from AND finishedAt < :to")
+    /** The first condition only lets the index leave out most of the other days. */
+    @Query(
+        "SELECT count(*) FROM readings WHERE finishedAt BETWEEN (:from - 2) * 86400000 AND (:to + 2) * 86400000 " +
+            "AND (finishedAt + finishedOffset) / 86400000 BETWEEN :from AND :to"
+    )
     fun finishedCount(from: Long, to: Long): Flow<Int>
 
     /** The books opened between two moments that the reader gave the most stars. */
@@ -134,11 +139,18 @@ interface Stats {
     )
     fun bestRated(from: Long, to: Long, least: Int, limit: Int): Flow<List<RatedBook>>
 
+    /** What was read and then removed is still a book of the series. */
     @Query(
-        "SELECT series, author, count(*) AS yours FROM works WHERE gone = 0 AND series IN (SELECT series FROM works " +
-            "JOIN readings ON readings.work = works.id WHERE finishedAt IS NOT NULL) GROUP BY series, author"
+        "SELECT series, author, count(*) AS yours FROM works WHERE " +
+            "(gone = 0 OR id IN (SELECT work FROM readings WHERE finishedAt IS NOT NULL)) AND series IN " +
+            "(SELECT series FROM works JOIN readings ON readings.work = works.id WHERE finishedAt IS NOT NULL) " +
+            "GROUP BY series, author"
     )
     fun seriesFinishedIn(): Flow<List<SeriesSize>>
+
+    /** Comes again whenever something was read or finished, and costs next to nothing. The number means nothing. */
+    @Query("SELECT (SELECT max(startedAt) FROM sittings) + (SELECT max(finishedAt) FROM readings)")
+    fun changes(): Flow<Long?>
 
     /** Every note, highlight and bookmark, those of the book marked last first. */
     @Query(

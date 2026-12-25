@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bookduet.library.Choice
 import org.bookduet.library.Goals
+import org.bookduet.library.Progress
 import org.bookduet.library.Settings
 import org.bookduet.library.Undo
 import org.bookduet.nav.Go
@@ -34,7 +35,6 @@ import org.bookduet.nav.Outside
 import org.bookduet.nav.Period
 import org.bookduet.nav.Screens
 import org.bookduet.nav.To
-import org.bookduet.store.Sittings
 import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.Messages
 import org.bookduet.ui.R as UiR
@@ -47,7 +47,7 @@ class StatsScreens(
     private val finished: FinishedBooks,
     private val notes: Notes,
     private val settings: Settings,
-    private val sittings: Sittings,
+    private val progress: Progress,
     private val clock: Clock,
     /** What the reader changes is written, also when they leave the screen at once. */
     private val scope: CoroutineScope
@@ -114,7 +114,7 @@ class StatsScreens(
                 }
 
                 override fun clear() {
-                    scope.launch { sittings.clear() }
+                    scope.launch { progress.clear() }
                 }
             }
         }

@@ -46,7 +46,7 @@ class ReadingTime(private val stats: Stats, private val settings: Settings, priv
     /** Null when the reader doesn't want to see it. */
     val streak: Flow<Streak?> = settings.of(Goals.Streak).flatMapLatest { shown ->
         if (!shown) flowOf(null) else combine(stats.days(), today, habit) { days, today, habit ->
-            habit.streak(days, today.toEpochDay())
+            habit.streak(days, today.toEpochDay(), clock.millis())
         }
     }.flowOn(Dispatchers.Default)
 
@@ -58,7 +58,7 @@ class ReadingTime(private val stats: Stats, private val settings: Settings, priv
 
     /** How many books were finished in the year of [today]. */
     val finishedThisYear: Flow<Int> = today.map { it.year }.distinctUntilChanged().flatMapLatest { year ->
-        stats.finishedCount(startOf(year), startOf(year + 1))
+        stats.finishedCount(LocalDate.of(year, 1, 1).toEpochDay(), LocalDate.of(year, 12, 31).toEpochDay())
     }
 
     /** The first moment of [year] on the reader's clock, in milliseconds since 1970. */
