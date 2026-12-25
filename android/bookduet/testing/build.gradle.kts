@@ -14,3 +14,6 @@ dependencies {
     implementation(duet.roborazzi)
     implementation(duet.roborazzi.compose)
 }
+
+// Apart, because the end-to-end tests on a phone use these too, and nothing else of this module.
+android.sourceSets.getByName("main").kotlin.directories += "src/documents/kotlin"

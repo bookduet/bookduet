@@ -32,6 +32,7 @@ To build a screen:
 3. Build the screen, its outermost part marked with `Modifier.drawn("B2")`, until the test passes.
 
 - What a test finds in the phone or on the network is a `World`. The parts the drawings share are in [world](../../android/bookduet/app/src/endToEnd/kotlin/org/bookduet/app/world/).
+- `World.files` are folders of files as Android gives them. Small books to put there, one of each format, are in [samples](../../android/bookduet/test-resources/samples/). On a phone, tests that need such folders are skipped.
 - `differs` says where the app is right and the drawing isn't. It needs a good reason.
 - The same tests run on a phone or an emulator, where the page and the player are real: `./gradlew :bookduet:app:connectedDebugAndroidTest`.
 - To change a drawing, edit `screens.py` or `screens_more.py` and run `python3 build.py` there.
