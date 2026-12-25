@@ -250,6 +250,6 @@ data class DevicePlace(
     val seenAt: Long
 )
 
-/** GET backup and PUT backup: what the phone wrote, unread. */
+/** GET backup and PUT backup: the file the phone wrote, in Base64, unread. */
 @Serializable
 data class Backup(val at: Long, val body: String)
