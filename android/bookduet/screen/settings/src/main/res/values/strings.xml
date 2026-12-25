@@ -97,6 +97,8 @@
     <string name="notice_news">New books</string>
     <string name="notice_reminder">Reading reminder</string>
     <string name="notice_ready">Downloads and AI voice ready</string>
+    <string name="notice_copy">Your nightly copy waits for you</string>
+    <string name="notice_copy_text">The copy on your server comes from another phone. Bring it back, or let this one replace it.</string>
     <string name="notice_in_series">Next in your series: %1$s</string>
     <string name="notice_by_author">New from an author you follow: %1$s</string>
     <string name="notice_as_audio">Now also an audiobook: %1$s</string>
@@ -174,6 +176,15 @@
     <string name="backup_restored">All of it is back. Books come with their sources</string>
     <string name="backup_damaged">This file isn\'t a BookDuet copy, or a part of it is missing. Nothing was changed</string>
     <string name="backup_too_new">A newer BookDuet made this file. Update the app, then try again</string>
+    <string name="backup_not_read">The file can\'t be read, or this phone is full. Nothing was changed</string>
+    <string name="backup_not_saved">The copy couldn\'t be saved there. Is there room for it?</string>
+    <string name="backup_not_sent">Your server didn\'t take the copy. Try again later</string>
+    <string name="backup_replace">Replace the copy on my server</string>
+    <string name="backup_theirs_text">It comes from another phone, so the nightly copy waits. Bring it back first, or replace it</string>
+    <string name="backup_replace_sure">Replace that copy?</string>
+    <string name="backup_replace_text">What only the other phone\'s copy has is lost. If you bring it back first, nothing is.</string>
+    <string name="backup_theirs_new">A newer BookDuet made the copy on your server</string>
+    <string name="backup_theirs_new_text">It stays there, and the nightly copy waits, until you update the app</string>
     <string name="backup_sure">Bring back this copy?</string>
     <!-- When it was made, "12 books", "38 notes" -->
     <string name="backup_sure_text">From %1$s, with %2$s and %3$s. It joins what is here: the newer of two stays, and nothing is lost.</string>

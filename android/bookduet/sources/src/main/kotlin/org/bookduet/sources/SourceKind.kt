@@ -97,7 +97,10 @@ interface SourceKind {
         val atHome: String? = null
     )
 
-    /** [secrets] are kept encrypted, apart from the rest. */
+    /**
+     * [secrets] are kept encrypted, apart from the rest. A key that is part of the address belongs there too, never in
+     * [address] or [options]: those are in the reader's backup as they are.
+     */
     data class Connection(
         val name: String,
         val address: String?,

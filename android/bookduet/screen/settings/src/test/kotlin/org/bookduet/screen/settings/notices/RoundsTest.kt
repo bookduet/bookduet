@@ -1,6 +1,8 @@
 package org.bookduet.screen.settings.notices
 
+import android.Manifest
 import android.app.Application
+import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
@@ -27,13 +29,17 @@ import org.bookduet.screen.settings.backup.Backups
 import org.bookduet.screen.settings.backup.CopyReader
 import org.bookduet.screen.settings.backup.CopyWriter
 import org.bookduet.screen.settings.backup.Restore
+import org.bookduet.screen.settings.launchable
 import org.bookduet.screen.settings.newDatabase
+import org.bookduet.server.Kept
 import org.bookduet.server.ServerCopy
+import org.bookduet.store.Setting
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /** What the reader wants and what Android is asked to do. */
 @RunWith(RobolectricTestRunner::class)
@@ -52,22 +58,23 @@ class RoundsTest {
         ReadingTime(database.stats(), settings, clock),
         RoomShelf(database.books(), database.readings())
     )
-    private val noServer = object : ServerCopy {
+    private var onServer: Kept? = null
+    private val server = object : ServerCopy {
         override suspend fun keep(at: Long, open: () -> java.io.InputStream) = false
 
-        override suspend fun kept() = null
+        override suspend fun kept() = onServer
     }
     private val backups = Backups(
         app,
         CopyWriter(database, clock),
         CopyReader(),
         Restore(database, CopyReader(), OnlyKinds(), clock),
-        noServer,
+        server,
         settings,
         clock
     )
     private val scope = CoroutineScope(Dispatchers.Default)
-    private val rounds = Rounds(app, settings, advice, evening, backups, scope, clock)
+    private val rounds = Rounds(app, settings, advice, evening, backups, Notices(launchable(app)), scope, clock)
 
     @Before
     fun start() = WorkManagerTestInitHelper.initializeTestWorkManager(app)
@@ -111,6 +118,42 @@ class RoundsTest {
         assertThat(planned(Rounds.NightRound)!!.constraints.requiredNetworkType).isEqualTo(NetworkType.CONNECTED)
         settings.set(Backups.OnServer, false)
         until { planned(Rounds.NightRound) == null }
+    }
+
+    @Test
+    fun `opening the app doesn't put off a round that still waits`() = runBlocking {
+        settings.set(Goals.Remind, true)
+        rounds.start()
+        until { planned(Rounds.EveningRound) != null }
+        val first = planned(Rounds.EveningRound)!!.nextScheduleTimeMillis
+        // The next day an hour late, as when there was no network.
+        clock.at = Instant.ofEpochMilli(first).plusSeconds(3_600)
+        Rounds(app, settings, advice, evening, backups, Notices(app), scope, clock).start()
+        settings.set(NoticeChoices.NextInSeries, true)
+        delay(500)
+        assertThat(planned(Rounds.EveningRound)!!.nextScheduleTimeMillis).isEqualTo(first)
+        assertThat(rounds.run(Rounds.EveningRound)).isTrue()
+        until { planned(Rounds.EveningRound)!!.nextScheduleTimeMillis > first }
+    }
+
+    @Test
+    fun `a time that isn't one doesn't stop the app`() = runBlocking {
+        database.settings().put(Setting(Goals.RemindAt.name, "999999"))
+        settings.set(Goals.Remind, true)
+        rounds.start()
+        until { planned(Rounds.EveningRound) != null }
+    }
+
+    @Test
+    fun `the reader is asked once about another phone's copy`() = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val manager = app.getSystemService(NotificationManager::class.java)
+        onServer = Kept.Copy(5, ByteArray(0))
+        assertThat(rounds.run(Rounds.NightRound)).isTrue()
+        assertThat(shadowOf(manager).allNotifications.single().channelId).isEqualTo("copy")
+        manager.cancelAll()
+        assertThat(rounds.run(Rounds.NightRound)).isTrue()
+        assertThat(shadowOf(manager).allNotifications).isEmpty()
     }
 
     @Test

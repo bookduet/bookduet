@@ -109,7 +109,7 @@ class PreferencePicturesTest {
                 zone = ZoneId.of("Europe/London"),
                 serverCopy = Instant.parse("2026-12-23T03:10:00Z").toEpochMilli()
             ),
-            BackupActions({}, {}, {}, {}, {}, {}),
+            BackupActions({}, {}, {}, {}, {}, {}, {}),
             onBack = {}
         )
     }

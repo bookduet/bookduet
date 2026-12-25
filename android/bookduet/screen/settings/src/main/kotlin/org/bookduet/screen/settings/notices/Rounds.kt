@@ -27,7 +27,10 @@ import kotlinx.coroutines.launch
 import org.bookduet.library.AtStart
 import org.bookduet.library.Goals
 import org.bookduet.library.Settings
+import org.bookduet.nav.To
+import org.bookduet.screen.settings.R
 import org.bookduet.screen.settings.backup.Backups
+import org.bookduet.screen.settings.backup.Sent
 import org.bookduet.server.Advice
 
 /** What is done once a day without the reader: the [Evening]'s notification, and the copy of the [Night]. */
@@ -40,6 +43,7 @@ class Rounds(
     private val advice: Advice,
     private val evening: Evening,
     private val backups: Backups,
+    private val notices: Notices,
     private val scope: CoroutineScope,
     private val clock: Clock
 ) : AtStart {
@@ -61,38 +65,54 @@ class Rounds(
     override fun start() {
         scope.launch {
             combine(eveningAt, nightAt) { evening, night -> evening to night }.collect { (evening, night) ->
-                plan(EveningRound, evening)
-                plan(NightRound, night)
+                keep(EveningRound, evening)
+                keep(NightRound, night)
             }
         }
     }
 
-    private fun plan(round: String, at: LocalTime?) {
+    /** Leaves a round alone that is planned for [at] already: it may be late, and only wait for the network. */
+    private suspend fun keep(round: String, at: LocalTime?) {
         val works = WorkManager.getInstance(context)
-        if (at == null) {
-            works.cancelUniqueWork(round)
-            return
+        val planned = works.getWorkInfosForUniqueWorkFlow(round).first().filterNot { it.state.isFinished }
+        when {
+            at == null -> works.cancelUniqueWork(round)
+            planned.none { "$at" in it.tags } -> plan(round, at)
         }
+    }
+
+    private fun plan(round: String, at: LocalTime) {
         // The next time is said each day anew, so that the clocks going forward or a slow phone don't shift it.
         val request = PeriodicWorkRequestBuilder<Round>(1, TimeUnit.DAYS)
             .setNextScheduleTimeOverride(nextAfter(ZonedDateTime.now(clock), at).toInstant().toEpochMilli())
-            .setInputData(workDataOf(Name to round))
+            .setInputData(workDataOf(Name to round)).addTag("$at")
             .setConstraints(
                 Constraints(if (round == NightRound) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
             ).build()
-        works.enqueueUniquePeriodicWork(round, ExistingPeriodicWorkPolicy.UPDATE, request)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(round, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     /** False when it is worth trying again before the next day. */
     internal suspend fun run(round: String): Boolean {
-        val done = if (round == EveningRound) {
+        val (done, next) = if (round == EveningRound) {
             evening.notice()
-            true
+            true to eveningAt
         } else {
-            backups.keepOnServer()
+            sendCopy() to nightAt
         }
-        if (done) plan(round, if (round == EveningRound) eveningAt.first() else nightAt.first())
+        if (done) next.first()?.let { plan(round, it) } ?: keep(round, null)
         return done
+    }
+
+    /** When another phone's copy is in the way, the reader is asked once. */
+    private suspend fun sendCopy(): Boolean {
+        val sent = backups.keepOnServer()
+        if (sent == Sent.Asks && !settings.of(Backups.Asked).first()) {
+            val text = context.getString(R.string.notice_copy_text)
+            notices.show(Notice(Notice.About.Copy, context.getString(R.string.notice_copy), listOf(text), To.BackUp))
+            settings.set(Backups.Asked, true)
+        }
+        return sent != Sent.Later
     }
 
     companion object {

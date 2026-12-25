@@ -98,7 +98,14 @@ data class CopiedPlace(
     val seenAt: Long,
     val sent: Boolean = false
 ) {
-    fun of(work: Long) = Place(work, device, kind, fraction, at, page, chapter, deviceName, seenAt, sent)
+    /**
+     * The file says nothing of the copy of the book that [at] was a place in, as its number is only one phone's. So
+     * this phone's own place comes back without it: [fraction] holds in every copy.
+     */
+    fun of(work: Long) = Place(
+        work, device, kind, fraction, at.takeUnless { device == Place.ThisDevice }.orEmpty(), page, chapter, deviceName,
+        seenAt, sent
+    )
 }
 
 @Serializable
