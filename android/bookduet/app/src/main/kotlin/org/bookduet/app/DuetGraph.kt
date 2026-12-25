@@ -50,6 +50,9 @@ interface DuetGraph {
     val shelf: Shelf
     val playing: PlayerParts
 
+    /** The one that knows the reader's servers. */
+    val http: OkHttpClient
+
     /** Empty until the first kind of source joins by itself. */
     @Multibinds(allowEmpty = true) fun kinds(): Set<SourceKind>
 

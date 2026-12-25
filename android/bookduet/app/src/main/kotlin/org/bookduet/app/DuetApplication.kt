@@ -46,7 +46,9 @@ open class DuetApplication :
     /** Whether nothing is drawn until the look is known. It never would be on a test's clock, which drawing moves. */
     internal open val holdsFirstFrame: Boolean get() = true
 
-    override fun newImageLoader(context: PlatformContext) = coverLoader(context, http) { graph.sources }
+    override fun newImageLoader(context: PlatformContext) = coverLoader(context, {
+        graph.http.newCall(it)
+    }) { graph.sources }
 
     override fun onCreate() {
         super.onCreate()
