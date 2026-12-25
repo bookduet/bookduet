@@ -38,7 +38,7 @@ class ProgressTest {
     private val readings = database.readings()
     private val progress = Progress(books, readings, database.places(), database.sittings(), clock)
     private val shelf = RoomShelf(books, readings)
-    private val opinions = RoomOpinions(readings, clock)
+    private val opinions = RoomOpinions(readings, clock) {}
 
     @After
     fun close() = database.close()

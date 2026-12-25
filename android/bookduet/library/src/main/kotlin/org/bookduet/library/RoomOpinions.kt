@@ -4,12 +4,17 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import java.time.Clock
+import org.bookduet.library.history.HearsRatings
 import org.bookduet.store.Reading
 import org.bookduet.store.Readings
 
 @ContributesBinding(AppScope::class)
 @Inject
-class RoomOpinions(private val readings: Readings, private val clock: Clock) : Opinions {
+class RoomOpinions(
+    private val readings: Readings,
+    private val clock: Clock,
+    private val hears: HearsRatings
+) : Opinions {
 
     override suspend fun finish(works: List<Long>): Undo = change(works) {
         it.copy(
@@ -26,8 +31,15 @@ class RoomOpinions(private val readings: Readings, private val clock: Clock) : O
 
     override suspend fun notMyTaste(works: List<Long>, not: Boolean): Undo = change(works) { it.copy(notMyTaste = not) }
 
-    override suspend fun rate(work: Long, stars: Int?, narrator: Boolean): Undo =
-        change(listOf(work)) { if (narrator) it.copy(narratorStars = stars) else it.copy(stars = stars) }
+    override suspend fun rate(work: Long, stars: Int?, narrator: Boolean): Undo {
+        if (narrator) return change(listOf(work)) { it.copy(narratorStars = stars) }
+        val undo = change(listOf(work)) { it.copy(stars = stars) }
+        hears.rated(work)
+        return Undo {
+            undo.undo()
+            hears.rated(work)
+        }
+    }
 
     /** A whole library can be ticked at once, so everything goes in large pieces. */
     private suspend fun change(works: List<Long>, how: (Reading) -> Reading): Undo {
