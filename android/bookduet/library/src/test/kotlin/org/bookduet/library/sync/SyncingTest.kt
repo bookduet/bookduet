@@ -17,11 +17,14 @@ import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.bookduet.library.SourceChoices
+import org.bookduet.sources.RemoteMark
 import org.bookduet.sources.RemotePlace
 import org.bookduet.sources.ServerClocks
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Connected
 import org.bookduet.store.FoundBook
+import org.bookduet.store.Mark
+import org.bookduet.store.MarkKind
 import org.bookduet.store.PlaceKind.Audio
 import org.bookduet.store.PlaceKind.Text
 import org.junit.After
@@ -523,6 +526,35 @@ class SyncingTest {
         assertThat(home.marks.single().mark.note).isEqualTo("mine")
         assertThat(home.places.single().fraction).isEqualTo(0.1)
     }
+
+    @Test
+    fun `another server may give its notes the numbers the old one gave`() = runBlocking<Unit> {
+        val servers = mutableMapOf("home" to FakeServer())
+        val phone = phone(servers = servers)
+        val connected = Connected("home", "k", "Home", "https://old.example/", "me", addedAt = 1)
+        phone.database.connections().put(connected)
+        val (war, emma) = phone.has() to phone.has("Emma")
+        servers.getValue("home").marks += note("1", "of old")
+        phone.syncing.check(war)
+        assertThat(phone.notes(war)).containsExactly("of old", null)
+        val new = FakeServer().also { servers["home"] = it }
+        new.marks += note("1", "of new")
+        phone.database.connections().put(connected.copy(address = "https://new.example/"))
+        repeat(2) { phone.syncing.check(emma) }
+        assertThat(phone.notes(emma)).containsExactly("of new", null)
+        assertThat(phone.notes(war)).containsExactly("of old", null)
+        // It is still known by the server's number.
+        new.marks.clear()
+        phone.syncing.check(emma)
+        assertThat(phone.notes(emma)).isEmpty()
+        assertThat(new.sent).isEmpty()
+    }
+
+    private fun note(id: String, text: String) = RemoteMark(
+        id,
+        Mark(id, 0, MarkKind.Highlight, at = "epubcfi($text)", fraction = 0.1, text = text, madeAt = 1),
+        changedAt = 1
+    )
 
     @Test
     fun `a source that is changed while it is asked is asked again later`() = runBlocking<Unit> {
