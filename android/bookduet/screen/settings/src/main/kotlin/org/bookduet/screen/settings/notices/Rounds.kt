@@ -71,21 +71,24 @@ class Rounds(
         }
     }
 
-    /** Leaves a round alone that is planned for [at] already: it may be late, and only wait for the network. */
+    /** Leaves a round alone that is planned for [at] here already: it may be late, and only wait for the network. */
     private suspend fun keep(round: String, at: LocalTime?) {
         val works = WorkManager.getInstance(context)
         val planned = works.getWorkInfosForUniqueWorkFlow(round).first().filterNot { it.state.isFinished }
         when {
             at == null -> works.cancelUniqueWork(round)
-            planned.none { "$at" in it.tags } -> plan(round, at)
+            planned.none { tag(at) in it.tags } -> plan(round, at)
         }
     }
+
+    /** With the time zone, so that a round is planned anew after a journey. */
+    private fun tag(at: LocalTime) = "$at ${clock.zone}"
 
     private fun plan(round: String, at: LocalTime) {
         // The next time is said each day anew, so that the clocks going forward or a slow phone don't shift it.
         val request = PeriodicWorkRequestBuilder<Round>(1, TimeUnit.DAYS)
             .setNextScheduleTimeOverride(nextAfter(ZonedDateTime.now(clock), at).toInstant().toEpochMilli())
-            .setInputData(workDataOf(Name to round)).addTag("$at")
+            .setInputData(workDataOf(Name to round)).addTag(tag(at))
             .setConstraints(
                 Constraints(if (round == NightRound) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
             ).build()
@@ -95,7 +98,8 @@ class Rounds(
     /** False when it is worth trying again before the next day. */
     internal suspend fun run(round: String): Boolean {
         val (done, next) = if (round == EveningRound) {
-            evening.notice()
+            // Before its hour it is yesterday's, held up by a phone that slept or by a journey. Today's is still to come.
+            if (eveningAt.first()?.isAfter(LocalTime.now(clock)) == false) evening.notice()
             true to eveningAt
         } else {
             sendCopy() to nightAt

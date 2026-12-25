@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.common.truth.Truth.assertThat
 import java.time.Instant
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +54,7 @@ class RoundsTest {
     private val evening = Evening(
         app,
         NewsFinder(database.news(), advice, Following(database.tastes()), database.answers(), settings, clock),
-        Notices(app),
+        Notices(launchable(app)),
         settings,
         ReadingTime(database.stats(), settings, clock),
         RoomShelf(database.books(), database.readings())
@@ -134,6 +135,37 @@ class RoundsTest {
         assertThat(planned(Rounds.EveningRound)!!.nextScheduleTimeMillis).isEqualTo(first)
         assertThat(rounds.run(Rounds.EveningRound)).isTrue()
         until { planned(Rounds.EveningRound)!!.nextScheduleTimeMillis > first }
+    }
+
+    @Test
+    fun `an evening that comes only the next morning says nothing, and waits for that day's evening`() = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val manager = app.getSystemService(NotificationManager::class.java)
+        settings.set(Goals.Remind, true)
+        settings.set(Goals.RemindAt, 21 * 60)
+        clock.at = Instant.parse("2027-01-12T08:00:00Z")
+        assertThat(rounds.run(Rounds.EveningRound)).isTrue()
+        assertThat(shadowOf(manager).allNotifications).isEmpty()
+        assertThat(Instant.ofEpochMilli(planned(Rounds.EveningRound)!!.nextScheduleTimeMillis))
+            .isEqualTo(Instant.parse("2027-01-12T21:00:00Z"))
+        clock.at = Instant.parse("2027-01-12T21:20:00Z")
+        assertThat(rounds.run(Rounds.EveningRound)).isTrue()
+        assertThat(shadowOf(manager).allNotifications).hasSize(1)
+    }
+
+    @Test
+    fun `after a journey the evening is planned for the time there`() = runBlocking {
+        settings.set(Goals.Remind, true)
+        settings.set(Goals.RemindAt, 21 * 60)
+        clock.at = Instant.parse("2027-01-12T08:00:00Z")
+        rounds.start()
+        until { planned(Rounds.EveningRound) != null }
+        clock.place = ZoneId.of("Asia/Tokyo")
+        Rounds(app, settings, advice, evening, backups, Notices(app), scope, clock).start()
+        until {
+            Instant.ofEpochMilli(planned(Rounds.EveningRound)!!.nextScheduleTimeMillis) ==
+                Instant.parse("2027-01-12T12:00:00Z")
+        }
     }
 
     @Test

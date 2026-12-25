@@ -50,10 +50,13 @@ internal fun newDatabase(): DuetDatabase = Room.inMemoryDatabaseBuilder(
 ).build()
 
 /** Five past nine in the evening of 24 December 2026, until it is moved. */
-internal class MovedClock(var at: Instant = Instant.parse("2026-12-24T21:05:00Z")) : Clock() {
+internal class MovedClock(
+    var at: Instant = Instant.parse("2026-12-24T21:05:00Z"),
+    var place: ZoneId = ZoneId.of("Europe/London")
+) : Clock() {
     override fun instant(): Instant = at
 
-    override fun getZone(): ZoneId = ZoneId.of("Europe/London")
+    override fun getZone(): ZoneId = place
 
     override fun withZone(zone: ZoneId): Clock = this
 }
