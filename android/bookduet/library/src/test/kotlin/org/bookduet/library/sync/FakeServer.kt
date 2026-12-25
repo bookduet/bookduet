@@ -38,6 +38,9 @@ class FakeServer(override val eachDevice: Boolean = false) :
     var before: () -> Unit = {}
     var offline = false
 
+    /** Runs when it is asked whether the book is finished. */
+    var asking: () -> Unit = {}
+
     /** Goes offline after so many more things it was sent: the line is cut before it can be looked at again. */
     var offlineAfter: Int? = null
 
@@ -121,6 +124,7 @@ class FakeServer(override val eachDevice: Boolean = false) :
 
     override suspend fun finished(key: String): Finish? {
         answer()
+        asking()
         return finish
     }
 

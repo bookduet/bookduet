@@ -55,6 +55,18 @@ class ReaderModelTest {
     }
 
     @Test
+    fun `past the last page the book is finished, also one that was finished long ago`() {
+        reader.finishedOnce(work, at = 5)
+        read()
+        soon("its place") { reader.place(work) != null }
+        reader.page.say(FromPage.PastEnd)
+        soon("the end") { model.ended }
+        val reading = checkNotNull(reader.reading(work))
+        assertThat(reading.finishedAt).isEqualTo(5)
+        assertThat(reading.finishSaidAt).isEqualTo(reader.clock.millis())
+    }
+
+    @Test
     fun `asked to listen, the player starts where it was left`() {
         read(To.Read(work, listen = true))
         assertThat(asked).containsExactly("play $work")

@@ -44,8 +44,8 @@ class FinishedBooks(
 
     private suspend fun change(work: Long, how: suspend (Reading) -> Reading): Undo {
         val before = readings.of(work).first() ?: return Undo {}
-        val after = how(before).saidSince(before, clock)
+        val after = how(before).saidSince(before, clock.millis())
         readings.put(after)
-        return Undo { readings.put(before.saidSince(after, clock)) }
+        return Undo { readings.put(before.saidSince(after, clock.millis())) }
     }
 }

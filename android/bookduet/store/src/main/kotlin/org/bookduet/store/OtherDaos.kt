@@ -140,7 +140,10 @@ interface Connections {
     @Upsert
     suspend fun put(connected: Connected)
 
-    /** What the reader did in the books of [source] is news again: another account there was never told. */
+    /**
+     * What the reader did in the books of [source] is news again: another account there was never told. Of every book,
+     * where it was the way to our own server too.
+     */
     @Transaction
     suspend fun tellAnew(source: String) {
         tellPlaces(source)
@@ -149,7 +152,7 @@ interface Connections {
         tellFinished(source)
     }
 
-    @Query("UPDATE places SET sent = 0 WHERE device = '${Place.ThisDevice}' AND $InBooks")
+    @Query("UPDATE places SET sent = 0 WHERE device = '${Place.ThisDevice}' AND $InKnown")
     suspend fun tellPlaces(source: String)
 
     @Query("UPDATE marks SET sent = 0 WHERE deleted = 0 AND $InBooks")
@@ -160,7 +163,8 @@ interface Connections {
 
     /** But for those that only a history has told: they are no news to any server. */
     @Query(
-        "UPDATE readings SET finishSaidAt = finishedAt WHERE finishedAt IS NOT NULL AND $InBooks " +
+        "UPDATE readings SET finishSaidAt = coalesce(finishSaidAt, finishedAt) " +
+            "WHERE finishedAt IS NOT NULL AND $InKnown " +
             "AND NOT EXISTS (SELECT 1 FROM past WHERE past.work = readings.work AND gaveFinish = readings.finishedAt)"
     )
     suspend fun tellFinished(source: String)
@@ -200,6 +204,8 @@ interface Connections {
 
     private companion object {
         const val InBooks = "work IN (SELECT work FROM copies WHERE source = :source)"
+        const val InKnown = "($InBooks OR EXISTS " +
+            "(SELECT 1 FROM exchanged WHERE instr(server, :source || '${Exchanged.Ours} ') = 1))"
     }
 }
 

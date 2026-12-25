@@ -1,6 +1,7 @@
 package org.bookduet.library.sync
 
 import java.time.Clock
+import java.util.UUID
 import org.bookduet.sources.RemoteMark
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Exchanges
@@ -69,10 +70,14 @@ internal class MarksExchange(
     /** The mark as it is here after [step]. Null when the reader changed it in the meantime. */
     private suspend fun write(step: Step, mine: Mark?, there: RemoteMark?): Mark? = when (step) {
         Step.Agreed, Step.Send -> mine
-        is Step.Take -> (if (mine == null) step.mark.here(checkNotNull(there)) else step.mark)
-            .takeIf { rows.replace(mine, it) }
+        is Step.Take ->
+            if (mine == null) add(step.mark.here(checkNotNull(there))) else step.mark.takeIf { rows.replace(mine, it) }
         is Step.Join -> step.mark.takeIf { rows.replace(mine, it) }
     }
+
+    /** The server that was at this address before may have given its number to another mark. */
+    private suspend fun add(mark: Mark): Mark? = listOf(mark, mark.copy(id = "${UUID.randomUUID()}"))
+        .firstOrNull { rows.replace(null, it) }
 
     private suspend fun tell(mark: Mark, id: String?): Boolean {
         news[mark.id] = mark.inShort()

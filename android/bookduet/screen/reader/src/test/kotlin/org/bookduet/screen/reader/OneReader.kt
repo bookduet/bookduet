@@ -66,6 +66,7 @@ import org.bookduet.store.FoundFile
 import org.bookduet.store.Mark
 import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
+import org.bookduet.store.Reading
 import org.bookduet.store.Work
 import org.robolectric.Shadows.shadowOf
 
@@ -153,6 +154,10 @@ internal class OneReader {
     fun leaveOff(work: Long, fraction: Double, at: String = "", copy: Long? = null) = waitFor {
         database.places().put(Place(work, Place.ThisDevice, PlaceKind.Text, fraction, at, seenAt = 1, copy = copy))
     }
+
+    fun finishedOnce(work: Long, at: Long) = waitFor { database.readings().put(Reading(work, 1.0, finishedAt = at)) }
+
+    fun reading(work: Long): Reading? = waitFor { database.readings().of(work).first() }
 
     /** What a server has said of another device. */
     fun tablet(work: Long, fraction: Double, seenAt: Long) = waitFor {

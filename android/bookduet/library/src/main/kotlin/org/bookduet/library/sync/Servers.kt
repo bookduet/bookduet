@@ -5,6 +5,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.bookduet.library.Settings
 import org.bookduet.library.SourceChoices
 import org.bookduet.sources.SourceProblem
+import org.bookduet.store.Exchanged
 
 /** Finds the servers that keep what the reader does in a book, as far as the reader lets them. */
 internal class Servers(private val parts: SyncParts, private val settings: Settings) {
@@ -29,7 +30,7 @@ internal class Servers(private val parts: SyncParts, private val settings: Setti
         val found = parts.byName.find(book) ?: return null
         val on = settings.of(SourceChoices(found.source).places).first()
         return Server(
-            "${found.source}/ours ${accounts[found.source]} ${found.key}",
+            "${found.source}${Exchanged.Ours} ${accounts[found.source]} ${found.key}",
             found.source,
             // It asks what time it is here, and tells times by that.
             { 0 },

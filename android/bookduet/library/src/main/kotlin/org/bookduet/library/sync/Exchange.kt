@@ -22,9 +22,8 @@ internal class Exchange(
     }
 
     private suspend fun placesAndMarks(agreed: Agreed): Boolean {
-        val before = rows.places(work)
         val places = PlacesExchange(work, server, phone, rows, clock, agreed).also { it.run() }
-        val finish = FinishExchange(work, server, rows, clock, agreed, places).run(before)
+        val finish = FinishExchange(work, server, rows, clock, agreed, places).run()
         return MarksExchange(work, server, rows, clock, agreed).run() && finish
     }
 
