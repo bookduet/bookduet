@@ -7,6 +7,7 @@ import androidx.paging.PagingSource.LoadResult
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
@@ -49,8 +50,71 @@ class BooksTest {
     fun `adding again adds only what is new`() = runTest {
         books.add("calibre", listOf(war, war), now = 1)
         books.add("calibre", listOf(war, tree), now = 2)
-        books.add("phone", listOf(war, about.copy(files = emptyList())), now = 3)
-        assertThat(books.count()).isEqualTo(3)
+        books.add("phone", listOf(about.copy(files = emptyList())), now = 3)
+        assertThat(books.count()).isEqualTo(2)
+    }
+
+    @Test
+    fun `the same book in two sources is one work with two copies`() = runTest {
+        books.add("calibre", listOf(war.copy(about = "Роман")), now = 1)
+        books.add(
+            "phone",
+            listOf(war.copy(key = "a.fb2", title = "Война и мир.", author = "Толстой, Лев", files = fb2, pages = 1300)),
+            now = 2
+        )
+        val work = books.search("война").single()
+        assertThat(books.copies(work.id).map { it.source }).containsExactly("calibre", "phone")
+        assertThat(work.title).isEqualTo("Война и мир")
+        assertThat(work.about).isEqualTo("Роман")
+        assertThat(work.pages).isEqualTo(1300)
+    }
+
+    @Test
+    fun `books without an author are never taken for the same`() = runTest {
+        books.add("phone", listOf(war.copy(key = "a", author = ""), war.copy(key = "b", author = "")), now = 1)
+        assertThat(books.count()).isEqualTo(2)
+    }
+
+    @Test
+    fun `what a source corrected is corrected here, and found by its new name`() = runTest {
+        books.add("calibre", listOf(war.copy(title = "Voina i mir")), now = 1)
+        books.add("calibre", listOf(war), now = 2)
+        assertThat(titles("война")).containsExactly(war.title)
+        assertThat(titles("voina")).isEmpty()
+        assertThat(books.count()).isEqualTo(1)
+    }
+
+    @Test
+    fun `a book the source no longer has goes, unless it was downloaded`() = runTest {
+        books.add("calibre", listOf(war, tree, about), now = 1)
+        val kept = books.copies(books.search("елка").single().id).single()
+        books.setSaved(kept.id, "/files/tree.fb2")
+        books.add("calibre", listOf(war), now = 2)
+        books.dropUnseen("calibre", since = 2, keepSaved = true)
+        assertThat(titles("война")).containsExactly(war.title)
+        assertThat(titles("елка")).containsExactly(tree.title)
+        books.dropUnseen("calibre", since = 2, keepSaved = false)
+        assertThat(titles("елка")).isEmpty()
+    }
+
+    @Test
+    fun `a book that comes back has its notes and its place again`() = runTest {
+        books.add("calibre", listOf(war), now = 1)
+        val work = books.search("война").single().id
+        database.readings().put(Reading(work, 0.3, openedAt = 1))
+        books.removeSource("calibre", keepSaved = false)
+        books.add("phone", listOf(war), now = 2)
+        assertThat(books.search("война").single().id).isEqualTo(work)
+        assertThat(books.count()).isEqualTo(1)
+    }
+
+    @Test
+    fun `a source that is removed leaves what was downloaded from it`() = runTest {
+        books.add("calibre", listOf(war, tree), now = 1)
+        books.setSaved(books.copies(books.search("елка").single().id).single().id, "/files/tree.fb2")
+        books.removeSource("calibre", keepSaved = true)
+        assertThat(titles("елка")).containsExactly(tree.title)
+        assertThat(titles("война")).isEmpty()
     }
 
     @Test
@@ -73,24 +137,54 @@ class BooksTest {
     fun `removing a source leaves the books of the others`() = runTest {
         books.add("calibre", listOf(war, tree), now = 1)
         books.add("phone", listOf(about), now = 1)
-        books.removeSource("calibre")
+        books.removeSource("calibre", keepSaved = false)
         assertThat(titles("война")).containsExactly(about.title)
         assertThat(books.count()).isEqualTo(1)
+    }
+
+    @Test
+    fun `removing a source keeps what the reader did with its books`() = runTest {
+        books.add("calibre", listOf(war, tree), now = 1)
+        val work = books.search("война").single().id
+        val note = Mark("a", work, MarkKind.Highlight, at = "epubcfi(/6/2)", fraction = 0.1, note = "!", madeAt = 5)
+        database.marks().put(note)
+        books.removeSource("calibre", keepSaved = false)
+        assertThat(database.marks().of(work).first()).containsExactly(note)
+        assertThat(books.work(work).first()?.gone).isTrue()
+        assertThat(books.count()).isEqualTo(0)
+        assertThat(titles("война")).isEmpty()
+        assertThat(first(books.shelf(ShelfQuery.of(ShelfQuery.Order.Title)))).isEmpty()
+    }
+
+    @Test
+    fun `a book seen elsewhere keeps its number when seen again`() = runTest {
+        val others = database.others()
+        val first = others.remember(Other(key = "gutenberg:11", title = "Alice", author = "Lewis Carroll"))
+        others.remember(Other(key = "gutenberg:12", title = "Looking-Glass", author = "Lewis Carroll"))
+        val again = others.remember(
+            Other(key = "gutenberg:11", title = "Alice in Wonderland", author = "Lewis Carroll")
+        )
+        assertThat(again).isEqualTo(first)
+        assertThat(others.of(first).first()?.title).isEqualTo("Alice in Wonderland")
     }
 
     @Test
     fun `lists are sorted without regard to letter marks`() = runTest {
         books.add("calibre", listOf(tree, war), now = 1)
         books.add("calibre", listOf(about), now = 2)
-        assertThat(first(books.byTitle())).containsExactly(war.title, tree.title, about.title).inOrder()
-        assertThat(first(books.byAuthor())).containsExactly(about.title, war.title, tree.title).inOrder()
-        assertThat(first(books.byAdded()).first()).isEqualTo(about.title)
+        assertThat(
+            first(books.shelf(ShelfQuery.of(ShelfQuery.Order.Title)))
+        ).containsExactly(war.title, tree.title, about.title).inOrder()
+        assertThat(
+            first(books.shelf(ShelfQuery.of(ShelfQuery.Order.Author)))
+        ).containsExactly(about.title, war.title, tree.title).inOrder()
+        assertThat(first(books.shelf(ShelfQuery.of(ShelfQuery.Order.Added))).first()).isEqualTo(about.title)
     }
 
     private suspend fun titles(text: String) = books.search(text).map { it.title }
 
-    private suspend fun first(list: PagingSource<Int, Work>): List<String> {
+    private suspend fun first(list: PagingSource<Int, WorkOnShelf>): List<String> {
         val page = list.load(LoadParams.Refresh(null, 10, false)) as LoadResult.Page
-        return page.data.map { it.title }
+        return page.data.map { it.work.title }
     }
 }

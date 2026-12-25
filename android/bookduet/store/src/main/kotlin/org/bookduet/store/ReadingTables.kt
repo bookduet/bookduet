@@ -1,0 +1,104 @@
+package org.bookduet.store
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/** How far the reader is with a work, and what they think of it. A work without a row was never opened. */
+@Entity(
+    tableName = "readings",
+    foreignKeys = [ForeignKey(Work::class, ["id"], ["work"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("openedAt"), Index("finishedAt")]
+)
+data class Reading(
+    @PrimaryKey val work: Long,
+    /** From 0 to 1, over text and audio alike. */
+    val fraction: Double = 0.0,
+    val startedAt: Long? = null,
+    val openedAt: Long? = null,
+    val finishedAt: Long? = null,
+    /** From 1 to 5. */
+    val stars: Int? = null,
+    val narratorStars: Int? = null,
+    val notMyTaste: Boolean = false,
+    /** This book's own choice of two pages when unfolded. Null follows the general one. */
+    val twoPages: Boolean? = null
+)
+
+/** Text and audio have places of their own: a voice and an eye move at different steps. */
+enum class PlaceKind { Text, Audio }
+
+/** Where one device is in a work. */
+@Entity(
+    tableName = "places",
+    primaryKeys = ["work", "device", "kind"],
+    foreignKeys = [ForeignKey(Work::class, ["id"], ["work"], onDelete = ForeignKey.CASCADE)]
+)
+data class Place(
+    val work: Long,
+    /** [ThisDevice], or what the server calls the other one. */
+    val device: String,
+    val kind: PlaceKind,
+    val fraction: Double,
+    /** Where exactly: a CFI in a text, milliseconds from the start in an audiobook. */
+    val at: String,
+    val page: Int? = null,
+    val chapter: String? = null,
+    val deviceName: String? = null,
+    val seenAt: Long,
+    /** Whether the servers know it. */
+    val sent: Boolean = false
+) {
+    companion object {
+        const val ThisDevice = "this"
+    }
+}
+
+enum class MarkKind { Highlight, Bookmark }
+
+/** A highlight, with or without a note, or a bookmark. */
+@Entity(
+    tableName = "marks",
+    foreignKeys = [ForeignKey(Work::class, ["id"], ["work"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("work", "fraction"), Index("madeAt")]
+)
+data class Mark(
+    /** Made here, the same on every device. */
+    @PrimaryKey val id: String,
+    val work: Long,
+    val kind: MarkKind,
+    val inAudio: Boolean = false,
+    /** As in [Place.at]. */
+    val at: String,
+    val fraction: Double,
+    val text: String? = null,
+    val note: String? = null,
+    /** Which of the four colours, from 0. */
+    val colour: Int = 0,
+    val chapter: String? = null,
+    val page: Int? = null,
+    val madeAt: Long,
+    val changedAt: Long = madeAt,
+    /** Kept until the servers know it is gone. */
+    val deleted: Boolean = false,
+    val sent: Boolean = false
+)
+
+/** A stretch of reading or listening without a longer pause. */
+@Entity(
+    tableName = "sittings",
+    foreignKeys = [ForeignKey(Work::class, ["id"], ["work"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("startedAt"), Index("work", "startedAt")]
+)
+data class Sitting(
+    @PrimaryKey val id: String,
+    val work: Long,
+    val kind: PlaceKind,
+    val startedAt: Long,
+    val endedAt: Long,
+    /** Time read or heard, without the pauses. */
+    val millis: Long,
+    val pages: Int = 0,
+    val sent: Boolean = false
+)

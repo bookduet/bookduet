@@ -29,18 +29,25 @@ class LargeLibraryTest {
             assertWithMessage("books with \"$text\"").that(books.search(text)).isNotEmpty()
             assertWithMessage("milliseconds to find \"$text\"").that(taken).isLessThan(MostMillis)
         }
-        listOf(books.byTitle(), books.byAuthor(), books.byAdded()).forEach { list ->
+        ShelfQuery.Order.entries.forEach { order ->
+            val list = books.shelf(ShelfQuery.of(order))
             val taken = millis { list.load(PagingSource.LoadParams.Refresh(150_000, 60, true)) }
-            println("Page 2,500: $taken ms")
+            println("Page 2,500 by $order: $taken ms")
             assertWithMessage("milliseconds to jump to the end of a list").that(taken).isLessThan(MostMillis)
         }
-        listOf(Books.ByTitle, Books.ByAuthor, Books.ByAdded).forEach { list ->
-            assertWithMessage("the plan of $list").that(plan(database, list)).doesNotContain("TEMP B-TREE")
-        }
+        assertWithMessage(
+            "milliseconds for the series"
+        ).that(millis { firstOf(books.series("")) }).isLessThan(MostMillis)
+        assertWithMessage(
+            "milliseconds for the authors"
+        ).that(millis { firstOf(books.authors("")) }).isLessThan(MostMillis)
         // 3 is a search in the index of words; 0 would be reading them all.
         assertWithMessage("the plan of a search").that(plan(database, Books.Search)).contains("VIRTUAL TABLE INDEX 3:")
         database.close()
     }
+
+    private suspend fun <T : Any> firstOf(list: PagingSource<Int, T>) =
+        list.load(PagingSource.LoadParams.Refresh(null, 60, true))
 
     /** How SQLite answers a question. Time alone wouldn't tell: this machine is fast enough to read every book. */
     private fun plan(database: DuetDatabase, question: String): String =

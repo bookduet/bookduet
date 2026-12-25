@@ -5,10 +5,27 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Fts4
 import androidx.room.Index
+import androidx.room.Index.Order as Direction
 import androidx.room.PrimaryKey
 
 /** A book as the reader thinks of it, however many copies there are. */
-@Entity(tableName = "works", indices = [Index("sortTitle"), Index("sortAuthor", "sortTitle"), Index("addedAt")])
+@Entity(
+    tableName = "works",
+    indices = [
+        Index(
+            "same"
+        ), Index(
+            "gone",
+            "sortTitle"
+        ), Index(
+            "gone",
+            "sortAuthor",
+            "sortTitle"
+        ), Index("gone", "addedAt"), Index("gone", "series", "author", "openedAt"),
+        Index("gone", "openedAt", "sortTitle", orders = [Direction.ASC, Direction.DESC, Direction.ASC]),
+        Index("gone", "score", "ratings", orders = [Direction.ASC, Direction.DESC, Direction.DESC])
+    ]
+)
 data class Work(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
@@ -20,13 +37,31 @@ data class Work(
     val addedAt: Long,
     val sortTitle: String = plainText(title),
     val sortAuthor: String = plainText(author),
+    /** The same for every copy of the book, in any source. */
+    val same: String? = samenessOf(title, author),
+    val about: String? = null,
+    /** One on each line. */
+    val genres: String? = null,
+    val pages: Int? = null,
+    val minutes: Int? = null,
+    val year: Int? = null,
+    val isbn: String? = null,
+    /** An address the picture loader opens, or a file on the phone. */
+    val cover: String? = null,
+    /** When it was last opened. Also in [Reading]; here it sorts a large library without looking there. */
+    val openedAt: Long? = null,
+    /** Our score, as our server last said it. */
+    val score: Double? = null,
+    val ratings: Int = 0,
+    /** No source has it any more. It stays for what the reader did with it: notes, stars, reading time. */
+    val gone: Boolean = false
 )
 
 /** One file of a work in one source. A source that has a book in three formats has three copies of it. */
 @Entity(
     tableName = "copies",
     foreignKeys = [ForeignKey(Work::class, ["id"], ["work"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("work"), Index("source", "key", "format", unique = true)],
+    indices = [Index("work"), Index("source", "key", "format", unique = true)]
 )
 data class Copy(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -38,7 +73,21 @@ data class Copy(
     /** The format as the source names it, in small letters: "epub", "m4b". */
     val format: String,
     val bytes: Long? = null,
+    val narrator: String? = null,
+    val minutes: Int? = null,
+    val pages: Int? = null,
+    val edition: String? = null,
+    /** Where it is on this phone. Null while only the source has it. */
+    val saved: String? = null,
+    /** When the source last said it has it. */
+    val seenAt: Long = 0
 )
+
+/** Whether [format] is listened to. */
+val Copy.isAudio: Boolean get() = format in AudioFormats
+
+/** Every format BookDuet plays, as in [Copy.format]. */
+val AudioFormats = setOf("m4b", "m4a", "mp3", "mp4", "aac", "opus", "ogg", "flac", "audio")
 
 /** The words of a work that search looks in. The row has the number of its work. */
 @Fts4

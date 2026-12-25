@@ -2,7 +2,7 @@ package org.bookduet.store
 
 import java.text.Normalizer
 
-private val Marks = Regex("\\p{Mn}+")
+private val Accents = Regex("\\p{Mn}+")
 private val NotWords = Regex("(?:[^\\p{L}\\p{N}]|ʼ)+")
 
 // The last one, U+02BC, is a letter to Unicode. Ukrainian texts use it as an apostrophe.
@@ -19,11 +19,10 @@ private const val MostWords = 20
  * without a mark; as both the books and the search go through here, "Толстой" is still found by its own name.
  *
  * The database keeps the result of this and of [wordsOf]. A change here needs a migration that writes `sortTitle`,
- * `sortAuthor` and `words` anew, which Room doesn't ask for: no table changes.
+ * `sortAuthor`, `same` and `words` anew, which Room doesn't ask for: no table changes.
  */
-internal fun plainText(text: String): String =
-    Normalizer.normalize(text.replace(Apostrophes, " "), Normalizer.Form.NFD)
-        .replace(Marks, "").lowercase().replace(NotWords, " ").trim()
+internal fun plainText(text: String): String = Normalizer.normalize(text.replace(Apostrophes, " "), Normalizer.Form.NFD)
+    .replace(Accents, "").lowercase().replace(NotWords, " ").trim()
 
 /**
  * The words a book is found by. "O'Brien" is found as "brien" and as "obrien". Chinese and Japanese don't separate
@@ -32,6 +31,15 @@ internal fun plainText(text: String): String =
 internal fun wordsOf(text: String): String {
     val joined = text.split(' ').filter { Apostrophes.containsMatchIn(it) }.map { it.replace(Apostrophes, "") }
     return separated((listOf(text) + joined).joinToString(" "))
+}
+
+/**
+ * What two copies of the same book have in common: "Лев Толстой" and "Толстой, Лев" are one author. Null when there is
+ * no author, because titles alone, such as "Poems", are shared by many books.
+ */
+internal fun samenessOf(title: String, author: String): String? {
+    val names = plainText(author).split(' ').filter { it.isNotEmpty() }.sorted()
+    return if (names.isEmpty()) null else "${plainText(title)}|${names.joinToString(" ")}"
 }
 
 /** What SQLite looks for: books with a word starting with each word of [text]. Null when it has no words. */

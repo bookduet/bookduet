@@ -4,7 +4,12 @@ import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.RoomRawQuery
 import androidx.room.Transaction
+import androidx.room.Update
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 
 /** A book a source has. [key] is what the source calls it, whatever the number of [files]. */
 data class FoundBook(
@@ -15,47 +20,120 @@ data class FoundBook(
     val series: String? = null,
     val seriesNumber: Double? = null,
     val language: String? = null,
+    val about: String? = null,
+    val genres: List<String> = emptyList(),
+    val pages: Int? = null,
+    val minutes: Int? = null,
+    val year: Int? = null,
+    val isbn: String? = null,
+    val cover: String? = null
 )
 
-data class FoundFile(val format: String, val bytes: Long? = null)
+data class FoundFile(
+    val format: String,
+    val bytes: Long? = null,
+    val narrator: String? = null,
+    val minutes: Int? = null,
+    val pages: Int? = null,
+    val edition: String? = null,
+    val saved: String? = null
+)
+
+private fun FoundBook.toWork(now: Long) = Work(
+    0, title, author, series, seriesNumber, language, now, about = about, genres = genresText(), pages = pages,
+    minutes = minutes, year = year, isbn = isbn, cover = cover
+)
+
+private fun FoundBook.genresText() = genres.joinToString("\n").ifEmpty { null }
+
+/** What another copy knows of the same book, added where nothing was known. */
+private fun Work.filledFrom(book: FoundBook) = copy(
+    series = series ?: book.series, seriesNumber = seriesNumber ?: book.seriesNumber,
+    language = language ?: book.language, about = about ?: book.about, genres = genres ?: book.genresText(),
+    pages = pages ?: book.pages, minutes = minutes ?: book.minutes, year = year ?: book.year,
+    isbn = isbn ?: book.isbn, cover = cover ?: book.cover, gone = false
+)
+
+/** What the only source of a book says of it now. */
+private fun Work.correctedBy(book: FoundBook) = book.toWork(addedAt)
+    .copy(id = id, openedAt = openedAt, score = score, ratings = ratings, cover = book.cover ?: cover)
+
+private fun Work.words() = Words(id, wordsOf(listOfNotNull(title, author, series).joinToString(" ")))
+
+private fun FoundFile.toCopy(work: Long, source: String, key: String, now: Long) =
+    Copy(0, work, source, key, format, bytes, narrator, minutes, pages, edition, saved, now)
 
 @Dao
 @Suppress("TooManyFunctions") // One function per question to the database.
 abstract class Books {
 
     /**
-     * Adds the books and files of [source] that aren't stored yet, each book as a work of its own. One without a
-     * file is left out: there is nothing to open.
+     * Adds what [source] has now. A book another source has too, by title and author, becomes one more copy of it; what
+     * the source corrected is corrected here. A book without a file is left out: there is nothing to open.
      */
     @Transaction
     open suspend fun add(source: String, found: List<FoundBook>, now: Long) {
         val books = found.filter { it.files.isNotEmpty() }.distinctBy { it.key }
         val stored = books.map { it.key }.chunked(MaxVariables).flatMap { copiesOf(source, it) }.groupBy { it.key }
-        val new = books.filter { it.key !in stored }
-        val works = insertWorks(
-            new.map { Work(0, it.title, it.author, it.series, it.seriesNumber, it.language, now) },
-        )
-        insertWords(
-            new.zip(works) { book, work ->
-                Words(work, wordsOf(listOfNotNull(book.title, book.author, book.series).joinToString(" ")))
-            },
-        )
-        val workOf = new.map { it.key }.zip(works).toMap() + stored.mapValues { (_, copies) -> copies.first().work }
-        insertCopies(
-            books.flatMap { book ->
-                val formats = stored[book.key].orEmpty().map { it.format }
-                book.files.distinctBy { it.format }.filter { it.format !in formats }
-                    .map { Copy(0, workOf.getValue(book.key), source, book.key, it.format, it.bytes) }
-            },
-        )
+        val known = known(books, stored)
+        val new = books.filter { it.key !in known }.groupBy { samenessOf(it.title, it.author) ?: it.key }.values
+        val made = new.map { same -> same.drop(1).fold(same.first().toWork(now), Work::filledFrom) }
+        val works = made.zip(insertWorks(made)) { work, id -> work.copy(id = id) }
+        insertWords(works.map { it.words() })
+        val workOf = known.mapValues { it.value.id } +
+            new.zip(works).flatMap { (same, work) -> same.map { it.key to work.id } }
+        val files = books.flatMap { book ->
+            val before = stored[book.key].orEmpty().associateBy { it.format }
+            book.files.distinctBy { it.format }.map { file ->
+                val copy = file.toCopy(workOf.getValue(book.key), source, book.key, now)
+                before[file.format]?.let { copy.copy(id = it.id, saved = copy.saved ?: it.saved) } ?: copy
+            }
+        }
+        upsertCopies(files)
     }
 
-    /** Forgets a source and the works nothing else has. */
+    /** The works that [books] are copies of, brought up to date, by the key of the book. */
+    private suspend fun known(books: List<FoundBook>, stored: Map<String, List<Copy>>): Map<String, Work> {
+        val byId = stored.values.map { it.first().work }.distinct().chunked(MaxVariables).flatMap { works(it) }
+            .associateBy { it.work.id }
+        val names = books.filter { it.key !in stored }.mapNotNull { samenessOf(it.title, it.author) }.distinct()
+        val byName = names.chunked(MaxVariables).flatMap { sameAs(it) }.associateBy { it.same }
+        val changed = mutableMapOf<Long, Work>()
+        val known = books.mapNotNull { book ->
+            val own = stored[book.key]?.let { byId.getValue(it.first().work) }
+            val before = own?.work ?: samenessOf(book.title, book.author)?.let(byName::get) ?: return@mapNotNull null
+            val onlyHere = own != null && own.copies.all { it.key == book.key && it.source == own.copies[0].source }
+            val latest = changed[before.id] ?: before
+            val now = if (onlyHere) latest.correctedBy(book) else latest.filledFrom(book)
+            if (now != before) changed[before.id] = now
+            book.key to now
+        }.toMap()
+        updateWorks(changed.values.toList())
+        deleteWords(changed.keys.toList())
+        insertWords(changed.values.map { it.words() })
+        return known
+    }
+
+    /**
+     * Forgets the copies [source] hasn't named since [since]: it was asked for everything, and doesn't have them any
+     * more. [keepSaved] keeps those that were downloaded.
+     */
     @Transaction
-    open suspend fun removeSource(source: String) {
-        deleteCopies(source)
+    open suspend fun dropUnseen(source: String, since: Long, keepSaved: Boolean) {
+        deleteCopies(source, since, keepSaved)
+        dropWorksWithoutCopies()
+    }
+
+    /**
+     * Forgets a source and the works nothing else has. Those the reader has read, marked or listed stay as
+     * [Work.gone]: a source that is removed never takes notes or reading time with it.
+     */
+    suspend fun removeSource(source: String, keepSaved: Boolean) = dropUnseen(source, Long.MAX_VALUE, keepSaved)
+
+    private suspend fun dropWorksWithoutCopies() {
         deleteWordsWithoutCopies()
-        deleteWorksWithoutCopies()
+        deleteUntouchedWorksWithoutCopies()
+        keepWorksWithoutCopies()
     }
 
     /** The books with a word starting with each word of [text]; those whose title starts with [text] first. */
@@ -64,26 +142,81 @@ abstract class Books {
         return matchOf(text)?.let { match(it, start, "$start\uFFFF", limit) }.orEmpty()
     }
 
-    @Query(ByTitle)
-    abstract fun byTitle(): PagingSource<Int, Work>
+    /** The library's list; [ShelfQuery] writes the question. */
+    fun shelf(query: Pair<RoomRawQuery, RoomRawQuery>): PagingSource<Int, WorkOnShelf> = shelfOf(query.first)
 
-    @Query(ByAuthor)
-    abstract fun byAuthor(): PagingSource<Int, Work>
+    fun shelfCount(query: Pair<RoomRawQuery, RoomRawQuery>): Flow<Int> = countOf(query.second)
 
-    @Query(ByAdded)
-    abstract fun byAdded(): PagingSource<Int, Work>
+    @Transaction
+    @RawQuery(observedEntities = [Work::class, Copy::class, Reading::class, Listed::class])
+    protected abstract fun shelfOf(query: RoomRawQuery): PagingSource<Int, WorkOnShelf>
+
+    @RawQuery(observedEntities = [Work::class, Copy::class, Reading::class, Listed::class])
+    protected abstract fun countOf(query: RoomRawQuery): Flow<Int>
+
+    @Query(
+        "SELECT series, works.author, min(works.id) AS oldest, count(readings.finishedAt) AS `read`, " +
+            "count(*) AS yours FROM works LEFT JOIN readings ON readings.work = works.id " +
+            "WHERE gone = 0 AND series IS NOT NULL AND (:start = '' OR series LIKE '%' || :start || '%') " +
+            "GROUP BY series, author ORDER BY max(works.openedAt) DESC, series"
+    )
+    abstract fun series(start: String): PagingSource<Int, SeriesRow>
+
+    @Query(
+        "SELECT author, count(*) AS books FROM works WHERE gone = 0 " +
+            "AND (:start = '' OR sortAuthor LIKE :start || '%' OR sortAuthor LIKE '% ' || :start || '%') " +
+            "GROUP BY sortAuthor ORDER BY sortAuthor"
+    )
+    abstract fun authors(start: String): PagingSource<Int, AuthorRow>
+
+    @Transaction
+    @Query(
+        "SELECT * FROM works WHERE gone = 0 AND series = :name AND author = :author ORDER BY seriesNumber, sortTitle"
+    )
+    abstract fun inSeries(name: String, author: String): Flow<List<WorkOnShelf>>
+
+    @Transaction
+    @Query("SELECT * FROM works WHERE gone = 0 AND author = :name ORDER BY sortTitle")
+    abstract fun ofAuthor(name: String): Flow<List<WorkOnShelf>>
+
+    @Query("SELECT work FROM readings WHERE finishedAt IS NULL AND fraction > 0 ORDER BY openedAt DESC LIMIT 1")
+    abstract fun lastOpened(): Flow<Long?>
+
+    @Query("SELECT cover FROM works WHERE id = :work")
+    abstract suspend fun cover(work: Long): String?
+
+    @Query("UPDATE works SET openedAt = :now WHERE id = :work")
+    abstract suspend fun setOpened(work: Long, now: Long)
+
+    @Query("UPDATE works SET score = :score, ratings = :ratings WHERE id = :work")
+    abstract suspend fun setScore(work: Long, score: Double?, ratings: Int)
+
+    @Query("SELECT * FROM works WHERE id = :work")
+    abstract fun work(work: Long): Flow<Work?>
+
+    @Query("SELECT * FROM copies WHERE work = :work ORDER BY id")
+    abstract fun copiesNow(work: Long): Flow<List<Copy>>
+
+    @Query("UPDATE copies SET saved = :saved WHERE id = :copy")
+    abstract suspend fun setSaved(copy: Long, saved: String?)
 
     @Query("SELECT * FROM copies WHERE work = :work")
     abstract suspend fun copies(work: Long): List<Copy>
 
-    @Query("SELECT count(*) FROM works")
+    @Query("SELECT count(*) FROM works WHERE gone = 0")
     abstract suspend fun count(): Int
 
     @Insert
     protected abstract suspend fun insertWorks(works: List<Work>): List<Long>
 
-    @Insert
-    protected abstract suspend fun insertCopies(copies: List<Copy>)
+    @Update
+    protected abstract suspend fun updateWorks(works: List<Work>)
+
+    @Upsert
+    protected abstract suspend fun upsertCopies(copies: List<Copy>)
+
+    @Query("DELETE FROM words WHERE rowid IN (:works)")
+    protected abstract suspend fun deleteWords(works: List<Long>)
 
     @Insert
     internal abstract suspend fun insertWords(words: List<Words>)
@@ -91,26 +224,37 @@ abstract class Books {
     @Query("SELECT * FROM copies WHERE source = :source AND `key` IN (:keys)")
     protected abstract suspend fun copiesOf(source: String, keys: List<String>): List<Copy>
 
+    @Transaction
+    @Query("SELECT * FROM works WHERE id IN (:ids)")
+    protected abstract suspend fun works(ids: List<Long>): List<WorkOnShelf>
+
+    @Query("SELECT * FROM works WHERE same IN (:names)")
+    protected abstract suspend fun sameAs(names: List<String>): List<Work>
+
     @Query(Search)
     protected abstract suspend fun match(match: String, start: String, end: String, limit: Int): List<Work>
 
-    @Query("DELETE FROM copies WHERE source = :source")
-    protected abstract suspend fun deleteCopies(source: String)
+    @Query("DELETE FROM copies WHERE source = :source AND seenAt < :since AND (saved IS NULL OR NOT :keepSaved)")
+    protected abstract suspend fun deleteCopies(source: String, since: Long, keepSaved: Boolean)
 
     @Query("DELETE FROM words WHERE rowid NOT IN (SELECT work FROM copies)")
     protected abstract suspend fun deleteWordsWithoutCopies()
 
-    @Query("DELETE FROM works WHERE id NOT IN (SELECT work FROM copies)")
-    protected abstract suspend fun deleteWorksWithoutCopies()
+    @Query(
+        "DELETE FROM works WHERE id NOT IN (SELECT work FROM copies) AND id NOT IN (SELECT work FROM readings) " +
+            "AND id NOT IN (SELECT work FROM marks) AND id NOT IN (SELECT work FROM sittings) " +
+            "AND id NOT IN (SELECT work FROM listed WHERE work IS NOT NULL)"
+    )
+    protected abstract suspend fun deleteUntouchedWorksWithoutCopies()
+
+    @Query("UPDATE works SET gone = 1 WHERE id NOT IN (SELECT work FROM copies)")
+    protected abstract suspend fun keepWorksWithoutCopies()
 
     internal companion object {
         /** SQLite takes at most 32,766 in one question. */
         private const val MaxVariables = 10_000
 
         // Apart, so that a test can ask SQLite whether it answers them from an index.
-        const val ByTitle = "SELECT * FROM works ORDER BY sortTitle, id"
-        const val ByAuthor = "SELECT * FROM works ORDER BY sortAuthor, sortTitle, id"
-        const val ByAdded = "SELECT * FROM works ORDER BY addedAt DESC, id DESC"
         const val Search =
             "SELECT works.* FROM words JOIN works ON works.id = words.rowid WHERE words MATCH :match " +
                 "ORDER BY sortTitle >= :start AND sortTitle < :end DESC, sortTitle LIMIT :limit"

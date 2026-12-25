@@ -39,6 +39,5 @@ class SearchTextTest {
     }
 
     @Test
-    fun `a pasted page is cut`() =
-        assertThat(matchOf("слово ".repeat(5_000))!!.split(' ')).hasSize(20)
+    fun `a pasted page is cut`() = assertThat(matchOf("слово ".repeat(5_000))!!.split(' ')).hasSize(20)
 }

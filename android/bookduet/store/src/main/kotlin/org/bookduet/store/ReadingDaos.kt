@@ -1,0 +1,63 @@
+package org.bookduet.store
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface Readings {
+    @Query("SELECT * FROM readings WHERE work = :work")
+    fun of(work: Long): Flow<Reading?>
+
+    @Query("SELECT * FROM readings WHERE finishedAt IS NOT NULL ORDER BY finishedAt DESC")
+    fun finished(): Flow<List<Reading>>
+
+    @Upsert
+    suspend fun put(reading: Reading)
+}
+
+@Dao
+interface Places {
+    @Query("SELECT * FROM places WHERE work = :work ORDER BY device != '${Place.ThisDevice}', seenAt DESC")
+    fun of(work: Long): Flow<List<Place>>
+
+    @Query("SELECT * FROM places WHERE device = '${Place.ThisDevice}' AND sent = 0")
+    suspend fun toSend(): List<Place>
+
+    @Upsert
+    suspend fun put(place: Place)
+}
+
+@Dao
+interface Marks {
+    @Query("SELECT * FROM marks WHERE work = :work AND deleted = 0 ORDER BY inAudio, fraction")
+    fun of(work: Long): Flow<List<Mark>>
+
+    @Query("SELECT * FROM marks WHERE deleted = 0 ORDER BY madeAt DESC")
+    fun all(): Flow<List<Mark>>
+
+    @Query("SELECT * FROM marks WHERE sent = 0")
+    suspend fun toSend(): List<Mark>
+
+    @Upsert
+    suspend fun put(mark: Mark)
+}
+
+@Dao
+interface Sittings {
+    @Query("SELECT * FROM sittings WHERE startedAt >= :from AND startedAt < :to ORDER BY startedAt")
+    fun between(from: Long, to: Long): Flow<List<Sitting>>
+
+    @Query("SELECT * FROM sittings WHERE work = :work ORDER BY startedAt")
+    fun of(work: Long): Flow<List<Sitting>>
+
+    @Query("SELECT * FROM sittings WHERE sent = 0")
+    suspend fun toSend(): List<Sitting>
+
+    @Upsert
+    suspend fun put(sitting: Sitting)
+
+    @Query("DELETE FROM sittings")
+    suspend fun clear()
+}
