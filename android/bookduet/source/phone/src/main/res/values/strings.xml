@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_name">This phone</string>
+    <string name="phone_about">Books in folders you pick</string>
+</resources>
