@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         Work::class, Copy::class, Words::class, Reading::class, Place::class, Mark::class, Sitting::class,
         Other::class, BookList::class, Listed::class, Taste::class, Import::class, Past::class, Hidden::class,
         Connected::class, Refused::class, Saving::class, Answer::class, Setting::class,
-        FolderFile::class
+        FolderFile::class, Exchanged::class
     ],
     views = [KeptOut::class],
     version = 1
@@ -41,6 +41,7 @@ abstract class DuetDatabase : RoomDatabase() {
     abstract fun folderFiles(): FolderFiles
     abstract fun copying(): Copying
     abstract fun news(): NewsRows
+    abstract fun exchanges(): Exchanges
 
     companion object {
         fun open(context: Context): DuetDatabase =

@@ -15,6 +15,7 @@ import org.bookduet.store.PlaceKind
 
 /** Calibre keeps places and marks for each format of a book. It has no reading time and plays no audiobooks. */
 internal class CalibreSync(private val web: Web) : Sync {
+    override val eachDevice = true
 
     override suspend fun places(key: String): List<RemotePlace> {
         val (library, id) = keyOf(key)

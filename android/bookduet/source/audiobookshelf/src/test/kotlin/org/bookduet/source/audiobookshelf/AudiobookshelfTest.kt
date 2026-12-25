@@ -143,6 +143,9 @@ class AudiobookshelfTest : KindTest() {
         sync.send(pride, Place(1, "phone", PlaceKind.Text, 0.5, "epubcfi(/6/2)", seenAt = 9))
         assertThat(server.sent.last())
             .isEqualTo("""{"ebookLocation":"epubcfi(/6/2)","ebookProgress":0.5,"lastUpdate":9}""")
+        val asked = server.sent.size
+        sync.send(pride, Place(1, "phone", PlaceKind.Text, 0.5, "", seenAt = 9))
+        assertThat(server.sent).hasSize(asked)
     }
 
     @Test

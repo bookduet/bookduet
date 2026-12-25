@@ -87,10 +87,19 @@ interface Sync {
     /** Whether it keeps reading time. */
     val time: Boolean get() = false
 
+    /** Whether it keeps the place of each device. One that doesn't has only the last, whoever sent it. */
+    val eachDevice: Boolean get() = false
+
+    /** Whether it moves the place in the text along with the one in the recording, and back, to the exact word. */
+    suspend fun together(key: String): Boolean = false
+
     /** The places of every device in the book the source calls [key], the reader's other apps included. */
     suspend fun places(key: String): List<RemotePlace>
 
     suspend fun send(key: String, place: Place)
+
+    /** All that this device has: its place in the text, in the recording, or both. */
+    suspend fun send(key: String, places: List<Place>) = places.forEach { send(key, it) }
 
     suspend fun marks(key: String): List<RemoteMark> = emptyList()
 
@@ -107,7 +116,8 @@ data class RemotePlace(
     val fraction: Double,
     val at: String?,
     val page: Int?,
-    val seenAt: Long
+    val seenAt: Long,
+    val chapter: String? = null
 )
 
 data class RemoteMark(val id: String, val mark: Mark, val changedAt: Long)
