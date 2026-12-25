@@ -10,6 +10,11 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -43,12 +48,18 @@ class World {
             override fun dispatch(request: RecordedRequest): MockResponse =
                 network.takeUnless { offline }?.firstNotNullOfOrNull { it(request) } ?: MockResponse(code = NotFound)
         }
+        start()
     }
 
     /** Adds to the world, in order. Each area of the app has its own parts: see the `world` folder. */
     fun with(parts: List<Part>) = apply { runBlocking { parts.forEach { with(it) { add() } } } }
 
+    /** What the app does on its own time ends with this world. */
+    private val job = SupervisorJob()
+    val scope = CoroutineScope(job + Dispatchers.Default)
+
     fun close() {
+        runBlocking { job.cancelAndJoin() }
         database.close()
         server.close()
     }
@@ -83,6 +94,8 @@ class TestPhone : Outside {
     val saved = CopyOnWriteArrayList<Pair<String, ByteArray>>()
     var folder: String? = null
     var file: PickedFile? = null
+
+    override val online = MutableStateFlow(true)
 
     override fun open(address: String) = opened.add(address)
 
@@ -127,7 +140,8 @@ class TestDuet : DuetApplication() {
                 OkHttpClient(),
                 it.clock,
                 it.secrets,
-                version = "1.0"
+                version = "1.0",
+                it.scope
             ).also { graph -> built = graph }
         }
 

@@ -15,7 +15,10 @@ import org.junit.Rule
  */
 abstract class Checks {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val nothingWaits = NothingWaits()
+
+    @get:Rule(order = 1)
     val app = createEmptyComposeRule()
 
     private val problems = mutableListOf<String>()
@@ -24,7 +27,8 @@ abstract class Checks {
 
     @After
     fun close() {
-        if (running) World.now.close()
+        if (!running) return
+        World.now.close()
         running = false
     }
 

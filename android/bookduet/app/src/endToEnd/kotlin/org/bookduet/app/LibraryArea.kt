@@ -1,6 +1,81 @@
 package org.bookduet.app
 
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.bookduet.app.Walker.Companion.has
+import org.bookduet.app.world.DrawnLibrary
+import org.bookduet.app.world.FourAuthors
+import org.bookduet.app.world.FourHundredBooks
+import org.bookduet.app.world.InFlight
+import org.bookduet.app.world.LargeBooks
+import org.bookduet.app.world.ReadLately
+import org.bookduet.app.world.Refused161
+import org.bookduet.app.world.ThreeSeries
+import org.bookduet.app.world.TwoLists
+import org.bookduet.app.world.work
+
 object LibraryArea : Area('B') {
 
-    override val notBuilt = "B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 B13"
+    override val notBuilt = "B6 B13"
+
+    init {
+        at("B1", DrawnLibrary, ReadLately) {}
+        at("B5", DrawnLibrary, ReadLately, InFlight) {}
+        at("B2", DrawnLibrary) { tab("Library") }
+        walkFrom("B2", "B4", LargeBooks) {
+            find("B2", has("The Guns of Avalon"))!!.performTouchInput { longClick() }
+            expect("B4")
+            tap("B4", "Черный маг")
+        }
+        from("B2", "B7", "[sort icon]", parts = listOf(FourHundredBooks))
+        from("B2", "B8", "Series", parts = listOf(ThreeSeries))
+        from("B8", "B3", "Chronicles of Amber 1 of 10 read, you have 2")
+        from("B2", "B9", "Authors", parts = listOf(FourAuthors))
+        from("B9", "B11", "Виктор Пелевин")
+        from("B2", "B10", "Lists", parts = listOf(TwoLists, Refused161))
+        walkFrom("D6", "B12", TwoLists) { tap("D6", "Add to a list") }
+
+        listOf("B2", "B8", "B9", "B10").forEach { code ->
+            tapping(code, "Search my books", "wait for a text") { soon { writes() } }
+        }
+        tapping("B2", "On this phone", "leave out what isn't there") {
+            isOn("B2", "On this phone") == true && !exists("Черный маг") && sees("B2", "Белая гвардия")
+        }
+        tapping("B2", "Audiobooks", "leave out books without a voice") {
+            isOn("B2", "Audiobooks") == true && !exists("Черный маг") && sees("B2", "Жизнь Пи")
+        }
+        tapping("B2", "Unread", "leave out what was opened") {
+            isOn("B2", "Unread") == true && !exists("Белая гвардия") && sees("B2", "Черный маг")
+        }
+        tapping(
+            "B4",
+            "All",
+            "tick every book"
+        ) { isOn("B4", "Белая гвардия") == true && isOn("B4", "Жизнь Пи") == true }
+        tapping("B4", "Mark as finished", "finish both") {
+            listOf("The Guns of Avalon", "Черный маг").all { reading(it)?.finishedAt != null }
+        }
+        tapping("B4", "Not my taste", "keep both out of suggestions") {
+            listOf("The Guns of Avalon", "Черный маг").all { reading(it)?.notMyTaste == true }
+        }
+        listOf(
+            "Title", "Author", "Score", "Added", "Unread", "Finished", "Has audiobook", "Not my taste", "This phone",
+            "Home server"
+        ).forEach { label -> tapping("B7", label, "switch on") { isOn("B7", label) == true } }
+        tapping("B11", "Follow", "follow him") { exists("Following") }
+        tapping("B11", "Yours", "leave out the rest") { isOn("B11", "Yours") == true && !exists("Омон Ра") }
+        tapping("B11", "Audiobooks", "leave out books without a voice") {
+            isOn("B11", "Audiobooks") == true && !exists("Ананасная вода")
+        }
+        tapping("B12", "New list", "ask for its name") { soon { writes() } }
+        tapping("B12", "Done", "close") { "B12" !in shown() }
+    }
+
+    private fun Walker.writes() = app.onAllNodes(isFocused()).fetchSemanticsNodes(false).isNotEmpty()
 }
+
+/** What the phone remembers of the reader and the book [title]. */
+internal fun Walker.reading(title: String) = runBlocking { world.database.readings().of(world.work(title)).first() }

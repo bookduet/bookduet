@@ -65,7 +65,9 @@ class Walker(val app: ComposeTestRule, val world: World) {
         app.waitForIdle()
     }
 
-    fun tabIsOpen(name: String): Boolean = exists(hasText(name) and isSelected())
+    fun tabIsOpen(name: String): Boolean =
+        app.onAllNodes(hasText(name) and isSelected() and !hasAnyAncestor(isDrawn)).fetchSemanticsNodes(false)
+            .isNotEmpty()
 
     /** Finds a node on [code]. What a list hasn't laid out yet is scrolled to. */
     fun find(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
@@ -75,17 +77,16 @@ class Walker(val app: ComposeTestRule, val world: World) {
         } ?: app.onAllNodes(inside, useUnmergedTree = true).let { nodes ->
             if (nodes.fetchSemanticsNodes(false).isNotEmpty()) nodes[0] else null
         }
-        var found = now()
-        if (found == null) {
+        fun scrolled(): SemanticsNodeInteraction? {
             val lists = app.onAllNodes(hasScrollToNodeAction() and hasAnyAncestor(hasTestTag("drawn:$code")))
-            repeat(lists.fetchSemanticsNodes(false).size) { index ->
-                if (found == null) {
-                    val _ = runCatching { lists[index].performScrollToNode(matcher or hasAnyDescendant(matcher)) }
-                    found = now()
-                }
+            return lists.fetchSemanticsNodes(false).indices.firstNotNullOfOrNull { index ->
+                val _ = runCatching { lists[index].performScrollToNode(matcher or hasAnyDescendant(matcher)) }
+                now()
             }
         }
-        if (found == null && soon { exists(inside) }) found = now()
+        // A list may still be waiting for the database: it is looked through again until there is no point in it.
+        var found = now()
+        if (found == null) soon { (now() ?: scrolled()).also { found = it } != null }
         found?.let { val _ = runCatching { it.performScrollTo() } }
         return found
     }
