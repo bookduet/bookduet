@@ -72,7 +72,10 @@
     <string name="on_this_phone">On this phone</string>
     <string name="phone_voice_number">Phone voice %1$d</string>
     <string name="listen_offline">Offline</string>
-    <string name="needs_connection">Needs a connection</string>
+    <string name="online_allowed">Online, gets the text it reads</string>
+    <string name="online_off">Online, off in Privacy</string>
+    <string name="online_voices_are_off">Online voices get the text they read. That is off now.</string>
+    <string name="open_privacy">Privacy</string>
     <string name="more_phone_voices">More phone voices</string>
     <string name="android_settings">Android settings</string>
     <string name="no_phone_voice">This phone has no voice for this language yet.</string>

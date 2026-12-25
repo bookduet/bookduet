@@ -26,10 +26,12 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
+import org.bookduet.app.world.DrawnSpeech
 import org.bookduet.app.world.Paper
 import org.bookduet.app.world.PaperPage
 import org.bookduet.nav.Outside
 import org.bookduet.nav.PickedFile
+import org.bookduet.player.Speech
 import org.bookduet.screen.reader.page.Pages
 import org.bookduet.screen.reader.page.WebPages
 import org.bookduet.screen.start.Started
@@ -80,6 +82,9 @@ class World(
     /** What draws a book: the real page on a phone, and [PaperPage] where there is none. */
     var pages: Pages = if (Checks.OnPhone) WebPages else Pages { context, _ -> PaperPage(context, paper) }
 
+    /** What the phone can say by itself. */
+    var speech: Speech = DrawnSpeech
+
     /** What the book says that [PaperPage] shows. */
     var paper = Paper()
 
@@ -125,9 +130,14 @@ class TestClock(private val zone: ZoneId = ZoneId.of("Europe/London")) : Clock()
 }
 
 /** The rest of the phone. It writes down what it was asked, and answers what the test said it would. */
+@Suppress("TooManyFunctions") // One for each question of [Outside].
 class TestPhone : Outside {
     val opened = CopyOnWriteArrayList<String>()
     val asked = CopyOnWriteArrayList<String>()
+
+    /** Of Android's, that were asked for. */
+    val permissions = CopyOnWriteArrayList<String>()
+    var refused = false
     val saved = CopyOnWriteArrayList<Pair<String, ByteArray>>()
     val shared = CopyOnWriteArrayList<Pair<String, ByteArray>>()
     var folder: String? = null
@@ -168,7 +178,9 @@ class TestPhone : Outside {
 
     override fun phoneSettings(action: String) = asked.add(action)
 
-    override suspend fun allow(permission: String) = true
+    override fun refused(permission: String) = refused
+
+    override suspend fun allow(permission: String) = permissions.add(permission)
 }
 
 /** Robolectric has no key store. */

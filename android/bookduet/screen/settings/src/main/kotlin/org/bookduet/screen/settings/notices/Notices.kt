@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import org.bookduet.library.Choices
 import org.bookduet.library.choice
 import org.bookduet.nav.To
 import org.bookduet.nav.arrivingAt
@@ -23,6 +24,9 @@ object NoticeChoices {
     val NewByAuthors = choice("notify.authors", false)
     val GetsAudio = choice("notify.audio", false)
     val Ready = choice("notify.ready", true)
+
+    /** Whether the reader was asked, of the app's own accord, if it may notify. */
+    val Asked = choice(Choices.OnThisPhone + "notify.asked", false)
 }
 
 /** One notification, of the one a day or of what is ready. [lines] below [title], and [opens] when tapped. */

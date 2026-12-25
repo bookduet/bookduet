@@ -115,6 +115,13 @@ class Player internal constructor(
     private var savedAt = 0L
     private var saving: Job? = null
 
+    /** Whether the voice was heard or moved since its place was written down. */
+    private var moved = false
+
+    /** Where the reader was last by eye. */
+    internal var readTo: Place? = null
+        private set
+
     /** Where to start. */
     private sealed interface From {
         data object LastPlace : From
@@ -159,17 +166,20 @@ class Player internal constructor(
         this.book = book
         publish()
         background.start()
-        val before = settings.of(ListenChoices.voiceOf(book.work.id)).first()
         val voice = reels.voiceFor(book, asked)
         this.voice = voice
         settings.set(ListenChoices.voiceOf(book.work.id), voice)
         lastBook.work = book.work.id
         val reel = reels.open(book, voice)
-        val at = if (from == From.LastPlace) reel.lastPlace(book.work.id, voice == before) else reel.timeOf(from)
+        val at = if (from == From.LastPlace) reel.lastPlace(book.work.id) else reel.timeOf(from)
         this.reel = reel
         deck.load(reel, at)
+        moved = from != From.LastPlace
         follow(book.work.id, reel)
-        if (wanted) resume() else publish()
+        if (wanted) return resume()
+        // Paused before it could be heard: the reader still said where to go on.
+        save(over = true)
+        publish()
     }
 
     private fun follow(work: Long, reel: Reel) {
@@ -181,6 +191,11 @@ class Player internal constructor(
                 }
             }
             launch { reel.made.collect { publish() } }
+            launch {
+                places.of(work).collect { all ->
+                    readTo = all.find { it.device == Place.ThisDevice && it.kind == PlaceKind.Text }
+                }
+            }
             // The reader chooses who reads in a list, not here.
             launch {
                 val other = settings.of(ListenChoices.voiceOf(work)).first { it != null && it != voice }
@@ -202,21 +217,29 @@ class Player internal constructor(
     }
 
     /** Where the reader was, by ear or by eye, whichever was later. */
-    private suspend fun Reel.lastPlace(work: Long, sameVoice: Boolean): Long {
+    private suspend fun Reel.lastPlace(work: Long): Long {
         val own = places.of(work).first().filter { it.device == Place.ThisDevice }
         val heard = own.find { it.kind == PlaceKind.Audio }
         val read = own.find { it.kind == PlaceKind.Text }
         pausedAt = own.maxOfOrNull { it.seenAt }
-        val readOn = read != null &&
-            (heard == null || read.seenAt > heard.seenAt && abs(read.fraction - heard.fraction) > Progress.SamePage)
         val at = when {
-            readOn -> timeOf(read.at, read.fraction)
+            read != null && (heard == null || read.isReadOn(heard.fraction, heard.seenAt)) ->
+                timeOf(read.at, read.fraction)
             heard == null -> line.atFraction(shelf.book(work).first()?.reading?.fraction ?: 0.0)
-            else -> heard.at.toLongOrNull()?.takeIf { sameVoice } ?: line.atFraction(heard.fraction)
+            // The time holds only for the voice it was measured with, and as long as that is known to last as long.
+            else ->
+                heard.at.toLongOrNull()?.takeIf { abs(line.fractionAt(it) - heard.fraction) < Progress.SamePage }
+                    ?: line.atFraction(heard.fraction)
         }
-        // A book that is over starts again.
-        return at.takeIf { it < line.total - AlmostOver } ?: 0
+        return startIfOver(at)
     }
+
+    /** Whether the reader went on by eye after a voice had stopped at [heard]. A page starts a little before that. */
+    private fun Place.isReadOn(heard: Double, since: Long) =
+        seenAt > since && fraction - heard !in -OnePage..Progress.SamePage
+
+    /** A book that is over starts again. */
+    private fun Reel.startIfOver(at: Long) = at.takeIf { it < line.total - AlmostOver } ?: 0
 
     override fun resume() {
         val reel = reel
@@ -225,8 +248,13 @@ class Player internal constructor(
             if (opening?.isActive == true) wanted = true else open(work, voice, From.LastPlace)
             return publish()
         }
+        val readOn = readTo?.takeIf { !wanted && it.isReadOn(reel.line.fractionAt(deck.at), savedAt) }
         wanted = true
-        if (finished) deck.seek(0) else stepBack()
+        when {
+            readOn != null -> deck.seek(reel.startIfOver(reel.timeOf(readOn.at, readOn.fraction)))
+            finished -> deck.seek(0)
+            else -> stepBack()
+        }
         finished = false
         pausedAt = null
         problem = null
@@ -267,6 +295,7 @@ class Player internal constructor(
         val at = atMillis.coerceIn(0, line.total)
         finished = false
         deck.seek(at)
+        moved = true
         // Not a pause any more: the reader has said where to go on.
         pausedAt = null
         snooze.moved(line.chapterEnd(at))
@@ -333,6 +362,8 @@ class Player internal constructor(
         finished = false
         askedAgain = false
         pausedAt = null
+        moved = false
+        readTo = null
         retries.reset()
     }
 
@@ -406,15 +437,15 @@ class Player internal constructor(
     private fun save(over: Boolean = false) {
         val work = book?.work?.id ?: return
         val reel = reel ?: return
+        // The reader may have gone on by eye since.
+        if (!moved) return
+        moved = deck.player.isPlaying
         val at = deck.at
         val fraction = reel.line.fractionAt(at)
         val here = Here(work, PlaceKind.Audio, fraction, "$at", chapter = titleOf(reel.line, reel.line.chapterAt(at)))
         val text = reel.sentence(deck.piece)?.at
         savedAt = clock.millis()
-        saving = scope.launch {
-            progress.heard(here, text)
-            if (over) progress.stopped()
-        }
+        saving = scope.launch { progress.heard(here, text, over) }
     }
 
     private fun titleOf(line: Line, chapter: Int) =
@@ -462,6 +493,7 @@ class Player internal constructor(
         override fun changed() {
             val playing = deck.player.isPlaying
             if (playing) {
+                moved = true
                 problem = null
                 askedAgain = false
                 retries.reset()
@@ -515,6 +547,9 @@ class Player internal constructor(
         const val ShortPause = 60_000L
         const val AlmostOver = 2_000L
         const val AnotherCopy = 0.1
+
+        /** As much of a book as a page may hold: of a short one. */
+        const val OnePage = 0.01
         const val MillisPerSecond = 1_000L
         const val MillisPerMinute = 60_000.0
         const val Percent = 100

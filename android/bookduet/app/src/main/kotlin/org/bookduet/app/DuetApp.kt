@@ -1,5 +1,6 @@
 package org.bookduet.app
 
+import android.Manifest.permission.POST_NOTIFICATIONS
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -80,6 +81,11 @@ fun DuetApp(
     val messages = remember { Messages(scope) }
     val entries = entryProvider<To>(fallback = ::notBuiltYet) { areas.forEach { with(it) { screens(trail) } } }
     LaunchedEffect(asked) { for (place in asked) trail.to(place) }
+    LaunchedEffect(outside) {
+        graph.whenReady.asks.collect {
+            if (!outside.refused(POST_NOTIFICATIONS)) outside.allow(POST_NOTIFICATIONS)
+        }
+    }
     CompositionLocalProvider(LocalOutside provides outside, LocalMessages provides messages, LocalBar provides bar) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             WithBar(trail, bar) {

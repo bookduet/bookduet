@@ -27,7 +27,7 @@ internal class Samples(private val context: Context, private val http: OkHttpCli
     private var last: ExoPlayer? = null
 
     /** Today's date: words that are right in every language. */
-    suspend fun hear(speech: Speech, voice: PhoneVoice) {
+    suspend fun hear(speech: AllowedSpeech, voice: PhoneVoice) {
         val file = context.cacheDir.resolve("sample.wav")
         val words = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(voice.language)
         speech.say(words.format(LocalDate.now(clock)), voice, file)

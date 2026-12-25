@@ -66,6 +66,8 @@ internal class Deck(private val context: Context, private val http: OkHttpClient
     }
 
     fun clear() {
+        // Stopping alone would let the next book start by itself.
+        player.pause()
         player.stop()
         player.clearMediaItems()
         reel?.close()

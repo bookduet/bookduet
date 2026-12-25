@@ -60,6 +60,9 @@ interface Outside {
     /** Asks for a permission of Android's. */
     suspend fun allow(permission: String): Boolean
 
+    /** Whether the reader has once refused it. */
+    fun refused(permission: String): Boolean = false
+
     /** Whether the phone has a connection now, and each time that changes. */
     val online: Flow<Boolean> get() = flowOf(true)
 }

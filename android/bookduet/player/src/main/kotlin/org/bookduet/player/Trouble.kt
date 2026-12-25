@@ -18,7 +18,7 @@ internal sealed interface Trouble {
     data object Damaged : Trouble
     data object VoiceFails : Trouble
     data object VoiceFormat : Trouble
-    data class NoVoice(val language: Locale) : Trouble
+    data class NoVoice(val language: Locale, val online: Boolean) : Trouble
 }
 
 /** The book has no copy the phone's voice can read. */
@@ -28,7 +28,7 @@ internal class NoText : Exception("no text")
 internal fun troubleOf(problem: Throwable): Trouble =
     generateSequence(problem) { it.cause }.firstNotNullOfOrNull { cause ->
         when (cause) {
-            is NoVoice -> Trouble.NoVoice(cause.language)
+            is NoVoice -> Trouble.NoVoice(cause.language, cause.online)
             is NoText -> Trouble.VoiceFormat
             is CantSay -> Trouble.VoiceFails
             is SourceProblem.WrongLogin -> Trouble.Login
@@ -54,7 +54,11 @@ internal fun Context.say(trouble: Trouble): String = when (trouble) {
     Trouble.Damaged -> getString(R.string.file_damaged)
     Trouble.VoiceFails -> getString(R.string.voice_fails)
     Trouble.VoiceFormat -> getString(R.string.voice_format)
-    is Trouble.NoVoice -> getString(R.string.no_voice, trouble.language.displayLanguage)
+    is Trouble.NoVoice ->
+        getString(
+            if (trouble.online) R.string.only_online_voice else R.string.no_voice,
+            trouble.language.displayLanguage
+        )
 }
 
 /** How long to wait before each new try. Null once it makes no sense to go on by itself. */

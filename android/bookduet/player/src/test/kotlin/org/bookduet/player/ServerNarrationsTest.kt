@@ -1,7 +1,9 @@
 package org.bookduet.player
 
 import com.google.common.truth.Truth.assertThat
+import java.util.Locale
 import kotlinx.coroutines.flow.first
+import org.bookduet.library.Choices
 import org.bookduet.library.ListenChoices.Reader
 import org.bookduet.library.Narrated.State
 import org.bookduet.library.ReadingVoice
@@ -32,9 +34,13 @@ class ServerNarrationsTest {
         listener.server.slow = setOf(2)
         waitFor { narrations.save(work, listOf(1, 2, 3)) }
         soon("the first") { states(work) == listOf(State.Saved, State.Coming(0.4), State.Waiting) }
+        assertThat(listener.told).isEmpty()
 
         waitFor { narrations.stop(work, 2) }
         soon("the third") { states(work) == listOf(State.Saved, State.OnServer, State.Saved) }
+
+        assertThat(listener.awaited.get()).isEqualTo(1)
+        soon("word of it") { listener.told == listOf(work) }
 
         // What is saved stays when the server is away.
         listener.server.offline = true
@@ -65,6 +71,39 @@ class ServerNarrationsTest {
         }
         val work = waitFor { listener.database.books().search("Mine").single().id }
         assertThat(of(work)).isNull()
+    }
+
+    @Test
+    fun `a book the server has only as audio can't be read by its voices`() {
+        assertThat(of(listener.book(FoundFile("m4b")))).isNull()
+    }
+
+    @Test
+    fun `the phone's own voice waits for no server`() {
+        waitFor { listener.voices.choose(Reader.Phone) }
+        listener.server.silent = true
+        val known = waitFor { listener.voices.of("en").first { it.chosen != null } }
+        assertThat(known.all).isFalse()
+        assertThat(known.chosen).isInstanceOf(ReadingVoice.OnPhone::class.java)
+    }
+
+    @Test
+    fun `an online voice is shown, but reads nothing until the reader lets it`() {
+        val online = PhoneVoice("en-net", Locale.US, offline = false, quality = 500)
+        listener.speech.all = listOf(online)
+        waitFor { listener.voices.choose(Reader.Phone) }
+        fun known() = waitFor { listener.voices.of("en").first { it.all } }
+        assertThat(known().onPhone.single().allowed).isFalse()
+        assertThat(known().onPhone.single().hasSample).isFalse()
+        assertThat(known().chosenIn(Reader.Phone)).isNull()
+        // Not even when it was chosen while that was allowed.
+        val own = known().onPhone.single()
+        waitFor { listener.voices.choose("en", own) }
+        assertThat(known().chosen).isInstanceOf(ReadingVoice.OnServer::class.java)
+
+        waitFor { listener.settings.set(Choices.AiOutside, true) }
+        assertThat((known().chosen as ReadingVoice.OnPhone).name).isEqualTo("en-net")
+        assertThat(known().chosen!!.hasSample).isTrue()
     }
 
     @Test

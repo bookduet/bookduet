@@ -11,6 +11,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.flowOf
 import okhttp3.OkHttpClient
 import org.bookduet.library.Playing
 import org.bookduet.library.Progress
+import org.bookduet.library.Ready
 import org.bookduet.library.RoomOpinions
 import org.bookduet.library.RoomShelf
 import org.bookduet.library.Settings
@@ -66,8 +68,9 @@ internal class Listener {
         override suspend fun check(id: String?) = Unit
         override suspend fun remove(id: String) = Unit
     }
-    val speech = TestSpeech()
     val settings = Settings(database.settings())
+    val speech = TestSpeech()
+    private val allowed = AllowedSpeech(speech, settings)
     private val shelf = RoomShelf(database.books(), database.readings())
     private val saver = SavedFiles(
         context,
@@ -83,22 +86,35 @@ internal class Listener {
     private val files = NarrationFiles(context, sources, http)
     val voices = MachineVoices(
         sources,
-        speech,
+        allowed,
         settings,
         database.books(),
         database.answers(),
         Samples(context, http, clock),
         clock
     )
-    val narrations = ServerNarrations(shelf, voices, files, settings, database.answers(), clock, scope)
+
+    /** The books that were asked for, and those that are there. */
+    val awaited = AtomicInteger()
+    val told = CopyOnWriteArrayList<Long>()
+    private val ready = object : Ready {
+        override suspend fun awaited() {
+            awaited.incrementAndGet()
+        }
+
+        override suspend fun voice(work: Long) {
+            told += work
+        }
+    }
+    val narrations = ServerNarrations(shelf, voices, files, settings, database.answers(), ready, clock, scope)
     private val reels = Reels(
-        context, Recordings(context, http, sources, database.answers(), clock), Texts(context, saver), speech, voices,
+        context, Recordings(context, http, sources, database.answers(), clock), Texts(context, saver), allowed, voices,
         narrations, files, settings, scope
     )
     val lastBook = LastBook(context)
+    val progress = Progress(database.books(), database.readings(), database.places(), database.sittings(), clock)
     val player = Player(
-        context, http, shelf, database.places(), reels, settings,
-        Progress(database.books(), database.readings(), database.places(), database.sittings(), clock),
+        context, http, shelf, database.places(), reels, settings, progress,
         RoomOpinions(database.readings(), clock), lastBook, Online(context), clock, scope
     )
 
@@ -171,6 +187,12 @@ internal class TestServer : Source {
     var offline = false
     val made = CopyOnWriteArrayList<Int>()
 
+    /** Of each chapter. Null as long as the server hasn't counted them. */
+    var minutes: Int? = 1
+
+    /** Whether it takes questions and never answers. */
+    var silent = false
+
     /** Chapters it never finishes. */
     var slow = emptySet<Int>()
 
@@ -181,13 +203,14 @@ internal class TestServer : Source {
     override val narration = object : Narration {
         override suspend fun voices(language: String): List<Narration.Voice> {
             if (offline) throw SourceProblem.Unreachable("home", null)
+            if (silent) awaitCancellation()
             return listOf("anna" to "Анна", "dmitry" to "Дмитрий")
                 .map { (id, name) -> Narration.Voice(id, name, language, null) }
         }
 
         override suspend fun chapters(key: String, voice: String): List<Narration.Chapter> {
             if (offline) throw SourceProblem.Unreachable("home", null)
-            return (1..3).map { Narration.Chapter(it, "Chapter $it", 1, if (it in made) 1.0 else 0.0) }
+            return (1..3).map { Narration.Chapter(it, "Chapter $it", minutes, if (it in made) 1.0 else 0.0) }
         }
 
         override fun make(key: String, voice: String, chapter: Int): Flow<Double> = flow {

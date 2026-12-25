@@ -10,6 +10,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +34,7 @@ import org.bookduet.library.Narrated
 import org.bookduet.library.Narrated.State
 import org.bookduet.library.Narrations
 import org.bookduet.library.ReadingVoice
+import org.bookduet.library.Ready
 import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
@@ -53,10 +55,11 @@ class ServerNarrations internal constructor(
     private val files: NarrationFiles,
     private val settings: Settings,
     private val answers: Answers,
+    private val ready: Ready,
     private val clock: Clock,
     private val scope: CoroutineScope
 ) : Narrations {
-    private data class Task(val narrating: Narrating, val chapter: Int)
+    private data class Task(val work: Long, val narrating: Narrating, val chapter: Int)
 
     private val states = MutableStateFlow<Map<Task, State>>(emptyMap())
 
@@ -64,8 +67,9 @@ class ServerNarrations internal constructor(
     private val removed = MutableStateFlow(0)
     private val running = ConcurrentHashMap<Task, Job>()
 
-    /** A voice reads one chapter at a time. */
+    /** A voice reads one chapter at a time, in the order they were asked for. */
     private val turn = Semaphore(1)
+    private val inOrder = Dispatchers.Default.limitedParallelism(1)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun of(work: Long): Flow<Narrated?> = shelf.book(work).flatMapLatest { book ->
@@ -84,7 +88,7 @@ class ServerNarrations internal constructor(
 
     private fun narrated(book: ShelfBook, voice: ReadingVoice.OnServer, all: List<ReadingVoice.OnServer>) =
         Narrating(voice.source, checkNotNull(book.keyIn(voice.source)), voice.voice).let { narrating ->
-            files.asked(narrating).forEach { save(narrating, it) }
+            files.asked(narrating).forEach { save(Task(book.work.id, narrating, it)) }
             combine(chapters(narrating), states, removed) { chapters, now, _ ->
                 val line = lineOf(chapters)
                 Narrated(
@@ -98,7 +102,7 @@ class ServerNarrations internal constructor(
                             chapter.title,
                             chapter.minutes,
                             line.startOf(index),
-                            state ?: now[Task(narrating, chapter.number)] ?: State.OnServer
+                            state ?: now[Task(book.work.id, narrating, chapter.number)] ?: State.OnServer
                         )
                     }
                 )
@@ -133,15 +137,15 @@ class ServerNarrations internal constructor(
 
     override suspend fun save(work: Long, chapters: List<Int>) {
         val narrating = narratingOf(work) ?: return
-        chapters.filterNot { files.isSaved(narrating, it) }.forEach {
-            files.ask(narrating, it)
-            save(narrating, it)
-        }
+        val missing = chapters.filterNot { files.isSaved(narrating, it) }
+        // All of them first: the last one done is the one with nothing left to ask for.
+        missing.forEach { files.ask(narrating, it) }
+        missing.forEach { save(Task(work, narrating, it)) }
+        if (missing.isNotEmpty()) ready.awaited()
     }
 
-    private fun save(narrating: Narrating, chapter: Int) {
-        val task = Task(narrating, chapter)
-        val job = scope.launch(start = CoroutineStart.LAZY) { turn.withPermit { bring(task) } }
+    private fun save(task: Task) {
+        val job = scope.launch(inOrder, CoroutineStart.LAZY) { turn.withPermit { bring(task) } }
         if (running.putIfAbsent(task, job) != null) return job.cancel()
         states.update { it + (task to State.Waiting) }
         job.invokeOnCompletion { running.remove(task, job) }
@@ -160,10 +164,11 @@ class ServerNarrations internal constructor(
             State.Failed
         }
         states.update { it + (task to end) }
+        if (end == State.Saved && files.asked(task.narrating).isEmpty()) ready.voice(task.work)
     }
 
     override suspend fun stop(work: Long, chapter: Int) {
-        val task = Task(narratingOf(work) ?: return, chapter)
+        val task = Task(work, narratingOf(work) ?: return, chapter)
         files.forget(task.narrating, chapter)
         running.remove(task)?.cancel()
         states.update { it - task }
@@ -186,8 +191,7 @@ class ServerNarrations internal constructor(
 
 internal fun ReadingVoice.OnServer.asVoice() = Voice.Server(source, voice)
 
-/** What the server [source] calls the text of the book. */
-internal fun ShelfBook.keyIn(source: String): String? =
-    copies.filter { it.source == source }.minByOrNull { it.isAudio }?.key
+/** What the server [source] calls the text of the book. Null when it has none. */
+internal fun ShelfBook.keyIn(source: String): String? = copies.find { it.source == source && !it.isAudio }?.key
 
 internal fun ShelfBook.language(): String = work.language ?: Locale.getDefault().language

@@ -16,8 +16,8 @@ import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Copy
 import org.bookduet.store.isAudio
 
-/** The phone has no voice for the language of a book. */
-internal class NoVoice(val language: Locale) : Exception("no voice")
+/** The phone has no voice for the language of a book, or only [online] ones, which the reader doesn't allow. */
+internal class NoVoice(val language: Locale, val online: Boolean) : Exception("no voice")
 
 /** Finds who reads a book, and what is heard when they do. */
 @Inject
@@ -25,7 +25,7 @@ internal class Reels(
     private val context: Context,
     private val recordings: Recordings,
     private val texts: Texts,
-    private val speech: Speech,
+    private val speech: AllowedSpeech,
     private val voices: MachineVoices,
     private val narrations: ServerNarrations,
     private val files: NarrationFiles,
@@ -64,8 +64,7 @@ internal class Reels(
     private suspend fun spoken(book: ShelfBook): Reel {
         val text = texts.of(book.copies.toSay() ?: throw NoText(), book.work.language)
         val language = text.language ?: Locale.getDefault()
-        val voice = voices.phoneVoice(language) ?: throw NoVoice(language)
-        return Spoken(text, speech, voice, context.cacheDir.resolve("spoken"))
+        return Spoken(text, speech, voices.phoneVoice(language), context.cacheDir.resolve("spoken"))
     }
 
     private fun List<Copy>.toSay() =
