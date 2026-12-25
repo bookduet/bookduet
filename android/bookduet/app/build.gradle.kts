@@ -101,6 +101,7 @@ dependencies {
         add(it, libs.truth)
         add(it, libs.androidx.test.core)
         add(it, libs.androidx.test.junit)
+        add(it, duet.work.runtime)
     }
     androidTestImplementation(duet.test.runner)
 }

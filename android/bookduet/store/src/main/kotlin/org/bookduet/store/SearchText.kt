@@ -21,7 +21,7 @@ private const val MostWords = 20
  * The database keeps the result of this and of [wordsOf]. A change here needs a migration that writes `sortTitle`,
  * `sortAuthor`, `same` and `words` anew, which Room doesn't ask for: no table changes.
  */
-internal fun plainText(text: String): String = Normalizer.normalize(text.replace(Apostrophes, " "), Normalizer.Form.NFD)
+fun plainText(text: String): String = Normalizer.normalize(text.replace(Apostrophes, " "), Normalizer.Form.NFD)
     .replace(Accents, "").lowercase().replace(NotWords, " ").trim()
 
 /**
@@ -37,7 +37,7 @@ internal fun wordsOf(text: String): String {
  * What two copies of the same book have in common: "Лев Толстой" and "Толстой, Лев" are one author. Null when there is
  * no author, because titles alone, such as "Poems", are shared by many books.
  */
-internal fun samenessOf(title: String, author: String): String? {
+fun samenessOf(title: String, author: String): String? {
     val names = plainText(author).split(' ').filter { it.isNotEmpty() }.sorted()
     return if (names.isEmpty()) null else "${plainText(title)}|${names.joinToString(" ")}"
 }

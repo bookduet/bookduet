@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.Configuration
 import dev.zacsweers.metro.createGraphFactory
 import java.io.IOException
 import java.time.Clock
@@ -66,12 +67,14 @@ class World(
         start()
     }
 
-    /** Every address is this world's [server]. The path says what is asked. */
+    /** Every address is this world's [server]. The path says what is asked, and the header "Site" of whom. */
     fun http(): OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
         val asked = chain.request()
         val here = asked.url.newBuilder().scheme("http").host(server.hostName).port(server.port).build()
         if (offline) throw IOException("offline")
-        chain.proceed(asked.newBuilder().url(here).build()).newBuilder().request(asked).build()
+        chain.proceed(
+            asked.newBuilder().url(here).header("Site", asked.url.host).build()
+        ).newBuilder().request(asked).build()
     }.build()
 
     /** What draws a book: the real page on a phone, and [PaperPage] where there is none. */
@@ -182,7 +185,10 @@ class TestSecrets : Secrets {
 }
 
 /** BookDuet in a [World]. */
-class TestDuet : DuetApplication() {
+class TestDuet : DuetApplication(), Configuration.Provider {
+    /** Robolectric doesn't start what a library adds to the manifest. */
+    override val workManagerConfiguration = Configuration.Builder().build()
+
     private var world: World? = null
     private var built: TestGraph? = null
 

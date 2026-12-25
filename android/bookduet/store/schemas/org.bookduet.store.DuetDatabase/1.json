@@ -965,7 +965,7 @@
       },
       {
         "tableName": "past",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `import` INTEGER NOT NULL, `title` TEXT NOT NULL, `author` TEXT NOT NULL, `isbn` TEXT, `series` TEXT, `startedAt` INTEGER, `finishedAt` INTEGER, `opened` INTEGER NOT NULL, `stars` REAL, `forChildren` INTEGER NOT NULL, `counts` INTEGER NOT NULL, `match` TEXT NOT NULL, `work` INTEGER, `key` TEXT, FOREIGN KEY(`import`) REFERENCES `imports`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `import` INTEGER NOT NULL, `title` TEXT NOT NULL, `author` TEXT NOT NULL, `isbn` TEXT, `series` TEXT, `startedAt` INTEGER, `finishedAt` INTEGER, `finished` INTEGER NOT NULL, `opened` INTEGER NOT NULL, `minutes` INTEGER, `stars` REAL, `forChildren` INTEGER NOT NULL, `counts` INTEGER NOT NULL, `match` TEXT NOT NULL, `work` INTEGER, `key` TEXT, `same` TEXT NOT NULL, `gaveFinish` INTEGER NOT NULL, `gaveStars` INTEGER NOT NULL, FOREIGN KEY(`import`) REFERENCES `imports`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1012,10 +1012,21 @@
             "affinity": "INTEGER"
           },
           {
+            "fieldPath": "finished",
+            "columnName": "finished",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
             "fieldPath": "opened",
             "columnName": "opened",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "minutes",
+            "columnName": "minutes",
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "stars",
@@ -1049,6 +1060,24 @@
             "fieldPath": "key",
             "columnName": "key",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "same",
+            "columnName": "same",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gaveFinish",
+            "columnName": "gaveFinish",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gaveStars",
+            "columnName": "gaveStars",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -1062,6 +1091,16 @@
             "columnNames": ["import"],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_past_import` ON `${TABLE_NAME}` (`import`)"
+          },
+          {
+            "name": "index_past_same_import",
+            "unique": true,
+            "columnNames": [
+              "same",
+              "import"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_past_same_import` ON `${TABLE_NAME}` (`same`, `import`)"
           },
           {
             "name": "index_past_work",
@@ -1411,6 +1450,12 @@
             ]
           }
         ]
+      }
+    ],
+    "views": [
+      {
+        "viewName": "kept_out",
+        "createSql": "CREATE VIEW `${VIEW_NAME}` AS SELECT past.id AS past, past.work, past.title, past.author, past.same, past.`key`, CASE WHEN past.forChildren THEN 'Children' WHEN past.finished OR past.stars IS NOT NULL THEN 'Read' WHEN past.opened THEN 'Started' ELSE 'Unopened' END AS part FROM past JOIN imports ON imports.id = past.import WHERE imports.done AND NOT past.counts AND NOT EXISTS (SELECT 1 FROM past AS other JOIN imports AS its ON its.id = other.import WHERE other.same = past.same AND its.done AND (other.counts OR other.id < past.id)) AND NOT (CASE WHEN past.forChildren THEN 'Children' WHEN past.finished OR past.stars IS NOT NULL THEN 'Read' WHEN past.opened THEN 'Started' ELSE 'Unopened' END = 'Unopened' AND EXISTS (SELECT 1 FROM readings WHERE readings.work = past.work AND NOT notMyTaste AND fraction > 0)) UNION ALL SELECT NULL, works.id, works.title, works.author, coalesce(works.same, works.sortTitle), NULL, 'Read' FROM readings JOIN works ON works.id = readings.work WHERE readings.notMyTaste AND NOT EXISTS (SELECT 1 FROM past JOIN imports ON imports.id = past.import WHERE (past.work = works.id OR past.same = works.same) AND imports.done AND NOT past.counts)"
       }
     ],
     "setupQueries": [

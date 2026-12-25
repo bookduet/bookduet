@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livelib" translatable="false">LiveLib</string>
+    <string name="livelib_about">LiveLib doesn\'t let apps read its pages. If you have your books there as a CSV file, choose it here.</string>
+</resources>

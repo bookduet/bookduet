@@ -15,7 +15,7 @@ class NotesFileTest {
     )
 
     @Test
-    fun `as text`() = assertThat(NotesFormat.Plain.write(listOf(quote, bookmark))).isEqualTo(
+    fun `as text`() = assertThat(NotesFormat.Txt.write(listOf(quote, bookmark))).isEqualTo(
         """
         Emma
         Jane Austen
@@ -36,7 +36,7 @@ class NotesFileTest {
 
     @Test
     fun `as Markdown, where nothing in a book is taken for Markdown`() {
-        assertThat(NotesFormat.Markdown.write(listOf(quote, bookmark))).isEqualTo(
+        assertThat(NotesFormat.Md.write(listOf(quote, bookmark))).isEqualTo(
             """
             # Emma
 
@@ -59,7 +59,7 @@ class NotesFileTest {
             """.trimIndent()
         )
         val tricky = quote.copy(text = "- no list\n1. nor this\n# or a title <b> [a](b) 3.5", note = null)
-        assertThat(NotesFormat.Markdown.write(listOf(tricky)))
+        assertThat(NotesFormat.Md.write(listOf(tricky)))
             .contains("> \\- no list\n> 1\\. nor this\n> \\# or a title \\<b\\> \\[a\\](b) 3.5\n")
     }
 
@@ -74,7 +74,7 @@ class NotesFileTest {
 
     @Test
     fun `a title becomes a name that any phone or computer takes`() {
-        assertThat(NotesFormat.Markdown.fileName("Notes from \"What?\" / a:b")).isEqualTo("Notes from What a b.md")
+        assertThat(NotesFormat.Md.fileName("Notes from \"What?\" / a:b")).isEqualTo("Notes from What a b.md")
         assertThat(NotesFormat.Csv.fileName("x".repeat(300))).hasLength(84)
     }
 }

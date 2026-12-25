@@ -18,8 +18,8 @@ data class NoteLine(
 )
 
 /** What notes are shared as. */
-enum class NotesFormat(val ending: String, val type: String) {
-    Plain("txt", "text/plain") {
+enum class NotesFormat(val type: String) {
+    Txt("text/plain") {
         override fun write(notes: List<NoteLine>) = notes.byBook { book, author, those ->
             (
                 listOf(listOf(book, author).filter { it.isNotEmpty() }.joinToString("\n")) + those.map { note ->
@@ -29,7 +29,7 @@ enum class NotesFormat(val ending: String, val type: String) {
                 ).joinToString("\n\n")
         }
     },
-    Markdown("md", "text/markdown") {
+    Md("text/markdown") {
         override fun write(notes: List<NoteLine>) = notes.byBook { book, author, those ->
             (
                 listOfNotNull("# ${plain(book)}", plain(author).ifEmpty { null }) + those.map { note ->
@@ -45,7 +45,7 @@ enum class NotesFormat(val ending: String, val type: String) {
     },
 
     /** The columns that Readwise asks for. */
-    Csv("csv", "text/csv") {
+    Csv("text/csv") {
         override fun write(notes: List<NoteLine>) = (
             listOf(listOf("Highlight", "Title", "Author", "Note", "Location", "Date")) + notes.map {
                 listOf(it.text, it.book, it.author, it.note.orEmpty(), "${it.page ?: ""}", it.on.format(Iso))
@@ -54,6 +54,8 @@ enum class NotesFormat(val ending: String, val type: String) {
 
         private fun cell(text: String) = if (text.any { it in ",\"\r\n" }) "\"${text.replace("\"", "\"\"")}\"" else text
     };
+
+    val ending = name.lowercase()
 
     abstract fun write(notes: List<NoteLine>): String
 

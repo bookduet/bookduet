@@ -50,12 +50,12 @@ internal fun ShareNotesSheet(
                 }
             }
             Heading(stringResource(R.string.notes_as))
-            FormatRow(R.string.notes_text, R.string.notes_text_about, { onShare(NotesFormat.Plain, some) }) {
-                onSave(NotesFormat.Plain, some)
+            FormatRow(R.string.notes_text, R.string.notes_text_about, { onShare(NotesFormat.Txt, some) }) {
+                onSave(NotesFormat.Txt, some)
             }
             FormatRow(R.string.notes_markdown, R.string.notes_markdown_about, {
-                onShare(NotesFormat.Markdown, some)
-            }) { onSave(NotesFormat.Markdown, some) }
+                onShare(NotesFormat.Md, some)
+            }) { onSave(NotesFormat.Md, some) }
             FormatRow(R.string.notes_csv, R.string.notes_csv_about, { onShare(NotesFormat.Csv, some) }) {
                 onSave(NotesFormat.Csv, some)
             }

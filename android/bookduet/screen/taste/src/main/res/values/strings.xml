@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="taste_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="taste_your_taste">Your taste</string>
+    <string name="taste_only">Used only for suggestions.</string>
+    <string name="taste_words">In your words</string>
+    <string name="taste_words_empty">Say what you enjoy, and what you don\'t.</string>
+    <string name="taste_words_hint">In any language, as you\'d tell a friend. Suggestions follow it.</string>
+    <string name="taste_save">Save</string>
+    <string name="taste_like">You like</string>
+    <string name="taste_never">Never show</string>
+    <string name="taste_add">+ Add</string>
+    <string name="taste_removed">%1$s removed</string>
+    <string name="taste_popular">Prefer popular books</string>
+    <string name="taste_popular_0">Not at all</string>
+    <string name="taste_popular_1">A little</string>
+    <string name="taste_popular_2">A lot</string>
+    <string name="taste_popular_3">Above all</string>
+    <string name="taste_bring">Bring my history</string>
+    <string name="taste_from">%1$s from %2$s</string>
+    <string name="taste_not_mine_title">Not my taste</string>
+    <plurals name="taste_kept_out">
+        <item quantity="one">%1$d book kept out</item>
+        <item quantity="other">%1$d books kept out</item>
+    </plurals>
+
+    <string name="bring_amazon">Kindle and Audible</string>
+    <string name="bring_amazon_text">Amazon\'s data file, takes days</string>
+    <string name="bring_reviews">Goodreads or StoryGraph</string>
+    <string name="bring_reviews_text">CSV file</string>
+    <string name="bring_profile">LiveLib or FantLab</string>
+    <string name="bring_profile_text">Your public profile name</string>
+    <string name="bring_account">Hardcover</string>
+    <string name="bring_account_text">Sign in</string>
+    <string name="bring_sources">From a source I added</string>
+    <string name="bring_file">Another file</string>
+    <string name="bring_file_text">Any CSV</string>
+    <string name="bring_none">No history?</string>
+    <string name="bring_none_text">Pick 10 books you liked, or describe your taste.</string>
+    <string name="bring_before">Brought before</string>
+    <string name="bring_unfinished">%1$s. Choose what counts.</string>
+    <string name="bring_reading">Reading your books…</string>
+    <plurals name="bring_so_far">
+        <item quantity="one">%1$d book so far</item>
+        <item quantity="other">%1$d books so far</item>
+    </plurals>
+
+    <string name="problem_not_a_history">This file isn\'t one we know, or a table with books. Choose the file as you got it, without changing it.</string>
+    <string name="problem_empty">There are no books in it.</string>
+    <string name="problem_damaged">The file is damaged. Download it again, then choose it here.</string>
+    <string name="problem_too_large">The file is far larger than a reading history can be, so it wasn\'t read.</string>
+    <string name="problem_unreachable">%1$s doesn\'t answer. Check the connection, then try again.</string>
+    <string name="taste_problem_login">Sign in again: the key doesn\'t work any more.</string>
+    <string name="taste_problem_other">That didn\'t work. Try again later.</string>
+
+    <string name="counts_title">What is your taste?</string>
+    <string name="counts_about">%1$s from %2$s. Untick what you didn\'t choose for yourself.</string>
+    <string name="counts_groups">Groups</string>
+    <string name="counts_authors">Authors</string>
+    <string name="counts_books">Books</string>
+    <string name="counts_read">Finished or rated</string>
+    <string name="counts_started">Started</string>
+    <string name="counts_children">Look like children\'s books</string>
+    <string name="counts_unopened">Bought, never opened</string>
+    <string name="counts_unread">On your list, not read</string>
+    <plurals name="counts_use">
+        <item quantity="one">Use %1$d book</item>
+        <item quantity="other">Use %1$d books</item>
+    </plurals>
+    <string name="counts_private">To recognise the books, their titles and authors go to your own server. Nothing else leaves this phone.</string>
+    <string name="counts_find">Find an author or book</string>
+    <plurals name="counts_children_of">
+        <item quantity="one">%1$d book, children\'s</item>
+        <item quantity="other">%1$d books, children\'s</item>
+    </plurals>
+    <plurals name="counts_more">
+        <item quantity="one">And %d more. Find it by its name.</item>
+        <item quantity="other">And %d more. Find them by their names.</item>
+    </plurals>
+    <plurals name="counts_some">
+        <item quantity="one">%1$d of %2$d book</item>
+        <item quantity="other">%1$d of %2$d books</item>
+    </plurals>
+    <string name="counts_unknown_author">Without an author</string>
+    <string name="counts_not_mine">Not mine</string>
+    <string name="counts_finished_on">Finished %1$s</string>
+    <string name="counts_finished">Finished</string>
+    <string name="counts_opened">Started</string>
+    <string name="counts_never">Never opened</string>
+    <string name="counts_stars">%1$s stars</string>
+    <string name="counts_nothing">Nothing here has these words.</string>
+
+    <plurals name="unsure_title">
+        <item quantity="one">Check %1$d book</item>
+        <item quantity="other">Check %1$d books</item>
+    </plurals>
+    <string name="unsure_about">We weren\'t sure about these.</string>
+    <string name="unsure_from">From your file</string>
+    <string name="unsure_question">Is it one of these?</string>
+    <string name="unsure_yours">%1$s. Yours.</string>
+    <string name="unsure_other">Another book</string>
+    <string name="unsure_search">Search</string>
+    <string name="unsure_yes">Yes, next</string>
+    <string name="unsure_skip">Skip, keep it as it is</string>
+    <string name="unsure_by">%1$s, %2$s</string>
+
+    <plurals name="out_about">
+        <item quantity="one">%1$d book. It stays in your library but never shapes a suggestion.</item>
+        <item quantity="other">%1$d books. They stay in your library but never shape a suggestion.</item>
+    </plurals>
+    <string name="out_find">Find a book</string>
+    <string name="out_back">Bring back</string>
+    <string name="out_is_back">%1$s may shape suggestions again</string>
+    <string name="out_none">Nothing is kept out</string>
+    <string name="out_none_text">Books you mark as \"not my taste\", and those you leave out of a history, are listed here.</string>
+
+    <string name="amazon_title">Kindle and Audible</string>
+    <string name="amazon_about">Amazon sends your data as a file.</string>
+    <string name="amazon_ask">Ask Amazon</string>
+    <string name="amazon_ask_text">Choose Kindle and Audible on their page.</string>
+    <string name="amazon_confirm">Confirm the email</string>
+    <string name="amazon_confirm_text">Or it never starts.</string>
+    <string name="amazon_wait">Wait</string>
+    <string name="amazon_wait_text">Days, or up to a month.</string>
+    <string name="amazon_choose">Choose the file</string>
+    <string name="amazon_choose_text">We read only the book lists.</string>
+    <string name="amazon_yours">Your Amazon</string>
+    <string name="amazon_remind">Remind me in 3 days</string>
+    <string name="amazon_open">Open Amazon\'s page</string>
+    <string name="amazon_have">I have the file</string>
+    <string name="amazon_clippings">Also takes My Clippings.txt from a Kindle, with your highlights and notes.</string>
+    <string name="amazon_reminder">Has Amazon\'s file come?</string>
+    <string name="amazon_reminder_text">Look for an email from Amazon. Then bring the file in Your taste, Bring my history.</string>
+    <string name="amazon_reminders">Reminders</string>
+    <string name="amazon_no_notifications">Android doesn\'t let BookDuet show notifications. Allow them in the phone\'s settings to be reminded.</string>
+
+    <string name="profile_title">LiveLib or FantLab</string>
+    <string name="profile_name">Your profile name or link</string>
+    <string name="profile_public">Your shelves must be public. No password needed.</string>
+    <string name="profile_found">Found: %1$s</string>
+    <plurals name="profile_rated">
+        <item quantity="one">%1$d rated</item>
+        <item quantity="other">%1$d rated</item>
+    </plurals>
+    <string name="profile_nobody">Nobody has this name. Check it on the site: capital letters matter.</string>
+    <plurals name="profile_bring">
+        <item quantity="one">Bring %1$d book</item>
+        <item quantity="other">Bring %1$d books</item>
+    </plurals>
+    <string name="profile_file">Choose a file</string>
+
+    <string name="columns_title">Which column is what?</string>
+    <plurals name="columns_rows">
+        <item quantity="one">%1$s, %2$d row</item>
+        <item quantity="other">%1$s, %2$d rows</item>
+    </plurals>
+    <string name="columns_book">Title</string>
+    <string name="columns_author">Author</string>
+    <string name="columns_stars">My rating</string>
+    <string name="columns_finished">Finished on</string>
+    <string name="columns_isbn">ISBN</string>
+    <string name="columns_unused">Not used</string>
+    <string name="columns_out_of">%1$s, out of %2$d</string>
+    <string name="columns_day_first">%1$s, day first</string>
+    <string name="columns_month_first">%1$s, month first</string>
+    <string name="columns_nameless">Column %1$d</string>
+    <string name="columns_first">First row, as we read it</string>
+    <string name="columns_no_title">No title in this row</string>
+    <string name="columns_first_stars">%1$s of %2$d</string>
+    <string name="columns_right">Looks right</string>
+
+    <string name="liked_title">Books you liked</string>
+    <string name="liked_about">Pick up to %1$d. %2$d so far.</string>
+    <string name="liked_find">Find a book</string>
+    <string name="liked_describe">Describe my taste instead</string>
+    <string name="liked_done">Done</string>
+    <string name="liked_nothing">Nothing found. Try the title or the author alone.</string>
+    <string name="liked_offline">Type a title or an author. Without your server only your own books are found.</string>
+
+    <string name="add_find">Genre, author or theme</string>
+    <string name="add_genres">Genres</string>
+    <string name="add_authors">Authors</string>
+    <string name="add_themes">Themes</string>
+    <string name="add_count">Add %1$d</string>
+    <string name="add_liked_hint">Type what you like: a genre, an author, or anything a book can be about.</string>
+    <string name="add_never_hint">Type what you never want to see: a genre, an author, or anything a book can be about.</string>
+    <!-- What the reader may type, in English and in Russian. Never shown before it is typed. -->
+    <string-array name="add_known_genres" translatable="false">
+        <item>Adventure</item><item>Biography</item><item>Business</item><item>Children\'s books</item><item>Classics</item>
+        <item>Comics</item><item>Cookery</item><item>Crime</item><item>Detective</item><item>Drama</item><item>Dystopia</item>
+        <item>Essays</item><item>Fairy tales</item><item>Fantasy</item><item>Historical fiction</item><item>History</item>
+        <item>Horror</item><item>Humour</item><item>Literary fiction</item><item>Magical realism</item><item>Manga</item>
+        <item>Memoir</item><item>Mystery</item><item>Philosophy</item><item>Poetry</item><item>Politics</item>
+        <item>Psychology</item><item>Religion</item><item>Romance</item><item>Satire</item><item>Science</item>
+        <item>Science fiction</item><item>Self-help</item><item>Short stories</item><item>Thriller</item><item>Travel</item>
+        <item>True crime</item><item>War</item><item>Young adult</item>
+        <item>Антиутопия</item><item>Биографии</item><item>Боевик</item><item>Детектив</item><item>Детская литература</item>
+        <item>Драма</item><item>Исторический роман</item><item>История</item><item>Классика</item><item>Комиксы</item>
+        <item>Любовный роман</item><item>Магический реализм</item><item>Мемуары</item><item>Мистика</item>
+        <item>Научная фантастика</item><item>Приключения</item><item>Психология</item><item>Поэзия</item><item>Рассказы</item>
+        <item>Русская классика</item><item>Сказки</item><item>Современная проза</item><item>Триллер</item><item>Ужасы</item>
+        <item>Фантастика</item><item>Философия</item><item>Фэнтези</item><item>Эссе</item><item>Юмор</item>
+    </string-array>
+
+    <string name="done_title">Your history is here</string>
+    <plurals name="done_shape">
+        <item quantity="one">%1$d book shapes your suggestions.</item>
+        <item quantity="other">%1$d books shape your suggestions.</item>
+    </plurals>
+    <plurals name="done_out">
+        <item quantity="one">%1$d is kept out.</item>
+        <item quantity="other">%1$d are kept out.</item>
+    </plurals>
+    <plurals name="done_found">
+        <item quantity="one">%1$d found in our catalogues</item>
+        <item quantity="other">%1$d found in our catalogues</item>
+    </plurals>
+    <plurals name="done_unsure">
+        <item quantity="one">%1$d needs a look</item>
+        <item quantity="other">%1$d need a look</item>
+    </plurals>
+    <plurals name="done_unknown">
+        <item quantity="one">%1$d not recognised</item>
+        <item quantity="other">%1$d not recognised</item>
+    </plurals>
+    <string name="done_unknown_text">Kept as they are</string>
+    <string name="done_looking">Looking for them in our catalogues…</string>
+    <string name="done_look_again">Look again</string>
+    <string name="done_change">Change what counts</string>
+    <string name="done_suggestions">See suggestions</string>
+    <string name="done_undo">Undo this import</string>
+    <string name="done_undo_title">Undo this import?</string>
+    <string name="done_undo_text">%1$s from %2$s leave your taste. Finished dates and ratings your own books got from it go too, unless you changed them.</string>
+    <string name="done_undo_action">Undo it</string>
+</resources>

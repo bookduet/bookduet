@@ -16,6 +16,7 @@ import androidx.room.RoomDatabase
         Connected::class, Refused::class, Saving::class, Answer::class, Setting::class,
         FolderFile::class
     ],
+    views = [KeptOut::class],
     version = 1
 )
 @Suppress("TooManyFunctions") // One for each table.
@@ -30,6 +31,7 @@ abstract class DuetDatabase : RoomDatabase() {
     abstract fun lists(): Lists
     abstract fun tastes(): Tastes
     abstract fun imports(): Imports
+    abstract fun pastBooks(): PastBooks
     abstract fun connections(): Connections
     abstract fun savings(): Savings
     abstract fun answers(): Answers
