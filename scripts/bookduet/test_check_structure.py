@@ -53,6 +53,11 @@ class StructureTest(unittest.TestCase):
         self.write("android/bookduet/screen/home/src/main/kotlin/Home.kt", "val http = OkHttpClient()")
         self.assertEqual(app_problems(self.root), ["screen/home/src/main/kotlin/Home.kt: use the shared HTTP client"])
 
+    def test_two_modules_say_the_same_by_the_same_name(self):
+        for module, text in (("ui", "Back"), ("player", "Back"), ("screen/home", "Go back")):
+            self.write(f"android/bookduet/{module}/src/main/res/values/strings.xml", f'<string name="back">{text}</string>')
+        self.assertEqual(len(app_problems(self.root)), 1)
+
     def test_a_source_is_not_named_by_its_key(self):
         self.write("android/bookduet/source/calibre/src/main/kotlin/A.kt", 'val key = "calibre"')
         self.write("android/bookduet/library/src/main/kotlin/A.kt", 'if (source.key == "calibre") sort()')

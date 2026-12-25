@@ -42,6 +42,8 @@ CLIENT = re.compile(
 )
 IMPORT = re.compile(r"""(?:from|import|require\(|import\()\s*['"]([^'"]+)['"]""")
 
+SAID = re.compile(r'<(string|plurals)\b[^>]*\bname="(\w+)"[^>]*>(.*?)</\1>', re.S)
+
 
 def files(folder: Path, *patterns: str) -> list[Path]:
     found = (file for pattern in patterns for file in folder.rglob(pattern))
@@ -95,10 +97,25 @@ def code_problems(file: Path, ours: Path, names: set[tuple[str, str]]) -> list[s
     return found
 
 
+def text_problems(ours: Path) -> list[str]:
+    """In the app all modules' texts are one list, where one of two with the same name silently wins."""
+    first: dict[str, tuple[str, Path]] = {}
+    found = []
+    for file in files(ours, "strings.xml"):
+        inside = file.relative_to(ours)
+        if inside.parts[-3:-1] != ("res", "values"):
+            continue
+        for _, name, text in SAID.findall(file.read_text(encoding="utf-8")):
+            said, other = first.setdefault(name, (text, inside))
+            if said != text:
+                found.append(f"{inside}: {name} says something else in {other}")
+    return found
+
+
 def app_problems(root: Path) -> list[str]:
     ours = root / APP
     names = {(kind, folder.name) for kind in ("source", "history") for folder in ours.glob(f"{kind}/*") if folder.is_dir()}
-    found = []
+    found = text_problems(ours)
     for build in files(ours, "build.gradle.kts"):
         found += build_problems(build, ours)
     for file in files(ours, "*.kt"):
