@@ -32,7 +32,9 @@ class ConnectedSources(
 
     override suspend fun source(id: String): Source? {
         val connected = connections.all().first().find { it.id == id } ?: return null
-        return open[id] ?: kind(connected.kind).open(connected, secrets.of(id)).also { open[id] = it }
+        // A kind this version doesn't have, as after going back to an older one, is as good as not connected.
+        val kind = kinds.find { it.id == connected.kind } ?: return null
+        return open[id] ?: kind.open(connected, secrets.of(id)).also { open[id] = it }
     }
 
     override suspend fun connect(kind: String, answers: SourceKind.Answers, change: String?): Connected {

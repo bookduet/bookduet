@@ -63,6 +63,8 @@ private fun Work.words() = Words(id, wordsOf(listOfNotNull(title, author, series
 private fun FoundFile.toCopy(work: Long, source: String, key: String, now: Long) =
     Copy(0, work, source, key, format, bytes, narrator, minutes, pages, edition, saved, now)
 
+internal data class Waiting(val id: Long, val isbn: String?, val sortTitle: String, val same: String?)
+
 @Dao
 @Suppress("TooManyFunctions") // One function per question to the database.
 abstract class Books {
@@ -98,10 +100,12 @@ abstract class Books {
             .associateBy { it.work.id }
         val names = books.filter { it.key !in stored }.mapNotNull { samenessOf(it.title, it.author) }.distinct()
         val byName = names.chunked(MaxVariables).flatMap { sameAs(it) }.associateBy { it.same }
+        val waiting = waitingFor(books.filter { it.key !in stored && samenessOf(it.title, it.author) !in byName })
         val changed = mutableMapOf<Long, Work>()
         val known = books.mapNotNull { book ->
             val own = stored[book.key]?.let { byId.getValue(it.first().work) }
-            val before = own?.work ?: samenessOf(book.title, book.author)?.let(byName::get) ?: return@mapNotNull null
+            val before = own?.work ?: samenessOf(book.title, book.author)?.let(byName::get) ?: waiting[book.key]
+                ?: return@mapNotNull null
             val onlyHere = own != null && own.copies.all { it.key == book.key && it.source == own.copies[0].source }
             val latest = changed[before.id] ?: before
             val now = if (onlyHere) latest.correctedBy(book) else latest.filledFrom(book)
@@ -115,6 +119,27 @@ abstract class Books {
     }
 
     /**
+     * The works without a copy that [books] are, by the key of the book, when only their ISBN says so or neither has an
+     * author. Such works wait for their book: they came with a copy of what the reader made on another phone.
+     */
+    private suspend fun waitingFor(books: List<FoundBook>): Map<String, Work> {
+        val waiting = if (books.isEmpty()) emptyList() else waiting()
+        if (waiting.isEmpty()) return emptyMap()
+        val byIsbn = waiting.filter { it.isbn != null }.associateBy { isbnKey(it.isbn) }
+        val byTitle = waiting.filter { it.same == null }.associateBy { it.sortTitle }
+        val found = books.mapNotNull { book ->
+            val one = isbnKey(book.isbn)?.let(byIsbn::get)
+                ?: byTitle[plainText(book.title)].takeIf { samenessOf(book.title, book.author) == null }
+            one?.let { book.key to it.id }
+        }.toMap()
+        val works = found.values.distinct().chunked(MaxVariables).flatMap { works(it) }.associate {
+            it.work.id to
+                it.work
+        }
+        return found.mapValues { works.getValue(it.value) }
+    }
+
+    /**
      * Forgets the copies [source] hasn't named since [since]: it was asked for everything, and doesn't have them any
      * more. [keepSaved] keeps those that were downloaded.
      */
@@ -125,8 +150,8 @@ abstract class Books {
     }
 
     /**
-     * Forgets a source and the works nothing else has. Those the reader has read, marked or listed stay as
-     * [Work.gone]: a source that is removed never takes notes or reading time with it.
+     * Forgets a source and the works nothing else has. Those the reader has read, marked, listed or brought a history
+     * of stay as [Work.gone]: a source that is removed never takes notes or reading time with it.
      */
     suspend fun removeSource(source: String, keepSaved: Boolean) = dropUnseen(source, Long.MAX_VALUE, keepSaved)
 
@@ -231,6 +256,9 @@ abstract class Books {
     @Query("SELECT * FROM works WHERE same IN (:names)")
     protected abstract suspend fun sameAs(names: List<String>): List<Work>
 
+    @Query("SELECT id, isbn, sortTitle, same FROM works WHERE gone = 1")
+    internal abstract suspend fun waiting(): List<Waiting>
+
     @Query(Search)
     protected abstract suspend fun match(match: String, start: String, end: String, limit: Int): List<Work>
 
@@ -243,7 +271,8 @@ abstract class Books {
     @Query(
         "DELETE FROM works WHERE id NOT IN (SELECT work FROM copies) AND id NOT IN (SELECT work FROM readings) " +
             "AND id NOT IN (SELECT work FROM marks) AND id NOT IN (SELECT work FROM sittings) " +
-            "AND id NOT IN (SELECT work FROM listed WHERE work IS NOT NULL)"
+            "AND id NOT IN (SELECT work FROM listed WHERE work IS NOT NULL) " +
+            "AND id NOT IN (SELECT work FROM past WHERE work IS NOT NULL)"
     )
     protected abstract suspend fun deleteUntouchedWorksWithoutCopies()
 
