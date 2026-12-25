@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">Reading stats</string>
+    <string name="stats_week">Week</string>
+    <string name="stats_month">Month</string>
+    <string name="stats_year">Year</string>
+    <string name="stats_all">All</string>
+    <string name="stats_read">Read</string>
+    <string name="stats_listened">Listened</string>
+    <string name="stats_read_time">Read %1$s</string>
+    <string name="stats_listened_time">Listened %1$s</string>
+    <string name="stats_both_times">Read %1$s, listened %2$s</string>
+    <string name="stats_nothing">Nothing read</string>
+    <string name="stats_week_nothing">Nothing read in the last 7 days</string>
+    <string name="stats_week_summary">Last 7 days. Most on %1$s: %2$s.</string>
+    <string name="stats_all_summary">Time by year. Most in %1$s: %2$s.</string>
+    <string name="stats_up">%1$s up</string>
+    <string name="stats_down">%1$s down</string>
+    <string name="stats_same">As before</string>
+    <plurals name="stats_daily_goal">
+        <item quantity="one">Daily goal of %1$d minute met on %2$d of %3$d days</item>
+        <item quantity="other">Daily goal of %1$d minutes met on %2$d of %3$d days</item>
+    </plurals>
+    <plurals name="stats_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="stats_in_a_row">in a row, best %1$d</string>
+    <string name="stats_of">%1$d of %2$d</string>
+    <string name="stats_books_this_year">books this year</string>
+    <plurals name="stats_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <string name="stats_an_hour">an hour</string>
+    <string name="stats_usual_time">your usual time</string>
+    <string name="stats_by_book">By book</string>
+    <plurals name="stats_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="stats_to_go">%1$d to go</string>
+    <string name="stats_goal_reached">Goal reached</string>
+    <string name="stats_hours">%1$d h: %2$d read, %3$d listened</string>
+    <string name="stats_what_you_read">What you read</string>
+    <string name="stats_other">Other</string>
+    <string name="stats_best_rated">Your best rated</string>
+    <!-- Two facts beside each other: 12 books, 96 h. -->
+    <string name="stats_two">%1$s, %2$s</string>
+    <string name="stats_since">since %1$s</string>
+    <string name="stats_most_read">Most read</string>
+    <string name="stats_awards">Awards</string>
+    <plurals name="stats_earned">
+        <item quantity="one">%1$d earned</item>
+        <item quantity="other">%1$d earned</item>
+    </plurals>
+
+    <string name="goals_title">Goals and streak</string>
+    <string name="goals_off">Off</string>
+    <string name="goals_yearly">Yearly goal</string>
+    <string name="goals_daily">Daily goal</string>
+    <string name="goals_in_a_row">Days in a row</string>
+    <string name="goals_count">Count my streak</string>
+    <string name="goals_count_text">Shown in More and in stats</string>
+    <string name="goals_day_from">A day counts from</string>
+    <string name="goals_rest_days">Rest days a week</string>
+    <string name="goals_note">Reading, listening and any book count, even offline. A rest day doesn\'t break the streak.</string>
+    <string name="goals_remind">Remind me</string>
+    <string name="goals_clear">Clear my stats</string>
+    <string name="goals_clear_title">Clear your reading time?</string>
+    <string name="goals_clear_text">All your reading and listening time leaves this phone, with your days in a row and awards. Your books, places, notes, stars and finished dates stay.</string>
+    <string name="goals_clear_action">Clear my reading time</string>
+
+    <string name="finished_title">Finished books</string>
+    <string name="finished_sort">Sort and filter</string>
+    <string name="finished_none">No finished books yet.</string>
+    <string name="finished_rate">Rate</string>
+    <string name="finished_rate_book">Rate %1$s</string>
+    <string name="finished_stars">Your rating: %1$d of 5</string>
+    <string name="finished_add">Add a book I read elsewhere</string>
+    <string name="finished_open">Open the book</string>
+    <string name="finished_date">Finished on</string>
+    <string name="finished_date_save">Save</string>
+    <string name="finished_date_keep">Cancel</string>
+    <string name="finished_forget">Not finished</string>
+    <string name="finished_forget_text">Takes it off this list</string>
+    <string name="finished_moved">Date changed</string>
+    <string name="finished_forgotten">Marked as not finished</string>
+
+    <string name="book_time_title">Time by book</string>
+    <string name="book_time_none">Open a book, and the time you spend with it shows here.</string>
+    <string name="book_time_left">%1$s, about %2$s left</string>
+    <string name="book_time_so_far">so far</string>
+    <string name="book_time_began">since you began</string>
+    <string name="book_time_to_finish">from start to end</string>
+    <string name="book_time_since">since %1$s</string>
+    <string name="book_time_until">At your pace you finish around %1$s.</string>
+    <string name="book_time_also">Also this month</string>
+    <string name="book_time_finished">%1$s, finished</string>
+    <string name="book_time_finished_on">Finished %1$s</string>
+
+    <string name="awards_none">None yet this year. They come by reading.</string>
+    <plurals name="awards_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="awards_languages">
+        <item quantity="one">%1$d language</item>
+        <item quantity="other">%1$d languages</item>
+    </plurals>
+    <string name="awards_series">A series</string>
+    <string name="awards_night">Night owl</string>
+    <string name="awards_next">Next</string>
+    <string name="awards_so_far">%1$d so far</string>
+    <string name="awards_tell">Tell me when I earn one</string>
+
+    <string name="notes_title">Notes and highlights</string>
+    <string name="notes_share">Share</string>
+    <plurals name="notes_search">
+        <item quantity="one">Search %1$d note</item>
+        <item quantity="other">Search %1$d notes</item>
+    </plurals>
+    <string name="notes_none">No notes yet. Hold a word in a book to highlight it.</string>
+    <string name="notes_not_found">No note has these words.</string>
+    <string name="notes_note">Note: %1$s</string>
+    <string name="notes_today">today</string>
+    <string name="notes_yesterday">yesterday</string>
+    <string name="notes_play">Play</string>
+    <string name="notes_bookmark">Bookmark</string>
+    <string name="notes_bookmark_at">Bookmark at %1$s</string>
+    <string name="notes_bookmark_page">Bookmark on page %1$d</string>
+    <string name="notes_page">Page %1$d</string>
+    <plurals name="notes_share_title">
+        <item quantity="one">Share %1$d note</item>
+        <item quantity="other">Share %1$d notes</item>
+    </plurals>
+    <string name="notes_from">From</string>
+    <string name="notes_all_books">All books</string>
+    <string name="notes_one_book">One book</string>
+    <string name="notes_as">As</string>
+    <string name="notes_text">Text file</string>
+    <string name="notes_text_about">Easy to read anywhere</string>
+    <string name="notes_markdown">Markdown</string>
+    <string name="notes_markdown_about">For Obsidian and others</string>
+    <string name="notes_csv">Table (CSV)</string>
+    <string name="notes_csv_about">Also for Readwise</string>
+    <string name="notes_save">Save to the phone: %1$s</string>
+    <string name="notes_file">My notes</string>
+    <string name="notes_file_of">Notes from %1$s</string>
+    <string name="notes_nowhere">No app here takes this file. Save it to the phone instead.</string>
+    <string name="notes_not_written">The file couldn\'t be written. Free some space on the phone and try again.</string>
+    <string name="notes_saved">Notes saved</string>
+
+    <string name="notice_channel">Reading</string>
+    <string name="notice_remind">Time to read</string>
+    <string name="notice_remind_text">A few pages are enough.</string>
+    <string name="notice_award">You earned an award</string>
+    <string name="notice_refused">Android doesn\'t let BookDuet notify you. Allow it in the phone\'s settings.</string>
+</resources>

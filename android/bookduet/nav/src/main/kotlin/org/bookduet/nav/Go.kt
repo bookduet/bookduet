@@ -33,6 +33,9 @@ interface Outside {
     /** Lets the reader say where to keep a file, and writes [bytes] there. False when they don't. */
     suspend fun save(name: String, type: String, bytes: ByteArray): Boolean
 
+    /** Lets the reader give a file with [bytes] to another app. False when none takes it. */
+    suspend fun share(name: String, type: String, bytes: ByteArray): Boolean
+
     /** Opens a screen of the phone's own settings, such as `Settings.ACTION_WIFI_SETTINGS`. */
     fun phoneSettings(action: String): Boolean
 

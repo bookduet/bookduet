@@ -110,11 +110,13 @@ abstract class Checks {
         }
     }
 
-    /** While a screen isn't built, a tap that leads to it only has to leave. */
+    /** While a screen isn't built, a tap that leads to it only has to leave, or open a sheet over what was there. */
     private fun arrives(code: String, tap: Drawing.Tap, app: Walker) {
         val built = tap.to.filter(Area::isBuilt)
         if (built.isNotEmpty()) return app.expect(built)
-        if (!app.soon { code !in app.shown() }) fail("$code: \"${tap.label}\" leads nowhere")
+        if (!app.soon { code !in app.shown() || app.showsUnbuilt() || app.shown().any { it in tap.to } }) {
+            fail("$code: \"${tap.label}\" leads nowhere")
+        }
     }
 
     private fun back(drawing: Drawing, app: Walker) {

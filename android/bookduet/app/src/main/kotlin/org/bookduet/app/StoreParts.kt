@@ -16,6 +16,7 @@ import org.bookduet.store.Readings
 import org.bookduet.store.Savings
 import org.bookduet.store.SettingRows
 import org.bookduet.store.Sittings
+import org.bookduet.store.Stats
 import org.bookduet.store.Tastes
 
 /** Each question to the database can be asked for by itself. */
@@ -46,4 +47,6 @@ interface StoreParts {
     @Provides fun answers(database: DuetDatabase): Answers = database.answers()
 
     @Provides fun settingRows(database: DuetDatabase): SettingRows = database.settings()
+
+    @Provides fun stats(database: DuetDatabase): Stats = database.stats()
 }

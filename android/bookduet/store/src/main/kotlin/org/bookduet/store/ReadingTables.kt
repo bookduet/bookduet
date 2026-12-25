@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.TimeZone
 
 /** How far the reader is with a work, and what they think of it. A work without a row was never opened. */
 @Entity(
@@ -100,5 +101,10 @@ data class Sitting(
     /** Time read or heard, without the pauses. */
     val millis: Long,
     val pages: Int = 0,
-    val sent: Boolean = false
+    val sent: Boolean = false,
+    /**
+     * How far the phone's clock was ahead of UTC then, in milliseconds. It says which day it was for the reader, also
+     * after they have travelled on.
+     */
+    val utcOffset: Int = TimeZone.getDefault().getOffset(startedAt)
 )

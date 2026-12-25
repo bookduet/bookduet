@@ -3,6 +3,7 @@ package org.bookduet.screen.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
@@ -16,10 +17,13 @@ import org.bookduet.nav.To
 
 @ContributesIntoSet(AppScope::class)
 @Inject
-class SettingsScreens(private val app: AboutApp) : Screens {
+class SettingsScreens(private val app: AboutApp, private val counts: MoreCounts) : Screens {
 
     override fun EntryProviderScope<To>.screens(go: Go) {
-        entry<To.More> { MoreScreen(onAbout = { go.to(To.Help) }) }
+        entry<To.More> {
+            val now by counts.now.collectAsStateWithLifecycle(MoreNow())
+            MoreScreen(now, go::to)
+        }
         entry<To.Help> {
             val outside = LocalOutside.current
             AboutScreen(app.version, open = { outside.open(it) }, go = go::to, onBack = go::back)

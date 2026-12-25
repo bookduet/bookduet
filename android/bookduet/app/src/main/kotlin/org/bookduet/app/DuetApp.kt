@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -36,7 +37,8 @@ import org.bookduet.ui.Messages
 import org.bookduet.ui.R as UiR
 
 /** Until every step of the plan is done. The end-to-end tests list what is missing. */
-private fun notBuiltYet(place: To) = NavEntry(place) { EmptyScreen(UiR.drawable.ic_clock, place.toString(), "") }
+private fun notBuiltYet(place: To) =
+    NavEntry(place) { EmptyScreen(UiR.drawable.ic_clock, place.toString(), "", Modifier.testTag("not built")) }
 
 /** The four places the bar leads to. Every other screen covers it. */
 private enum class Tab(val place: To.Tab, @param:StringRes val title: Int, @param:DrawableRes val icon: Int) {

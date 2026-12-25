@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "5312b2b41387affd979b97c24a8bd7de",
+    "identityHash": "99f3a5bde943a38d8be57a513543e669",
     "entities": [
       {
         "tableName": "works",
@@ -667,7 +667,7 @@
       },
       {
         "tableName": "sittings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `work` INTEGER NOT NULL, `kind` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER NOT NULL, `millis` INTEGER NOT NULL, `pages` INTEGER NOT NULL, `sent` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`work`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `work` INTEGER NOT NULL, `kind` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER NOT NULL, `millis` INTEGER NOT NULL, `pages` INTEGER NOT NULL, `sent` INTEGER NOT NULL, `utcOffset` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`work`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -714,6 +714,12 @@
           {
             "fieldPath": "sent",
             "columnName": "sent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utcOffset",
+            "columnName": "utcOffset",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -1432,7 +1438,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5312b2b41387affd979b97c24a8bd7de')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '99f3a5bde943a38d8be57a513543e669')"
     ]
   }
 }

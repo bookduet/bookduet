@@ -28,8 +28,9 @@ class ProgressTest {
         DuetDatabase::class.java
     ).build()
     private var minute = 0
+    private var zone: ZoneOffset = ZoneOffset.UTC
     private val clock = object : Clock() {
-        override fun getZone() = ZoneOffset.UTC
+        override fun getZone(): ZoneId = this@ProgressTest.zone
         override fun withZone(zone: ZoneId) = this
         override fun instant(): Instant = Instant.ofEpochMilli(minute * 60_000L + 1)
     }
@@ -75,6 +76,25 @@ class ProgressTest {
         minute = 60
         turn(0.2)
         assertThat(database.sittings().of(1).first().single().millis).isEqualTo(5 * 60_000)
+    }
+
+    @Test
+    fun `a book left open overnight is another sitting in the morning`() = runTest {
+        two()
+        turn(0.1)
+        minute = 1
+        turn(0.2)
+        minute = 9 * 60
+        turn(0.3)
+        assertThat(database.sittings().of(1).first().map { it.millis }).containsExactly(60_000L, 0L).inOrder()
+    }
+
+    @Test
+    fun `a sitting keeps how far the phone's clock was ahead`() = runTest {
+        two()
+        zone = ZoneOffset.ofHours(9)
+        turn(0.1)
+        assertThat(database.sittings().of(1).first().single().utcOffset).isEqualTo(9 * 60 * 60_000)
     }
 
     @Test

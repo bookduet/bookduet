@@ -10,15 +10,19 @@ import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import org.bookduet.nav.Outside
 import org.bookduet.screen.settings.AboutApp
+import org.bookduet.screen.stats.HasReminder
+import org.bookduet.screen.stats.Reminder
 import org.bookduet.sources.KeystoreSecrets
 import org.bookduet.sources.Secrets
 import org.bookduet.store.DuetDatabase
 
-open class DuetApplication : Application() {
+open class DuetApplication : Application(), HasReminder {
 
     open val graph: DuetGraph by lazy {
-        graphWith(DuetDatabase.open(this), OkHttpClient(), Clock.systemDefaultZone(), KeystoreSecrets(this))
+        graphWith(DuetDatabase.open(this), OkHttpClient(), PhoneClock, KeystoreSecrets(this))
     }
+
+    override val reminder: Reminder get() = graph.reminder
 
     /** Tests answer for the browser, the file picker and the rest of the phone. */
     internal open fun outside(activity: ComponentActivity): Outside = AndroidOutside(activity)
@@ -39,5 +43,5 @@ open class DuetApplication : Application() {
             resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use { it.readText() }
         },
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    )
+    ).also { graph -> graph.atStart.forEach { it.start() } }
 }

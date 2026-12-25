@@ -84,7 +84,12 @@ fun Cover(
 
 /** Our score and, beside it, how many ratings are behind it. */
 @Composable
-fun ScoreBadge(stars: Double, modifier: Modifier = Modifier, ratings: String? = null) {
+fun ScoreBadge(stars: Double, modifier: Modifier = Modifier, ratings: String? = null) =
+    ScoreBadge(scoreText(stars), modifier, ratings)
+
+/** The same for stars that are already written, such as the reader's own. */
+@Composable
+fun ScoreBadge(stars: String, modifier: Modifier = Modifier, ratings: String? = null) {
     Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Row(
             Modifier.clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.primaryContainer)
@@ -99,7 +104,7 @@ fun ScoreBadge(stars: Double, modifier: Modifier = Modifier, ratings: String? = 
                 tint = MaterialTheme.colorScheme.tertiary
             )
             Text(
-                scoreText(stars),
+                stars,
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge
             )

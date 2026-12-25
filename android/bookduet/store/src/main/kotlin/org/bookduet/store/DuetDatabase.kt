@@ -33,6 +33,7 @@ abstract class DuetDatabase : RoomDatabase() {
     abstract fun savings(): Savings
     abstract fun answers(): Answers
     abstract fun settings(): SettingRows
+    abstract fun stats(): Stats
 
     companion object {
         fun open(context: Context): DuetDatabase =
