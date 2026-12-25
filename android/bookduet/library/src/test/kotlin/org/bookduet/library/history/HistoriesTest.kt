@@ -1,92 +1,21 @@
 package org.bookduet.library.history
 
-import android.content.Context
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import java.time.Clock
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import org.bookduet.store.DuetDatabase
-import org.bookduet.store.FoundBook
-import org.bookduet.store.FoundFile
 import org.bookduet.store.Match
-import org.bookduet.store.Past
 import org.bookduet.store.PastGroup
 import org.bookduet.store.Reading
-import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
-class HistoriesTest {
-
-    private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val database = Room.inMemoryDatabaseBuilder(context, DuetDatabase::class.java).build()
-    private val zone = ZoneId.of("Europe/London")
-    private val clock = Clock.fixed(LocalDateTime.of(2026, 12, 24, 21, 5).atZone(zone).toInstant(), zone)
-    private val books = database.pastBooks()
-
-    /** Each line of its files is a title and an author, with stars and a day when there are any. */
-    private object Lines : HistoryFormat {
-        override val id = "lines"
-        override val name = android.R.string.copy
-        override fun read(file: HistoryFile) = file.open().reader().readLines().takeIf { it.first() == "lines" }
-            ?.drop(1)?.map { line ->
-                val cells = line.split('|') + listOf("", "")
-                FoundPast(cells[0], cells[1], stars = starsOf(cells[2]), finishedOn = dayOf(cells[3]))
-            }
-    }
-
-    /** Takes the first column as titles. */
-    private object Any : HistoryFormat, AnyTable {
-        override val id = "any"
-        override val name = android.R.string.copy
-        override val table = this
-        override fun look(file: HistoryFile) = file.open().sheet()
-            ?.let { TableLook(it.columns, 1, emptyList(), Columns(0), emptyMap(), emptySet()) }
-        override fun read(file: HistoryFile, columns: Columns) =
-            file.open().sheet()!!.rows.map { FoundPast(it[columns.title!!], "") }.toList()
-    }
-
-    private val histories = Histories(setOf(Lines, Any), database.imports(), books, context, clock)
-
-    @After
-    fun close() = database.close()
-
-    private fun file(text: String, name: String = "a") = HistoryFile(name) { text.byteInputStream() }
-
-    private suspend fun own(
-        vararg names: Pair<String, String>,
-        genres: List<String> = emptyList(),
-        isbn: String? = null
-    ) = database.books().add(
-        "s",
-        names.map { (title, author) ->
-            FoundBook(title, title, author, listOf(FoundFile("epub")), genres = genres, isbn = isbn)
-        },
-        1
-    )
-
-    private suspend fun work(title: String) = database.books().search(title).first().id
-
-    private suspend fun reading(title: String) = database.readings().of(work(title)).first()
-
-    private suspend fun row(import: Long, title: String): Past = books.all(import).first { it.title == title }
-
-    private val read = FoundPast("Чайка", "Антон Чехов", stars = 4.5, finishedOn = LocalDate.of(2025, 5, 3))
-    private val opened = FoundPast("Emma", "Jane Austen", opened = true)
-    private val bought = FoundPast("Persuasion", "Jane Austen")
-    private val childrens = FoundPast("The Gruffalo", "Julia Donaldson", finished = true)
-
-    private suspend fun bring(vararg found: FoundPast) = histories.bring("lines", "Lines", found.toList())
+class HistoriesTest : WithHistories() {
 
     @Test
     fun `at first it counts what was read or begun, except by children`() = runTest {
@@ -168,7 +97,8 @@ class HistoriesTest {
         assertThat(reading("Чайка")).isNull()
         histories.use(import)
         val noon = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
-        assertThat(reading("Чайка")).isEqualTo(Reading(work("Чайка"), 1.0, finishedAt = noon, stars = 5))
+        assertThat(reading("Чайка"))
+            .isEqualTo(Reading(work("Чайка"), 1.0, finishedAt = noon, stars = 5, finishedOffset = 3_600_000))
         assertThat(reading("Emma")).isEqualTo(Reading(work("Emma"), 0.3, 5, 6, stars = 2))
         assertThat(reading("Dracula")!!.finishedAt).isEqualTo(noon)
 

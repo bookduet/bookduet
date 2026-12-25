@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.bookduet.library.history.Histories
@@ -46,6 +47,10 @@ class CountsModel(
         combine(books.brought(import), books.parts(import), advice.there) { brought, parts, asks ->
             brought?.let { CountsShown(it.from, parts.sortedBy { part -> part.part }, histories.buys(it.format), asks) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StaysMillis), null)
+
+    /** Undone from a screen that was opened over this one. */
+    val gone: StateFlow<Boolean> = books.brought(import).map { it == null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(StaysMillis), false)
 
     val authors: Flow<PagingData<PastAuthorRow>> = text.flatMapLatest { typed ->
         val (a, b, c) = wordsToFind(typed)

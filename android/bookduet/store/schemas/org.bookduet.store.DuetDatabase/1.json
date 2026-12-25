@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "99f3a5bde943a38d8be57a513543e669",
+    "identityHash": "ddb63e85e0355966b7a7b27a05903fea",
     "entities": [
       {
         "tableName": "works",
@@ -124,62 +124,103 @@
         ],
         "primaryKey": {
           "autoGenerate": true,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         },
         "indices": [
           {
             "name": "index_works_same",
             "unique": false,
-            "columnNames": ["same"],
+            "columnNames": [
+              "same"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_works_same` ON `${TABLE_NAME}` (`same`)"
           },
           {
             "name": "index_works_gone_sortTitle",
             "unique": false,
-            "columnNames": ["gone", "sortTitle"],
+            "columnNames": [
+              "gone",
+              "sortTitle"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_works_gone_sortTitle` ON `${TABLE_NAME}` (`gone`, `sortTitle`)"
           },
           {
             "name": "index_works_gone_sortAuthor_sortTitle",
             "unique": false,
-            "columnNames": ["gone", "sortAuthor", "sortTitle"],
+            "columnNames": [
+              "gone",
+              "sortAuthor",
+              "sortTitle"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_works_gone_sortAuthor_sortTitle` ON `${TABLE_NAME}` (`gone`, `sortAuthor`, `sortTitle`)"
           },
           {
             "name": "index_works_gone_addedAt",
             "unique": false,
-            "columnNames": ["gone", "addedAt"],
+            "columnNames": [
+              "gone",
+              "addedAt"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_works_gone_addedAt` ON `${TABLE_NAME}` (`gone`, `addedAt`)"
           },
           {
             "name": "index_works_gone_series_author_openedAt",
             "unique": false,
-            "columnNames": ["gone", "series", "author", "openedAt"],
+            "columnNames": [
+              "gone",
+              "series",
+              "author",
+              "openedAt"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_works_gone_series_author_openedAt` ON `${TABLE_NAME}` (`gone`, `series`, `author`, `openedAt`)"
           },
           {
             "name": "index_works_gone_openedAt_sortTitle",
             "unique": false,
-            "columnNames": ["gone", "openedAt", "sortTitle"],
-            "orders": ["ASC", "DESC", "ASC"],
+            "columnNames": [
+              "gone",
+              "openedAt",
+              "sortTitle"
+            ],
+            "orders": [
+              "ASC",
+              "DESC",
+              "ASC"
+            ],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_works_gone_openedAt_sortTitle` ON `${TABLE_NAME}` (`gone` ASC, `openedAt` DESC, `sortTitle` ASC)"
           },
           {
             "name": "index_works_gone_score_ratings",
             "unique": false,
-            "columnNames": ["gone", "score", "ratings"],
-            "orders": ["ASC", "DESC", "DESC"],
+            "columnNames": [
+              "gone",
+              "score",
+              "ratings"
+            ],
+            "orders": [
+              "ASC",
+              "DESC",
+              "DESC"
+            ],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_works_gone_score_ratings` ON `${TABLE_NAME}` (`gone` ASC, `score` DESC, `ratings` DESC)"
           },
           {
             "name": "index_works_gone_genres_score_ratings_language",
             "unique": false,
-            "columnNames": ["gone", "genres", "score", "ratings", "language"],
+            "columnNames": [
+              "gone",
+              "genres",
+              "score",
+              "ratings",
+              "language"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_works_gone_genres_score_ratings_language` ON `${TABLE_NAME}` (`gone`, `genres`, `score`, `ratings`, `language`)"
           }
@@ -258,20 +299,28 @@
         ],
         "primaryKey": {
           "autoGenerate": true,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         },
         "indices": [
           {
             "name": "index_copies_work",
             "unique": false,
-            "columnNames": ["work"],
+            "columnNames": [
+              "work"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_copies_work` ON `${TABLE_NAME}` (`work`)"
           },
           {
             "name": "index_copies_source_key_format",
             "unique": true,
-            "columnNames": ["source", "key", "format"],
+            "columnNames": [
+              "source",
+              "key",
+              "format"
+            ],
             "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_copies_source_key_format` ON `${TABLE_NAME}` (`source`, `key`, `format`)"
           }
@@ -281,8 +330,12 @@
             "table": "works",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["work"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "work"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       },
@@ -299,7 +352,9 @@
         ],
         "primaryKey": {
           "autoGenerate": true,
-          "columnNames": ["rowid"]
+          "columnNames": [
+            "rowid"
+          ]
         },
         "ftsVersion": "FTS4",
         "ftsOptions": {
@@ -316,7 +371,7 @@
       },
       {
         "tableName": "readings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`work` INTEGER NOT NULL, `fraction` REAL NOT NULL, `startedAt` INTEGER, `openedAt` INTEGER, `finishedAt` INTEGER, `stars` INTEGER, `narratorStars` INTEGER, `notMyTaste` INTEGER NOT NULL, `twoPages` INTEGER, PRIMARY KEY(`work`), FOREIGN KEY(`work`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`work` INTEGER NOT NULL, `fraction` REAL NOT NULL, `startedAt` INTEGER, `openedAt` INTEGER, `finishedAt` INTEGER, `stars` INTEGER, `narratorStars` INTEGER, `notMyTaste` INTEGER NOT NULL, `twoPages` INTEGER, `finishedOffset` INTEGER NOT NULL, PRIMARY KEY(`work`), FOREIGN KEY(`work`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "work",
@@ -365,24 +420,36 @@
             "fieldPath": "twoPages",
             "columnName": "twoPages",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "finishedOffset",
+            "columnName": "finishedOffset",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["work"]
+          "columnNames": [
+            "work"
+          ]
         },
         "indices": [
           {
             "name": "index_readings_openedAt",
             "unique": false,
-            "columnNames": ["openedAt"],
+            "columnNames": [
+              "openedAt"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_readings_openedAt` ON `${TABLE_NAME}` (`openedAt`)"
           },
           {
             "name": "index_readings_finishedAt",
             "unique": false,
-            "columnNames": ["finishedAt"],
+            "columnNames": [
+              "finishedAt"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_readings_finishedAt` ON `${TABLE_NAME}` (`finishedAt`)"
           }
@@ -392,8 +459,12 @@
             "table": "works",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["work"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "work"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       },
@@ -466,15 +537,23 @@
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["work", "device", "kind"]
+          "columnNames": [
+            "work",
+            "device",
+            "kind"
+          ]
         },
         "foreignKeys": [
           {
             "table": "works",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["work"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "work"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       },
@@ -576,20 +655,27 @@
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         },
         "indices": [
           {
             "name": "index_marks_work_fraction",
             "unique": false,
-            "columnNames": ["work", "fraction"],
+            "columnNames": [
+              "work",
+              "fraction"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_marks_work_fraction` ON `${TABLE_NAME}` (`work`, `fraction`)"
           },
           {
             "name": "index_marks_madeAt",
             "unique": false,
-            "columnNames": ["madeAt"],
+            "columnNames": [
+              "madeAt"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_marks_madeAt` ON `${TABLE_NAME}` (`madeAt`)"
           }
@@ -599,8 +685,12 @@
             "table": "works",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["work"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "work"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       },
@@ -665,20 +755,27 @@
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         },
         "indices": [
           {
             "name": "index_sittings_startedAt",
             "unique": false,
-            "columnNames": ["startedAt"],
+            "columnNames": [
+              "startedAt"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_sittings_startedAt` ON `${TABLE_NAME}` (`startedAt`)"
           },
           {
             "name": "index_sittings_work_startedAt",
             "unique": false,
-            "columnNames": ["work", "startedAt"],
+            "columnNames": [
+              "work",
+              "startedAt"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_sittings_work_startedAt` ON `${TABLE_NAME}` (`work`, `startedAt`)"
           }
@@ -688,8 +785,12 @@
             "table": "works",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["work"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "work"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       },
@@ -750,13 +851,17 @@
         ],
         "primaryKey": {
           "autoGenerate": true,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         },
         "indices": [
           {
             "name": "index_elsewhere_key",
             "unique": true,
-            "columnNames": ["key"],
+            "columnNames": [
+              "key"
+            ],
             "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_elsewhere_key` ON `${TABLE_NAME}` (`key`)"
           }
@@ -793,7 +898,9 @@
         ],
         "primaryKey": {
           "autoGenerate": true,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         }
       },
       {
@@ -831,27 +938,37 @@
         ],
         "primaryKey": {
           "autoGenerate": true,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         },
         "indices": [
           {
             "name": "index_listed_list_work_other",
             "unique": true,
-            "columnNames": ["list", "work", "other"],
+            "columnNames": [
+              "list",
+              "work",
+              "other"
+            ],
             "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_listed_list_work_other` ON `${TABLE_NAME}` (`list`, `work`, `other`)"
           },
           {
             "name": "index_listed_work",
             "unique": false,
-            "columnNames": ["work"],
+            "columnNames": [
+              "work"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_listed_work` ON `${TABLE_NAME}` (`work`)"
           },
           {
             "name": "index_listed_other",
             "unique": false,
-            "columnNames": ["other"],
+            "columnNames": [
+              "other"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_listed_other` ON `${TABLE_NAME}` (`other`)"
           }
@@ -861,22 +978,34 @@
             "table": "lists",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["list"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "list"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           },
           {
             "table": "works",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["work"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "work"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           },
           {
             "table": "elsewhere",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["other"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "other"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       },
@@ -911,13 +1040,18 @@
         ],
         "primaryKey": {
           "autoGenerate": true,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         },
         "indices": [
           {
             "name": "index_tastes_kind_name",
             "unique": true,
-            "columnNames": ["kind", "name"],
+            "columnNames": [
+              "kind",
+              "name"
+            ],
             "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_tastes_kind_name` ON `${TABLE_NAME}` (`kind`, `name`)"
           }
@@ -960,12 +1094,14 @@
         ],
         "primaryKey": {
           "autoGenerate": true,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         }
       },
       {
         "tableName": "past",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `import` INTEGER NOT NULL, `title` TEXT NOT NULL, `author` TEXT NOT NULL, `isbn` TEXT, `series` TEXT, `startedAt` INTEGER, `finishedAt` INTEGER, `finished` INTEGER NOT NULL, `opened` INTEGER NOT NULL, `minutes` INTEGER, `stars` REAL, `forChildren` INTEGER NOT NULL, `counts` INTEGER NOT NULL, `match` TEXT NOT NULL, `work` INTEGER, `key` TEXT, `same` TEXT NOT NULL, `gaveFinish` INTEGER NOT NULL, `gaveStars` INTEGER NOT NULL, FOREIGN KEY(`import`) REFERENCES `imports`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `import` INTEGER NOT NULL, `title` TEXT NOT NULL, `author` TEXT NOT NULL, `isbn` TEXT, `series` TEXT, `startedAt` INTEGER, `finishedAt` INTEGER, `finished` INTEGER NOT NULL, `opened` INTEGER NOT NULL, `minutes` INTEGER, `stars` REAL, `forChildren` INTEGER NOT NULL, `counts` INTEGER NOT NULL, `match` TEXT NOT NULL, `work` INTEGER, `key` TEXT, `same` TEXT NOT NULL, `gaveStart` INTEGER, `gaveFinish` INTEGER, `gaveStars` INTEGER, FOREIGN KEY(`import`) REFERENCES `imports`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1068,27 +1204,34 @@
             "notNull": true
           },
           {
+            "fieldPath": "gaveStart",
+            "columnName": "gaveStart",
+            "affinity": "INTEGER"
+          },
+          {
             "fieldPath": "gaveFinish",
             "columnName": "gaveFinish",
-            "affinity": "INTEGER",
-            "notNull": true
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "gaveStars",
             "columnName": "gaveStars",
-            "affinity": "INTEGER",
-            "notNull": true
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
           "autoGenerate": true,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         },
         "indices": [
           {
             "name": "index_past_import",
             "unique": false,
-            "columnNames": ["import"],
+            "columnNames": [
+              "import"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_past_import` ON `${TABLE_NAME}` (`import`)"
           },
@@ -1105,7 +1248,9 @@
           {
             "name": "index_past_work",
             "unique": false,
-            "columnNames": ["work"],
+            "columnNames": [
+              "work"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_past_work` ON `${TABLE_NAME}` (`work`)"
           }
@@ -1115,8 +1260,72 @@
             "table": "imports",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["import"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "import"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "past_notes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`import` INTEGER NOT NULL, `id` TEXT NOT NULL, `same` TEXT NOT NULL, `text` TEXT, `note` TEXT, `madeAt` INTEGER NOT NULL, PRIMARY KEY(`import`, `id`), FOREIGN KEY(`import`) REFERENCES `imports`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "import",
+            "columnName": "import",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "same",
+            "columnName": "same",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "madeAt",
+            "columnName": "madeAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "import",
+            "id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "imports",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "import"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       },
@@ -1145,7 +1354,10 @@
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["kind", "key"]
+          "columnNames": [
+            "kind",
+            "key"
+          ]
         }
       },
       {
@@ -1204,7 +1416,9 @@
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["id"]
+          "columnNames": [
+            "id"
+          ]
         }
       },
       {
@@ -1248,7 +1462,10 @@
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["source", "key"]
+          "columnNames": [
+            "source",
+            "key"
+          ]
         }
       },
       {
@@ -1287,15 +1504,21 @@
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["copy"]
+          "columnNames": [
+            "copy"
+          ]
         },
         "foreignKeys": [
           {
             "table": "copies",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["copy"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "copy"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       },
@@ -1324,7 +1547,9 @@
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["question"]
+          "columnNames": [
+            "question"
+          ]
         }
       },
       {
@@ -1346,7 +1571,9 @@
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["name"]
+          "columnNames": [
+            "name"
+          ]
         }
       },
       {
@@ -1455,12 +1682,12 @@
     "views": [
       {
         "viewName": "kept_out",
-        "createSql": "CREATE VIEW `${VIEW_NAME}` AS SELECT past.id AS past, past.work, past.title, past.author, past.same, past.`key`, CASE WHEN past.forChildren THEN 'Children' WHEN past.finished OR past.stars IS NOT NULL THEN 'Read' WHEN past.opened THEN 'Started' ELSE 'Unopened' END AS part FROM past JOIN imports ON imports.id = past.import WHERE imports.done AND NOT past.counts AND NOT EXISTS (SELECT 1 FROM past AS other JOIN imports AS its ON its.id = other.import WHERE other.same = past.same AND its.done AND (other.counts OR other.id < past.id)) AND NOT (CASE WHEN past.forChildren THEN 'Children' WHEN past.finished OR past.stars IS NOT NULL THEN 'Read' WHEN past.opened THEN 'Started' ELSE 'Unopened' END = 'Unopened' AND EXISTS (SELECT 1 FROM readings WHERE readings.work = past.work AND NOT notMyTaste AND fraction > 0)) UNION ALL SELECT NULL, works.id, works.title, works.author, coalesce(works.same, works.sortTitle), NULL, 'Read' FROM readings JOIN works ON works.id = readings.work WHERE readings.notMyTaste AND NOT EXISTS (SELECT 1 FROM past JOIN imports ON imports.id = past.import WHERE (past.work = works.id OR past.same = works.same) AND imports.done AND NOT past.counts)"
+        "createSql": "CREATE VIEW `${VIEW_NAME}` AS SELECT past.id AS past, past.work, past.title, past.author, past.same, past.`key`, CASE WHEN past.forChildren THEN 'Children' WHEN past.finished OR past.stars IS NOT NULL THEN 'Read' WHEN past.opened THEN 'Started' ELSE 'Unopened' END AS part FROM past JOIN imports ON imports.id = past.import WHERE imports.done AND NOT past.counts AND NOT EXISTS (SELECT 1 FROM past AS other JOIN imports AS its ON its.id = other.import WHERE other.same = past.same AND its.done AND (other.counts OR other.id < past.id)) AND NOT (CASE WHEN past.forChildren THEN 'Children' WHEN past.finished OR past.stars IS NOT NULL THEN 'Read' WHEN past.opened THEN 'Started' ELSE 'Unopened' END = 'Unopened' AND EXISTS (SELECT 1 FROM works JOIN readings ON readings.work = works.id WHERE (works.id = past.work OR works.same = past.same) AND NOT notMyTaste AND fraction > 0)) UNION ALL SELECT NULL, works.id, works.title, works.author, coalesce(works.same, works.sortTitle), NULL, 'Read' FROM readings JOIN works ON works.id = readings.work WHERE readings.notMyTaste AND NOT EXISTS (SELECT 1 FROM past JOIN imports ON imports.id = past.import WHERE (past.work = works.id OR past.same = works.same) AND imports.done AND NOT past.counts)"
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '99f3a5bde943a38d8be57a513543e669')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ddb63e85e0355966b7a7b27a05903fea')"
     ]
   }
 }

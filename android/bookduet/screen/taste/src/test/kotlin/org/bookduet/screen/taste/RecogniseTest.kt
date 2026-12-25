@@ -4,11 +4,11 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
-import java.lang.reflect.Proxy
 import java.time.Clock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import org.bookduet.library.history.FoundPast
 import org.bookduet.library.history.Histories
 import org.bookduet.server.Advice
 import org.bookduet.server.BookName
@@ -20,18 +20,11 @@ import org.bookduet.store.FoundFile
 import org.bookduet.store.Import
 import org.bookduet.store.Match
 import org.bookduet.store.Past
+import org.bookduet.store.PastMatch
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-
-/** For what a test never asks. */
-private val Nothing = Proxy.newProxyInstance(
-    Advice::class.java.classLoader,
-    arrayOf(Advice::class.java)
-) { _, asked, _ ->
-    error("${asked.name} isn't expected")
-} as Advice
 
 @RunWith(RobolectricTestRunner::class)
 class RecogniseTest {
@@ -46,7 +39,7 @@ class RecogniseTest {
     private inner class Server(
         private val answers: Int = Int.MAX_VALUE,
         private val known: (BookName) -> Matches.Match = { Matches.Match() }
-    ) : Advice by Nothing {
+    ) : Advice by AsksNothing {
         override suspend fun match(books: List<BookName>): Matches? {
             if (asked.size == answers) return null
             asked += books
@@ -120,5 +113,35 @@ class RecogniseTest {
         recognise(import, Server(answers = 2) { Matches.Match(KnownBook(it.title, it.title, "Somebody"), true) })
         assertThat(asked.map { it.size }).containsExactly(100, 100)
         assertThat(books.all(import).count { it.match == Match.Found }).isEqualTo(200)
+    }
+
+    @Test
+    fun `a book taken out while the server is asked stays out`() = runTest {
+        val import = brought(past("Emma"), past("Dracula"))
+        val slow = object : Advice by AsksNothing {
+            override suspend fun match(books: List<BookName>): Matches {
+                val emma = this@RecogniseTest.books.all(import).first { it.title == "Emma" }
+                this@RecogniseTest.books.count(listOf(emma.id), false)
+                return Matches(
+                    books.map { Matches.Match(KnownBook("w-${it.title}", it.title, it.author), sure = true) }
+                )
+            }
+        }
+        recognise(import, slow)
+        assertThat(books.all(import).associate { it.title to it.counts })
+            .containsExactly("Emma", false, "Dracula", true)
+    }
+
+    @Test
+    fun `a match the reader said no to isn't asked about again`() = runTest {
+        val import = brought(past("Emma"))
+        val maybe = Server { Matches.Match(KnownBook("w1", "Emma's War", "Somebody")) }
+        recognise(import, maybe)
+        books.setMatches(books.all(import).map { PastMatch(it.id, Match.Refused, null, null) })
+        repeat(2) { recognise(import, maybe) }
+        histories.bring("csv", "books.csv", listOf(FoundPast("Emma", "Somebody", finished = true)))
+        recognise(import, maybe)
+        assertThat(asked).hasSize(1)
+        assertThat(books.outcome(import).first().run { unsure to unknown }).isEqualTo(0 to 1)
     }
 }

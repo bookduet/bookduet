@@ -12,16 +12,14 @@ import org.bookduet.store.Readings
 class RoomOpinions(private val readings: Readings, private val clock: Clock) : Opinions {
 
     override suspend fun finish(works: List<Long>): Undo = change(works) {
-        it.copy(
-            fraction = 1.0,
-            finishedAt = it.finishedAt ?: clock.millis(),
-            startedAt = it.startedAt ?: clock.millis()
-        )
+        val now = clock.millis()
+        val read = it.copy(fraction = 1.0, startedAt = it.startedAt ?: now)
+        if (it.finishedAt != null) read else read.copy(finishedAt = now, finishedOffset = clock.offsetAt(now))
     }
 
     override suspend fun notFinished(works: List<Long>): Undo = change(works) {
         // At the end of a book there is nothing to go on with.
-        it.copy(finishedAt = null, fraction = if (it.fraction >= 1) 0.0 else it.fraction)
+        it.copy(finishedAt = null, finishedOffset = 0, fraction = if (it.fraction >= 1) 0.0 else it.fraction)
     }
 
     override suspend fun notMyTaste(works: List<Long>, not: Boolean): Undo = change(works) { it.copy(notMyTaste = not) }

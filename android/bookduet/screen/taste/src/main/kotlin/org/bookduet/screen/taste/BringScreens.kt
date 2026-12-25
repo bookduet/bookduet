@@ -15,6 +15,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.launch
+import org.bookduet.library.ShopSite
 import org.bookduet.library.history.HistoryFormat
 import org.bookduet.library.history.ProfileSite
 import org.bookduet.nav.Go
@@ -96,12 +97,13 @@ private fun Bring(model: BringModel, go: Go) {
 
 @Composable
 private fun Amazon(model: AmazonModel, bring: BringModel, go: Go) {
+    val amazon by model.amazon.collectAsStateWithLifecycle()
     val remind by model.remind.collectAsStateWithLifecycle()
     val work by bring.work.collectAsStateWithLifecycle()
     val outside = LocalOutside.current
     val messages = LocalMessages.current
     val scope = rememberCoroutineScope()
-    val noBrowser = stringResource(UiR.string.no_browser, model.amazon)
+    val noBrowser = stringResource(UiR.string.no_browser, amazon)
     val notAllowed = stringResource(R.string.amazon_no_notifications)
     val pick = filePicker(bring, go, model::came)
     fun setReminder(on: Boolean, thenOpen: Boolean = false) {
@@ -113,11 +115,11 @@ private fun Amazon(model: AmazonModel, bring: BringModel, go: Go) {
         }
     }
     AmazonScreen(
-        model.amazon,
+        amazon,
         remind,
         work,
         object : AmazonActions {
-            override fun chooseAmazon() = go.to(To.Shop(AmazonShop))
+            override fun chooseAmazon() = go.to(To.Shop(ShopSite.Amazon.shop))
             override fun remind(on: Boolean) = setReminder(on)
             override fun openPage() = setReminder(remind, thenOpen = true)
             override fun pickFile() = pick()
@@ -125,9 +127,6 @@ private fun Amazon(model: AmazonModel, bring: BringModel, go: Go) {
         }
     )
 }
-
-/** What our server calls it: see docs/bookduet/api/sources.json. */
-private const val AmazonShop = "amazon-shop"
 
 @Composable
 private fun AProfile(model: ProfileModel, bring: BringModel, go: Go) {
@@ -166,6 +165,8 @@ private fun WhichColumns(model: ColumnsModel, go: Go) {
 private fun Counts(model: CountsModel, place: To.WhatCounts, group: PastGroup?, go: Go) {
     val known by model.shown.collectAsStateWithLifecycle()
     val work by model.work.collectAsStateWithLifecycle()
+    val gone by model.gone.collectAsStateWithLifecycle()
+    LaunchedEffect(gone) { if (gone) go.back() }
     val shown = known ?: return
     fun use() = model.use { go.instead(To.ImportDone(model.import)) }
     if (place.part == PastPart.Groups) {
@@ -207,13 +208,13 @@ private fun Done(import: Long, model: DoneModel, go: Go) {
     DoneScreen(
         shown ?: return,
         remember(model) { model.matched(Match.Found) }.collectAsLazyPagingItems(),
-        remember(model) { model.matched(Match.None) }.collectAsLazyPagingItems(),
+        remember(model) { model.matched(Match.None, Match.Refused) }.collectAsLazyPagingItems(),
         object : DoneActions {
             override fun check() = go.to(To.UnsureMatches(import))
             override fun lookAgain() = model.lookAgain()
             override fun open(place: To) = go.to(place)
             override fun change() = go.to(To.WhatCounts(import))
-            override fun undo() = model.undo(go::back)
+            override fun undo() = model.undo { go.instead(To.BringHistory) }
             override fun back() = go.back()
         }
     )

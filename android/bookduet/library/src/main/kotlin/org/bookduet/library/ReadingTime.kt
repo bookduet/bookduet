@@ -4,6 +4,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -68,3 +69,8 @@ class ReadingTime(private val stats: Stats, private val settings: Settings, priv
         const val DaysInWeek = 7
     }
 }
+
+/** How far the reader's clock is ahead of UTC at [millis], in milliseconds. */
+fun Clock.offsetAt(millis: Long): Int = zone.rules.getOffset(Instant.ofEpochMilli(millis)).totalSeconds * SecondMillis
+
+private const val SecondMillis = 1_000

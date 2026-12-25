@@ -34,7 +34,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.bookduet.library.history.LikedBooks
@@ -68,10 +69,8 @@ class LikedModel(private val liked: LikedBooks, private val picking: PickBook, p
     ViewModel() {
     val text = MutableStateFlow("")
 
-    private val found = text.mapLatest { typed ->
-        if (typed.isBlank()) return@mapLatest picking.wellKnown()
-        delay(TypingMillis)
-        picking.find(typed)
+    private val found = text.flatMapLatest { typed ->
+        if (typed.isBlank()) picking.wellKnown() else picking.find(typed).onStart { delay(TypingMillis) }
     }
 
     val shown: StateFlow<LikedShown> = combine(text, liked.picked, found) { typed, picked, found ->

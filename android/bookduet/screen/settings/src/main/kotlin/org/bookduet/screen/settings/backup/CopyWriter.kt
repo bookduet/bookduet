@@ -17,6 +17,7 @@ import org.bookduet.store.Work
 @Inject
 class CopyWriter(database: DuetDatabase, private val clock: Clock) {
     private val rows = database.copying()
+    private val histories = database.pastBooks()
     private val json = Json { encodeDefaults = false }
 
     suspend fun write(to: OutputStream): CopiedCounts {
@@ -31,7 +32,9 @@ class CopyWriter(database: DuetDatabase, private val clock: Clock) {
                 }
             },
             lists = zip.many("lists") { add -> rows.lists().forEach { add(it.copied(listed(it.id))) } },
-            imports = zip.many("history") { add -> rows.imports().forEach { add(it.copied(past(it.id))) } },
+            imports = zip.many("history") { add ->
+                rows.imports().forEach { add(it.copied(past(it.id), histories.notes(it.id))) }
+            },
             tastes = zip.many("taste") { add -> rows.tastes().forEach { add(it.copied()) } },
             hidden = zip.many("hidden") { add -> rows.hidden().forEach { add(it.copied()) } },
             sources = zip.many("sources") { add -> rows.connected().mapNotNull { it.copied() }.forEach { add(it) } },

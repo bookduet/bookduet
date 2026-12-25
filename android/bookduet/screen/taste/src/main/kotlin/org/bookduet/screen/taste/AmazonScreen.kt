@@ -18,9 +18,12 @@ import dev.zacsweers.metro.Inject
 import java.text.NumberFormat
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.bookduet.library.Country
 import org.bookduet.library.Settings
+import org.bookduet.library.ShopSite
 import org.bookduet.library.choice
 import org.bookduet.ui.MainButton
 import org.bookduet.ui.Note
@@ -33,12 +36,14 @@ import org.bookduet.ui.ValueRow
 private val Remind = choice("amazon.remind", true)
 
 @Inject
-class AmazonModel(place: ReaderPlace, private val settings: Settings, private val reminder: AmazonReminder) :
+class AmazonModel(country: Country, private val settings: Settings, private val reminder: AmazonReminder) :
     ViewModel() {
-    val amazon = place.amazon
+    /** The site of the reader's country, or the one they chose for this shop. */
+    val amazon: StateFlow<String> = country.of(ShopSite.Amazon.id).map(ShopSite.Amazon::siteIn)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(StaysMillis), ShopSite.Amazon.siteIn(country.ofPhone()))
 
     /** Where one asks for one's data. It needs a sign-in, which stays in the browser. */
-    val page = "https://www.$amazon/hz/privacy-central/data-requests/preview.html"
+    val page get() = "https://www.${amazon.value}/hz/privacy-central/data-requests/preview.html"
 
     val remind: StateFlow<Boolean> =
         settings.of(Remind).stateIn(viewModelScope, SharingStarted.WhileSubscribed(StaysMillis), Remind.atFirst)

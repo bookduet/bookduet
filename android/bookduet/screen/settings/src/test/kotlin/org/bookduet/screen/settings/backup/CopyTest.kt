@@ -24,6 +24,7 @@ import org.bookduet.store.MarkKind
 import org.bookduet.store.Match
 import org.bookduet.store.Other
 import org.bookduet.store.Past
+import org.bookduet.store.PastNote
 import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 import org.bookduet.store.Reading
@@ -70,6 +71,7 @@ class CopyTest {
         val emma = books().search("emma").single().id
         val amber = books().search("amber").single().id
         readings().put(Reading(emma, 0.4, 1, 20, null, 4, 3, true, false))
+        readings().put(Reading(amber, 1.0, finishedAt = 40, finishedOffset = 3_600_000))
         places().put(Place(emma, Place.ThisDevice, PlaceKind.Text, 0.4, "cfi", 7, "One", null, 20))
         places().put(Place(emma, "tablet", PlaceKind.Audio, 0.5, "123", null, null, "My tablet", 25, true))
         marks().put(mark("m1", emma, "a note"))
@@ -91,8 +93,14 @@ class CopyTest {
         tastes().hide(Hidden("row", "genre", 6))
         val import = imports().start(Import(0, "kindle", "Kindle", 7, true))
         imports().put(
-            listOf(Past(0, import, "Emma (Annotated)", "J. Austen", stars = 4.5, match = Match.Found, work = emma))
+            listOf(
+                Past(
+                    0, import, "Emma (Annotated)", "J. Austen", stars = 4.5, match = Match.Found, work = emma,
+                    gaveStart = 1, gaveFinish = 2, gaveStars = 4
+                )
+            )
         )
+        pastBooks().addNotes(listOf(PastNote(import, "n1", "dune|frank herbert", "words", "a note", 3)))
         connections().put(Connected("home", "bookorbit", "Home", "https://me:secret@home.example/", "me", addedAt = 8))
         connections().put(Connected("phone", "folder", "This phone", "content://books/1", addedAt = 8))
         settings().put(Setting("look", "Light"))
@@ -125,7 +133,8 @@ class CopyTest {
                 rows.imports().flatMap { rows.past(it.id) }.map {
                     names[it.work] to
                         it.copy(id = 0, import = 0, work = 0)
-                }
+                },
+            "past notes" to rows.imports().flatMap { pastBooks().notes(it.id) }.map { it.copy(import = 0) }
         )
     }
 

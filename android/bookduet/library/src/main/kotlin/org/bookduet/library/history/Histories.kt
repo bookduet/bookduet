@@ -13,11 +13,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.bookduet.store.Import
 import org.bookduet.store.Imports
-import org.bookduet.store.Mark
-import org.bookduet.store.MarkKind
-import org.bookduet.store.Match
 import org.bookduet.store.Past
 import org.bookduet.store.PastBooks
+import org.bookduet.store.PastNote
 
 /** What a chosen file turned out to be. */
 sealed interface Came {
@@ -39,7 +37,7 @@ class Histories(
     private val clock: Clock
 ) {
     private val own = OwnBooks(books)
-    private val gifts = Gifts(books)
+    private val gifts = Gifts(books, clock)
     private val waiting = WaitingTables(formats, imports, books, File(context.filesDir, "history"), clock)
 
     /** As [HistoryFormat.buys]. A library of one's own has only books one has. */
@@ -81,18 +79,18 @@ class Histories(
 
     /** What the reader left in counts from now on, and tells their own books when they finished them. */
     suspend fun use(import: Long) = withContext(Dispatchers.IO) {
-        gifts.takeBack(import)
         books.brought(import).first()?.let { imports.update(it.copy(done = true)) }
-        gifts.give(import)
+        gifts.renew(import)
+        books.moveNotes(import)
     }
 
     suspend fun remove(import: Long) = withContext(Dispatchers.IO) {
-        gifts.takeBack(import)
-        books.deleteMarks(notesOf(import))
-        imports.delete(import)
+        val free = gifts.takeBack(import)
+        books.deleteMarks(import)
         waiting.forget(import)
+        imports.delete(import)
         // Another history may know the same books, and gave nothing because this one had.
-        imports.all().first().filter { it.done }.forEach { gifts.give(it.id) }
+        imports.all().first().filter { it.done && it.format != Import.Liked }.forEach { gifts.give(it.id, free) }
     }
 
     /** The table of [import], to ask which column is what. Null when it was read already. */
@@ -103,7 +101,10 @@ class Histories(
     suspend fun readTable(import: Long, columns: Columns): Long = withContext(Dispatchers.IO) {
         val (file, format) = waiting.of(import) ?: return@withContext import
         val found = readSafely { format.table?.read(file, columns) }.orEmpty()
-        bring(format.id, file.name, found).also { remove(import) }
+        bring(format.id, file.name, found).also {
+            waiting.forget(import)
+            imports.delete(import)
+        }
     }
 
     /** An earlier import of the same history: a newer file has most of the older one's books. */
@@ -123,27 +124,23 @@ class Histories(
         )
     }
 
-    /** Notes go to the reader's own books at once: they are theirs whatever counts as taste. */
+    /** Notes go to the reader's own books as soon as these are known: they are theirs whatever counts as taste. */
     private suspend fun keepNotes(import: Long, found: List<FoundPast>) {
-        val noted = found.filter { it.notes.isNotEmpty() }.associateBy { it.toPast().same }
-        if (noted.isEmpty()) return
-        val works = books.all(import).filter { it.match == Match.Found }.associate { it.same to it.work }
-        books.putMarks(
-            noted.flatMap { (same, book) ->
-                val work = works[same] ?: return@flatMap emptyList()
-                book.notes.map { it.toMark(notesOf(import), work) }
+        books.addNotes(
+            found.filter { it.notes.isNotEmpty() }.flatMap { book ->
+                val same = book.toPast().same
+                book.notes.map { it.toPastNote(import, same) }
             }
         )
+        books.moveNotes(import)
     }
-
-    private fun notesOf(import: Long) = "past:$import:"
 
     private fun FoundPast.toPast() = Past(
         import = 0,
-        title = title.trim().take(LongestName),
-        author = author.trim().take(LongestName),
+        title = title.trim().take(Limits.Letters),
+        author = author.trim().take(Limits.Letters),
         isbn = isbn,
-        series = series?.take(LongestName),
+        series = series?.take(Limits.Letters),
         startedAt = startedOn?.toMillis(),
         finishedAt = finishedOn?.toMillis(),
         finished = finished || finishedOn != null,
@@ -153,17 +150,13 @@ class Histories(
         forChildren = looksForChildren(author, kinds)
     )
 
-    /** Another app's place can't be found here, so [Mark.at] stays empty. It isn't sent: no server has the place. */
-    private fun FoundNote.toMark(start: String, work: Long) = Mark(
-        id = start + UUID.nameUUIDFromBytes("$work $text $note".toByteArray()),
-        work = work,
-        kind = MarkKind.Highlight,
-        at = "",
-        fraction = 0.0,
+    private fun FoundNote.toPastNote(import: Long, same: String) = PastNote(
+        import = import,
+        id = "${UUID.nameUUIDFromBytes("$same $text $note".toByteArray())}",
+        same = same,
         text = text,
         note = note,
-        madeAt = on?.toMillis() ?: clock.millis(),
-        sent = true
+        madeAt = on?.toMillis() ?: clock.millis()
     )
 
     /** Noon, so that it is the same day wherever the reader goes. Null for a day that is yet to come. */
@@ -171,7 +164,6 @@ class Histories(
         .takeIf { it < Instant.now(clock).plusSeconds(DaySeconds) }?.toEpochMilli()
 
     private companion object {
-        const val LongestName = 500
         const val DaySeconds = 86_400L
     }
 }
