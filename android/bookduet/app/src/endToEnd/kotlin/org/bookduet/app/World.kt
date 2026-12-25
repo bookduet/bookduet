@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -15,7 +16,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
-import okhttp3.OkHttpClient
+import org.bookduet.app.world.internet
 import org.bookduet.nav.Outside
 import org.bookduet.nav.PickedFile
 import org.bookduet.sources.Secrets
@@ -43,6 +44,7 @@ class World {
             override fun dispatch(request: RecordedRequest): MockResponse =
                 network.takeUnless { offline }?.firstNotNullOfOrNull { it(request) } ?: MockResponse(code = NotFound)
         }
+        start()
     }
 
     /** Adds to the world, in order. Each area of the app has its own parts: see the `world` folder. */
@@ -114,7 +116,10 @@ class TestSecrets : Secrets {
 }
 
 /** BookDuet in a [World]. */
-class TestDuet : DuetApplication() {
+class TestDuet : DuetApplication(), Configuration.Provider {
+    /** Robolectric doesn't start what a library adds to the manifest. */
+    override val workManagerConfiguration = Configuration.Builder().build()
+
     private var world: World? = null
     private var built: DuetGraph? = null
 
@@ -124,7 +129,7 @@ class TestDuet : DuetApplication() {
             world = it
             graphWith(
                 it.database,
-                OkHttpClient(),
+                it.internet(),
                 it.clock,
                 it.secrets,
                 version = "1.0"

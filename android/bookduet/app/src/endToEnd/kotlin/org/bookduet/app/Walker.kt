@@ -75,17 +75,15 @@ class Walker(val app: ComposeTestRule, val world: World) {
         } ?: app.onAllNodes(inside, useUnmergedTree = true).let { nodes ->
             if (nodes.fetchSemanticsNodes(false).isNotEmpty()) nodes[0] else null
         }
-        var found = now()
-        if (found == null) {
+        fun scrolled(): SemanticsNodeInteraction? {
             val lists = app.onAllNodes(hasScrollToNodeAction() and hasAnyAncestor(hasTestTag("drawn:$code")))
-            repeat(lists.fetchSemanticsNodes(false).size) { index ->
-                if (found == null) {
-                    val _ = runCatching { lists[index].performScrollToNode(matcher or hasAnyDescendant(matcher)) }
-                    found = now()
-                }
+            return lists.fetchSemanticsNodes(false).indices.firstNotNullOfOrNull { index ->
+                val _ = runCatching { lists[index].performScrollToNode(matcher or hasAnyDescendant(matcher)) }
+                now()
             }
         }
-        if (found == null && soon { exists(inside) }) found = now()
+        // What came only after the first look may be where the list was scrolled away from.
+        val found = now() ?: scrolled() ?: if (soon { exists(inside) }) now() else scrolled()
         found?.let { val _ = runCatching { it.performScrollTo() } }
         return found
     }

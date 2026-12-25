@@ -114,7 +114,10 @@ abstract class Checks {
     private fun arrives(code: String, tap: Drawing.Tap, app: Walker) {
         val built = tap.to.filter(Area::isBuilt)
         if (built.isNotEmpty()) return app.expect(built)
-        if (!app.soon { code !in app.shown() }) fail("$code: \"${tap.label}\" leads nowhere")
+        // Or to open over it: a sheet that is there already, while its own drawing isn't built.
+        if (!app.soon { code !in app.shown() || app.shown().any { it in tap.to } }) {
+            fail("$code: \"${tap.label}\" leads nowhere")
+        }
     }
 
     private fun back(drawing: Drawing, app: Walker) {
