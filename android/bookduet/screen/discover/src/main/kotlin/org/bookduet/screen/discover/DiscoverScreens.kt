@@ -1,0 +1,232 @@
+package org.bookduet.screen.discover
+
+import android.net.Uri
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.paging.compose.collectAsLazyPagingItems
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.launch
+import org.bookduet.library.Undo
+import org.bookduet.nav.BookRef
+import org.bookduet.nav.DiscoverPart
+import org.bookduet.nav.Go
+import org.bookduet.nav.LocalOutside
+import org.bookduet.nav.Screens
+import org.bookduet.nav.To
+import org.bookduet.nav.listen
+import org.bookduet.server.Suggestions.Kind
+import org.bookduet.store.Others
+import org.bookduet.ui.LocalMessages
+import org.bookduet.ui.R as UiR
+
+@Inject
+class BestParts(val lists: BestLists, val filter: KeptFilter)
+
+@ContributesIntoSet(AppScope::class)
+@Inject
+class DiscoverScreens(
+    private val parts: DiscoverParts,
+    private val best: BestParts,
+    private val search: SearchParts,
+    private val others: Others
+) : Screens {
+
+    override fun EntryProviderScope<To>.screens(go: Go) {
+        // The four parts are one screen, so that each is where it was when one comes back to it.
+        entry<To.Discover>(clazzContentKey = { "discover" }) { Discover(it.part, go) }
+        entry<To.WhyThis> { Why(it, go) }
+        entry<To.RowOptions> { Options(it.row, go) }
+        entry<To.BestOf> { place -> place.row?.let { Whole(it, go) } ?: Best(place.genre, go) }
+        entry<To.Filter> { place ->
+            val model = viewModel { FilterModel(best.lists, search.advice, parts.ways, best.filter, place.genre) }
+            val state by model.state.collectAsStateWithLifecycle()
+            state?.let { FilterSheet(it, model::change, { go.to(To.BestOf(place.genre)) }) }
+        }
+        entry<To.Search> { Search(it.text, go) }
+        entry<To.Bestsellers> {
+            val model =
+                viewModel { BestsellersModel(search.advice, parts.ways, parts.hand, best.filter, parts.clock) }
+            val state by model.state.collectAsStateWithLifecycle()
+            BestsellersScreen(state, model.today, model::open, opener(go), go::to, model::again, go::back)
+        }
+        entry<To.BestAuthors> {
+            val model = viewModel { BestAuthorsModel(search.advice, parts.shelf, parts.ways, parts.clock) }
+            val state by model.state.collectAsStateWithLifecycle()
+            BestAuthorsScreen(state, model.today, model::open, go::to, model::again, go::back)
+        }
+    }
+
+    /** Opens the page of a book, which first gets a number when it isn't the reader's. */
+    @Composable
+    private fun opener(go: Go): (Suggestion) -> Unit {
+        val scope = rememberCoroutineScope()
+        return { one -> scope.launch { go.to(To.Book(parts.hand.open(one))) } }
+    }
+
+    @Composable
+    private fun Discover(part: DiscoverPart, go: Go) {
+        val model = viewModel { DiscoverModel(parts) }
+        val scope = rememberCoroutineScope()
+        val taps = RowTaps(
+            opener(go),
+            { row, one -> scope.launch { go.to(To.WhyThis(row.id, parts.hand.open(one))) } },
+            go::to
+        )
+        val free by model.free.collectAsStateWithLifecycle()
+        val all by model.all.collectAsStateWithLifecycle()
+        DiscoverFrame(part, free.ask.text, { text -> model.ask { FreeAsk(text, it.audio, it.language) } }, go::to) {
+            when (part) {
+                DiscoverPart.Mine -> {
+                    val board by model.mine.collectAsStateWithLifecycle()
+                    val arrived by model.arrived.collectAsStateWithLifecycle()
+                    val likedBy by model.likedBy.collectAsStateWithLifecycle()
+                    val hasBooks by model.hasBooks.collectAsStateWithLifecycle()
+                    MinePart(MineState(board, arrived, likedBy, hasBooks != false), model.today, taps, model::again) {
+                        val book = it.yours ?: return@MinePart
+                        if (book.hasText) go.to(To.Read(book.work.id)) else go.listen(book.work.id, hasText = false)
+                    }
+                }
+                DiscoverPart.All -> {
+                    val genres by model.genres.collectAsStateWithLifecycle()
+                    AllPart(
+                        all,
+                        genres,
+                        free.loved.books,
+                        model.today,
+                        taps,
+                        onNarrators = { one ->
+                            one.yours?.let { go.to(To.Narrators(it.work.id)) } ?: taps.onOpen(one)
+                        },
+                        onAgain = model::again
+                    )
+                }
+                DiscoverPart.Free -> FreePart(free, model.today, FreeTaps(taps.onOpen, model::ask, model::more, go::to))
+                DiscoverPart.Shops -> {
+                    val shops by model.shops.collectAsStateWithLifecycle()
+                    ShopsPart(shops, model.today, taps, model::again)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Why(place: To.WhyThis, go: Go) {
+        val model = viewModel { WhyModel(parts.discoveries, parts.says, others, place.row, place.book) }
+        val state by model.state.collectAsStateWithLifecycle()
+        val does = doing()
+        val refused = stringResource(R.string.book_hidden)
+        val read = stringResource(R.string.book_read)
+        val shown = state ?: return
+        WhySheet(
+            shown,
+            onMore = {
+                val genre = shown.one.yours?.work?.genres?.lines()?.firstOrNull { it.isNotBlank() }
+                go.to(To.BestOf(shown.one.book.themes.firstOrNull() ?: genre))
+            },
+            onRead = {
+                does(read) { parts.says.read(place.book) }
+                when (val book = place.book) {
+                    is BookRef.Yours -> go.to(To.Finished(book.work))
+                    is BookRef.Elsewhere -> go.to(To.Scores(book))
+                }
+            },
+            onRefuse = {
+                does(refused) { parts.says.refuse(place.book) }
+                go.back()
+            }
+        )
+    }
+
+    @Composable
+    private fun Options(id: String, go: Go) {
+        val row by viewModel { RowModel(parts.discoveries, id) }.row.collectAsStateWithLifecycle()
+        val genres by parts.ways.genres.collectAsStateWithLifecycle(emptyList())
+        val does = doing()
+        val hidden = stringResource(R.string.row_hidden)
+        val shown = row ?: return
+        RowSheet(
+            shown,
+            onAll = {
+                go.to(
+                    when (shown.kind) {
+                        Kind.LovedInGenres -> To.BestOf(genres.firstOrNull())
+                        Kind.Genre -> To.BestOf(shown.about)
+                        else -> To.BestOf(row = id)
+                    }
+                )
+            },
+            onGenres = { go.to(To.Taste) },
+            onHide = {
+                does(hidden) {
+                    parts.discoveries.hide(id)
+                    Undo { parts.discoveries.show(id) }
+                }
+                go.back()
+            }
+        )
+    }
+
+    /** Does something at once, says so, and lets the reader undo it. It goes on when the screen is gone. */
+    @Composable
+    private fun doing(): (String, suspend () -> Undo) -> Unit {
+        val messages = LocalMessages.current
+        val undo = stringResource(UiR.string.undo)
+        return { said, what ->
+            parts.scope.launch {
+                val back = what()
+                messages.undoable(said, undo, back::undo)
+            }
+        }
+    }
+
+    @Composable
+    private fun Whole(id: String, go: Go) {
+        val row by viewModel { RowModel(parts.discoveries, id) }.row.collectAsStateWithLifecycle()
+        WholeRow(row, opener(go), go::back)
+    }
+
+    @Composable
+    private fun Best(genre: String?, go: Go) {
+        val model = viewModel { BestModel(best.lists, best.filter, genre) }
+        val state by model.state.collectAsStateWithLifecycle()
+        BestScreen(state, model.books.collectAsLazyPagingItems(), model::show, opener(go), go::to, go::back)
+    }
+
+    @Composable
+    private fun Search(start: String, go: Go) {
+        val model = viewModel { SearchModel(search, start) }
+        val typed by model.text.collectAsStateWithLifecycle()
+        val state by model.state.collectAsStateWithLifecycle()
+        val genres by model.genres.collectAsStateWithLifecycle()
+        val wishes by model.wishes.collectAsStateWithLifecycle()
+        val does = doing()
+        val remembered = stringResource(R.string.remembered, state.text)
+        val outside = LocalOutside.current
+        val messages = LocalMessages.current
+        SearchScreen(
+            typed,
+            state,
+            model.yours.collectAsLazyPagingItems(),
+            genres,
+            wishes,
+            SearchTaps(
+                model::type,
+                opener(go),
+                go::to,
+                onRemember = { text -> does(remembered) { model.remember(text) } },
+                onForget = model::forget,
+                onElsewhere = { text ->
+                    val address = "https://duckduckgo.com/?q=${Uri.encode(text)}"
+                    if (!outside.open(address)) messages.say(address)
+                }
+            )
+        )
+    }
+}
