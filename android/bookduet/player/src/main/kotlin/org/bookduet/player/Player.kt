@@ -191,6 +191,7 @@ class Player internal constructor(
                 }
             }
             launch { reel.made.collect { publish() } }
+            launch { reel.changes.collect { deck.renew() } }
             launch {
                 places.of(work).collect { all ->
                     readTo = all.find { it.device == Place.ThisDevice && it.kind == PlaceKind.Text }

@@ -15,8 +15,10 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.bookduet.player.text.Sentence
@@ -35,6 +37,9 @@ internal interface Reel {
 
     /** How far a server is with the piece that is waited for, from 0 to 1. */
     val made: StateFlow<Double?> get() = Nothing
+
+    /** Says so each time that the pieces after the one that is heard sound otherwise from now on. */
+    val changes: Flow<Unit> get() = emptyFlow()
 
     /** Where the sound of [piece] is. It may take a while: a voice says it first. */
     suspend fun open(piece: Int): Opened

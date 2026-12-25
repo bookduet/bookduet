@@ -90,6 +90,15 @@ internal class Deck(private val context: Context, private val http: OkHttpClient
         if (player.playbackState == SoundPlayer.STATE_IDLE) player.prepare()
     }
 
+    /** Fetches anew what comes after the piece that is heard. */
+    fun renew() {
+        val old = player.mediaItemCount - player.currentMediaItemIndex - 1
+        // The new ones first: with nothing behind the piece that is heard, the book would be over.
+        fill(from = piece + 1)
+        val next = player.currentMediaItemIndex + 1
+        player.removeMediaItems(next, next + old)
+    }
+
     /** Tries once more what went wrong, from the same place. */
     fun again() = player.prepare()
 
@@ -109,9 +118,8 @@ internal class Deck(private val context: Context, private val http: OkHttpClient
     }
 
     /** Puts the next pieces behind the one that is heard, and takes away those long heard. */
-    private fun fill() {
+    private fun fill(from: Int = player.getMediaItemAt(player.mediaItemCount - 1).piece() + 1) {
         val reel = reel ?: return
-        val from = (player.getMediaItemAt(player.mediaItemCount - 1)).piece() + 1
         val to = (piece + reel.ahead).coerceAtMost(reel.line.pieces - 1)
         if (from <= to) player.addMediaSources((from..to).map(::sourceOf))
         val old = player.currentMediaItemIndex - 1

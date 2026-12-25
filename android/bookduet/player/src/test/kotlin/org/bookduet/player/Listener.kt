@@ -10,6 +10,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
@@ -166,6 +167,9 @@ internal class TestClock : Clock() {
 /** Says everything as silence, half a second for each letter less than twenty. */
 internal class TestSpeech : Speech {
     val said = CopyOnWriteArrayList<String>()
+
+    /** The last voice that said a text. */
+    val by = ConcurrentHashMap<String, String>()
     var all = listOf(
         PhoneVoice("en-1", Locale.UK, offline = true, quality = 300),
         PhoneVoice("ru-1", Locale.forLanguageTag("ru-RU"), offline = true, quality = 300)
@@ -177,6 +181,7 @@ internal class TestSpeech : Speech {
     override suspend fun say(text: String, voice: PhoneVoice, to: File) {
         if (fails) throw CantSay()
         said += text
+        by[text] = voice.name
         to.writeBytes(silence(millis = 1_000))
     }
 }

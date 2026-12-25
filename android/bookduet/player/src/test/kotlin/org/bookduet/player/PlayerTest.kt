@@ -495,6 +495,52 @@ class PlayerTest {
     }
 
     @Test
+    fun `another voice of the phone goes on with the next sentence`() {
+        fun voice(name: String) = PhoneVoice(name, Locale.UK, offline = true, quality = 300)
+        fun choose(id: String) = waitFor { listener.settings.set(ListenChoices.voiceFor("en"), id) }
+        fun hearUntil(what: String, isSo: () -> Boolean) = soon(what) {
+            listener.hear(20)
+            isSo()
+        }
+        listener.speech.all = listOf(voice("one"), voice("two"))
+        val work = listener.book(text(words(40)), source = "phone")
+        play(work)
+        hearUntil("some sentences ahead") { listener.speech.by["Word 3."] == "one" }
+
+        // In a pause, so that the voice doesn't go on meanwhile.
+        player.pause()
+        choose("phone two")
+        hearUntil("the other voice") {
+            (1..3).all { listener.speech.by["Word ${player.deck.piece + it}."] == "two" }
+        }
+        val piece = player.deck.piece
+        assertThat(listener.speech.by["Word $piece."]).isEqualTo("one")
+        assertThat(now.finished).isFalse()
+        player.resume()
+        hearUntil("a later sentence") { player.deck.piece > piece }
+        assertThat(now.problem).isNull()
+
+        // A voice of a server is for another time: this one goes on.
+        choose("server home anna")
+        val later = player.deck.piece + 8
+        hearUntil("a much later sentence") { listener.speech.by["Word $later."] != null }
+        assertThat(listener.speech.by["Word $later."]).isEqualTo("two")
+    }
+
+    @Test
+    fun `a chosen voice that may not have the text any more isn't taken in the middle of a book`() {
+        listener.speech.all = listOf("net", "one")
+            .map { PhoneVoice(it, Locale.UK, offline = it == "one", quality = 300) }
+        waitFor { listener.settings.set(ListenChoices.voiceFor("en"), "phone net") }
+        play(listener.book(text(words(40)), source = "phone"))
+        soon("a later sentence") {
+            listener.hear(20)
+            now.problem != null || player.deck.piece > 8
+        }
+        assertThat(now.problem).isNull()
+    }
+
+    @Test
     fun `a lost connection is waited for, and the voice goes on from there`() {
         listener.server.opened = { Opened.Here(audio("short.m4a").path) }
         val work = listener.book(FoundFile("m4b"))
