@@ -19,7 +19,7 @@ import org.bookduet.nav.To
 class SettingsScreens(private val app: AboutApp) : Screens {
 
     override fun EntryProviderScope<To>.screens(go: Go) {
-        entry<To.More> { MoreScreen(onAbout = { go.to(To.Help) }) }
+        entry<To.More> { MoreScreen(onAbout = { go.to(To.Help) }, onTaste = { go.to(To.Taste) }) }
         entry<To.Help> {
             val outside = LocalOutside.current
             AboutScreen(app.version, open = { outside.open(it) }, go = go::to, onBack = go::back)

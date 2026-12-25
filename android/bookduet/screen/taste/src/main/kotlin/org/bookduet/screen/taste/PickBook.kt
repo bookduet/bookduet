@@ -1,0 +1,80 @@
+package org.bookduet.screen.taste
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.lastOrNull
+import org.bookduet.server.Advice
+import org.bookduet.server.BestAsked
+import org.bookduet.server.KnownBook
+import org.bookduet.store.Books
+import org.bookduet.store.Other
+import org.bookduet.store.PastBooks
+import org.bookduet.store.Work
+import org.bookduet.store.samenessOf
+
+/** A book to choose: the reader's own, one the server knows, or both. */
+data class BookToPick(
+    val title: String,
+    val author: String,
+    val cover: String?,
+    val work: Long? = null,
+    val other: Other? = null
+) {
+    val same: String get() = samenessOf(title, author) ?: title
+}
+
+/** Finds books by name, the reader's own first, then those our server knows. */
+@Inject
+class PickBook(
+    private val own: Books,
+    private val past: PastBooks,
+    private val advice: Advice,
+    private val place: ReaderPlace
+) {
+    suspend fun find(text: String): List<BookToPick> {
+        if (text.isBlank()) return emptyList()
+        val known = advice.search(text, place.country, place.languages).lastOrNull()?.what?.books.orEmpty()
+        return joined(own.search(text, Most), known)
+    }
+
+    /** What to offer before anything is typed: the reader's own, then what most readers love. */
+    suspend fun wellKnown(): List<BookToPick> = joined(
+        past.wellKnown(Most),
+        advice.best(BestAsked(languages = place.languages)).lastOrNull()?.what?.books.orEmpty()
+    )
+
+    suspend fun of(work: Long?, key: String?): BookToPick? {
+        val other = key?.let { past.known(it) }
+        val mine = work?.let { own.work(it).first() }
+        return mine?.toPick()?.copy(other = other)
+            ?: other?.let { BookToPick(it.title, it.author, it.cover, other = it) }
+    }
+
+    private fun joined(mine: List<Work>, known: List<KnownBook>): List<BookToPick> {
+        val others = known.map { BookToPick(it.title, it.author, it.cover, other = it.toOther()) }
+        return (mine.map { it.toPick() } + others).groupBy { it.same }.values
+            .map { same -> same.first().copy(other = same.firstNotNullOfOrNull { it.other }) }.take(Most)
+    }
+
+    private fun Work.toPick() = BookToPick(title, author, cover, work = id)
+
+    private companion object {
+        const val Most = 30
+    }
+}
+
+/** What [find] gives for [text], once the reader stops typing. Null until then. */
+@Composable
+internal fun foundBooks(text: String, find: suspend (String) -> List<BookToPick>): List<BookToPick>? {
+    val found by produceState<List<BookToPick>?>(null, text) {
+        if (text.isNotBlank()) delay(TypingMillis)
+        value = find(text)
+    }
+    return found
+}
+
+internal const val TypingMillis = 300L

@@ -13,10 +13,11 @@ import org.bookduet.ui.besideCutoutAndBars
 import org.bookduet.ui.drawn
 
 @Composable
-fun MoreScreen(onAbout: () -> Unit) {
+fun MoreScreen(onAbout: () -> Unit, onTaste: () -> Unit) {
     Column(Modifier.drawn("F1")) {
         TopBar(stringResource(R.string.more))
         Column(Modifier.verticalScroll(rememberScrollState()).besideCutoutAndBars()) {
+            GoRow(stringResource(R.string.your_taste), onTaste, icon = UiR.drawable.ic_star)
             GoRow(stringResource(R.string.about), onAbout, icon = UiR.drawable.ic_info)
         }
     }

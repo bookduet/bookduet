@@ -29,6 +29,8 @@ internal class Trail(val stack: SnapshotStateList<To>) : Go {
                 stack.removeRange(1, stack.size)
                 if (place != To.Home) stack.add(place)
             }
+            // Back where one was: the same screen is never there twice.
+            place in stack -> stack.removeRange(stack.indexOf(place) + 1, stack.size)
             // Opened over a screen, not over the sheet it was chosen from.
             else -> {
                 if (stack.last() is To.Sheet) stack.removeAt(stack.lastIndex)

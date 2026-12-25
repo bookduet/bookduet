@@ -90,7 +90,12 @@ sealed interface To : NavKey {
     // G. Taste and history
     /** G1 */ @Serializable data object Taste : To
     /** G2 */ @Serializable data object BringHistory : To
-    /** G3 and G4 */ @Serializable data class WhatCounts(val import: Long, val part: PastPart = PastPart.Groups) : To
+    /** G3 and G4. [group] shows only the books of one group, by its name in the phone's database. */
+    @Serializable data class WhatCounts(
+        val import: Long,
+        val part: PastPart = PastPart.Groups,
+        val group: String? = null
+    ) : To
     /** G5 */ @Serializable data class UnsureMatches(val import: Long) : To
     /** G6 */ @Serializable data object NotMyTaste : To
     /** G7 */ @Serializable data object KindleHistory : To

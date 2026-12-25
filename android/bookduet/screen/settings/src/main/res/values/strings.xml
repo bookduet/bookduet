@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more">More</string>
+    <string name="your_taste">Your taste</string>
     <string name="about">Help and about</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_how">How things work</string>
