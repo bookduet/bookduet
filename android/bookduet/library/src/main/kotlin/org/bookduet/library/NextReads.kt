@@ -99,11 +99,12 @@ class NextReads(private val nexts: Nexts, private val tastes: Tastes) {
     /** Which of the books named by title and author the reader has, by its place in [books]. */
     suspend fun yours(books: List<Pair<String, String>>): Map<Int, Long> = nexts.yours(books)
 
-    /** Null when the reader doesn't have the very next one: part 5 is no use without part 4. */
+    /** Null when the reader doesn't have the very next one, or refused it: part 5 is no use without part 4. */
     private suspend fun partAfter(last: Work): ShelfBook? {
         val number = last.seriesNumber ?: return null
         return nexts.nextPart(last.series ?: return null, last.author, number)
-            ?.takeIf { (it.work.seriesNumber ?: 0.0) <= number + 1 }?.toShelfBook()
+            ?.takeIf { (it.work.seriesNumber ?: 0.0) <= number + 1 && it.reading?.notMyTaste != true }
+            ?.toShelfBook()
     }
 
     /** A later part waits until the ones before it are read. */

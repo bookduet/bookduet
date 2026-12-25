@@ -38,7 +38,7 @@ class ProgressTest {
     private val readings = database.readings()
     private val progress = Progress(books, readings, database.places(), database.sittings(), clock)
     private val shelf = RoomShelf(books, readings)
-    private val opinions = RoomOpinions(readings, clock)
+    private val opinions = RoomOpinions(readings, database.places(), clock)
 
     @After
     fun close() = database.close()
@@ -138,6 +138,33 @@ class ProgressTest {
         opinions.finish(listOf(1))
         opinions.notFinished(listOf(1))
         assertThat(shelf.count(Shown(unread = true)).first()).isEqualTo(2)
+    }
+
+    @Test
+    fun `finishing by mistake doesn't lose how far the reader was`() = runTest {
+        two()
+        turn(0.4)
+        opinions.finish(listOf(1))
+        opinions.notFinished(listOf(1))
+        assertThat(shelf.lastOpened().first()!!.reading!!.fraction).isEqualTo(0.4)
+    }
+
+    @Test
+    fun `the last page of a book is nothing to go on from`() = runTest {
+        two()
+        turn(0.4, kind = PlaceKind.Audio)
+        minute = 1
+        turn(1.0)
+        opinions.finish(listOf(1))
+        opinions.notFinished(listOf(1))
+        assertThat(readings.of(1).first()!!.fraction).isEqualTo(0.0)
+    }
+
+    @Test
+    fun `nobody says when a book read elsewhere was begun`() = runTest {
+        two()
+        opinions.finish(listOf(1))
+        assertThat(readings.of(1).first()!!.startedAt).isNull()
     }
 
     @Test

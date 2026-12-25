@@ -20,5 +20,5 @@ object Goals {
     val Remind = choice("readingReminder", false)
 
     /** When to remind, in minutes after midnight. */
-    val RemindAt = choice("readingReminderAt", 21 * 60)
+    val RemindAt = choice("readingReminderAt", 21 * 60, among = 0..<24 * 60)
 }

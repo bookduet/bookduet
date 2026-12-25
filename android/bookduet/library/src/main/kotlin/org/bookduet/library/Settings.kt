@@ -14,7 +14,9 @@ class Choice<T>(val name: String, val atFirst: T, val write: (T) -> String, val 
 
 fun choice(name: String, atFirst: Boolean) = Choice(name, atFirst, Boolean::toString, String::toBooleanStrictOrNull)
 
-fun choice(name: String, atFirst: Int) = Choice(name, atFirst, Int::toString, String::toIntOrNull)
+/** A number that isn't [among] those that mean something can't be read: settings also come from files. */
+fun choice(name: String, atFirst: Int, among: IntRange = Int.MIN_VALUE..Int.MAX_VALUE) =
+    Choice(name, atFirst, Int::toString) { text -> text.toIntOrNull()?.takeIf { it in among } }
 
 fun choice(name: String, atFirst: Double) = Choice(name, atFirst, Double::toString, String::toDoubleOrNull)
 

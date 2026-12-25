@@ -4,21 +4,29 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.bookduet.store.Connections
 
 /** How the reader last sorted and filtered their library. It is kept, except the text they looked for. */
 @SingleIn(AppScope::class)
 @Inject
 class ShownBooks(private val settings: Settings, connections: Connections) {
+    private val one = Mutex()
 
     /** A source that was removed is no longer chosen: it would leave an empty library behind. */
     val shown: Flow<Shown> = combine(settings.of(Chosen), connections.all()) { shown, connected ->
         shown.copy(sources = shown.sources intersect connected.map { it.id }.toSet())
     }
 
-    suspend fun change(how: (Shown) -> Shown) = settings.set(Chosen, how(shown.first()))
+    /** What the reader looks for now. It goes when they leave the library. */
+    val text = MutableStateFlow("")
+
+    /** Each change starts from the one before it, also when two are asked for at once. */
+    suspend fun change(how: (Shown) -> Shown) = one.withLock { settings.set(Chosen, how(shown.first())) }
 
     internal companion object {
         private const val From = "from "
