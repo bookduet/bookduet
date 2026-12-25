@@ -12,9 +12,7 @@ private const val PalmTypeLength = 8
 private const val Zero: Byte = 0
 
 internal fun kindOf(file: File): Kind {
-    val head = RandomAccessFile(file, "r").use { from ->
-        ByteArray(minOf(Head.toLong(), from.length()).toInt()).also(from::readFully)
-    }
+    val head = headOf(file)
     val latin = head.toString(Charsets.ISO_8859_1)
     return when {
         latin.startsWith("PK\u0003\u0004") -> Kind.Zip
@@ -26,5 +24,12 @@ internal fun kindOf(file: File): Kind {
         "<FictionBook" in head.toString(encodingByMark(head) ?: Charsets.ISO_8859_1) -> Kind.FictionBook
         encodingByMark(head) != null || head.none { it == Zero } -> Kind.Text
         else -> Kind.Unknown
+    }
+}
+
+private fun headOf(file: File): ByteArray {
+    if (file.length() == 0L) throw CantOpen(Why.Damaged)
+    return RandomAccessFile(file, "r").use { from ->
+        ByteArray(minOf(Head.toLong(), from.length()).toInt()).also(from::readFully)
     }
 }
