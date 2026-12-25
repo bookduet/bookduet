@@ -54,6 +54,9 @@ class World(
     val phone = TestPhone()
     val secrets = TestSecrets()
 
+    /** What the reader's other devices know this phone by. */
+    var me = "Phone"
+
     /** Sources that answer in place of what their kind would open, by the number of the connection. */
     val sources = ConcurrentHashMap<String, Source>()
 

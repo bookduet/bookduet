@@ -13,11 +13,12 @@ import kotlin.random.Random
 import kotlinx.coroutines.flow.first
 import org.bookduet.app.Checks
 import org.bookduet.app.World
-import org.bookduet.library.OtherDevices
 import org.bookduet.library.Settings
+import org.bookduet.library.sync.Syncing
 import org.bookduet.screen.reader.look.PageLook
 import org.bookduet.screen.reader.look.pageLook
 import org.bookduet.screen.reader.page.FromPage
+import org.bookduet.store.Answer
 import org.bookduet.store.Mark
 import org.bookduet.store.MarkKind
 import org.bookduet.store.Place
@@ -195,7 +196,7 @@ val GuardMarks = World.Part {
 /** As if the home server had been asked about it, and had known of no other device. */
 val CheckedLately = World.Part {
     val twoMinutesAgo = clock.millis() - 2 * 60_000
-    Settings(database.settings()).set(OtherDevices.checked(work("Белая гвардия")), twoMinutesAgo)
+    database.answers().put(Answer(Syncing.question(work("Белая гвардия")), "", twoMinutesAgo))
 }
 
 val FurtherOnTablet = World.Part {
@@ -226,7 +227,7 @@ val GuardDictionary = World.Part {
 }
 
 /** The clock of the drawings. */
-private fun clockOf24Hours() {
+fun clockOf24Hours() {
     if (Checks.OnPhone) {
         InstrumentationRegistry.getInstrumentation().uiAutomation
             .executeShellCommand("settings put system $TIME_12_24 24").close()

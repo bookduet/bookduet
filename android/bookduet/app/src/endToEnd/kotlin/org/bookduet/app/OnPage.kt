@@ -20,6 +20,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.bookduet.app.world.work
 import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 import org.json.JSONArray
@@ -29,6 +30,17 @@ import org.junit.Assert.fail
 
 /** Asks the world something, such as what the app has put into the database. */
 fun <T> Walker.now(what: suspend World.() -> T): T = runBlocking { world.what() }
+
+/** Whether the reader is on [page] of [title] by now. */
+fun Walker.isOnPage(title: String, page: Int): Boolean = isAt(title, PlaceKind.Text) { it.page == page }
+
+/** Whether the recording of [title] is heard, from [millis] or a little later. */
+fun Walker.isHeard(title: String, millis: Int): Boolean =
+    isAt(title, PlaceKind.Audio) { it.at.toInt() - millis in 0..AWhile }
+
+private fun Walker.isAt(title: String, kind: PlaceKind, where: (Place) -> Boolean) = now {
+    database.places().of(work(title)).first().any { it.device == Place.ThisDevice && it.kind == kind && where(it) }
+}
 
 /** Writes [text] into the field of the screen. */
 fun Walker.type(text: String) {
@@ -175,3 +187,6 @@ private fun touch(x: Float, y: Float, millis: Long) {
     SystemClock.sleep(millis)
     phone.injectInputEvent(MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0), true)
 }
+
+/** How long the voice may have gone on since it began, in milliseconds. */
+private const val AWhile = 9_000

@@ -21,7 +21,6 @@
     <string name="saved">Saved</string>
     <string name="chapter_ends">The chapter ends here</string>
     <string name="back_to_page">Back to page %1$d</string>
-    <string name="moved">You are at another place now</string>
     <string name="minutes">%1$d min</string>
     <string name="hours">%1$d h</string>
     <string name="hours_minutes">%1$d h %2$d min</string>
@@ -60,6 +59,29 @@
     <string name="go_to_page">Go to page %1$d</string>
     <string name="stay_on_page">Stay on page %1$d</string>
     <string name="see_devices">See all devices</string>
+    <string name="about_page_there_and_here" tools:ignore="PluralsCandidate">About page %1$d there, %2$s. Page %3$d here.</string>
+    <string name="your_devices">Your other devices</string>
+    <string name="checking_devices">Checking…</string>
+    <string name="check_again">Check again</string>
+    <string name="devices_no_answer">Your server didn\'t answer.</string>
+    <string name="devices_before">What it said before is below.</string>
+    <string name="no_place_keeper">No server keeps your place in this book. Connect one that has it, such as BookOrbit, in Sources.</string>
+    <string name="this_phone">This phone</string>
+    <string name="some_device">Another device</string>
+    <string name="audiobook_on">Audiobook, %1$s</string>
+    <string name="not_opened_here">Not opened here yet</string>
+    <string name="no_other_device">No other device has been in this book yet.</string>
+    <string name="this_moment">now</string>
+    <string name="today_time">today %1$s</string>
+    <string name="yesterday_time">yesterday %1$s</string>
+    <string name="and_then" translatable="false">%1$s, %2$s</string>
+    <string name="at_page">page %1$d</string>
+    <string name="about_page">about page %1$d</string>
+    <string name="go">Go</string>
+    <string name="way_back_note">After a jump, \"Back to page %1$d\" stays at the bottom until you turn a few pages.</string>
+    <string name="way_back_note_plain">After a jump, the way back stays at the bottom until you turn a few pages.</string>
+    <string name="moved">You are at another place now</string>
+    <string name="back_to_last_place">Back to where you were</string>
 
     <!-- The menu, the contents and the search -->
     <string name="contents">Contents</string>

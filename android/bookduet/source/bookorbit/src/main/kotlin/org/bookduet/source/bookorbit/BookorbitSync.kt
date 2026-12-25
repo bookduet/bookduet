@@ -20,6 +20,10 @@ import org.bookduet.store.Sitting
 class BookorbitSync internal constructor(private val web: Web) : Sync {
     override val time = true
 
+    /** So it is for a text whose words the server has found in the recording. */
+    override suspend fun together(key: String): Boolean =
+        orNull { web.get<InStep>("books/$key/read-aloud-sync") }?.state == "enabled"
+
     override suspend fun places(key: String): List<RemotePlace> {
         val read = web.get<Progress>("reading-progress", "bookId" to key).items.mapNotNull {
             val seen = Facts.millis(it.text.updatedAt) ?: return@mapNotNull null

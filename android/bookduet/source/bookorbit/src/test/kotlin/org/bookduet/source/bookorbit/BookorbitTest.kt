@@ -182,6 +182,18 @@ class BookorbitTest : KindTest() {
     }
 
     @Test
+    fun `it says whether the text and the recording go together`() = runBlocking<Unit> {
+        answers()
+        val sync = open().sync!!
+        fun says(state: String) = server.answer("GET /books/api/v1/books/5/read-aloud-sync", """{"state":"$state"}""")
+        says("enabled")
+        assertThat(sync.together("5")).isTrue()
+        says("unavailable")
+        assertThat(sync.together("5")).isFalse()
+        assertThat(sync.together("6")).isFalse()
+    }
+
+    @Test
     fun `marks go both ways`() = runBlocking<Unit> {
         answers()
         val sync = open().sync!!

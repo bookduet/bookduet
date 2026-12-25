@@ -41,7 +41,6 @@ import org.bookduet.screen.reader.book.OpenBook
 import org.bookduet.screen.reader.book.at
 import org.bookduet.store.isAudio
 import org.bookduet.ui.IconAction
-import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.R as UiR
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.TopBar
@@ -71,14 +70,12 @@ internal fun ReaderControls(model: ReaderModel, now: BookNow, listening: Boolean
 @Composable
 private fun WhereInBook(model: ReaderModel, now: BookNow) {
     val spot = now.spot ?: return
-    val messages = LocalMessages.current
     // While the finger is on the slider it says where it would go; the page goes there when it is lifted.
     var going by remember { mutableStateOf<Float?>(null) }
     val fraction = going?.toDouble() ?: spot.start
     val chapter = if (going == null) now.chapter else now.chapters.at(fraction)
     val page = now.length?.let { stringResource(R.string.page_of, it.page(fraction), it.pages) }
         ?: stringResource(R.string.percent, percentOf(fraction))
-    val wasOn = now.page?.let { stringResource(R.string.back_to_page, it) }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
         Text(
             chapter?.title.orEmpty(),
@@ -95,17 +92,12 @@ private fun WhereInBook(model: ReaderModel, now: BookNow) {
         Modifier.semantics { stateDescription = page },
         onValueChangeFinished = {
             going?.let { to ->
-                model.book.go(OpenBook.To.Fraction(to.toDouble()))
-                if (wasOn != null) messages.wayBack(model.book, spot.cfi, wasOn, page)
+                model.book.leap(OpenBook.To.Fraction(to.toDouble()))
             }
             going = null
         }
     )
 }
-
-/** After a leap the reader can still find the page they were on. */
-internal fun org.bookduet.ui.Messages.wayBack(book: OpenBook, cfi: String, back: String, there: String) =
-    undoable(there, back) { book.go(OpenBook.To.Cfi(cfi)) }
 
 @Composable
 private fun Sound(model: ReaderModel, now: BookNow, work: Long, go: Go) {

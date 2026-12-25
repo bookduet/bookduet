@@ -211,32 +211,40 @@ class Player internal constructor(
     }
 
     /** The page and the voice count a book differently, but never by much. A place far off is of another copy. */
-    private fun Reel.timeOf(place: String, fraction: Double): Long {
+    private fun Reel.timeOf(place: String, fraction: Double, chapter: String? = null): Long {
         val told = pieceAt(place)?.let(line::startOf)
-        return told?.takeIf { abs(line.fractionAt(it) - fraction) < AnotherCopy } ?: line.atFraction(fraction)
+        return told?.takeIf { abs(line.fractionAt(it) - fraction) < AnotherCopy } ?: line.atFraction(fraction, chapter)
+    }
+
+    /** The time holds only for the recording it was measured in, and as long as that is known to last as long. */
+    private fun Reel.timeOf(heard: Place): Long {
+        val same = heard.copy == null || heard.copy == (this@Player.voice as? Voice.Narrator)?.copy
+        val at = heard.at.toLongOrNull()?.takeIf {
+            same && abs(
+                line.fractionAt(it) - heard.fraction
+            ) < Progress.SamePage
+        }
+        return at ?: line.atFraction(heard.fraction)
     }
 
     /** Where the reader was, by ear or by eye, whichever was later. */
     private suspend fun Reel.lastPlace(work: Long): Long {
-        val own = places.of(work).first().filter { it.device == Place.ThisDevice }
-        val heard = own.find { it.kind == PlaceKind.Audio }
-        val read = own.find { it.kind == PlaceKind.Text }
-        pausedAt = own.maxOfOrNull { it.seenAt }
+        val mine = places.of(work).first().filter { it.device == Place.ThisDevice }
+        val heard = mine.find { it.kind == PlaceKind.Audio }
+        val read = mine.find { it.kind == PlaceKind.Text }
+        pausedAt = mine.maxOfOrNull { it.seenAt }
         val at = when {
             read != null && (heard == null || read.isReadOn(heard.fraction, heard.seenAt)) ->
-                timeOf(read.at, read.fraction)
+                timeOf(read.at, read.fraction, read.chapter)
             heard == null -> line.atFraction(shelf.book(work).first()?.reading?.fraction ?: 0.0)
-            // The time holds only for the voice it was measured with, and as long as that is known to last as long.
-            else ->
-                heard.at.toLongOrNull()?.takeIf { abs(line.fractionAt(it) - heard.fraction) < Progress.SamePage }
-                    ?: line.atFraction(heard.fraction)
+            else -> timeOf(heard)
         }
         return startIfOver(at)
     }
 
     /** Whether the reader went on by eye after a voice had stopped at [heard]. A page starts a little before that. */
     private fun Place.isReadOn(heard: Double, since: Long) =
-        seenAt > since && fraction - heard !in -OnePage..Progress.SamePage
+        seenAt - since > Progress.Behind && fraction - heard !in -OnePage..Progress.SamePage
 
     /** A book that is over starts again. */
     private fun Reel.startIfOver(at: Long) = at.takeIf { it < line.total - AlmostOver } ?: 0
@@ -251,7 +259,7 @@ class Player internal constructor(
         val readOn = readTo?.takeIf { !wanted && it.isReadOn(reel.line.fractionAt(deck.at), savedAt) }
         wanted = true
         when {
-            readOn != null -> deck.seek(reel.startIfOver(reel.timeOf(readOn.at, readOn.fraction)))
+            readOn != null -> deck.seek(reel.startIfOver(reel.timeOf(readOn.at, readOn.fraction, readOn.chapter)))
             finished -> deck.seek(0)
             else -> stepBack()
         }
@@ -442,7 +450,10 @@ class Player internal constructor(
         moved = deck.player.isPlaying
         val at = deck.at
         val fraction = reel.line.fractionAt(at)
-        val here = Here(work, PlaceKind.Audio, fraction, "$at", chapter = titleOf(reel.line, reel.line.chapterAt(at)))
+        val chapter = titleOf(reel.line, reel.line.chapterAt(at))
+        // The time of a machine's voice means nothing to another player.
+        val copy = (voice as? Voice.Narrator)?.copy
+        val here = Here(work, PlaceKind.Audio, fraction, "$at", chapter = chapter, copy = copy)
         val text = reel.sentence(deck.piece)?.at
         savedAt = clock.millis()
         saving = scope.launch { progress.heard(here, text, over) }

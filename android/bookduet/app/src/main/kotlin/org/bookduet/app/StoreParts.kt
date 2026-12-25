@@ -7,6 +7,7 @@ import org.bookduet.store.Answers
 import org.bookduet.store.Books
 import org.bookduet.store.Connections
 import org.bookduet.store.DuetDatabase
+import org.bookduet.store.Exchanges
 import org.bookduet.store.FolderFiles
 import org.bookduet.store.Imports
 import org.bookduet.store.Lists
@@ -60,4 +61,6 @@ interface StoreParts {
 
     @Provides fun stats(database: DuetDatabase): Stats = database.stats()
     @Provides fun news(database: DuetDatabase): NewsRows = database.news()
+
+    @Provides fun exchanges(database: DuetDatabase): Exchanges = database.exchanges()
 }

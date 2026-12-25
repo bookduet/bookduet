@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -20,11 +21,12 @@ class BookPlaces internal constructor(
     private val parts: Parts,
     private val scope: CoroutineScope,
     private val now: MutableStateFlow<BookNow>,
-    private val voice: BookVoice,
-    private val go: (OpenBook.To) -> Unit
+    private val book: OpenBook
 ) {
     /** When a server last said where the reader's other devices are. */
     val checkedAt: Flow<Long?> = parts.devices.checkedAt(work)
+
+    private val seen = mutableSetOf<Place>()
 
     fun today(): ZonedDateTime = ZonedDateTime.now(parts.clock)
 
@@ -39,7 +41,7 @@ class BookPlaces internal constructor(
     private suspend fun keep(now: BookNow) {
         val spot = now.spot ?: return
         // A voice keeps the place itself, more exactly.
-        if (voice.reads || voice.isOn.value && !spot.turned) return
+        if (book.voice.reads || book.voice.isOn.value && !spot.turned) return
         val fraction = if (spot.atEnd) 1.0 else spot.start
         parts.progress.at(
             Here(work, PlaceKind.Text, fraction, spot.cfi, now.page, now.chapter?.title, now.copy?.id, spot.turned)
@@ -50,19 +52,22 @@ class BookPlaces internal constructor(
     internal suspend fun watchOthers(mine: Place?) {
         scope.launch { parts.devices.check(work) }
         parts.places.of(work).map { furtherElsewhere(mine, it) }.distinctUntilChanged().filterNotNull()
+            // The answer may come late: with the connection, when the reader has read on.
+            .filter { it !in seen && it.isBeyond(now.value.spot?.start ?: 0.0) }
             .collect { place -> now.update { it.copy(elsewhere = place) } }
     }
 
     fun goTo(place: Place) {
+        scope.launch { book.leap(book.find(place)) }
+    }
+
+    /** The reader has looked at all [others] and chosen where to go on: there is nothing left to ask about them. */
+    fun choseAmong(others: List<Place>) {
+        seen += others
         stay()
-        toldWayBack()
-        val exact = isCfi(place.at) && place.copy == now.value.copy?.id
-        go(if (exact) OpenBook.To.Cfi(place.at) else OpenBook.To.Fraction(place.fraction))
     }
 
     fun stay() = now.update { it.copy(elsewhere = null) }
-
-    fun toldWayBack() = now.update { it.copy(cameFrom = null) }
 
     /** Where the reader is, for a way back. */
     internal fun here(): Place? = with(now.value) {
@@ -71,6 +76,6 @@ class BookPlaces internal constructor(
 
     /** The reader has put the book down for now. */
     internal fun rest() {
-        if (!voice.reads) parts.scope.launch { parts.progress.stopped() }
+        if (!book.voice.reads) parts.scope.launch { parts.progress.stopped(work) }
     }
 }

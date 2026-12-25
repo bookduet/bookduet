@@ -20,12 +20,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.bookduet.library.CloseBooks
-import org.bookduet.library.DeviceCheck
 import org.bookduet.library.NextPart
 import org.bookduet.library.NextReads
 import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Shown
+import org.bookduet.library.sync.Syncing
 import org.bookduet.server.KeptScores
 import org.bookduet.sources.Sources
 import org.bookduet.store.Work
@@ -47,7 +47,7 @@ class HomeParts(
     val shelf: Shelf,
     val next: NextReads,
     val sources: Sources,
-    val devices: DeviceCheck,
+    val devices: Syncing,
     val scores: KeptScores
 )
 

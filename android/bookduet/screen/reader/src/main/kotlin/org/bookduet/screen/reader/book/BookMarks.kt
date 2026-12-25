@@ -5,7 +5,10 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.bookduet.library.Undo
@@ -33,6 +36,24 @@ class BookMarks internal constructor(
 
     init {
         scope.launch { all.collect { draw() } }
+        scope.launch {
+            combine(all, book.state.map { it.length != null }.distinctUntilChanged()) { all, measured ->
+                if (measured) all else emptyList()
+            }.collect { locate(it) }
+        }
+    }
+
+    /** A server tells the exact place of a mark that was made elsewhere, but not how far into the book that is. */
+    private suspend fun locate(marks: List<Mark>) {
+        val now = book.state.value
+        val lost = marks.filter { it.fraction == 0.0 && it.page == null && isCfi(it.at) && it.copy == now.copy?.id }
+        if (lost.isEmpty()) return
+        val places = book.where(lost.map { it.at })
+        lost.forEach { mark ->
+            val at = places[mark.at] ?: return@forEach
+            val chapter = mark.chapter ?: now.chapters.at(at)?.title
+            this.marks.put(mark.copy(fraction = at, page = now.length?.page(at), chapter = chapter))
+        }
     }
 
     /** Marks made in another copy have no exact place in this one: they are in the list only. */

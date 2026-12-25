@@ -39,7 +39,10 @@ class PaperPage(context: Context, private val paper: Paper) : Page {
                 said.trySend(FromPage.Opened(toc))
                 move(message.fraction ?: 0.0)
             }
-            is ToPage.GoTo -> move(message.fraction ?: message.href?.let { paper.chapters[it.toInt()].third } ?: at)
+            is ToPage.GoTo -> move(
+                message.fraction ?: message.href?.let { paper.chapters[it.toInt()].third }
+                    ?: message.cfi?.let(::where) ?: at
+            )
             is ToPage.ShowFound -> move(where(message.cfi))
             is ToPage.Bookmarks -> {
                 bookmarks = message.items.map { it.id }
@@ -58,17 +61,23 @@ class PaperPage(context: Context, private val paper: Paper) : Page {
         }
     }
 
-    private fun where(cfi: String) = paper.found.entries.find { it.key.cfi == cfi }?.value ?: at
+    private fun where(cfi: String) = paper.found.entries.find { it.key.cfi == cfi }?.value
+        ?: cfi.removeSurrounding(Own, ")").toDoubleOrNull() ?: at
 
     private fun move(to: Double) {
         at = to
         val here = paper.chapters.indexOfLast { it.third <= to }.takeIf { it >= 0 }
-        said.trySend(FromPage.Moved("epubcfi(/6/2!/$to)", to, 0, tocId = here, bookmarkIds = bookmarks))
+        said.trySend(FromPage.Moved("$Own$to)", to, 0, tocId = here, bookmarkIds = bookmarks))
     }
 
     override fun serve(book: BookFiles) = "/book/"
 
     override fun close() {
         said.close()
+    }
+
+    private companion object {
+        /** How a place it names itself starts: what follows is how far it is. */
+        const val Own = "epubcfi(/6/2!/"
     }
 }

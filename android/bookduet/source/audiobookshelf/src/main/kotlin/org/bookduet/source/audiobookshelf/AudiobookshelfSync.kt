@@ -53,6 +53,8 @@ class AudiobookshelfSync internal constructor(private val web: Web) : Sync {
                 lastUpdate = place.seenAt
             )
         } else {
+            // The server's reader would start anew without one.
+            if (place.at.isEmpty()) return
             MediaProgress(
                 ebookLocation = JsonPrimitive(place.at),
                 ebookProgress = place.fraction,

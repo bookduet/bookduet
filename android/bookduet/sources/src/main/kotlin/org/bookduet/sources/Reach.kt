@@ -30,6 +30,8 @@ annotation class Bare
 object ReachParts {
     /** The one everything uses. */
     @Provides fun http(reach: Reach): OkHttpClient = reach.http
+
+    @Provides fun clocks(reach: Reach): ServerClocks = reach.clocks
 }
 
 /**
@@ -64,13 +66,15 @@ class Reach(
         servers().find { server -> server.all.any { it.host == host && it.port == port } }?.details
     }
 
+    internal val clocks = ServerClocks()
+
     val http: OkHttpClient = bare.newBuilder()
         .sslSocketFactory(trust, trust.phone)
         .hostnameVerifier(trust)
         .readTimeout(Patience, TimeUnit.SECONDS)
         .keepSecrets()
         // First of all, so that what the tests put in between sees the finished request.
-        .apply { interceptors().addAll(0, listOf(Interceptor(::proceed), Signing(::loginAt))) }
+        .apply { interceptors().addAll(0, listOf(clocks, Interceptor(::proceed), Signing(::loginAt))) }
         .build()
 
     /** Something was connected, changed or removed. */

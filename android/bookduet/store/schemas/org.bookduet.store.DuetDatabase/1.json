@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "ddb63e85e0355966b7a7b27a05903fea",
+    "identityHash": "da6069ef12b5ddded3cd014311593736",
     "entities": [
       {
         "tableName": "works",
@@ -146,7 +146,9 @@
           {
             "name": "index_works_isbnKey",
             "unique": false,
-            "columnNames": ["isbnKey"],
+            "columnNames": [
+              "isbnKey"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_works_isbnKey` ON `${TABLE_NAME}` (`isbnKey`)"
           },
@@ -1250,7 +1252,10 @@
           {
             "name": "index_past_same_import",
             "unique": true,
-            "columnNames": ["same", "import"],
+            "columnNames": [
+              "same",
+              "import"
+            ],
             "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_past_same_import` ON `${TABLE_NAME}` (`same`, `import`)"
           },
@@ -1655,13 +1660,20 @@
         ],
         "primaryKey": {
           "autoGenerate": false,
-          "columnNames": ["source", "key"]
+          "columnNames": [
+            "source",
+            "key"
+          ]
         },
         "indices": [
           {
             "name": "index_folder_files_source_book_part",
             "unique": false,
-            "columnNames": ["source", "book", "part"],
+            "columnNames": [
+              "source",
+              "book",
+              "part"
+            ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_folder_files_source_book_part` ON `${TABLE_NAME}` (`source`, `book`, `part`)"
           }
@@ -1671,8 +1683,83 @@
             "table": "connected",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
-            "columns": ["source"],
-            "referencedColumns": ["id"]
+            "columns": [
+              "source"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "exchanged",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server` TEXT NOT NULL, `what` TEXT NOT NULL, `work` INTEGER NOT NULL, `here` TEXT NOT NULL, `there` TEXT, `id` TEXT, PRIMARY KEY(`server`, `what`), FOREIGN KEY(`work`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "server",
+            "columnName": "server",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "what",
+            "columnName": "what",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "work",
+            "columnName": "work",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "here",
+            "columnName": "here",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "there",
+            "columnName": "there",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "server",
+            "what"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_exchanged_work",
+            "unique": false,
+            "columnNames": [
+              "work"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_exchanged_work` ON `${TABLE_NAME}` (`work`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "works",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "work"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       }
@@ -1685,7 +1772,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ddb63e85e0355966b7a7b27a05903fea')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'da6069ef12b5ddded3cd014311593736')"
     ]
   }
 }

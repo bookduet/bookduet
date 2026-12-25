@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import okhttp3.OkHttpClient
+import org.bookduet.library.sync.HasSyncing
 import org.bookduet.nav.Outside
 import org.bookduet.nav.To
 import org.bookduet.player.HasPlayer
@@ -28,6 +29,7 @@ open class DuetApplication :
     SingletonImageLoader.Factory,
     HasRounds,
     HasChores,
+    HasSyncing,
     HasPlayer {
     private val http by lazy { OkHttpClient() }
 
@@ -38,6 +40,7 @@ open class DuetApplication :
 
     override val rounds get() = graph.rounds
     override val chores get() = graph.chores
+    override val syncing get() = graph.syncing
     override val playing get() = graph.playing
 
     /** Places asked for from outside the app's own screens, as by a tap on a notification. */

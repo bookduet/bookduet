@@ -171,6 +171,10 @@ internal data class Manifest(
     fun startOf(asset: String) = assets.takeWhile { it.assetId != asset }.sumOf { it.durationMs ?: 0 }
 }
 
+/** Whether the places in the text and in the recording move together. */
+@Serializable
+internal data class InStep(val state: String)
+
 /** [positionMs] is from the start of one file. */
 @Serializable
 internal data class Playback(

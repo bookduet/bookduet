@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import okhttp3.OkHttpClient
 import org.bookduet.library.Listening
-import org.bookduet.library.OtherDevices
 import org.bookduet.library.Playing
 import org.bookduet.library.Progress
 import org.bookduet.library.RoomOpinions
@@ -33,6 +32,9 @@ import org.bookduet.library.RoomShelf
 import org.bookduet.library.Settings
 import org.bookduet.library.Sleep
 import org.bookduet.library.Voice
+import org.bookduet.library.sync.SyncParts
+import org.bookduet.library.sync.Syncing
+import org.bookduet.library.sync.ThisPhone
 import org.bookduet.screen.reader.book.Desk
 import org.bookduet.screen.reader.book.Frame
 import org.bookduet.screen.reader.book.OpenBook
@@ -48,8 +50,10 @@ import org.bookduet.screen.reader.page.ToPage
 import org.bookduet.screen.reader.words.Dictionaries
 import org.bookduet.screen.reader.words.Wiktionary
 import org.bookduet.screen.reader.words.Words
+import org.bookduet.sources.ByName
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Saver
+import org.bookduet.sources.ServerClocks
 import org.bookduet.sources.Source
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.Sources
@@ -61,6 +65,7 @@ import org.bookduet.store.FoundFile
 import org.bookduet.store.Mark
 import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
+import org.bookduet.store.Work
 import org.robolectric.Shadows.shadowOf
 
 /** Books that are read on a page of the test's, with the real database under them. */
@@ -79,6 +84,26 @@ internal class OneReader {
     var newPage: () -> TestPage = { TestPage(context) }
     val page: TestPage get() = pages.last()
 
+    private val progress =
+        Progress(database.books(), database.readings(), database.places(), database.sittings(), clock)
+    private val syncing = Syncing(
+        SyncParts(
+            NoSources,
+            NoNames,
+            ServerClocks(),
+            APhone,
+            database.books(),
+            database.nexts(),
+            database.answers(),
+            database.exchanges()
+        ),
+        progress,
+        settings,
+        {},
+        clock,
+        scope
+    )
+
     val desk = Desk(
         Parts(
             context,
@@ -87,9 +112,9 @@ internal class OneReader {
             Fonts(context),
             shelf,
             saver,
-            Progress(database.books(), database.readings(), database.places(), database.sittings(), clock),
+            progress,
             settings,
-            OtherDevices(shelf, NoSources, database.places(), settings, clock),
+            syncing,
             database.places(),
             database.readings(),
             database.marks(),
@@ -143,7 +168,11 @@ internal class OneReader {
         voice,
         saver,
         RoomOpinions(database.readings(), database.places(), clock),
-        OkHttpClient().let { Words(Dictionaries(context, it), Wiktionary(it), settings) }
+        OkHttpClient().let { Words(Dictionaries(context, it), Wiktionary(it), settings) },
+        syncing,
+        shelf,
+        database.places(),
+        clock
     )
 
     fun close() {
@@ -293,6 +322,15 @@ internal class TestVoice : Listening {
     companion object {
         const val WholeBook = 1_000_000L
     }
+}
+
+private object NoNames : ByName {
+    override suspend fun find(work: Work): ByName.Found? = null
+}
+
+private object APhone : ThisPhone {
+    override val name = "A phone"
+    override val id = "1"
 }
 
 private object NoSources : Sources {

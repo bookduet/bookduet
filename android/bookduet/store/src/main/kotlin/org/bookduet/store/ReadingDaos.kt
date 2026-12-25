@@ -42,9 +42,6 @@ interface Places {
     )
     suspend fun lastHere(works: List<Long>): List<Place>
 
-    @Query("SELECT * FROM places WHERE device = '${Place.ThisDevice}' AND sent = 0")
-    suspend fun toSend(): List<Place>
-
     @Upsert
     suspend fun put(place: Place)
 }
@@ -57,9 +54,6 @@ interface Marks {
     @Query("SELECT * FROM marks WHERE deleted = 0 ORDER BY madeAt DESC")
     fun all(): Flow<List<Mark>>
 
-    @Query("SELECT * FROM marks WHERE sent = 0")
-    suspend fun toSend(): List<Mark>
-
     @Upsert
     suspend fun put(mark: Mark)
 }
@@ -71,9 +65,6 @@ interface Sittings {
 
     @Query("SELECT * FROM sittings WHERE work = :work ORDER BY startedAt")
     fun of(work: Long): Flow<List<Sitting>>
-
-    @Query("SELECT * FROM sittings WHERE sent = 0")
-    suspend fun toSend(): List<Sitting>
 
     @Upsert
     suspend fun put(sitting: Sitting)

@@ -36,6 +36,8 @@ Screens name each other only as `To`, in `nav`. Each one there has the code of i
 Covers load through one image loader, made in `app` from the shared HTTP client. A cover's address may be a file, one of Android's own addresses or a web address.
 For a web address it first asks the sources (`Source.cover`), so that one that needs a login adds it, and no screen has to know.
 
+The reader's devices are kept together by `Syncing` in `library`. The database is the truth of each phone, and `exchanged` in it says what every server has been told, so that nothing is sent twice or lost. Servers are asked through the sources' `Sync`, and our own through `ByName`, which knows a book by its name instead of its source. A place of another device is only written down: the reader is asked before the page moves.
+
 What the app and the server say to each other is in [api](api/): one sample for each question. The tests of both sides use them, so neither can change alone.
 
 ## Server modules

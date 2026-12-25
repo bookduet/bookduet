@@ -19,12 +19,15 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.bookduet.library.Country
-import org.bookduet.library.DeviceCheck
 import org.bookduet.library.NextReads
+import org.bookduet.library.Progress
 import org.bookduet.library.RoomShelf
 import org.bookduet.library.Settings
+import org.bookduet.library.sync.SyncParts
+import org.bookduet.library.sync.Syncing
 import org.bookduet.nav.BookRef
 import org.bookduet.server.KeptScores
+import org.bookduet.sources.ServerClocks
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
@@ -79,12 +82,30 @@ class SlowPartsTest {
         silent(),
         clock
     )
+    private fun syncing() = Syncing(
+        SyncParts(
+            silent(),
+            silent(),
+            ServerClocks(),
+            silent(),
+            database.books(),
+            database.nexts(),
+            database.answers(),
+            database.exchanges()
+        ),
+        Progress(database.books(), database.readings(), database.places(), database.sittings(), clock),
+        Settings(database.settings()),
+        {},
+        clock,
+        scope
+    )
+
     private val more = BookAdvice(
         silent(),
         next,
         silent(),
         KeptScores(silent(), database.books(), scope),
-        DeviceCheck(silent(), database.books(), database.places(), database.answers(), database.nexts(), clock),
+        syncing(),
         Country(Settings(database.settings()), ApplicationProvider.getApplicationContext())
     )
 

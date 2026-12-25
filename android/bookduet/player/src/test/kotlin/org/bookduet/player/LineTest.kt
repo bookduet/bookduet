@@ -61,6 +61,17 @@ class LineTest {
     }
 
     @Test
+    fun `a place in the text stays in its chapter`() {
+        val line = Line(listOf(100), listOf(Chapter("Глава 1", 0), Chapter("Глава 2", 40), Chapter("Глава 3", 60)))
+        assertThat(line.atFraction(0.5, "глава 2.")).isEqualTo(50)
+        assertThat(line.atFraction(0.3, "Глава 2")).isEqualTo(40)
+        assertThat(line.atFraction(0.7, "Глава 2")).isEqualTo(59)
+        assertThat(line.atFraction(0.7, "Unknown")).isEqualTo(70)
+        assertThat(line.atFraction(1.0, "Глава 3")).isEqualTo(99)
+        assertThat(line.atFraction(0.1, "Глава 3")).isEqualTo(10)
+    }
+
+    @Test
     fun `a fraction and a time are the same place`() {
         assertThat(three.fractionAt(3_000)).isEqualTo(0.5)
         assertThat(three.atFraction(0.5)).isEqualTo(3_000)

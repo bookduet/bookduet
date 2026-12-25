@@ -21,13 +21,15 @@ data class BookNow(
     val columns: Int = 1,
     /** Where another device is further, until the reader has said what to do about it. */
     val elsewhere: Place? = null,
-    /** Where the reader was when something else led them to another place in the book, until they know the way back. */
-    val cameFrom: Place? = null,
     /** Whether it is known how long the book is and where its chapters start. */
-    val isMeasured: Boolean = false
+    val isMeasured: Boolean = false,
+    val cameFrom: CameFrom? = null
 ) {
     val chapter: Chapter? get() = spot?.let(chapters::current)?.let(chapters::get)
     val page: Int? get() = spot?.let { length?.page(it.start) }
+
+    /** Where the reader can go back to after a leap, unless that led to the same page. */
+    val wayBack: Place? get() = cameFrom?.place?.takeIf { isMeasured && spot != null && pageOf(it) != page }
 
     /** The page of [place], which may be from a device that counts others. */
     fun pageOf(place: Place): Int? = length?.page(place.fraction) ?: place.page
@@ -38,6 +40,15 @@ data class BookNow(
         data object Open : Stage
 
         data class Failed(val why: Why) : Stage
+    }
+}
+
+/** Where the reader leapt from, until they have turned a few pages where they are now. */
+data class CameFrom(val place: Place, private val turns: Int = 0) {
+    internal fun turned(): CameFrom? = copy(turns = turns + 1).takeIf { it.turns < AFewPages }
+
+    private companion object {
+        const val AFewPages = 3
     }
 }
 

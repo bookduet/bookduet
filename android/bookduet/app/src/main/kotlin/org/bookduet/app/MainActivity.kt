@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.chores.opened()
+        app.graph.syncing.opened()
     }
 
     private fun follow(intent: Intent) {

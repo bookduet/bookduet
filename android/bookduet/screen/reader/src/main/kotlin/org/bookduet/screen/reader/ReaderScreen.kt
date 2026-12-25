@@ -1,7 +1,6 @@
 package org.bookduet.screen.reader
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -43,7 +43,6 @@ import org.bookduet.screen.reader.look.Paper
 import org.bookduet.screen.reader.look.VolumeKeys
 import org.bookduet.screen.reader.look.now
 import org.bookduet.screen.reader.look.paper
-import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.drawn
 
 /** E1, or E3 while listening, and E2 and E6 over it; E8 and E14 are sheets of its own. */
@@ -66,7 +65,6 @@ internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
     PhoneBars(open && (listening || !model.controls), if (model.controls) paperOfApp().dark else paper.dark)
     VolumeKeysTurn(model::volumeKey.takeIf { open && habits.volume != VolumeKeys.Off })
     WaysBack(model)
-    WayBackMessage(now, model)
     Column(Modifier.fillMaxSize().background(paper.ground).drawn(codeOf(model, listening))) {
         if (stage is BookNow.Stage.Failed) {
             FailedToOpen(stage.why, now, go, onTry = model.book::tryAgain)
@@ -75,6 +73,10 @@ internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
         Box(Modifier.weight(1f)) {
             PageAndLine(model, now, habits, paper, hasLine = !listening)
             if (!open) CircularProgressIndicator(Modifier.align(Alignment.Center))
+            now.wayBack?.takeUnless { model.controls || selected != null }?.let { back ->
+                val above = Modifier.align(Alignment.BottomCenter).padding(bottom = if (listening) 8.dp else AboveLine)
+                BackTo(now.pageOf(back), model.book::goBack, above)
+            }
             // Not the one for a column, which would unfold it from above.
             androidx.compose.animation.AnimatedVisibility(model.controls, Modifier.fillMaxSize(), fadeIn(), fadeOut()) {
                 ReaderControls(model, now, listening, work, go)
@@ -107,17 +109,10 @@ private fun Panel(model: ReaderModel, work: Long, go: Go) {
     )
 }
 
-/** After a note or a quote has led the reader into the book, they can still go to where they were in it. */
+/** After a leap. Where to, is said by its [page] when that is known. */
 @Composable
-private fun WayBackMessage(now: BookNow, model: ReaderModel) {
-    val from = now.cameFrom ?: return
-    val messages = LocalMessages.current
-    val there = stringResource(R.string.moved)
-    val back = stringResource(R.string.back_to_page, now.pageOf(from) ?: return)
-    LaunchedEffect(from) {
-        messages.undoable(there, back) { model.book.places.goTo(from) }
-        model.book.places.toldWayBack()
-    }
+internal fun BackTo(page: Int?, onGo: () -> Unit, modifier: Modifier = Modifier) = FilledTonalButton(onGo, modifier) {
+    Text(page?.let { stringResource(R.string.back_to_page, it) } ?: stringResource(R.string.back_to_last_place))
 }
 
 /** Which drawing the screen is at the moment. */
@@ -177,6 +172,9 @@ private fun BottomLine(now: BookNow, habits: Habits, paper: Paper) {
 }
 
 private const val DividerAlpha = 0.3f
+
+/** The line at the bottom of the page can still be read under it. */
+private val AboveLine = 40.dp
 
 @Composable
 private fun bottomLine(now: BookNow, habits: Habits): Pair<String, String> {

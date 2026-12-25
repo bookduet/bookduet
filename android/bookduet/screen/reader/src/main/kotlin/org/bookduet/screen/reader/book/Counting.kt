@@ -1,7 +1,9 @@
 package org.bookduet.screen.reader.book
 
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import org.bookduet.store.plainText
 
 /** An entry of the contents. [at] is where it starts, from 0 to 1, once the page has looked. */
 data class Chapter(val id: Int, val title: String, val href: String, val depth: Int, val at: Double? = null)
@@ -50,6 +52,20 @@ fun List<Chapter>.current(spot: Spot): Int? = indexOfFirst { it.id == spot.chapt
 /** The chapter that a place in the book is in. */
 fun List<Chapter>.at(fraction: Double): Chapter? = lastOrNull { it.at != null && it.at <= fraction + Near }
 
+/**
+ * How far into the text a voice is that is at [fraction] of its recording, in a chapter with the name [chapter]. Text
+ * and voice don't run side by side, but a place in a chapter of one is in the same chapter of the other.
+ */
+fun List<Chapter>.within(chapter: String?, fraction: Double): Double {
+    val name = chapter?.let(::plainText)?.ifEmpty { null } ?: return fraction
+    val index = indices.singleOrNull { plainText(get(it).title) == name } ?: return fraction
+    val start = get(index).at
+    val end = endOf(index)
+    if (start == null || end == null) return fraction
+    // That far off, the two only number their chapters differently.
+    return fraction.coerceIn(start, maxOf(start, end - ALine)).takeIf { abs(it - fraction) < Apart } ?: fraction
+}
+
 /** Where the chapter at [index] ends: where the next one starts. Null while that isn't known. */
 fun List<Chapter>.endOf(index: Int): Double? {
     val start = get(index).at ?: return null
@@ -58,6 +74,8 @@ fun List<Chapter>.endOf(index: Int): Double? {
 }
 
 private const val Near = 1e-7
+private const val ALine = 1e-4
+private const val Apart = 0.15
 
 /** How fast the reader reads, in characters a minute, after a page of [characters] took [millis]. */
 fun learnt(speed: Double, characters: Double, millis: Long): Double {

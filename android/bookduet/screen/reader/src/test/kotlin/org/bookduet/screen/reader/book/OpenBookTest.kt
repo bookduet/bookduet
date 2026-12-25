@@ -132,10 +132,10 @@ class OpenBookTest {
         val work = reader.book("town.epub")
         reader.leaveOff(work, 0.7)
         read(work, at = cfi(0.1))
-        soon("the way back") { now.cameFrom?.fraction == 0.7 }
-        book.places.goTo(checkNotNull(now.cameFrom))
+        soon("the way back") { now.wayBack?.fraction == 0.7 }
+        book.goBack()
         soon("the old place") { now.spot?.cfi == cfi(0.7) }
-        assertThat(now.cameFrom).isNull()
+        assertThat(now.wayBack).isNull()
     }
 
     @Test
@@ -144,10 +144,10 @@ class OpenBookTest {
         reader.leaveOff(work, 0.1)
         read(work, at = cfi(0.1))
         settle()
-        assertThat(now.cameFrom).isNull()
+        assertThat(now.wayBack).isNull()
         read(reader.book("town.fb2", title = "Другой"), at = cfi(0.1))
         settle()
-        assertThat(now.cameFrom).isNull()
+        assertThat(now.wayBack).isNull()
     }
 
     @Test
@@ -157,7 +157,7 @@ class OpenBookTest {
         reader.page.turn(0.6)
         soon("the turn") { now.spot?.cfi == cfi(0.6) }
         read(work, at = cfi(0.1))
-        soon("the way back") { now.cameFrom?.at == cfi(0.6) }
+        soon("the way back") { now.wayBack?.at == cfi(0.6) }
     }
 
     @Test

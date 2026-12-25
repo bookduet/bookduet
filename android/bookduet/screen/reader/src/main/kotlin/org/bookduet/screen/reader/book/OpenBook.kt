@@ -58,9 +58,6 @@ class OpenBook internal constructor(
     private var opening: Job? = null
     private var wanted = Wanted(null, null)
 
-    /** Where the reader was before they were led to a place in the book, until that is on the page. */
-    private var left: Place? = null
-
     /** Whether the page that is there has shown something. */
     private var works = false
     private var files: BookFiles? = null
@@ -84,7 +81,7 @@ class OpenBook internal constructor(
 
     val twoPages = TwoPagesChoice(work, parts.readings, parts.settings)
     val voice = BookVoice(work, parts.listening, scope, this)
-    val places = BookPlaces(work, parts, scope, now, voice, ::go)
+    val places = BookPlaces(work, parts, scope, now, this)
 
     init {
         scope.launch { places.keep() }
@@ -97,10 +94,7 @@ class OpenBook internal constructor(
     /** Opens the book, at [at] when it is given. [copy] is the reader's wish; without one it is the last one read. */
     fun open(copy: Long? = null, at: String? = null) {
         if (opening == null || copy != null && copy != now.value.copy?.id) return open(Wanted(copy, at))
-        if (at != null) {
-            left = places.here()
-            go(To.Cfi(at))
-        }
+        if (at != null) leap(To.Cfi(at))
     }
 
     private class Wanted(val copy: Long?, val at: String?)
@@ -132,9 +126,9 @@ class OpenBook internal constructor(
         val opened = parts.opener.open(here(copy), book.work.title).also { files = it }
         now.update {
             val length = printed(book.work.pages, copy)?.let { pages -> Length(0, pages) }
-            BookNow(book, copy, length = length, columns = it.columns)
+            val from = mine?.takeIf { wanted.at != null }?.let(::CameFrom)
+            BookNow(book, copy, length = length, columns = it.columns, cameFrom = from)
         }
-        left = mine.takeIf { wanted.at != null }
         coroutineScope {
             launch { places.watchOthers(mine) }
             keepShown(opened, start(mine, book, copy, wanted.at))
@@ -147,8 +141,7 @@ class OpenBook internal constructor(
     /** Where to open the book: the exact place when it is one in this [copy], else about as far as it was read. */
     private fun start(mine: Place?, book: ShelfBook, copy: Copy, at: String?): Start {
         if (at != null) return Start(at, null)
-        val exact = mine?.takeIf { it.copy == null || it.copy == copy.id }?.at
-        return Start(exact, mine?.fraction ?: book.reading?.fraction?.takeIf { it < 1 })
+        return Start(exact(mine, copy), mine?.fraction ?: book.reading?.fraction?.takeIf { it < 1 })
     }
 
     private class Start(val cfi: String?, val fraction: Double?)
@@ -237,15 +230,6 @@ class OpenBook internal constructor(
             )
         }
         voice.moved(byReader = false)
-        offerWayBack()
-    }
-
-    /** Only once the pages are counted is it known whether the reader was on this one. */
-    private fun offerWayBack() {
-        val from = left ?: return
-        if (!now.value.isMeasured || now.value.spot == null) return
-        left = null
-        now.update { it.copy(cameFrom = from.takeIf { place -> it.pageOf(place) != it.page }) }
     }
 
     private fun moved(said: FromPage.Moved) {
@@ -253,10 +237,15 @@ class OpenBook internal constructor(
         val before = now.value
         val spot = spots.moved(said, before)
         // When the reader has read on, the question about the other device is answered.
-        now.update { it.copy(spot = spot, elsewhere = it.elsewhere.takeUnless { said.turned }) }
+        now.update {
+            it.copy(
+                spot = spot,
+                elsewhere = it.elsewhere?.takeUnless { place -> said.turned || !place.isBeyond(spot.start) },
+                cameFrom = if (said.turned) it.cameFrom?.turned() else it.cameFrom
+            )
+        }
         scope.launch { pace.turned(before.spot.takeIf { said.turned }, spot, before.length?.characters ?: 0) }
         voice.moved(said.turned)
-        offerWayBack()
     }
 
     private fun failed(said: FromPage.Failed) {
@@ -301,6 +290,18 @@ class OpenBook internal constructor(
                 is To.Found -> ToPage.ShowFound(to.cfi)
             }
         )
+    }
+
+    /** Goes far away, and remembers the way back: to [from], or to the page that is shown. */
+    fun leap(to: To, from: Place? = places.here()) {
+        now.update { it.copy(cameFrom = from?.let(::CameFrom)) }
+        go(to)
+    }
+
+    fun goBack() {
+        val from = now.value.cameFrom?.place ?: return
+        now.update { it.copy(cameFrom = null) }
+        go(exact(from, now.value.copy)?.let(To::Cfi) ?: To.Fraction(from.fraction))
     }
 
     /** Android lays nothing out that isn't on the screen: until the page is there again, it can't go anywhere. */

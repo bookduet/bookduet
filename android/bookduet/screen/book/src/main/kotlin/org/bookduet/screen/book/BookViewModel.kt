@@ -14,12 +14,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import org.bookduet.library.Country
-import org.bookduet.library.DeviceCheck
 import org.bookduet.library.NextReads
 import org.bookduet.library.Opinions
 import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Undo
+import org.bookduet.library.sync.Syncing
 import org.bookduet.server.Advice
 import org.bookduet.server.KeptScores
 import org.bookduet.sources.Saver
@@ -52,7 +52,7 @@ class BookAdvice(
     val next: NextReads,
     val advice: Advice,
     val scores: KeptScores,
-    val devices: DeviceCheck,
+    val devices: Syncing,
     val country: Country
 )
 

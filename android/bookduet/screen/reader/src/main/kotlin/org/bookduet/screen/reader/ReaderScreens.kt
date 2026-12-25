@@ -53,6 +53,7 @@ import org.bookduet.screen.reader.words.DictionariesScreen
 import org.bookduet.screen.reader.words.Offered
 import org.bookduet.screen.reader.words.WordChoices
 import org.bookduet.store.Mark
+import org.bookduet.store.PlaceKind
 import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.Messages
 import org.bookduet.ui.R as UiR
@@ -85,6 +86,7 @@ class ReaderScreens(
         entry<To.Read>({ "read ${it.work}" }) { Read(it, go) }
         entry<To.Contents> { Contents(it, go) }
         entry<To.SearchInBook> { Search(it.work, go) }
+        entry<To.Devices> { Devices(it.work, go) }
         entry<To.ReaderMenu> { Menu(it.work, go) }
         entry<To.PageLook> { Look(it.work, go) }
         entry<To.TwoPages> { place ->
@@ -129,7 +131,7 @@ class ReaderScreens(
         val marks by book.marks.all.collectAsStateWithLifecycle()
         val speed by settings.of(PageChoices.Speed).collectAsStateWithLifecycle(PageChoices.Speed.atFirst)
         var part by rememberSaveable { mutableStateOf(place.part) }
-        val leap = leap(book, now, go)
+        val leap = leap(book, go)
         val messages = LocalMessages.current
         val removed = stringResource(R.string.removed)
         val undo = stringResource(UiR.string.undo)
@@ -170,10 +172,45 @@ class ReaderScreens(
         val book = hold(work).book
         val now by book.state.collectAsStateWithLifecycle()
         val found by book.search.found.collectAsStateWithLifecycle()
-        val leap = leap(book, now, go)
+        val leap = leap(book, go)
         Behind(book, now) {
             SearchScreen(now, found, book.search::find, { leap(OpenBook.To.Found(it.cfi)) }, go::back)
         }
+    }
+
+    @Composable
+    private fun Devices(work: Long, go: Go) {
+        val model = viewModel { DevicesModel(work, desk, tools.syncing, tools.shelf, tools.places, tools.clock) }
+        val now by model.now.collectAsStateWithLifecycle()
+        val messages = LocalMessages.current
+        val moved = stringResource(R.string.moved)
+        val back = stringResource(R.string.back_to_last_place)
+        val read = { book: OpenBook -> if (book.isBeingRead) go.back() else go.instead(To.Read(work)) }
+        val shown = now ?: return
+        DevicesScreen(
+            shown,
+            model.checked,
+            DevicesDo(
+                check = model::check,
+                go = { place ->
+                    if (place == null) model.stay()
+                    when {
+                        place == null && shown.reading -> go.back()
+                        place == null -> go.instead(if (shown.isHeard) To.Player(work) else To.Read(work))
+                        place.kind == PlaceKind.Text && shown.hasText || !shown.hasAudio -> model.goTo(place, read)
+                        else -> {
+                            val before = shown.heardAt
+                            val at = shown.timeOf(place)
+                            go.instead(To.Player(work, at?.first, at?.second))
+                            if (before != null) {
+                                messages.offer(moved, back) { tools.listening.play(work, atMillis = before) }
+                            }
+                        }
+                    }
+                },
+                back = go::back
+            )
+        )
     }
 
     @Composable
@@ -308,18 +345,10 @@ private fun placeOf(mark: Mark, now: BookNow): OpenBook.To = if (isCfi(mark.at) 
     (mark.copy == null || mark.copy == now.copy?.id)
 ) OpenBook.To.Cfi(mark.at) else OpenBook.To.Fraction(mark.fraction)
 
-/** Goes to a place in the book and back to the page, with a way back to where the reader was. */
-@Composable
-private fun leap(book: OpenBook, now: BookNow, go: Go): (OpenBook.To) -> Unit {
-    val messages = LocalMessages.current
-    val back = now.page?.let { stringResource(R.string.back_to_page, it) }
-    val moved = stringResource(R.string.moved)
-    return { to ->
-        val from = now.spot?.cfi
-        book.go(to)
-        if (from != null && back != null) messages.wayBack(book, from, back, moved)
-        if (book.isBeingRead) go.back() else go.instead(To.Read(book.work))
-    }
+/** Goes to a place in the book and back to the page. */
+private fun leap(book: OpenBook, go: Go): (OpenBook.To) -> Unit = { to ->
+    book.leap(to)
+    if (book.isBeingRead) go.back() else go.instead(To.Read(book.work))
 }
 
 /**

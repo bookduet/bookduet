@@ -23,6 +23,7 @@ import org.bookduet.library.PageColours
 import org.bookduet.library.Playing
 import org.bookduet.library.Settings
 import org.bookduet.library.ShelfBook
+import org.bookduet.library.sync.Checked
 import org.bookduet.nav.ContentsPart
 import org.bookduet.nav.Go
 import org.bookduet.nav.To
@@ -187,6 +188,40 @@ class ReaderPicturesTest {
             )
         }
     }
+
+    @Test
+    fun twoDevicesHeard() = checkPictures("two_devices_heard") {
+        val seen = today.minusMinutes(50).toInstant().toEpochMilli()
+        val heard = Place(1, "t", PlaceKind.Audio, 0.1, "7080000", deviceName = "Tablet", seenAt = seen, copy = 2)
+        Sheet { TwoDevices(heard, 41, 5, today, {}, {}, {}) }
+    }
+
+    private fun at(kind: PlaceKind, fraction: Double, at: String, hoursAgo: Long) =
+        Place(1, "tablet", kind, fraction, at, seenAt = today.minusHours(hoursAgo).toInstant().toEpochMilli())
+
+    private val mine = at(PlaceKind.Text, 0.01, "a", 0).copy(device = Place.ThisDevice)
+
+    @Test
+    fun devices() = checkPictures("devices") {
+        val tablet = "Lenovo tablet of the whole family"
+        val others = listOf(
+            at(PlaceKind.Text, 0.13, "b", 23).copy(deviceName = tablet),
+            at(PlaceKind.Audio, 0.15, "7080000", 26).copy(deviceName = tablet),
+            at(PlaceKind.Text, 0.09, "", 80).copy(device = "web", deviceName = "Web reader"),
+            at(PlaceKind.Text, 0.05, "", 700).copy(device = "bookorbit")
+        )
+        val now = DevicesNow(now, mine, null, others, mine.seenAt, today, reading = true)
+        DevicesScreen(now, Checked.Answered, DevicesDo({}, {}, {}))
+    }
+
+    @Test
+    fun devicesWithNoAnswer() = checkPictures("devices_no_answer") {
+        val now = DevicesNow(now, mine, null, emptyList(), today.minusHours(3).toInstant().toEpochMilli(), today)
+        DevicesScreen(now, Checked.NoAnswer, DevicesDo({}, {}, {}))
+    }
+
+    @Test
+    fun backTo() = checkPictures("back_to") { Box(Modifier.fillMaxSize(), Alignment.Center) { BackTo(38, {}) } }
 
     @Test
     fun note() = checkPictures("note") {

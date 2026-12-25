@@ -7,6 +7,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.Inject
+import java.time.Clock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,9 +25,11 @@ import org.bookduet.library.Listening
 import org.bookduet.library.Opinions
 import org.bookduet.library.Playing
 import org.bookduet.library.Settings
+import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Undo
 import org.bookduet.library.Voice
+import org.bookduet.library.sync.Syncing
 import org.bookduet.nav.To
 import org.bookduet.screen.reader.book.BookNow
 import org.bookduet.screen.reader.book.Desk
@@ -44,6 +47,7 @@ import org.bookduet.screen.reader.words.Meaning
 import org.bookduet.screen.reader.words.Words
 import org.bookduet.sources.Saver
 import org.bookduet.store.Mark
+import org.bookduet.store.Places
 import org.bookduet.store.isAudio
 
 /** What a reader uses beside the open book. */
@@ -55,7 +59,11 @@ class ReaderTools(
     val listening: Listening,
     val saver: Saver,
     val opinions: Opinions,
-    val words: Words
+    val words: Words,
+    val syncing: Syncing,
+    val shelf: Shelf,
+    val places: Places,
+    val clock: Clock
 )
 
 /** What the reader has chosen that matters here and now, unlike the look of the page. */

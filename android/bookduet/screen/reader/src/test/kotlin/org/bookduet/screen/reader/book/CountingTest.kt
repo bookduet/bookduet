@@ -5,6 +5,17 @@ import org.junit.Test
 
 class CountingTest {
 
+    @Test
+    fun `a place in the recording stays in its chapter of the text`() {
+        val chapters = listOf(0.0, 0.4, 0.6).mapIndexed { index, at -> Chapter(index, "Глава ${index + 1}", "", 0, at) }
+        assertThat(chapters.within("глава 2", 0.5)).isEqualTo(0.5)
+        assertThat(chapters.within("Глава 2", 0.3)).isEqualTo(0.4)
+        assertThat(chapters.within("Глава 2", 0.7)).isWithin(0.001).of(0.6)
+        assertThat(chapters.within("Another", 0.7)).isEqualTo(0.7)
+        assertThat(chapters.within(null, 0.7)).isEqualTo(0.7)
+        assertThat(chapters.within("Глава 2", 0.1)).isEqualTo(0.1)
+    }
+
     private val length = Length(characters = 180_000)
     private val chapters = listOf(
         Chapter(0, "Part", "a", 0, 0.1),

@@ -6,6 +6,8 @@ import dev.zacsweers.metro.SingleIn
 import java.time.Clock
 import java.util.UUID
 import kotlin.math.abs
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -46,8 +48,13 @@ class Progress(
     private var open: Sitting? = null
     private var movedAt = 0L
 
+    private val putDown = MutableSharedFlow<Long>(extraBufferCapacity = 16)
+
+    /** The books the reader has closed or paused, by the number of the work. */
+    val rested: SharedFlow<Long> = putDown
+
     /** The reader is [here] now, and was reading or listening since the last time this was said. */
-    suspend fun at(here: Here) = one.withLock { keep(here) }
+    suspend fun at(here: Here) = one.withLock { keep(here, clock.millis()) }
 
     /**
      * Like [at], for a voice, which moves the page too: to [text] when the voice knows what it reads, else to the same
@@ -55,10 +62,10 @@ class Progress(
      */
     suspend fun heard(here: Here, text: String? = null, over: Boolean = false) = one.withLock {
         val page = places.of(here.work).first().find { it.device == Place.ThisDevice && it.kind == PlaceKind.Text }
-        keep(here, over)
-        if (over) open = null
+        val now = clock.millis()
+        keep(here, now, over)
+        if (over) rest(here.work)
         if (text != null || page == null || abs(page.fraction - here.fraction) > SamePage) {
-            val now = clock.millis()
             places.put(
                 Place(
                     here.work,
@@ -67,14 +74,13 @@ class Progress(
                     here.fraction,
                     text.orEmpty(),
                     chapter = here.chapter,
-                    seenAt = now
+                    seenAt = now - Behind
                 )
             )
         }
     }
 
-    private suspend fun keep(here: Here, over: Boolean = false) {
-        val now = clock.millis()
+    private suspend fun keep(here: Here, now: Long, over: Boolean = false) {
         val before = readings.of(here.work).first() ?: Reading(here.work)
         books.setOpened(here.work, now)
         readings.put(before.copy(fraction = here.fraction, startedAt = before.startedAt ?: now, openedAt = now))
@@ -108,8 +114,19 @@ class Progress(
         return copy(endedAt = movedAt + since, millis = millis + since.coerceAtLeast(0), pages = pages + page)
     }
 
-    /** The book was closed or the voice stopped: what follows is another sitting. */
-    suspend fun stopped() = one.withLock { open = null }
+    /**
+     * The book was closed or the voice stopped: what follows is another sitting. [work] tells which book, when it may
+     * be that nothing was read in it.
+     */
+    suspend fun stopped(work: Long? = null) = one.withLock { rest(work) }
+
+    private fun rest(work: Long?) {
+        (open?.work ?: work)?.let(putDown::tryEmit)
+        open = null
+    }
+
+    /** Whether [sitting] still goes on. */
+    internal suspend fun isOpen(sitting: String): Boolean = one.withLock { open?.id == sitting }
 
     /** Forgets all time spent. A book that is open begins anew. */
     suspend fun clear() = one.withLock {
@@ -123,6 +140,12 @@ class Progress(
     companion object {
         /** About half a page of a book. */
         const val SamePage = 0.003
+
+        /**
+         * The place in the text follows the voice, and the other way round. The one that followed is this much earlier
+         * than the one that led, in milliseconds.
+         */
+        const val Behind = 1L
         private const val LongestPage = 5 * 60_000L
         private const val LongestSilence = 60_000L
 
