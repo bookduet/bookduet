@@ -26,6 +26,9 @@ class TestFolders : DocumentsProvider() {
     /** Paths that Android refuses to show, as when a card is taken out. */
     val out: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /** Paths that are listed but don't open now, as in a cloud without a network. */
+    val shut: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /** Puts a file at [path], such as "Books/Poe/raven.epub", with the folders it is in. */
     fun put(path: String, bytes: ByteArray, changedAt: Long = 1_000) {
         folder(path.substringBeforeLast('/'))
@@ -59,10 +62,18 @@ class TestFolders : DocumentsProvider() {
     override fun queryChildDocuments(parent: String, projection: Array<out String>?, how: Bundle?) =
         queryChildDocuments(parent, projection, null as String?)
 
-    override fun isChildDocument(parent: String, id: String) = id == parent || id.startsWith("$parent/")
+    /** As Android's own provider: what isn't there is in no folder, and that is an error. */
+    override fun isChildDocument(parent: String, id: String): Boolean = try {
+        entryOf(parent)
+        entryOf(id)
+        id == parent || id.startsWith("$parent/")
+    } catch (gone: FileNotFoundException) {
+        throw IllegalArgumentException("Failed to determine if $id is child of $parent: $gone")
+    }
 
     override fun openDocument(id: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
         opened.computeIfAbsent(id) { AtomicInteger() }.incrementAndGet()
+        if (id in shut) throw FileNotFoundException(id)
         return ParcelFileDescriptor.open(entryOf(id).file, ParcelFileDescriptor.parseMode(mode))
     }
 

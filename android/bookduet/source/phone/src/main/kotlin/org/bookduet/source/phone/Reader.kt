@@ -3,6 +3,7 @@ package org.bookduet.source.phone
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import org.bookduet.store.AudioFormats
@@ -31,23 +32,29 @@ internal fun nameWithoutEnding(name: String) = endingOf(name)?.let { name.dropLa
 /** Opens a file once and takes down what it says of itself. */
 internal class Reader(private val context: Context, private val covers: Covers) {
 
-    /** Null when the file is gone meanwhile. */
+    /** Null when the file can't be read now, which says nothing about the file: it may be in a cloud. */
+    fun read(source: String, doc: Doc): FolderFile? = try {
+        context.contentResolver.bytesOf(doc.address, context.cacheDir)?.use { said(source, doc, it) }
+    } catch (_: IOException) {
+        null
+    } catch (_: OutOfMemoryError) {
+        // Others are read at the same time, and the next time it may fit.
+        null
+    }
+
     @Suppress("TooGenericExceptionCaught") // Whatever a broken file does to a parser, the next file is still read.
-    fun read(source: String, doc: Doc): FolderFile? {
+    private fun said(source: String, doc: Doc, bytes: Bytes): FolderFile? {
         val file = FolderFile(source, doc.key, doc.address, doc.name, doc.bytes, doc.changedAt, "")
-        return try {
-            val found = context.contentResolver.bytesOf(doc.address, context.cacheDir)?.use { read(doc.name, it) }
-                ?: return null
-            file.with(found.info).copy(cover = found.picture?.let { covers.keep(doc, it) })
+        val found = try {
+            read(doc.name, bytes)
         } catch (problem: Unreadable) {
-            file.with(Info(problem.title, problem.author)).copy(refused = problem.why)
+            return file.with(Info(problem.title, problem.author)).copy(refused = problem.why).takeIf { bytes.areThere }
         } catch (problem: CancellationException) {
             throw problem
         } catch (_: Exception) {
-            file.with(Info()).copy(refused = Why.Damaged)
-        } catch (_: OutOfMemoryError) {
-            file.with(Info()).copy(refused = Why.Damaged)
+            return file.with(Info()).copy(refused = Why.Damaged).takeIf { bytes.areThere }
         }
+        return file.with(found.info).copy(cover = found.picture?.let { covers.keep(doc, it) })
     }
 
     @OptIn(UnstableApi::class)
@@ -63,7 +70,7 @@ internal class Reader(private val context: Context, private val covers: Covers) 
         else -> readAudio(bytes)
     }
 
-    private fun FolderFile.with(info: Info) = copy(info = Json.encodeToString(info))
+    private fun FolderFile.with(info: Info) = copy(info = Json.encodeToString(info.cut()))
 }
 
 internal val FolderFile.what: Info get() = Json.decodeFromString(info)

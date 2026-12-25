@@ -11,8 +11,11 @@ internal class Track(val file: FolderFile, val info: Info, val disc: String = ""
     val withoutNumbers = plain(name)
 }
 
-/** Files that are one audiobook, in order. [album] is what they have in common, when they say it. */
-internal class Audiobook(val tracks: List<Track>, val album: String?)
+/**
+ * Files that are one audiobook, in order. [album] is what they have in common, when they say it, and [apart] is what no
+ * other audiobook in the folder has.
+ */
+internal class Audiobook(val tracks: List<Track>, val album: String?, val apart: String)
 
 /** Folders such as "CD1", "Disc 2" and "Часть 3": what is in them belongs to the folder around them. */
 internal fun isDisc(name: String) = Disc.matches(name.trim())
@@ -26,17 +29,24 @@ private val Disc = Regex("(?iu)(cd|dvd|disc|disk|part|диск|часть)[ _.-]
  */
 internal fun audiobooksIn(tracks: List<Track>, isPicked: Boolean): List<Audiobook> =
     tracks.sortedWith(compareBy<Track, String>(Naturally) { it.disc }.thenBy(Naturally) { it.name })
-        .groupBy { it.format }.values.flatMap { same ->
-            val albums = same.mapNotNull { it.info.album }.distinctBy(::plain)
+        .groupBy { it.format }.flatMap { (format, same) ->
+            val albums = same.mapNotNull { it.info.album }.distinctBy(::plainAlbum)
             same.groupBy { track ->
                 val album = track.info.album ?: albums.singleOrNull()
                 when {
-                    track.format == "m4b" -> "${album?.let(::plain)} ${track.withoutNumbers}"
-                    album != null -> plain(album)
+                    track.format == "m4b" -> "${album?.let(::plainAlbum)} ${track.withoutNumbers}"
+                    album != null -> plainAlbum(album)
                     isPicked -> track.withoutNumbers
                     else -> ""
                 }
-            }.values.map { Audiobook(it, it.firstNotNullOfOrNull { track -> track.info.album }) }
+            }.map { (apart, its) ->
+                Audiobook(its, its.firstNotNullOfOrNull { track -> track.info.album }, "$format $apart")
+            }
         }
 
 private fun plain(text: String) = text.lowercase().filter { it.isLetter() }
+
+/** "Метро 2033" and "Метро 2034" are two books, "Dune (Disc 1)" and "Dune, CD 2" are one. */
+private fun plainAlbum(album: String) = album.replace(DiscAtEnd, "").lowercase().filter { it.isLetterOrDigit() }
+
+private val DiscAtEnd = Regex("(?iu)(?<!\\p{L})(cd|dvd|disc|disk|диск)[ _.-]*\\d+\\W*$")

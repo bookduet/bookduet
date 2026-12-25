@@ -24,6 +24,8 @@ internal fun readPdf(bytes: Bytes): Found {
     } catch (_: SecurityException) {
         throw Unreadable(if ("EBX_HANDLER" in ends) Why.ProtectedByAdobe else Why.Protected, info.title, info.author)
     } catch (_: IOException) {
+        // Unless it can't be read any more, which this says itself.
+        bytes.read(0, 1)
         damaged()
     }
 }
@@ -34,8 +36,17 @@ private fun endsOf(bytes: Bytes): String {
     return String(bytes.read(0, edge) + bytes.read(bytes.size - edge, edge), Charsets.ISO_8859_1)
 }
 
-internal fun namesInPdf(ends: String) =
-    Info(title = said(ends, "Title"), author = said(ends, "Author")?.let(::personOf))
+/**
+ * The title and the author, from the object that is there for them: bookmarks have titles too. Nothing when it is
+ * compressed or out of sight, or when the file is encrypted: then the names are as well.
+ */
+internal fun namesInPdf(ends: String): Info {
+    val (number, version) = Regex("/Info\\s+(\\d+)\\s+(\\d+)\\s+R").findAll(ends).lastOrNull()?.destructured
+        ?.takeUnless { "/Encrypt" in ends } ?: return Info()
+    val start = Regex("(?<!\\d)$number\\s+$version\\s+obj").findAll(ends).lastOrNull()?.range?.last ?: return Info()
+    val names = ends.substring(start).substringBefore("endobj")
+    return Info(title = said(names, "Title"), author = said(names, "Author")?.let(::personOf))
+}
 
 private fun drawn(pdf: PdfRenderer): ByteArray = pdf.openPage(0).use { page ->
     val picture = Bitmap.createBitmap(

@@ -10,6 +10,7 @@ import org.xmlpull.v1.XmlPullParser
 private const val MostHead = 4 * 1024 * 1024
 private const val MostPicture = 32 * 1024 * 1024
 private const val MostTag = 4 * 1024
+private const val MostUnzipped = 256 * 1024 * 1024L
 
 /** Reads the head and, from the end where they are, the cover. What is between only goes by. */
 internal fun readFictionBook(stream: InputStream): Found {
@@ -152,10 +153,11 @@ private class Passing(private val stream: InputStream) {
     }
 }
 
-/** Hands the book in a zip to [read]. */
+/** Hands the book in a zip to [read]. A few megabytes can become more than the phone has room for: that is no book. */
 internal fun <T> zippedFictionBook(bytes: Bytes, read: (InputStream) -> T): T {
     val zip = bytes.unzipped()
     val book =
         zip.listRecursively("/".toPath()).firstOrNull { it.name.endsWith(".fb2", ignoreCase = true) } ?: damaged()
+    if ((zip.metadata(book).size ?: 0) > MostUnzipped) damaged()
     return zip.source(book).buffer().inputStream().use(read)
 }

@@ -3,15 +3,22 @@ package org.bookduet.source.phone
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,10 +49,15 @@ import org.bookduet.testing.lockedByAmazon
 import org.bookduet.testing.sample
 import org.bookduet.testing.zipWith
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowParcelFileDescriptor
 
 /** From folders to books in the database, the way the app does it. */
 @RunWith(RobolectricTestRunner::class)
@@ -275,9 +287,113 @@ class PhoneSourceTest {
         pick("Books")
         val copy = copies("alice").single()
         files.delete("Books/alice.epub")
-        val problem = runCatching { sources.open(copy) }.exceptionOrNull()
-        assertThat(problem).isInstanceOf(SourceProblem.NotFound::class.java)
+        assertThat(problemOfOpening(copy)).isInstanceOf(SourceProblem.NotFound::class.java)
     }
+
+    private fun problemOfOpening(copy: Copy) = runBlocking { runCatching { sources.open(copy) }.exceptionOrNull() }
+
+    @Test
+    fun `a file that can't be read now is tried again, and isn't damaged`() = runBlocking<Unit> {
+        files.put("Books/alice.epub", sample("alice.epub"))
+        files.put("Books/dune.epub", titled("Dune"))
+        files.shut += "Books/alice.epub"
+        pick("Books")
+        assertThat(database.connections().refused().first()).isEmpty()
+        assertThat(problem()).isNotNull()
+        assertThat(copies("dune")).hasSize(1)
+        files.shut.clear()
+        sources.check(id)
+        assertThat(copies("alice")).hasSize(1)
+        assertThat(problem()).isNull()
+        // It changed in a cloud, and there is no network.
+        files.put("Books/alice.epub", titled("Alice"), changedAt = 2_000)
+        files.shut += "Books/alice.epub"
+        sources.check(id)
+        assertThat(copies("wonderland")).hasSize(1)
+    }
+
+    @Test
+    fun `a full phone doesn't make a book a damaged one`() = runBlocking<Unit> {
+        val covers = File(context.filesDir, "covers").apply { writeText("No picture can be kept here") }
+        files.put("Books/alice.epub", sample("alice.epub"))
+        pick("Books")
+        assertThat(database.connections().refused().first()).isEmpty()
+        covers.delete()
+        sources.check(id)
+        assertThat(File(books.search("alice").single().cover!!).exists()).isTrue()
+    }
+
+    @Test
+    fun `a small file with a huge text is a book like others`() = runBlocking<Unit> {
+        files.put("Books/bomb.epub", titled("Bomb</title><description>${"x".repeat(3_000_000)}</description><title>"))
+        pick("Books")
+        sources.check(id)
+        val work = books.search("bomb").single()
+        assertThat(work.about!!.length).isLessThan(50_000)
+    }
+
+    @Test
+    fun `two audiobooks of one album in a folder stay two`() = runBlocking<Unit> {
+        listOf("Dune 1", "Dune 2", "Emma 1", "Emma 2").forEach { files.put("Books/All/$it.m4b", sample("alice.m4b")) }
+        pick("Books")
+        val parts = copies("alice").map { (sources.open(it) as Opened.Parts).parts.map { part -> part.from } }
+        assertThat(parts.map { it.size }).containsExactly(2, 2)
+    }
+
+    /** A cloud sends a stream, whose length no one knows. */
+    @Implements(ParcelFileDescriptor::class)
+    class FromCloud : ShadowParcelFileDescriptor() {
+        @Implementation
+        public override fun getStatSize() = -1L
+    }
+
+    @Test
+    @Config(shadows = [FromCloud::class])
+    fun `a book in a cloud is only fetched by who reads it`() = runBlocking<Unit> {
+        files.put("Books/alice.epub", sample("alice.epub"))
+        pick("Books")
+        assertThat(copies("alice")).hasSize(1)
+        val before = context.cacheDir.list()!!.size
+        // Copying would need a place to copy to.
+        context.cacheDir.setWritable(false)
+        try {
+            assertThat(sources.open(copies("alice").single())).isInstanceOf(Opened.Here::class.java)
+        } finally {
+            context.cacheDir.setWritable(true)
+        }
+        assertThat(context.cacheDir.list()).hasLength(before)
+        val broken = object : InputStream() {
+            override fun read() = throw IOException("No network")
+        }
+        assertThrows(IOException::class.java) { broken.copiedTo(context.cacheDir) }
+        assertThat(context.cacheDir.list()).hasLength(before)
+    }
+
+    @Test
+    fun `a small zip that would fill the phone isn't a book, nor is a broken one opened`() = runBlocking<Unit> {
+        val (start, end) = String(sample("kashtanka.fb2"), Cyrillic).split("</body>", limit = 2)
+        val spaces = ByteArray(1 shl 20) { ' '.code.toByte() }
+        val bomb = zipOf("bomb.fb2") { to ->
+            to.write(start.toByteArray(Cyrillic))
+            repeat(300) { to.write(spaces) }
+            to.write("</body>$end".toByteArray(Cyrillic))
+        }
+        files.put("Books/bomb.fb2.zip", bomb)
+        files.put("Books/Чехов - Каштанка.fb2.zip", sample("kashtanka.fb2.zip"))
+        pick("Books")
+        assertThat(database.connections().refused().first().single().name).isEqualTo("bomb.fb2.zip")
+        val copy = copies("Каштанка").single()
+        files.put("Books/Чехов - Каштанка.fb2.zip", sample("kashtanka.fb2.zip").copyOf(300))
+        assertThat(problemOfOpening(copy)).isInstanceOf(SourceProblem::class.java)
+        assertThat(File(context.cacheDir, "unzipped").list().orEmpty()).isEmpty()
+    }
+
+    private fun zipOf(name: String, write: (OutputStream) -> Unit) = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use {
+            it.putNextEntry(ZipEntry(name))
+            write(it)
+        }
+    }.toByteArray()
 
     @Test
     fun `pictures go with their books`() = runBlocking<Unit> {
