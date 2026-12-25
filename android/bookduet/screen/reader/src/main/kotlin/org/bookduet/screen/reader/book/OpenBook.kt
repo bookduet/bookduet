@@ -56,13 +56,17 @@ class OpenBook internal constructor(
     private val base = MutableContextWrapper(parts.context)
     private val questions = AtomicInteger()
     private var opening: Job? = null
-    private var wanted = Wanted(null, null)
+    private var wanted = Wanted(null, null, isLeap = false)
 
     /** Whether the page that is there has shown something. */
     private var works = false
     private var files: BookFiles? = null
-    private var shownBy = 0
-    private var waiting: ToPage? = null
+
+    /** How many screens show the page. */
+    private val shownBy = MutableStateFlow(0)
+
+    /** Where the reader has sent the page, until it says that it is there. */
+    private val goal = MutableStateFlow<ToPage?>(null)
     private val spots = Spots()
     private val pace = Pace(parts.settings, parts.clock)
 
@@ -93,17 +97,20 @@ class OpenBook internal constructor(
 
     /** Opens the book, at [at] when it is given. [copy] is the reader's wish; without one it is the last one read. */
     fun open(copy: Long? = null, at: String? = null) {
-        if (opening == null || copy != null && copy != now.value.copy?.id) return open(Wanted(copy, at))
+        if (opening == null ||
+            copy != null && copy != now.value.copy?.id
+        ) return open(Wanted(copy, at, isLeap = at != null))
         if (at != null) leap(To.Cfi(at))
     }
 
-    private class Wanted(val copy: Long?, val at: String?)
+    /** [isLeap] when [at] leads the reader away from where they were. */
+    private class Wanted(val copy: Long?, val at: String?, val isLeap: Boolean)
 
-    private fun open(new: Wanted) {
+    private fun open(new: Wanted, cameFrom: CameFrom? = null) {
         wanted = new
         opening?.cancel()
         opening = scope.launch {
-            now.update { BookNow(book = it.book, columns = it.columns) }
+            now.update { BookNow(book = it.book, columns = it.columns, cameFrom = cameFrom) }
             try {
                 show(new)
             } catch (problem: CantOpen) {
@@ -116,7 +123,12 @@ class OpenBook internal constructor(
         }
     }
 
-    fun tryAgain() = open(Wanted(now.value.copy?.id ?: wanted.copy, now.value.spot?.cfi ?: wanted.at))
+    /** Opens the book once more, where the reader is by now. */
+    fun tryAgain() {
+        val before = now.value
+        val here = before.spot?.let { Wanted(before.copy?.id, it.cfi, isLeap = false) }
+        open(here ?: wanted, before.cameFrom)
+    }
 
     private suspend fun show(wanted: Wanted) {
         val book = parts.shelf.book(work).first() ?: throw CantOpen(Why.Gone)
@@ -126,8 +138,8 @@ class OpenBook internal constructor(
         val opened = parts.opener.open(here(copy), book.work.title).also { files = it }
         now.update {
             val length = printed(book.work.pages, copy)?.let { pages -> Length(0, pages) }
-            val from = mine?.takeIf { wanted.at != null }?.let(::CameFrom)
-            BookNow(book, copy, length = length, columns = it.columns, cameFrom = from)
+            val from = mine?.takeIf { wanted.isLeap }?.let(::CameFrom)
+            BookNow(book, copy, length = length, columns = it.columns, cameFrom = it.cameFrom ?: from)
         }
         coroutineScope {
             launch { places.watchOthers(mine) }
@@ -147,19 +159,21 @@ class OpenBook internal constructor(
     private class Start(val cfi: String?, val fraction: Double?)
 
     /**
-     * Android may take the page away: then another is opened where the reader was. When that one goes too, before it
-     * has shown anything, it is the book that the page can't bear.
+     * Android may take the page away: then another is opened where the reader was, once there is a screen to lay it out
+     * on. When that one goes too, before it has shown anything there, it is the book that the page can't bear.
      */
     private suspend fun keepShown(opened: BookFiles, start: Start) {
         var inVain = 0
         while (inVain < Tries) {
             works = false
+            shownBy.first { it > 0 }
             try {
                 val spot = now.value.spot
                 listen(opened, spot?.cfi ?: start.cfi, spot?.start ?: start.fraction)
             } catch (_: PageGone) {
                 pace.interrupted()
-                inVain = if (works) 0 else inVain + 1
+                inVain = if (works || !isOnScreen) 0 else inVain + 1
+                now.update { it.copy(stage = Stage.Opening) }
             }
         }
         throw CantOpen(Why.Damaged)
@@ -214,7 +228,7 @@ class OpenBook internal constructor(
         }
         tell(ToPage.Measure)
         marks.draw()
-        waiting?.let(::move)
+        goal.value?.let(::move)
         voice.follow()
     }
 
@@ -236,14 +250,17 @@ class OpenBook internal constructor(
         works = true
         val before = now.value
         val spot = spots.moved(said, before)
+        val hasArrived = said.byHost && isGoing
+        val byVoice = said.byHost && !isGoing
         // When the reader has read on, the question about the other device is answered.
         now.update {
             it.copy(
                 spot = spot,
                 elsewhere = it.elsewhere?.takeUnless { place -> said.turned || !place.isBeyond(spot.start) },
-                cameFrom = if (said.turned) it.cameFrom?.turned() else it.cameFrom
+                cameFrom = if (said.turned || byVoice) it.cameFrom?.turned() else it.cameFrom
             )
         }
+        if (hasArrived || said.turned) goal.value = null
         scope.launch { pace.turned(before.spot.takeIf { said.turned }, spot, before.length?.characters ?: 0) }
         voice.moved(said.turned)
     }
@@ -292,26 +309,37 @@ class OpenBook internal constructor(
         )
     }
 
-    /** Goes far away, and remembers the way back: to [from], or to the page that is shown. */
+    /**
+     * Goes far away, and remembers the way back: to [from], or to the page that is shown. A page that was only looked
+     * at between two leaps is none to go back to.
+     */
     fun leap(to: To, from: Place? = places.here()) {
-        now.update { it.copy(cameFrom = from?.let(::CameFrom)) }
+        now.update { it.copy(cameFrom = it.cameFrom?.takeIf(CameFrom::isNew) ?: from?.let(::CameFrom)) }
         go(to)
     }
 
+    /** The reader is where they want to be. */
+    internal fun forgetWayBack() = now.update { it.copy(cameFrom = null) }
+
     fun goBack() {
         val from = now.value.cameFrom?.place ?: return
-        now.update { it.copy(cameFrom = null) }
+        forgetWayBack()
         go(exact(from, now.value.copy)?.let(To::Cfi) ?: To.Fraction(from.fraction))
     }
 
     /** Android lays nothing out that isn't on the screen: until the page is there again, it can't go anywhere. */
     private fun move(message: ToPage) {
-        if (isOnScreen && now.value.stage == Stage.Open) {
-            waiting = null
-            tell(message)
-        } else {
-            waiting = message
-        }
+        goal.value = message
+        if (isOnScreen && now.value.stage == Stage.Open) tell(message)
+    }
+
+    /** Whether the page is still on its way to where the reader sent it, and so not where it says it is. */
+    internal val isGoing: Boolean get() = goal.value != null
+
+    /** Waits until the page is there. */
+    internal suspend fun arrive(): Spot? {
+        goal.first { it == null }
+        return now.value.spot
     }
 
     internal fun tell(message: ToPage) {
@@ -337,7 +365,7 @@ class OpenBook internal constructor(
 
     // ---- On the screen
 
-    internal val isOnScreen: Boolean get() = shownBy > 0
+    internal val isOnScreen: Boolean get() = shownBy.value > 0
 
     /** The app's own colour on the page. */
     internal val accent: String get() = frame.value?.link?.asWritten().orEmpty()
@@ -345,14 +373,14 @@ class OpenBook internal constructor(
     /** The page is on [screen], until [leave]. While one screen makes way for the next, it may be on both. */
     fun enter(screen: Context) {
         base.baseContext = screen
-        shownBy++
+        shownBy.value++
         if (now.value.stage != Stage.Open) return
-        waiting?.let(::move)
+        goal.value?.let(::move)
         voice.follow()
     }
 
     fun leave() {
-        if (--shownBy == 0) base.baseContext = parts.context
+        if (--shownBy.value == 0) base.baseContext = parts.context
     }
 
     /** What the page has to fit in with. */

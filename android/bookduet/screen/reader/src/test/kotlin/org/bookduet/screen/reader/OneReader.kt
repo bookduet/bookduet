@@ -1,6 +1,7 @@
 package org.bookduet.screen.reader
 
 import android.content.Context
+import android.os.Handler
 import android.os.Looper
 import android.view.View
 import androidx.compose.ui.graphics.Color
@@ -149,8 +150,8 @@ internal class OneReader {
         database.places().of(work).first().find { it.device == Place.ThisDevice && it.kind == PlaceKind.Text }
     }
 
-    fun leaveOff(work: Long, fraction: Double, at: String = "") = waitFor {
-        database.places().put(Place(work, Place.ThisDevice, PlaceKind.Text, fraction, at, seenAt = 1))
+    fun leaveOff(work: Long, fraction: Double, at: String = "", copy: Long? = null) = waitFor {
+        database.places().put(Place(work, Place.ThisDevice, PlaceKind.Text, fraction, at, seenAt = 1, copy = copy))
     }
 
     fun marks(work: Long): List<Mark> = waitFor { database.marks().of(work).first() }
@@ -181,11 +182,16 @@ internal class OneReader {
     }
 }
 
-/** Says what a test wants it to say, and writes down what it is told. */
+/**
+ * Says what a test wants it to say, and writes down what it is told. As with the real page, going somewhere takes it a
+ * moment, and what it is asked meanwhile it answers for where it still is.
+ */
 internal open class TestPage(
     context: Context,
     private val sections: Int = 1,
-    private val fixed: Boolean = false
+    private val fixed: Boolean = false,
+    /** Off the screen Android lays nothing out, and the page never says where it is. */
+    private val isLaidOut: Boolean = true
 ) : Page {
     private val said = Channel<FromPage>(Channel.UNLIMITED)
     val told = CopyOnWriteArrayList<ToPage>()
@@ -213,10 +219,15 @@ internal open class TestPage(
 
     /** The reader turns to [to], unless the app does. A page is a hundredth of the book. */
     fun turn(to: Double, byHost: Boolean = false, userMove: Boolean = true) {
+        if (!isLaidOut) return
         at = to
         val page = (to * Pages).toInt() + 1
         val moved = FromPage.Moved(cfi(to), to + 1.0 / Pages, 0, userMove = userMove, byHost = byHost)
         say(if (fixed) moved else moved.copy(page = page, pages = Pages))
+    }
+
+    private fun goTo(place: Double) {
+        Handler(Looper.getMainLooper()).post { turn(place, byHost = true) }
     }
 
     override fun tell(message: ToPage) {
@@ -229,7 +240,8 @@ internal open class TestPage(
             ToPage.Measure -> say(
                 FromPage.Measured(List(sections + 1) { it / sections.toDouble() }, emptyList(), 180_000)
             )
-            is ToPage.GoTo -> turn(placeOf(message.cfi, message.fraction), byHost = true)
+            is ToPage.GoTo -> goTo(placeOf(message.cfi, message.fraction))
+            is ToPage.ShowFound -> goTo(fractionOf(message.cfi))
             is ToPage.Where ->
                 if (knowsWhere) say(FromPage.Where(message.asked, message.cfis.associateWith(::fractionOf)))
             is ToPage.Voice -> message.cfi?.let { voice(it, message.follow) }
@@ -249,7 +261,7 @@ internal open class TestPage(
 
     private fun voice(cfi: String, follow: Boolean) {
         val isShown = fractionOf(cfi) in at..<at + 1.0 / Pages
-        if (follow && !isShown) turn(fractionOf(cfi), byHost = true) else say(FromPage.VoiceShown(isShown))
+        if (follow && !isShown) goTo(fractionOf(cfi)) else say(FromPage.VoiceShown(isShown))
     }
 
     inline fun <reified T : ToPage> all(): List<T> = told.filterIsInstance<T>()
