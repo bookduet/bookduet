@@ -49,7 +49,7 @@ class PhoneBooksTest {
     }
 
     @Test
-    fun `from a folder to a book with its text, sound and picture, and what changes there is seen at the next start`() {
+    fun `from a folder to a book with its text and sound and picture and what changes there is seen`() {
         World.now = World().with(listOf(FirstStart))
         World.now.files.put("Books/alice.epub", sample("alice.epub"))
         World.now.files.put("Books/alice.m4b", sample("alice.m4b"))
