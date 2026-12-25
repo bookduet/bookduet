@@ -48,7 +48,9 @@ data class Place(
     val deviceName: String? = null,
     val seenAt: Long,
     /** Whether the servers know it. */
-    val sent: Boolean = false
+    val sent: Boolean = false,
+    /** The copy whose text [at] is a place in, as far as the phone knows. In another copy only [fraction] holds. */
+    val copy: Long? = null
 ) {
     companion object {
         const val ThisDevice = "this"
@@ -82,7 +84,9 @@ data class Mark(
     val changedAt: Long = madeAt,
     /** Kept until the servers know it is gone. */
     val deleted: Boolean = false,
-    val sent: Boolean = false
+    val sent: Boolean = false,
+    /** As in [Place.copy]. */
+    val copy: Long? = null
 )
 
 /** A stretch of reading or listening without a longer pause. */

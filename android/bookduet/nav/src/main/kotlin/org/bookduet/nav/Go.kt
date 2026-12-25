@@ -36,6 +36,12 @@ interface Outside {
     /** Opens a screen of the phone's own settings, such as `Settings.ACTION_WIFI_SETTINGS`. */
     fun phoneSettings(action: String): Boolean
 
+    /** Hands [text] to another app of the reader's choice. */
+    fun share(text: String)
+
+    /** Has another app on the phone translate [text]. False when there is none that can. */
+    fun translate(text: String): Boolean
+
     /** Asks for a permission of Android's. */
     suspend fun allow(permission: String): Boolean
 }
