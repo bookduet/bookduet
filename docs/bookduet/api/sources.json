@@ -50,13 +50,6 @@
    "narration": true
   },
   {
-   "id": "litres",
-   "name": "Litres",
-   "kind": "Ratings",
-   "on": false,
-   "unofficial": true
-  },
-  {
    "id": "yandexbooks",
    "name": "Yandex Books",
    "kind": "Ratings",

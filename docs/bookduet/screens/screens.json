@@ -7282,7 +7282,6 @@
    "Amazon",
    "Audible",
    "Also rates narration",
-   "Litres",
    "Yandex Books",
    "Reactions, no scores"
   ],
@@ -7313,10 +7312,6 @@
    },
    {
     "label": "Audible",
-    "on": false
-   },
-   {
-    "label": "Litres",
     "on": false
    },
    {
