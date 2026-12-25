@@ -49,8 +49,12 @@ class FinishedTest {
         opinions.notFinished(listOf(work))
     }
 
+    /** By the page or by the voice. */
+    private suspend fun TestPhone.moves(work: Long, fraction: Double, isHeard: Boolean) =
+        if (isHeard) hears(work, fraction) else reads(work, fraction)
+
     @Test
-    fun `finished on one is finished on the other, and opened again too, wherever it is kept`() = runBlocking<Unit> {
+    fun `finished on one is finished on the other, and opened again too with our server`() = runBlocking<Unit> {
         val servers = mapOf(
             "our own" to (null to FakeServer(eachDevice = true)),
             "one with a mark beside the place" to (FakeServer() to null),
@@ -82,8 +86,9 @@ class FinishedTest {
             phone.opensAgain(here)
             phone.syncing.check(here)
             tablet.syncing.check(there)
-            assertWithMessage(what).that(tablet.isFinished(there)).isFalse()
-            assertWithMessage(what).that(tablet.reading(there)!!.fraction).isEqualTo(0.2)
+            // Another server doesn't say whether somebody took it back, or reads it again.
+            assertWithMessage(what).that(tablet.isFinished(there)).isEqualTo(ours == null)
+            if (ours != null) assertWithMessage(what).that(tablet.reading(there)!!.fraction).isEqualTo(0.2)
             assertWithMessage(what).that(phone.isFinished(here)).isFalse()
             val kept = checkNotNull(home ?: ours)
             assertWithMessage(what).that(kept.places.maxOf { it.fraction }).isEqualTo(0.9)
@@ -189,6 +194,139 @@ class FinishedTest {
         assertThat(phone.isFinished(here)).isTrue()
         assertThat(tablet.isFinished(there)).isTrue()
         assertThat(tablet.others(there).single().fraction).isEqualTo(0.05)
+    }
+
+    @Test
+    fun `a book finished on the tablet and begun again there stays finished on both`() = runBlocking<Unit> {
+        val cases = listOf(false, true).flatMap { endIsFinished ->
+            listOf(false, true).flatMap { withOurs ->
+                listOf(0.97, 1.0).flatMap { last ->
+                    listOf(false, true).map { isHeard -> Case(endIsFinished, withOurs, last, isHeard) }
+                }
+            }
+        }
+        cases.forEach { case ->
+            val home = FakeServer().apply { endIsFinished = case.endIsFinished }
+            val ours = if (case.withOurs) FakeServer(eachDevice = true) else null
+            val (phone, tablet) = phone("P $case", mapOf("home" to home), ours) to
+                phone("T $case", mapOf("home" to home), ours)
+            val (here, there) = phone.has() to tablet.has()
+            // The phone has only looked into it.
+            phone.moves(here, 0.02, case.isHeard)
+            phone.syncing.check(here)
+            time.pass(1)
+            tablet.moves(there, case.last, case.isHeard)
+            tablet.finishes(there)
+            tablet.syncing.check(there)
+            phone.syncing.check(here)
+            val day = tablet.reading(there)!!.finishedAt
+            assertWithMessage("$case").that(phone.reading(here)!!.finishedAt).isEqualTo(day)
+            time.pass(minutes = 100 * 24 * 60)
+            tablet.moves(there, 0.05, case.isHeard)
+            repeat(2) {
+                tablet.syncing.check(there)
+                phone.syncing.check(here)
+            }
+            assertWithMessage("phone, $case").that(phone.reading(here)!!.finishedAt).isEqualTo(day)
+            assertWithMessage("tablet, $case").that(tablet.reading(there)!!.finishedAt).isEqualTo(day)
+            assertWithMessage("ours, $case").that(ours?.finish?.at).isEqualTo(day.takeIf { case.withOurs })
+        }
+    }
+
+    private data class Case(
+        val endIsFinished: Boolean,
+        val withOurs: Boolean,
+        val last: Double,
+        val isHeard: Boolean
+    )
+
+    @Test
+    fun `a page more or less just after the end leaves it finished, here and there`() = runBlocking<Unit> {
+        listOf(false, true).flatMap { listOf(it to 0.955, it to 0.945) }.forEach { (endIsFinished, then) ->
+            listOf(false, true).forEach { isHeard ->
+                val what = "$endIsFinished $then $isHeard"
+                val home = FakeServer().apply { this.endIsFinished = endIsFinished }
+                val phone = phone(what, mapOf("home" to home))
+                val war = phone.has()
+                phone.moves(war, 0.95, isHeard)
+                phone.finishes(war)
+                phone.syncing.check(war)
+                time.passSeconds(20)
+                phone.moves(war, then, isHeard)
+                repeat(2) { phone.syncing.check(war) }
+                assertWithMessage(what).that(phone.isFinished(war)).isTrue()
+                assertWithMessage(what).that(home.finish).isNotNull()
+                // Read through once more it is the same.
+                time.pass(60)
+                phone.moves(war, 0.1, isHeard)
+                phone.syncing.check(war)
+                assertWithMessage(what).that(home.finish).isNull()
+                phone.moves(war, 0.95, isHeard)
+                phone.finishes(war)
+                repeat(2) { phone.syncing.check(war) }
+                time.passSeconds(20)
+                phone.moves(war, then, isHeard)
+                repeat(2) { phone.syncing.check(war) }
+                assertWithMessage(what).that(home.finish).isNotNull()
+                // Opened again, the server hears where the reader is.
+                phone.opensAgain(war)
+                repeat(2) { phone.syncing.check(war) }
+                assertWithMessage(what).that(home.finish).isNull()
+                val kind = if (isHeard) Audio else Text
+                assertWithMessage(what).that(home.places.find { it.kind == kind }?.fraction).isEqualTo(then)
+            }
+        }
+    }
+
+    @Test
+    fun `finished by a clock that was ahead, it can be read again when that is right`() = runBlocking<Unit> {
+        val phone = phone()
+        phone.clock.wrong = 100_000_000
+        val war = phone.has()
+        phone.finishes(war)
+        phone.syncing.check(war)
+        phone.clock.wrong = 0
+        time.pass(60)
+        phone.reads(war, 0.1)
+        phone.syncing.check(war)
+        assertThat(home.places.single().fraction).isEqualTo(0.1)
+        phone.finishes(war)
+        phone.syncing.check(war)
+        assertThat(home.finish).isNotNull()
+        assertThat(phone.reading(war)!!.finishSaidAt).isNull()
+    }
+
+    @Test
+    fun `what the reader says while a server is asked isn't lost`() = runBlocking<Unit> {
+        val phone = phone()
+        val war = phone.has()
+        phone.finishes(war)
+        phone.syncing.check(war)
+        home.asking = {
+            home.asking = {}
+            runBlocking { phone.opensAgain(war) }
+        }
+        repeat(2) { phone.syncing.check(war) }
+        assertThat(home.finish).isNull()
+        assertThat(phone.isFinished(war)).isFalse()
+    }
+
+    @Test
+    fun `a book known from a history, now read to its end, is finished on the other devices too`() = runBlocking<Unit> {
+        val (phone, tablet) = phone(ours = ours) to phone("Tablet", ours = ours)
+        val (here, there) = phone.has(from = "folder") to tablet.has(from = "folder")
+        phone.database.readings().put(Reading(here, 1.0, finishedAt = 5))
+        tablet.reads(there, 0.3)
+        tablet.syncing.check(there)
+        time.pass(1)
+        phone.reads(here, 0.9)
+        phone.syncing.check(here)
+        assertThat(ours.finish).isNull()
+        phone.finishes(here)
+        phone.syncing.check(here)
+        tablet.syncing.check(there)
+        assertThat(tablet.isFinished(there)).isTrue()
+        assertThat(phone.reading(here)!!.finishedAt).isEqualTo(5)
     }
 
     @Test

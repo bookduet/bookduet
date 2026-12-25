@@ -32,8 +32,10 @@ import org.bookduet.store.Work
 
 /** The time in a test. The phones share it, unless one of them is [wrong] about it. */
 class TestTime(private var now: Long = 1_000_000) {
-    fun pass(minutes: Int) {
-        now += minutes * 60_000L
+    fun pass(minutes: Int) = passSeconds(minutes * 60)
+
+    fun passSeconds(seconds: Int) {
+        now += seconds * 1_000L
     }
 
     fun clock(wrong: Long = 0) = PhoneClock(wrong)

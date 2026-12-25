@@ -30,7 +30,7 @@ internal class PlacesExchange(
             server.sync.together(server.key)
         val send = toTell(mine, together).filter { agreed[whatOf(it.kind)]?.here != it.inShort() }
             // A server with room for one place keeps the one that was made last.
-            .filterNot { !server.sync.eachDevice && there.isAfter(it) }
+            .filterNot { !server.sync.eachDevice && (there.isAfter(it) || isAtItsEnd(it)) }
         if (send.isEmpty()) return
         // Our own server takes both places as one word of this device; elsewhere each goes by itself.
         (if (server.sync.eachDevice) listOf(send) else send.map(::listOf)).forEach { some ->
@@ -68,6 +68,8 @@ internal class PlacesExchange(
         val seenAt = it.seenAt - server.ahead()
         it.kind == mine.kind && !isOwn(it) && seenAt > mine.seenAt && seenAt < clock.millis() + WrongClock
     }
+
+    private fun isAtItsEnd(mine: Place): Boolean = agreed[finishOf(work)]?.isEndedAt(mine) == true
 
     /** What the server got from here last, or what it made of that. It doesn't say whose a place is. */
     private fun isOwn(there: RemotePlace): Boolean {

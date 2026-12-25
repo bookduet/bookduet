@@ -334,7 +334,7 @@ class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTool
 
     private fun finish() {
         viewModelScope.launch {
-            if (now.value.book?.finished == false) tools.opinions.finish(listOf(work))
+            if (now.value.book != null) tools.opinions.finish(listOf(work))
             ended = true
         }
     }

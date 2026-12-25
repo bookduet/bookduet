@@ -18,9 +18,12 @@ class RoomOpinions(
     private val hears: HearsRatings
 ) : Opinions {
 
-    override suspend fun finish(works: List<Long>): Undo = change(works) {
+    /** Of a book that was finished before it is news too: the servers may not know it, or not any more. */
+    override suspend fun finish(works: List<Long>): Undo {
         val now = clock.millis()
-        if (it.finishedAt != null) it.copy(fraction = 1.0) else it.finished(now, clock)
+        return change(works, now) {
+            (if (it.finishedAt != null) it.copy(fraction = 1.0) else it.finished(now, clock)).copy(finishSaidAt = now)
+        }
     }
 
     override suspend fun notFinished(works: List<Long>): Undo {
@@ -41,13 +44,13 @@ class RoomOpinions(
     }
 
     /** A whole library can be ticked at once, so everything goes in large pieces. */
-    private suspend fun change(works: List<Long>, how: (Reading) -> Reading): Undo {
+    private suspend fun change(works: List<Long>, now: Long = clock.millis(), how: (Reading) -> Reading): Undo {
         val before = works.chunked(AtOnce).flatMap { readings.ofSome(it) }.associateBy { it.work }
-        val after = works.map { how(before[it] ?: Reading(it)).saidSince(before[it], clock) }
+        val after = works.map { how(before[it] ?: Reading(it)).saidSince(before[it], now) }
         after.chunked(AtOnce).forEach { readings.putAll(it) }
         return Undo {
             // A server may have heard of it meanwhile, and has to hear this too.
-            val (told, untold) = after.map { (before[it.work] ?: Reading(it.work)).saidSince(it, clock) }
+            val (told, untold) = after.map { (before[it.work] ?: Reading(it.work)).saidSince(it, clock.millis()) }
                 .partition { it.work in before || it.finishSaidAt != null }
             told.chunked(AtOnce).forEach { readings.putAll(it) }
             untold.map { it.work }.chunked(AtOnce).forEach { readings.delete(it) }
