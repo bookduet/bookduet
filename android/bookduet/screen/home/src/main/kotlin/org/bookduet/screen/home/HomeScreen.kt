@@ -198,7 +198,8 @@ private fun Covers(title: String, books: List<ShelfBook>, taps: HomeTaps, wrap: 
             contentPadding = PaddingValues(Side, 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(books, key = { it.work.id }) { CoverDoor(it, taps) }
+            // Without keys the row stays at its start when the scores come and put another book first.
+            items(books) { CoverDoor(it, taps) }
         }
     }
 }

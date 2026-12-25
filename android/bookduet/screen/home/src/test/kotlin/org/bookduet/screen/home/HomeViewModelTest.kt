@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.bookduet.library.NextReads
 import org.bookduet.library.Progress
 import org.bookduet.library.RoomShelf
@@ -89,7 +90,7 @@ class HomeViewModelTest {
         scope
     )
 
-    private fun home() = HomeViewModel(
+    private fun home(next: NextReads = this.next) = HomeViewModel(
         HomeParts(
             RoomShelf(database.books(), database.readings()),
             next,
@@ -117,11 +118,23 @@ class HomeViewModelTest {
         database.books().add("s", books, now = 1)
         val dune = database.books().search("Dune").single()
         database.books().setScore(dune.id, 4.3, 100)
-        val before = withTimeout(5_000) { home().state.first { it?.unread.orEmpty().isNotEmpty() } }
+        val real = NextReads(database.nexts(), database.tastes())
+        val before = withTimeout(5_000) { home(real).state.first { it?.unread.orEmpty().isNotEmpty() } }
         assertThat(before!!.unread.map { it.work.title }).containsExactly("Dune", "Emma").inOrder()
         database.readings().put(Reading(dune.id, fraction = 0.3, openedAt = 1))
         database.books().setOpened(dune.id, 1)
-        val after = withTimeout(5_000) { home().state.first { it?.last != null } }
+        val after = withTimeout(5_000) { home(real).state.first { it?.last != null } }
         assertThat(after!!.unread).isEmpty()
+    }
+
+    @Test
+    fun `while close books are being worked out no others take their place`() = runBlocking<Unit> {
+        val books = listOf("Emma", "Dune").map { FoundBook(it, it, "Jane Austen", listOf(FoundFile("epub"))) }
+        database.books().add("s", books, now = 1)
+        val emma = database.books().search("Emma").single()
+        database.readings().put(Reading(emma.id, fraction = 1.0, finishedAt = 1))
+        val home = home()
+        withTimeout(5_000) { home.state.first { it != null } }
+        assertThat(withTimeoutOrNull(500) { home.state.first { it!!.unread.isNotEmpty() } }).isNull()
     }
 }

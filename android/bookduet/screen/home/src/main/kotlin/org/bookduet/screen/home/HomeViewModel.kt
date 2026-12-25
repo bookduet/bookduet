@@ -58,8 +58,10 @@ class HomeParts(
 class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewModel() {
     private val shelf = parts.shelf
 
-    /** In a large library it takes seconds, and the rest of Home doesn't wait for it. */
-    private val close = parts.next.closeToLast(MostClose)
+    private class Close(val books: CloseBooks?)
+
+    /** Null until it is worked out. In a large library that takes seconds, and the rest of Home doesn't wait for it. */
+    private val close = parts.next.closeToLast(MostClose).map(::Close)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
     /** Null for the moment until the database has answered. */
@@ -83,10 +85,11 @@ class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewM
         shelf.count(Shown())
     ) { last, next, close, count ->
         val above = next.map { it.book.work.id } + listOfNotNull(last?.work?.id)
-        val others = close?.copy(books = close.books.filter { it.book.work.id !in above })
-        HomeState(last = last, nextParts = next, close = others?.takeIf { it.books.isNotEmpty() }, noBooks = count == 0)
-    }.flatMapLatest { state ->
-        val nothing = state.last == null && state.nextParts.isEmpty() && state.close == null
+        val others = close?.books?.run { copy(books = books.filter { it.book.work.id !in above }) }
+            ?.takeIf { it.books.isNotEmpty() }
+        val nothing = close != null && others == null && above.isEmpty()
+        HomeState(last = last, nextParts = next, close = others, noBooks = count == 0) to nothing
+    }.flatMapLatest { (state, nothing) ->
         if (nothing) parts.next.bestUnreadNow(MostClose).map { state.copy(unread = it) } else flowOf(state)
     }
 
