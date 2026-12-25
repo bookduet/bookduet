@@ -1,0 +1,66 @@
+# How things work
+
+Short answers for readers. To build or change the app, start at [FORK.md](../../FORK.md).
+
+## Put your books in
+
+The app needs no account. Add as many sources as you like, now or later, in More, Sources:
+
+- **Books on this phone.** Pick a folder. The files are read where they are: nothing is copied, moved or changed.
+- **Your server.** BookDuet or BookOrbit, Calibre, Audiobookshelf, Komga, Kavita, or any catalogue with an OPDS address.
+- **Free books.** Project Gutenberg, Standard Ebooks, Wikisource and LibriVox are there from the start. Turn off what you don't want in Shops and free books.
+
+It reads EPUB, FB2, AZW3, MOBI, PDF, comics (CBZ) and text files, and plays M4B, MP3, M4A, MP4, Opus, OGG, FLAC and AAC. A file protected by its shop opens only in that shop's app. The app says so and offers to open it.
+
+One book that is in several places is shown once, with its text and its recording together.
+
+**Which one do I sign in to?** A server's address can have a port and a path, such as `home.example:8444/books`. If something else answers there, the app says what it found.
+
+## Read and listen
+
+- Tap the middle of the page for the controls. Play is at the bottom: hold it to choose who reads.
+- A book with a recording goes on from the page you are on, and the page follows the voice. Without a recording the phone reads EPUB and FB2 aloud, or your server makes an AI voice, if it is set up for that.
+- Turning a page while the voice reads leaves the voice where it is. "Back to the voice" returns to it.
+- Look, font and page width are under Aa. On an unfolded phone there are two pages. Change that for one evening, for one book, or for all in Settings, Page.
+
+## Go on from another device
+
+Your place, notes and finished books go to every server that can keep them, when there is a connection. When another device is further, the app asks before it moves. To look yourself, open the menu of the book and choose "Check other devices".
+
+- BookDuet's own server keeps a place for each device, also for books that are only on your phone. Two BookDuet phones need it to tell each other that a finished book was opened again.
+- Audiobookshelf, Komga, Kavita and Calibre keep one place for each book: the last.
+
+## Find the next book
+
+- **Mine**, where Discover opens, needs no internet. It suggests from what you have.
+- With a BookDuet server there are also other books, scores, bestsellers and prices.
+- **The score** is one number out of 5, from all sites you use, with how many people rated the book. A 4.6 from ten thousand readers comes before a 5.0 from three. How a book is read has a score of its own and never changes the book's.
+- Sites without an official way in, such as Goodreads, Amazon and LiveLib, are off until you turn them on in Sources, Ratings. The app says what that means.
+- To say what you like, open More, Your taste. "Not my taste" keeps a book out of suggestions without removing it.
+
+## Bring your history
+
+More, Your taste, Bring my history takes the files that Goodreads, StoryGraph, Kindle, Audible and others give you, and public profiles of LiveLib and FantLab. You see what was found before anything counts, and can untick books you bought but didn't care for. An import can be undone.
+
+Amazon sends its file days after you ask for it. The app takes you to the right page and can remind you.
+
+## Keep it safe
+
+- Settings, Back up and restore saves notes, history, taste and settings to a file, or every night to your BookDuet server. Books and passwords aren't in it.
+- What leaves the phone, and when, is in Settings, Privacy. There is no advertising and no tracking.
+
+## Run the server
+
+It needs Docker. From a copy of this repository:
+
+```bash
+docker build -t bookduet .
+```
+
+Then follow [BookOrbit's steps](../../README.md#quick-start-docker) with `bookduet` as the image. Set `BOOK_REQUEST_ENCRYPTION_KEY` too: without it the server can't keep the key of a site such as Hardcover.
+
+To reach it from outside your home, a private network such as Tailscale is the simplest way.
+
+## Something is wrong
+
+More, Help and about, Report a problem shows what would be sent before you send it.

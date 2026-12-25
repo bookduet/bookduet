@@ -2,7 +2,9 @@
 
 Read and listen to your own library in one place: a self-hosted server and an Android app.
 
-**Status:** early. The code is still almost entirely BookOrbit and Lirelle. The BookDuet app starts, but opens no books yet.
+The app reads and plays books from folders on the phone, from your own server (BookDuet, BookOrbit, Calibre, Audiobookshelf, Komga, Kavita, OPDS) and from free libraries. Text and recording of one book go together, and your place goes along to your other devices. It works offline and needs no account.
+
+**Status:** every part is built and tested, but few people have used it yet. There is no release: build it with the steps in [FORK.md](../FORK.md).
 
 ## Based on
 
@@ -23,5 +25,7 @@ Please report BookDuet problems here, not to those projects.
 
 ## More
 
+- [GUIDE.md](../docs/bookduet/GUIDE.md): how things work, for readers and for who runs the server
+- [ARCHITECTURE.md](../docs/bookduet/ARCHITECTURE.md), [TESTING.md](../docs/bookduet/TESTING.md), [ADDING_A_SOURCE.md](../docs/bookduet/ADDING_A_SOURCE.md): for who builds it
 - [FORK.md](../FORK.md): layout, changes, and how to take upstream updates
 - [README.md](../README.md): BookOrbit's original README, kept unchanged
