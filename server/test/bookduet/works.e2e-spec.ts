@@ -1,4 +1,4 @@
-import { count, eq } from 'drizzle-orm';
+import { count, eq, inArray } from 'drizzle-orm';
 
 import type { About, KnownBook, ScoreDetails } from '../../src/bookduet/advice/messages';
 import { facts, works } from '../../src/bookduet/db/schema';
@@ -68,11 +68,11 @@ describe('Which book is which', () => {
       { title: 'Scanned report', author: '' },
     ];
     const [report, ulysses, none, again] = await ids(...books);
-    const before = await world.db.select({ n: count() }).from(works);
     for (let time = 0; time < 2; time++) expect(await ids(...books)).toEqual([report, ulysses, undefined, report]);
     expect(again).toBe(report);
     expect(none).toBeUndefined();
-    expect(await world.db.select({ n: count() }).from(works)).toEqual(before);
+    const titles = books.map((book) => book.title);
+    expect(await world.db.select({ n: count() }).from(works).where(inArray(works.title, titles))).toEqual([{ n: 2 }]);
     // Someone's scan isn't surely the book a site knows by that name.
     await service.take('test', { id: 'u', names: [{ title: 'Ulysses', author: 'James Joyce' }] });
     expect((await ids({ title: 'Ulysses', author: '' }))[0]).not.toBe((await ids({ title: 'Ulysses', author: 'James Joyce' }))[0]);
