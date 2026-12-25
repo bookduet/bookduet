@@ -28,14 +28,14 @@ GitHub runs the parts a pull request touches, and looks for secrets and missing 
 
 To build a screen:
 
-1. Take its code out of `notBuilt` in its area's file, such as `LibraryArea`. Say there how to get to it, and what each tap that leads nowhere does.
+1. Say in its area's file, such as `LibraryArea`, how to get to it, and what each tap that leads nowhere does.
 2. Run it: `./gradlew :bookduet:app:testDebugUnitTest --tests '*.B2'` in `android/`. It lists what is missing.
 3. Build the screen, its outermost part marked with `Modifier.drawn("B2")`, until the test passes.
 
 - What a test finds in the phone or on the network is a `World`. The parts the drawings share are in [world](../../android/bookduet/app/src/endToEnd/kotlin/org/bookduet/app/world/).
 - `World.files` are folders of files as Android gives them. Small books to put there, one of each format, are in [samples](../../android/bookduet/test-resources/samples/). On a phone, tests that need such folders are skipped.
 - `differs` says where the app is right and the drawing isn't. It needs a good reason.
-- `LightTest` goes through every built drawing in the light look and checks the contrast of its texts. It takes long, so it runs only when asked: `./gradlew :bookduet:app:testDebugUnitTest -Plight --tests '*LightTest'`.
+- `LightTest` goes through every drawing in the light look and checks the contrast of its texts. It takes long, so it runs only when asked: `./gradlew :bookduet:app:testDebugUnitTest -Plight --tests '*LightTest'`.
 - The same tests run on a phone or an emulator, where the page and the player are real: `./gradlew :bookduet:app:connectedDebugAndroidTest`. Set it to British English, as the drawings are.
 - To change a drawing, edit `screens.py` or `screens_more.py` and run `python3 build.py` there.
 

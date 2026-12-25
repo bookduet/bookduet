@@ -24,12 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -42,16 +40,11 @@ import org.bookduet.nav.LocalOutside
 import org.bookduet.nav.Outside
 import org.bookduet.nav.To
 import org.bookduet.screen.listen.MiniPlayer
-import org.bookduet.ui.EmptyScreen
 import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.MessageHost
 import org.bookduet.ui.Messages
 import org.bookduet.ui.R as UiR
 import org.bookduet.ui.drawn
-
-/** Until every step of the plan is done. The end-to-end tests list what is missing. */
-private fun notBuiltYet(place: To) =
-    NavEntry(place) { EmptyScreen(UiR.drawable.ic_clock, place.toString(), "", Modifier.testTag("not built")) }
 
 /** The four places the bar leads to. Every other screen covers it. */
 private enum class Tab(val place: To.Tab, @param:StringRes val title: Int, @param:DrawableRes val icon: Int) {
@@ -79,7 +72,7 @@ fun DuetApp(
     val bar = remember { Bar() }
     trail.wide = isWide()
     val messages = remember { Messages(scope) }
-    val entries = entryProvider<To>(fallback = ::notBuiltYet) { areas.forEach { with(it) { screens(trail) } } }
+    val entries = entryProvider<To> { areas.forEach { with(it) { screens(trail) } } }
     LaunchedEffect(asked) { for (place in asked) trail.to(place) }
     LaunchedEffect(outside) {
         graph.whenReady.asks.collect {

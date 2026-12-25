@@ -30,6 +30,7 @@ private const val Skip = 15_000
 private const val Book = "Белая гвардия"
 private const val Quote = "звезда пастушеская — вечерняя Венера"
 
+@Suppress("TooManyFunctions") // One for each group of drawings.
 object ReadingArea : Area('E') {
 
 

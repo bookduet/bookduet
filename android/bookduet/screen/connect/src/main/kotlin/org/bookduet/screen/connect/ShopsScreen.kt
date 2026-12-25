@@ -28,7 +28,7 @@ internal fun ShopsScreen(
             Modifier.clickable { go(To.Country) },
             icon = UiR.drawable.ic_globe
         ) { LinkText(stringResource(R.string.change), { go(To.Country) }) }
-        Heading(stringResource(R.string.free_books))
+        Heading(stringResource(R.string.free_group))
     }
     items(view.free.size, key = { view.free[it].kind.id }) { index ->
         val (kind, on) = view.free[index]

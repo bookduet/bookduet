@@ -1,10 +1,12 @@
 package org.bookduet.screen.reader
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -54,7 +56,6 @@ internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
     val stage = now.stage
     val open = stage == BookNow.Stage.Open
     val listening by model.book.voice.isOn.collectAsStateWithLifecycle()
-    val selected = model.selected
     LaunchedEffect(model.ended) { if (model.ended) go.instead(To.Finished(work)) }
     val heard by model.book.voice.playing.collectAsStateWithLifecycle()
     LaunchedEffect(heard?.finished) { if (listening && heard?.finished == true) go.instead(To.Finished(work)) }
@@ -73,19 +74,24 @@ internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
         Box(Modifier.weight(1f)) {
             PageAndLine(model, now, habits, paper, hasLine = !listening)
             if (!open) CircularProgressIndicator(Modifier.align(Alignment.Center))
-            now.wayBack?.takeUnless { model.controls || selected != null }?.let { back ->
-                val above = Modifier.align(Alignment.BottomCenter).padding(bottom = if (listening) 8.dp else AboveLine)
-                BackTo(now.pageOf(back), model.book::goBack, above)
-            }
-            // Not the one for a column, which would unfold it from above.
-            androidx.compose.animation.AnimatedVisibility(model.controls, Modifier.fillMaxSize(), fadeIn(), fadeOut()) {
-                ReaderControls(model, now, listening, work, go)
-            }
-            if (selected != null) SelectedWords(model, selected, go)
+            OverPage(model, now, listening, work, go)
         }
         if (listening) Panel(model, work, go)
     }
     ReaderSheets(model, now, work, go)
+}
+
+@Composable
+private fun BoxScope.OverPage(model: ReaderModel, now: BookNow, listening: Boolean, work: Long, go: Go) {
+    val selected = model.selected
+    now.wayBack?.takeUnless { model.controls || selected != null }?.let { back ->
+        val above = Modifier.align(Alignment.BottomCenter).padding(bottom = if (listening) 8.dp else AboveLine)
+        BackTo(now.pageOf(back), model.book::goBack, above)
+    }
+    AnimatedVisibility(model.controls, Modifier.fillMaxSize(), fadeIn(), fadeOut()) {
+        ReaderControls(model, now, listening, work, go)
+    }
+    if (selected != null) SelectedWords(model, selected, go)
 }
 
 @Composable

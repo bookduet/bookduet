@@ -12,9 +12,6 @@ abstract class Area(val letter: Char) {
     private val differences = mutableMapOf<String, Difference>()
     private val covered = mutableMapOf<String, String>()
 
-    /** The drawings no code exists for yet. A step of the plan is done when its areas have none. */
-    open val notBuilt: String = ""
-
     /** [code] is what the app shows after [walk], started in a world with [parts]. */
     protected fun at(code: String, vararg parts: World.Part, walk: Walker.() -> Unit) {
         ways[code] = Way(null, parts.toList(), walk)
@@ -76,8 +73,6 @@ abstract class Area(val letter: Char) {
         ).associateBy { it.letter }
 
         fun of(code: String): Area = all.getValue(code.first())
-
-        fun isBuilt(code: String) = code !in of(code).notBuilt.split(' ', '\n')
 
         /** The drawing [code], as far as it is the test of [code] to look at. */
         fun drawing(code: String): Drawing {

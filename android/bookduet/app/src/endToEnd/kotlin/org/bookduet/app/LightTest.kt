@@ -57,7 +57,7 @@ class LightTest : Checks() {
     private fun light(letter: Char) {
         val asked = System.getProperty("light") ?: InstrumentationRegistry.getArguments().getString("light")
         assumeTrue("It takes long, and nobody asked for it", asked != null)
-        Drawing.all.values.filter { it.code.first() == letter && Area.isBuilt(it.code) && (!it.page || OnPhone) }
+        Drawing.all.values.filter { it.code.first() == letter && (!it.page || OnPhone) }
             .forEach { drawing -> inApp(drawing.code, LightLook) { canBeRead(Area.drawing(drawing.code), it) } }
         if (problems.isNotEmpty()) fail(problems.joinToString("\n", "In light\n"))
     }

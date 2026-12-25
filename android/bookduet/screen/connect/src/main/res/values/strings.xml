@@ -144,7 +144,7 @@
 
     <!-- Shops and free books -->
     <string name="change">Change</string>
-    <string name="free_books">Free</string>
+    <string name="free_group">Free</string>
     <string name="shops">Shops</string>
     <string name="shops_no_server">Your server knows the shops and what books cost there. Add it to choose them here.</string>
     <string name="turned_off">Off</string>
