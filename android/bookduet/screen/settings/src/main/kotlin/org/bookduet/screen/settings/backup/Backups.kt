@@ -111,7 +111,8 @@ class Backups(
             val at = clock.millis()
             // Another phone's stays theirs until this one is there, or the next night would take its place unasked.
             settings.set(Ours, setOfNotNull(before.takeIf { theirs == null }, at))
-            if (server.keep(at, replacing = theirs != null, file::inputStream)) Sent.Done.also { sent() } else Sent.Later
+            val kept = server.keep(at, replacing = theirs != null, file::inputStream)
+            if (kept) Sent.Done.also { sent() } else Sent.Later
         } catch (_: IOException) {
             Sent.Later
         } finally {
