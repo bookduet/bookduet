@@ -1,0 +1,121 @@
+package org.bookduet.screen.connect
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import org.bookduet.nav.To
+import org.bookduet.server.Advice
+import org.bookduet.server.InfoSource
+import org.bookduet.sources.SourceKind
+import org.bookduet.sources.Sources
+import org.bookduet.store.Connected
+import org.bookduet.store.Connections
+import org.bookduet.ui.GoRow
+import org.bookduet.ui.Heading
+import org.bookduet.ui.Page
+import org.bookduet.ui.R as UiR
+import org.bookduet.ui.SoftButton
+
+/** Everywhere books, shops and scores come from. */
+internal data class SourcesView(
+    /** Null while no one can say how many. */
+    val folders: Int? = null,
+    val onPhone: Int = 0,
+    val servers: List<Server> = emptyList(),
+    /** Null without a server that knows shops. */
+    val shops: Int? = null,
+    val ratings: Int? = null
+) {
+    data class Server(val source: Connected, val kind: SourceKind, val books: Int)
+}
+
+@Inject
+class SourcesModel(sources: Sources, connections: Connections, advice: Advice) : ViewModel() {
+
+    private val asked = advice.sources().map { it.what.sources }.onStart { emit(emptyList()) }
+
+    internal val view = combine(sources.connected, connections.sizes(), asked) { all, sizes, asked ->
+        val kinds = sources.kinds.associateBy { it.id }
+        val books = sizes.associate { it.source to it.books }
+        val (servers, others) = all.partition { kinds[it.kind]?.shown?.group == SourceKind.Group.Server }
+        val phone = others.filter { kinds[it.kind]?.shown?.group != SourceKind.Group.Free }
+        val folders = phone.mapNotNull { kinds[it.kind]?.folders(it) }
+        val free = others.count { kinds[it.kind]?.shown?.group == SourceKind.Group.Free }
+        fun on(kind: InfoSource.Kind) = asked.filter { it.kind == kind }.ifEmpty { null }?.count { it.on }
+        SourcesView(
+            folders.sum().takeIf { folders.isNotEmpty() },
+            phone.sumOf { books[it.id] ?: 0 },
+            servers.map { SourcesView.Server(it, kinds.getValue(it.kind), books[it.id] ?: 0) },
+            on(InfoSource.Kind.Shop)?.plus(free) ?: free.takeIf { it > 0 },
+            on(InfoSource.Kind.Ratings)
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StopAfter), SourcesView())
+}
+
+/** Turning the phone takes less than this, in milliseconds. */
+internal const val StopAfter = 5000L
+
+@Composable
+internal fun SourcesScreen(view: SourcesView, go: (To) -> Unit, onBack: () -> Unit) {
+    Page("I1", stringResource(R.string.sources), onBack, bottom = {
+        SoftButton(stringResource(R.string.add_source), { go(To.AddSource) }, icon = UiR.drawable.ic_add)
+    }) {
+        item {
+            Heading(stringResource(R.string.your_books))
+            GoRow(stringResource(R.string.this_phone), {
+                go(To.PhoneFolders)
+            }, text = view.phone(), icon = UiR.drawable.ic_phone)
+        }
+        items(view.servers.size) { index ->
+            val server = view.servers[index]
+            GoRow(server.source.name, {
+                go(To.Source(server.source.id))
+            }, text = server.about(), icon = server.kind.shown.icon)
+        }
+        item {
+            Heading(stringResource(R.string.places_to_get))
+            val shops = view.shops?.let { stringResource(R.string.count_on, it) }
+            GoRow(stringResource(R.string.shops_and_free), {
+                go(To.Shops)
+            }, text = shops ?: stringResource(R.string.shops_and_free_text), icon = UiR.drawable.ic_shop)
+        }
+        if (view.ratings != null) {
+            item {
+                Heading(stringResource(R.string.ratings))
+                GoRow(pluralStringResource(R.plurals.sources_on, view.ratings, view.ratings), {
+                    go(To.RatingSources)
+                }, icon = UiR.drawable.ic_star)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourcesView.phone(): String {
+    val books = pluralStringResource(R.plurals.books, onPhone, onPhone)
+    return when {
+        folders != null ->
+            stringResource(R.string.two_facts, pluralStringResource(R.plurals.folders, folders, folders), books)
+        onPhone > 0 -> books
+        else -> stringResource(R.string.no_folders)
+    }
+}
+
+@Composable
+private fun SourcesView.Server.about(): String {
+    val now = when (Trouble.of(source.problem)) {
+        null -> pluralStringResource(R.plurals.books, books, books)
+        Trouble.NoAnswer -> stringResource(R.string.short_no_answer)
+        Trouble.Login, Trouble.Certificate -> stringResource(R.string.short_wrong_login)
+        Trouble.Other -> stringResource(R.string.short_problem)
+    }
+    return stringResource(R.string.two_facts, stringResource(kind.shown.name), now)
+}

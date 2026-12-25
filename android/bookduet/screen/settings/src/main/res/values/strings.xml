@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more">More</string>
+    <string name="sources">Sources</string>
+    <string name="listening">Listening</string>
+    <string name="skip_back">Skip back</string>
+    <string name="skip_forward">Skip forward</string>
+    <string name="seconds_short">%1$d s</string>
+    <plurals name="seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
     <string name="about">Help and about</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_how">How things work</string>

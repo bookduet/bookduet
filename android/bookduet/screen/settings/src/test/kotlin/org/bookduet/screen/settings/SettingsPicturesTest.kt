@@ -16,7 +16,10 @@ class SettingsPicturesTest {
     )
 
     @Test
-    fun more() = checkPictures("more") { MoreScreen(onAbout = {}) }
+    fun more() = checkPictures("more") { MoreScreen(go = {}) }
+
+    @Test
+    fun listening() = checkPictures("listening") { ListeningScreen(15, 30, {}, {}, {}) }
 
     @Test
     fun about() = checkPictures("about") { AboutScreen("1.0", open = {}, go = {}, onBack = {}) }
