@@ -45,6 +45,8 @@ data class BookNow(
 
 /** Where the reader leapt from, until they have turned a few pages where they are now. */
 data class CameFrom(val place: Place, private val turns: Int = 0) {
+    internal val isNew: Boolean get() = turns == 0
+
     internal fun turned(): CameFrom? = copy(turns = turns + 1).takeIf { it.turns < AFewPages }
 
     private companion object {

@@ -77,7 +77,9 @@ class BookVoice internal constructor(
     }
 
     fun comeBack() {
+        on.value = true
         left.value = false
+        book.forgetWayBack()
         sentTo = null
         follow()
     }
@@ -111,7 +113,9 @@ class BookVoice internal constructor(
         show(heard(), goThere = false)
     }
 
+    /** A page on its way elsewhere speaks of what it leaves. It is asked again when it is there. */
     internal fun isShown(isIt: Boolean) {
+        if (book.isGoing) return
         shown.value = isIt
         if (isIt) left.value = false
     }

@@ -141,6 +141,18 @@ class ListenPicturesTest {
     }
 
     @Test
+    fun `narrators with an online voice`() = checkPictures("narrators_online") {
+        val phone = ReadingVoice.OnPhone("ru-net", offline = false)
+        NarratorsScreen(
+            NarratorsLook("Черный маг", emptyList(), emptyList(), true, true, Voice.Phone, phone),
+            {},
+            {},
+            {},
+            {}
+        )
+    }
+
+    @Test
     fun `ai voice`() = checkPictures("ai_voice") {
         val states = listOf(State.Saved, State.Coming(0.4), State.OnServer, State.Waiting, State.Failed)
         val chapters = states.mapIndexed { index, state ->

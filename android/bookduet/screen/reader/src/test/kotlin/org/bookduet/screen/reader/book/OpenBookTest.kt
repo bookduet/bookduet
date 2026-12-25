@@ -114,6 +114,36 @@ class OpenBookTest {
     }
 
     @Test
+    fun `pages that Android takes in the background say nothing about the book`() {
+        read(reader.book("town.epub"))
+        reader.page.turn(0.3)
+        soon("the turn") { now.spot?.cfi == cfi(0.3) }
+        book.leave()
+        var isLaidOut = false
+        reader.newPage = { TestPage(ApplicationProvider.getApplicationContext(), isLaidOut = isLaidOut) }
+        repeat(3) {
+            reader.page.die()
+            settle(millis = 50)
+        }
+        assertThat(now.stage).isNotInstanceOf(Stage.Failed::class.java)
+        isLaidOut = true
+        reader.show(book, wide = false)
+        soon("another page") { now.stage == Stage.Open && reader.page.all<ToPage.Open>().single().cfi == cfi(0.3) }
+        assertThat(reader.pages).hasSize(2)
+    }
+
+    @Test
+    fun `a leap made while there is no page is made on the next one`() {
+        read(reader.book("town.epub"))
+        book.leave()
+        reader.page.die()
+        settle(millis = 50)
+        book.leap(OpenBook.To.Fraction(0.6))
+        reader.show(book, wide = false)
+        soon("the leap") { now.spot?.cfi == cfi(0.6) }
+    }
+
+    @Test
     fun `a book the page can't bear is given up`() {
         reader.newPage = {
             object : TestPage(ApplicationProvider.getApplicationContext()) {
@@ -231,6 +261,57 @@ class OpenBookTest {
     }
 
     @Test
+    fun `a leap in a book that is still opening has a way back`() {
+        val work = reader.book("town.epub")
+        reader.leaveOff(work, 0.7)
+        val mine = reader.place(work)
+        book = reader.desk.take(work)
+        book.leap(OpenBook.To.Fraction(0.2), mine)
+        read(work)
+        soon("the leap") { now.spot?.cfi == cfi(0.2) }
+        soon("the way back") { now.wayBack?.fraction == 0.7 }
+    }
+
+    @Test
+    fun `the way back leads to the page that was read, not to one that was only looked at`() {
+        read(reader.book("town.epub"))
+        fun leap(to: Double) {
+            book.leap(OpenBook.To.Fraction(to))
+            soon("the leap") { now.spot?.cfi == cfi(to) }
+        }
+        reader.page.turn(0.1)
+        soon("the turn") { now.spot?.cfi == cfi(0.1) }
+        leap(0.6)
+        leap(0.62)
+        assertThat(now.wayBack?.at).isEqualTo(cfi(0.1))
+        reader.page.turn(0.63)
+        soon("the turn") { now.spot?.cfi == cfi(0.63) }
+        leap(0.8)
+        assertThat(now.wayBack?.at).isEqualTo(cfi(0.63))
+    }
+
+    @Test
+    fun `folding the phone is no leap, and forgets none`() {
+        reader.newPage = { TestPage(ApplicationProvider.getApplicationContext(), sections = 9, fixed = true) }
+        fun fold(wide: Boolean) {
+            val before = reader.pages.size
+            reader.show(book, wide)
+            soon("another layout") { reader.pages.size > before && now.isMeasured }
+        }
+        read(reader.book("town.cbz"), wide = true)
+        reader.page.turn(0.3)
+        soon("the turn") { now.spot?.cfi == cfi(0.3) }
+        fold(wide = false)
+        reader.page.turn(0.31)
+        soon("the turn") { now.spot?.cfi == cfi(0.31) }
+        assertThat(now.cameFrom).isNull()
+        book.leap(OpenBook.To.Fraction(0.8))
+        soon("the leap") { now.spot?.cfi == cfi(0.8) }
+        fold(wide = true)
+        assertThat(now.cameFrom?.place?.at).isEqualTo(cfi(0.31))
+    }
+
+    @Test
     fun `trying again asks for the same copy and place`() {
         val work = reader.book("town.epub", "town.fb2")
         val other = reader.copies(work).single { it.format == "fb2" }.id
@@ -242,6 +323,18 @@ class OpenBookTest {
         soon("the book") { now.stage == Stage.Open }
         assertThat(now.copy?.id).isEqualTo(other)
         assertThat(reader.page.all<ToPage.Open>().single().cfi).isEqualTo(cfi(0.4))
+    }
+
+    @Test
+    fun `a place that was led to on the second try has a way back too`() {
+        val work = reader.book("town.epub")
+        reader.leaveOff(work, 0.7)
+        reader.saver.away = true
+        book = reader.read(work, at = cfi(0.4))
+        soon("the failure") { now.stage == Stage.Failed(Why.NoAnswer) }
+        reader.saver.away = false
+        book.tryAgain()
+        soon("the way back") { now.wayBack?.fraction == 0.7 }
     }
 
     @Test

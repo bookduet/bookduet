@@ -113,6 +113,66 @@ class BookVoiceTest {
         assertThat(isAt(0.6)).isTrue()
     }
 
+    /** As from the contents, which cover the page. */
+    private fun leapFromAbove(to: Double) {
+        book.leave()
+        book.leap(OpenBook.To.Fraction(to))
+        reader.show(book, wide = false)
+        soon("the leap") { isAt(to) }
+        settle(millis = 50)
+    }
+
+    @Test
+    fun `a leap from the contents leaves the voice too`() {
+        read()
+        says(0.004)
+        soon("the sentence") { drawn() == cfi(0.004) }
+        leapFromAbove(0.6)
+        assertThat(book.voice.isAway.value).isTrue()
+        says(0.012)
+        settle()
+        assertThat(isAt(0.6)).isTrue()
+    }
+
+    @Test
+    fun `a leap from the contents leaves a narrator who doesn't know the text too`() {
+        read()
+        hears(0.005)
+        leapFromAbove(0.6)
+        assertThat(book.voice.isAway.value).isTrue()
+        hears(0.012)
+        settle()
+        assertThat(isAt(0.6)).isTrue()
+    }
+
+    @Test
+    fun `the way back from a leap goes when the voice has turned a few pages`() {
+        read()
+        leapFromAbove(0.6)
+        assertThat(book.state.value.wayBack).isNotNull()
+        listOf(0.602, 0.612, 0.622).forEach { at ->
+            says(at)
+            soon("the voice") { drawn() == cfi(at) && !book.voice.isAway.value }
+            settle(millis = 50)
+        }
+        assertThat(book.state.value.wayBack).isNotNull()
+        says(0.632)
+        soon("the third page") { isAt(0.632) }
+        assertThat(book.state.value.wayBack).isNull()
+    }
+
+    @Test
+    fun `who has gone back to the voice needs no other way back`() {
+        read()
+        says(0.004)
+        leapFromAbove(0.6)
+        book.voice.comeBack()
+        soon("the page of the voice") { isAt(0.004) }
+        says(0.02)
+        soon("the next page") { isAt(0.02) }
+        assertThat(book.state.value.wayBack).isNull()
+    }
+
     @Test
     fun `a narrator who doesn't know the text is followed by how far they are`() {
         read()

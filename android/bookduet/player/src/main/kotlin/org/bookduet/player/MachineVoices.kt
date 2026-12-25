@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -80,10 +81,15 @@ class MachineVoices internal constructor(
     internal suspend fun phoneVoice(language: Locale): PhoneVoice {
         val fitting = speech.voices().filter { it.language.language == language.language }
         val allowed = fitting.filter { speech.allows(it) }
-        val chosen = settings.of(ListenChoices.voiceFor(language.language)).first()
-        return allowed.find { ReadingVoice.OnPhone(it.name, it.offline).id == chosen } ?: allowed.firstOrNull()
+        return allowed.named(settings.of(ListenChoices.voiceFor(language.language)).first()) ?: allowed.firstOrNull()
             ?: throw NoVoice(language, online = fitting.isNotEmpty())
     }
+
+    /** The voices of the phone that the reader chooses for [language], one after the other. */
+    internal fun chosenOnPhone(language: Locale): Flow<PhoneVoice> =
+        settings.of(ListenChoices.voiceFor(language.language)).mapNotNull { id ->
+            speech.voices().named(id)?.takeIf { speech.allows(it) }
+        }
 
     private fun phoneVoices(language: String): Flow<List<ReadingVoice.OnPhone>> = flow {
         val fitting = speech.voices().filter { it.language.language == language }
@@ -124,8 +130,6 @@ class MachineVoices internal constructor(
     private suspend fun rememberedVoices(source: String, language: String): List<Known> =
         answers.to(question(source, language)).first()?.let { Json.decodeFromString<List<Known>>(it.body) }.orEmpty()
 
-    private fun question(source: String, language: String) = "voices?$source?$language"
-
     override suspend fun choose(language: String, voice: ReadingVoice) =
         settings.set(ListenChoices.voiceFor(shortLanguage(language)), voice.id)
 
@@ -152,3 +156,7 @@ class MachineVoices internal constructor(
         }
     }
 }
+
+private fun List<PhoneVoice>.named(id: String?) = find { ReadingVoice.OnPhone(it.name, it.offline).id == id }
+
+private fun question(source: String, language: String) = "voices?$source?$language"

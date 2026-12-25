@@ -1,6 +1,8 @@
 package org.bookduet.app.world
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -39,11 +41,11 @@ class PaperPage(context: Context, private val paper: Paper) : Page {
                 said.trySend(FromPage.Opened(toc))
                 move(message.fraction ?: 0.0)
             }
-            is ToPage.GoTo -> move(
+            is ToPage.GoTo -> goTo(
                 message.fraction ?: message.href?.let { paper.chapters[it.toInt()].third }
                     ?: message.cfi?.let(::where) ?: at
             )
-            is ToPage.ShowFound -> move(where(message.cfi))
+            is ToPage.ShowFound -> goTo(where(message.cfi))
             is ToPage.Bookmarks -> {
                 bookmarks = message.items.map { it.id }
                 move(at)
@@ -64,10 +66,15 @@ class PaperPage(context: Context, private val paper: Paper) : Page {
     private fun where(cfi: String) = paper.found.entries.find { it.key.cfi == cfi }?.value
         ?: cfi.removeSurrounding(Own, ")").toDoubleOrNull() ?: at
 
-    private fun move(to: Double) {
+    /** It takes the page a moment, in which it is still where it was. */
+    private fun goTo(place: Double) {
+        Handler(Looper.getMainLooper()).post { move(place, byHost = true) }
+    }
+
+    private fun move(to: Double, byHost: Boolean = false) {
         at = to
         val here = paper.chapters.indexOfLast { it.third <= to }.takeIf { it >= 0 }
-        said.trySend(FromPage.Moved("$Own$to)", to, 0, tocId = here, bookmarkIds = bookmarks))
+        said.trySend(FromPage.Moved("$Own$to)", to, 0, tocId = here, byHost = byHost, bookmarkIds = bookmarks))
     }
 
     override fun serve(book: BookFiles) = "/book/"

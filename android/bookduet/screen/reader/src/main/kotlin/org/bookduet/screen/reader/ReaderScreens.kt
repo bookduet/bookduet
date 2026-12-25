@@ -163,7 +163,7 @@ class ReaderScreens(
                 book.voice.start()
                 go.back()
             }
-            else -> go.instead(To.Read(mark.work, mark.at, listen = true))
+            else -> go.instead(To.Read(mark.work, mark.at, mark.copy, listen = true))
         }
     }
 
@@ -345,10 +345,10 @@ private fun placeOf(mark: Mark, now: BookNow): OpenBook.To = if (isCfi(mark.at) 
     (mark.copy == null || mark.copy == now.copy?.id)
 ) OpenBook.To.Cfi(mark.at) else OpenBook.To.Fraction(mark.fraction)
 
-/** Goes to a place in the book and back to the page. */
+/** Goes to a place in the book and back to the page. From the player, a voice that reads goes there too. */
 private fun leap(book: OpenBook, go: Go): (OpenBook.To) -> Unit = { to ->
     book.leap(to)
-    if (book.isBeingRead) go.back() else go.instead(To.Read(book.work))
+    if (book.isBeingRead) go.back() else go.instead(To.Read(book.work, listen = book.voice.reads))
 }
 
 /**

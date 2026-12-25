@@ -1,6 +1,9 @@
 package org.bookduet.player
 
 import java.io.File
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import org.bookduet.player.text.BookText
 import org.bookduet.player.text.Cfi
 import org.bookduet.player.text.Sentence
@@ -14,7 +17,9 @@ internal class Spoken(
     book: BookText,
     override val textOf: Long,
     private val speech: AllowedSpeech,
-    private val voice: PhoneVoice,
+    voice: PhoneVoice,
+    /** Those the reader chooses while the book is heard. */
+    others: Flow<PhoneVoice>,
     private val folder: File
 ) : Reel {
     private val sentences = book.chapters.flatMap { it.sentences }
@@ -22,24 +27,36 @@ internal class Spoken(
     override val ahead = 6
     override val guessed = true
 
+    /** Who says the next sentence. What the one before has said beyond that is of no use: [turn] tells them apart. */
+    private class Speaker(val voice: PhoneVoice, val turn: Int)
+
+    @Volatile private var speaker = Speaker(voice, 0)
+
+    override val changes: Flow<Unit> = others.filter { it != speaker.voice }
+        .map { speaker = Speaker(it, speaker.turn + 1) }
+
     init {
         folder.deleteRecursively()
         folder.mkdirs()
     }
 
     override suspend fun open(piece: Int): Opened {
-        folder.listFiles().orEmpty().filter { it.piece() < piece - Behind || it.piece() > piece + 2 * ahead }
+        val now = speaker
+        folder.listFiles().orEmpty()
+            .filter { it.turn() < now.turn || it.piece() < piece - Behind || it.piece() > piece + 2 * ahead }
             .forEach { it.delete() }
-        val file = folder.resolve("$piece.wav")
+        val file = folder.resolve("$piece-${now.turn}.wav")
         if (!file.exists()) {
-            val half = folder.resolve("$piece.half")
-            speech.say(sentences[piece].text, voice, half)
+            val half = folder.resolve("$piece-${now.turn}.half")
+            speech.say(sentences[piece].text, now.voice, half)
             half.renameTo(file)
         }
         return Opened.Here(file.path)
     }
 
-    private fun File.piece() = nameWithoutExtension.toInt()
+    private fun File.piece() = nameWithoutExtension.substringBefore('-').toInt()
+
+    private fun File.turn() = nameWithoutExtension.substringAfter('-').toInt()
 
     override fun sentence(piece: Int): Sentence = sentences[piece]
 

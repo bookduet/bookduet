@@ -6,6 +6,7 @@ import org.bookduet.library.Undo
 import org.bookduet.nav.To
 import org.bookduet.screen.reader.TestPage.Companion.cfi
 import org.bookduet.screen.reader.book.BookNow.Stage
+import org.bookduet.screen.reader.book.OpenBook
 import org.bookduet.screen.reader.page.Bounds
 import org.bookduet.screen.reader.page.FromPage
 import org.junit.After
@@ -74,6 +75,43 @@ class ReaderModelTest {
         read(To.Read(work, at = "90000", listen = true))
         assertThat(asked).containsExactly("play $work 90000")
         assertThat(model.now.value.spot?.cfi).isEqualTo(cfi(0.3))
+    }
+
+    @Test
+    fun `a mark made in one recording is played in that one, and the text stays the one that was read`() {
+        val texts = reader.book("town.epub", "town.fb2", title = "Другой")
+        val fb2 = reader.copies(texts).single { it.format == "fb2" }.id
+        reader.leaveOff(texts, 0.3, cfi(0.3), copy = fb2)
+        read(To.Read(texts, at = "90000", copy = 7, listen = true))
+        assertThat(asked).containsExactly("play $texts Narrator(copy=7) 90000")
+        assertThat(model.now.value.copy?.id).isEqualTo(fb2)
+        model.asked(To.Read(texts, at = "60000", copy = 8, listen = true))
+        assertThat(asked.last()).isEqualTo("play $texts Narrator(copy=8) 60000")
+        assertThat(model.now.value.copy?.id).isEqualTo(fb2)
+    }
+
+    @Test
+    fun `a chapter chosen while the player covers the page is read from there`() {
+        reader.voice.says(work, cfi(0.0))
+        reader.desk.take(work).leap(OpenBook.To.Fraction(0.6))
+        read(To.Read(work, listen = true))
+        soon("the voice") { asked.toList() == listOf("from ${cfi(0.6)} 0.6") }
+        assertThat(model.now.value.spot?.cfi).isEqualTo(cfi(0.6))
+    }
+
+    @Test
+    fun `asked to show the text of what is heard, the page goes to the voice`() {
+        read()
+        reader.voice.says(work, cfi(0.004))
+        soon("the voice") { model.book.voice.isOn.value }
+        reader.page.turn(0.5)
+        soon("being away") { model.book.voice.isAway.value }
+        reader.voice.says(work, cfi(0.004), paused = true)
+        settle(millis = 50)
+        model.asked(To.Read(work, listen = true))
+        soon("the page of the voice") { model.now.value.spot?.cfi == cfi(0.004) }
+        assertThat(model.book.voice.isOn.value).isTrue()
+        assertThat(asked).isEmpty()
     }
 
     @Test

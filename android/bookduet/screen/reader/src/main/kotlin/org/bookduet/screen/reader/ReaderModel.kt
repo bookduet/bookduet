@@ -85,7 +85,7 @@ data class Writing(val selected: FromPage.Selected? = null, val mark: Mark? = nu
 @Suppress("TooManyFunctions") // One for each thing the reader does.
 class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTools) : ViewModel() {
     private val work = place.work
-    val book: OpenBook = tools.desk.take(work, place.copy, place.inText.takeIf { isAnew })
+    val book: OpenBook = tools.desk.take(work, place.textCopy, place.inText.takeIf { isAnew })
     val now: StateFlow<BookNow> get() = book.state
 
     val habits: StateFlow<Habits> = combine(
@@ -154,11 +154,11 @@ class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTool
     /** Something else is wanted of the page that is open already. */
     fun asked(place: To.Read) {
         controls = false
-        if (place.copy != null || place.inText != null) book.open(place.copy, place.inText)
+        if (place.textCopy != null || place.inText != null) book.open(place.textCopy, place.inText)
         hear(place)
     }
 
-    private fun hear(place: To.Read) = if (place.listen) listenAt(place.at) else readAlone()
+    private fun hear(place: To.Read) = if (place.listen) listenAt(place) else readAlone()
 
     private fun touched(said: FromPage) {
         stayAwake()
@@ -259,17 +259,24 @@ class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTool
 
     // ---- Listening
 
-    /** [place] is one in the text, or how many milliseconds into the sound. */
-    private fun listenAt(place: String?) {
+    private fun listenAt(place: To.Read) {
         val now = tools.listening.now.value
-        book.voice.start()
+        val inText = place.inText
         when {
-            place != null && isCfi(place) -> viewModelScope.launch {
-                book.state.first { it.stage == BookNow.Stage.Open }
-                book.voice.readFrom(place)
+            inText != null -> {
+                book.voice.start()
+                viewModelScope.launch {
+                    book.state.first { it.stage == BookNow.Stage.Open }
+                    book.voice.readFrom(inText)
+                }
             }
-            place != null || now?.work != work || now.finished ->
-                tools.listening.play(work, atMillis = place?.toLongOrNull())
+            place.inSound != null || now?.work != work || now.finished -> {
+                book.voice.start()
+                tools.listening.play(work, place.soundCopy?.let(Voice::Narrator), place.inSound)
+            }
+            // The reader chose a chapter while the player covered the page: the voice goes there with it.
+            book.isGoing -> viewModelScope.launch { book.arrive()?.let { book.voice.readFrom(it.cfi) } }
+            else -> book.voice.comeBack()
         }
     }
 
@@ -355,6 +362,11 @@ class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTool
 }
 
 private val To.Read.inText: String? get() = at?.takeIf(::isCfi)
+
+/** How many milliseconds into the sound. */
+private val To.Read.inSound: Long? get() = at?.takeIf { listen }?.toLongOrNull()
+private val To.Read.soundCopy: Long? get() = copy.takeIf { inSound != null }
+private val To.Read.textCopy: Long? get() = copy.takeIf { inSound == null }
 
 /** The file of the narrator who is heard. A voice made by a machine has none. */
 private fun fileOf(playing: Playing?, book: ShelfBook?): SoundFile? {

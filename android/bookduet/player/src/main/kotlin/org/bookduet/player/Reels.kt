@@ -65,7 +65,8 @@ internal class Reels(
         val copy = book.copies.toSay() ?: throw NoText()
         val text = texts.of(copy, book.work.language)
         val language = text.language ?: Locale.getDefault()
-        return Spoken(text, copy.id, speech, voices.phoneVoice(language), context.cacheDir.resolve("spoken"))
+        val folder = context.cacheDir.resolve("spoken")
+        return Spoken(text, copy.id, speech, voices.phoneVoice(language), voices.chosenOnPhone(language), folder)
     }
 
     private fun List<Copy>.toSay() =
