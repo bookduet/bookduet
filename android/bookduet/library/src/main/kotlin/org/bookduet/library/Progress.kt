@@ -5,6 +5,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.time.Clock
 import java.util.UUID
+import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,7 +43,32 @@ class Progress(
     private var movedAt = 0L
 
     /** The reader is [here] now, and was reading or listening since the last time this was said. */
-    suspend fun at(here: Here) = one.withLock {
+    suspend fun at(here: Here) = one.withLock { keep(here) }
+
+    /**
+     * Like [at], for a voice, which moves the page too: to [text] when the voice knows what it reads, else to the same
+     * part of the whole, unless the page is there already.
+     */
+    suspend fun heard(here: Here, text: String? = null) = one.withLock {
+        val page = places.of(here.work).first().find { it.device == Place.ThisDevice && it.kind == PlaceKind.Text }
+        keep(here)
+        if (text != null || page == null || abs(page.fraction - here.fraction) > SamePage) {
+            val now = clock.millis()
+            places.put(
+                Place(
+                    here.work,
+                    Place.ThisDevice,
+                    PlaceKind.Text,
+                    here.fraction,
+                    text.orEmpty(),
+                    chapter = here.chapter,
+                    seenAt = now
+                )
+            )
+        }
+    }
+
+    private suspend fun keep(here: Here) {
         val now = clock.millis()
         val before = readings.of(here.work).first() ?: Reading(here.work)
         books.setOpened(here.work, now)
@@ -73,12 +99,14 @@ class Progress(
     /** A page left open while making tea isn't reading. A voice reports far more often than this. */
     private fun longestStep(kind: PlaceKind) = if (kind == PlaceKind.Text) LongestPage else LongestSilence
 
-    private companion object {
-        const val LongestPage = 5 * 60_000L
-        const val LongestSilence = 60_000L
+    companion object {
+        /** About half a page of a book. */
+        const val SamePage = 0.003
+        private const val LongestPage = 5 * 60_000L
+        private const val LongestSilence = 60_000L
 
         /** After this the reader has sat down again. A sitting that went on for days would count for each of them. */
-        const val LongestPause = 2 * 60 * 60_000L
-        const val Second = 1_000
+        private const val LongestPause = 2 * 60 * 60_000L
+        private const val Second = 1_000
     }
 }

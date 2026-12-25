@@ -38,6 +38,7 @@ fun PlainRow(
     text: String? = null,
     @DrawableRes icon: Int? = null,
     start: (@Composable () -> Unit)? = null,
+    below: (@Composable () -> Unit)? = null,
     end: (@Composable RowScope.() -> Unit)? = null
 ) {
     Row(
@@ -50,6 +51,7 @@ fun PlainRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (text != null) SoftText(text)
+            below?.invoke()
         }
         end?.invoke(this)
     }
@@ -92,6 +94,7 @@ fun RadioRow(
     onChoose: () -> Unit,
     modifier: Modifier = Modifier,
     text: String? = null,
+    below: (@Composable () -> Unit)? = null,
     end: (@Composable RowScope.() -> Unit)? = null
 ) {
     PlainRow(
@@ -99,6 +102,7 @@ fun RadioRow(
         modifier.selectable(chosen, role = Role.RadioButton, onClick = onChoose),
         text,
         start = { RadioButton(chosen, onClick = null) },
+        below = below,
         end = end
     )
 }

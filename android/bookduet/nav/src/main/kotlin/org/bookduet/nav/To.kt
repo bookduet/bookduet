@@ -73,7 +73,9 @@ sealed interface To : NavKey {
     /** E10 */ @Serializable data class ReaderMenu(val work: Long) : Sheet
     /** E11 */ @Serializable data class SearchInBook(val work: Long) : To
     /** E12 */ @Serializable data object Speed : Sheet
+    /** E12 for books that have no speed of their own */ @Serializable data object UsualSpeed : Sheet
     /** E13 */ @Serializable data object SleepTimer : Sheet
+    /** E13 for the timer beside the play button of the lock screen */ @Serializable data object UsualSleepTimer : Sheet
     /** E16 */ @Serializable data class TwoPages(val work: Long) : Sheet
 
     // F. More, and reading stats

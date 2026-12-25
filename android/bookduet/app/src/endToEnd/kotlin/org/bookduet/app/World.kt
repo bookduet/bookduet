@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.zacsweers.metro.createGraphFactory
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
@@ -16,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -26,6 +29,7 @@ import org.bookduet.nav.Outside
 import org.bookduet.nav.PickedFile
 import org.bookduet.screen.start.Started
 import org.bookduet.sources.Secrets
+import org.bookduet.sources.Source
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.Setting
 
@@ -42,8 +46,8 @@ class World {
     val phone = TestPhone()
     val secrets = TestSecrets()
 
-    /** What the app does without a screen. It ends with the world. */
-    val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Sources that answer in place of what their kind would open, by the number of the connection. */
+    val sources = ConcurrentHashMap<String, Source>()
 
     /** What the network answers, by the start of the path; the first that knows an answer gives it. */
     val network = CopyOnWriteArrayList<(RecordedRequest) -> MockResponse?>()
@@ -75,11 +79,10 @@ class World {
     }
 
     /** What the app does on its own time ends with this world. */
-    private val job = SupervisorJob()
-    val scope = CoroutineScope(job + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun close() {
-        runBlocking { job.cancelAndJoin() }
+        ApplicationProvider.getApplicationContext<TestDuet>().leave(this)
         database.close()
         server.close()
     }
@@ -164,23 +167,27 @@ class TestSecrets : Secrets {
 /** BookDuet in a [World]. */
 class TestDuet : DuetApplication() {
     private var world: World? = null
-    private var built: DuetGraph? = null
+    private var built: TestGraph? = null
 
     /** A new world gets a new app. */
     override val graph: DuetGraph
         get() = built?.takeIf { world === World.now } ?: World.now.let {
             world = it
-            graphWith(
-                it.database,
-                it.http(),
-                it.clock,
-                it.secrets,
-                version = "1.0",
-                it.scope
-            ).also { graph -> built = graph }
+            createGraphFactory<TestGraph.Factory>()
+                .with(it.database, it.http(), it.clock, it.secrets, version = "1.0", it.scope)
+                .also { graph -> built = graph }
         }
 
     override fun begin() = Unit
 
     override fun outside(activity: ComponentActivity): Outside = World.now.phone
+
+    /** Lets the app of [world] end what it still does, before its database is closed. */
+    fun leave(world: World) {
+        built?.takeIf { this.world === world }?.let { graph ->
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { graph.listening.stop() }
+        }
+        runBlocking { world.scope.coroutineContext.job.cancelAndJoin() }
+        built = null
+    }
 }

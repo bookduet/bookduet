@@ -1,0 +1,87 @@
+package org.bookduet.player
+
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import org.bookduet.library.ListenChoices.Reader
+import org.bookduet.library.Narrated.State
+import org.bookduet.library.ReadingVoice
+import org.bookduet.store.FoundFile
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class ServerNarrationsTest {
+    private val listener = Listener()
+    private val narrations = listener.narrations
+
+    @After
+    fun close() = listener.close()
+
+    private fun of(work: Long) = waitFor { narrations.of(work).first() }
+
+    private fun states(work: Long) = of(work)!!.chapters.map { it.state }
+
+    @Test
+    fun `chapters are made and brought one by one`() {
+        val work = listener.book(FoundFile("epub"))
+        assertThat(of(work)!!.voices.map { it.name }).containsExactly("Анна", "Дмитрий").inOrder()
+        assertThat(states(work)).containsExactly(State.OnServer, State.OnServer, State.OnServer)
+
+        listener.server.slow = setOf(2)
+        waitFor { narrations.save(work, listOf(1, 2, 3)) }
+        soon("the first") { states(work) == listOf(State.Saved, State.Coming(0.4), State.Waiting) }
+
+        waitFor { narrations.stop(work, 2) }
+        soon("the third") { states(work) == listOf(State.Saved, State.OnServer, State.Saved) }
+
+        // What is saved stays when the server is away.
+        listener.server.offline = true
+        assertThat(states(work).first()).isEqualTo(State.Saved)
+        waitFor { narrations.remove(work) }
+        assertThat(states(work)).containsExactly(State.OnServer, State.OnServer, State.OnServer)
+    }
+
+    @Test
+    fun `each voice has its own chapters`() {
+        val work = listener.book(FoundFile("epub"))
+        waitFor { narrations.save(work, listOf(1)) }
+        soon("the chapter") { states(work).first() == State.Saved }
+        val another = of(work)!!.voices[1]
+        waitFor { narrations.choose(work, another) }
+        assertThat(of(work)!!.voice).isEqualTo("dmitry")
+        assertThat(states(work).first()).isEqualTo(State.OnServer)
+    }
+
+    @Test
+    fun `a book only the phone has can't be read by the server`() {
+        waitFor {
+            listener.database.books().add(
+                "phone",
+                listOf(foundBook("Mine", FoundFile("epub", saved = "/a"))),
+                1
+            )
+        }
+        val work = waitFor { listener.database.books().search("Mine").single().id }
+        assertThat(of(work)).isNull()
+    }
+
+    @Test
+    fun `a voice is chosen for a language, until another reader is for all`() {
+        listener.book(FoundFile("epub"))
+        fun all(language: String) = waitFor { listener.voices.of(language).first { it.all } }
+        assertThat((all("en").chosen as ReadingVoice.OnServer).name).isEqualTo("Анна")
+        assertThat(all("en").onPhone.single().name).isEqualTo("en-1")
+
+        val own = all("en").onPhone.single()
+        waitFor { listener.voices.choose("en-GB", own) }
+        assertThat(all("en").chosen).isInstanceOf(ReadingVoice.OnPhone::class.java)
+        assertThat(all("ru").chosen).isInstanceOf(ReadingVoice.OnServer::class.java)
+
+        waitFor { listener.voices.choose(Reader.Server) }
+        assertThat(all("en").chosen).isInstanceOf(ReadingVoice.OnServer::class.java)
+        waitFor { listener.voices.choose(Reader.Phone) }
+        assertThat(all("ru").chosen).isInstanceOf(ReadingVoice.OnPhone::class.java)
+    }
+}

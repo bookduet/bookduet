@@ -10,36 +10,41 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.flow.first
+import org.bookduet.nav.To
+import org.bookduet.player.PlayerService
 import org.bookduet.screen.start.Started
 import org.bookduet.ui.DuetTheme
 
 class MainActivity : ComponentActivity() {
+    private val app get() = application as DuetApplication
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val app = application as DuetApplication
         val outside = app.outside(this)
-        if (savedInstanceState == null) back(intent)
         setContent {
             // Null for the moment the database takes to say it.
             val started by produceState<Boolean?>(null) { value = app.graph.settings.of(Started).first() }
-            DuetTheme { started?.let { DuetApp(app.graph.screens, outside, isFirstStart = !it) } }
+            DuetTheme { started?.let { DuetApp(app.graph, outside, app.asked, isFirstStart = !it) } }
         }
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
-    }
-
-    override fun onStart() {
-        super.onStart()
-        (application as DuetApplication).chores.opened()
+        // Not once more after a restart: the reader may be elsewhere by then.
+        if (savedInstanceState == null) follow(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        back(intent)
+        follow(intent)
     }
 
-    /** From the browser, where the reader signed in to a server. */
-    private fun back(intent: Intent) {
-        intent.dataString?.let { (application as DuetApplication).graph.byBrowser.back.value = it }
+    private fun follow(intent: Intent) {
+        // From the browser, where the reader signed in to a server.
+        intent.dataString?.let { app.graph.byBrowser.back.value = it }
+        if (intent.action != PlayerService.Show) return
+        app.graph.listening.now.value?.let { app.asked.trySend(To.Player(it.work)) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.chores.opened()
     }
 }

@@ -114,7 +114,14 @@ data class RemoteMark(val id: String, val mark: Mark, val changedAt: Long)
 
 /** A server that can read a book aloud. */
 interface Narration {
-    data class Voice(val id: String, val name: String, val language: String, val about: String?)
+    /** [sample] lets one hear it before choosing. */
+    data class Voice(
+        val id: String,
+        val name: String,
+        val language: String,
+        val about: String?,
+        val sample: Opened.There? = null
+    )
 
     data class Chapter(val number: Int, val title: String, val minutes: Int?, val made: Double)
 

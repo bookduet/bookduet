@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.Walker.Companion.has
 import org.bookduet.app.world.DrawnLibrary
+import org.bookduet.app.world.DrawnPlace
 import org.bookduet.app.world.FourAuthors
 import org.bookduet.app.world.FourHundredBooks
 import org.bookduet.app.world.InFlight
@@ -16,10 +17,9 @@ import org.bookduet.app.world.Refused161
 import org.bookduet.app.world.ThreeSeries
 import org.bookduet.app.world.TwoLists
 import org.bookduet.app.world.work
+import org.bookduet.nav.To
 
 object LibraryArea : Area('B') {
-
-    override val notBuilt = "B13"
 
     init {
         from("A4", "B6", "Dune.azw")
@@ -73,6 +73,13 @@ object LibraryArea : Area('B') {
         }
         tapping("B12", "New list", "ask for its name") { soon { writes() } }
         tapping("B12", "Done", "close") { "B12" !in shown() }
+
+        at("B13", DrawnLibrary, DrawnPlace, ReadLately) {
+            open(To.Player(runBlocking { world.work("Жизнь Пи") }))
+            expect("E7")
+            tap("E7", "Back")
+        }
+        tapping("B13", "[pause]", "stop") { sees("B13", "[play]") }
     }
 
     private fun Walker.writes() = app.onAllNodes(isFocused()).fetchSemanticsNodes(false).isNotEmpty()

@@ -15,14 +15,19 @@ import java.time.ZoneOffset
 import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
 import org.bookduet.sources.ConnectedSources
 import org.bookduet.sources.Opened
+import org.bookduet.sources.Reach
 import org.bookduet.sources.Secrets
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.SourceProblem
@@ -56,18 +61,28 @@ class PhoneSourceTest {
         override fun withZone(zone: ZoneId) = this
         override fun instant(): Instant = Instant.ofEpochMilli(now++)
     }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val kind = PhoneKind(
         context,
         database.connections(),
         database.folderFiles(),
         books,
-        CoroutineScope(Dispatchers.Default)
+        scope
     )
-    private val sources = ConnectedSources(setOf(kind), database.connections(), books, NoSecrets, clock)
+    private val sources = sources()
     private lateinit var id: String
 
     @After
-    fun close() = database.close()
+    fun close() {
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+        database.close()
+    }
+
+    private fun sources(): ConnectedSources {
+        val connections = database.connections()
+        val reach = Reach(OkHttpClient(), connections, NoSecrets, lazy { sources })
+        return ConnectedSources(setOf(kind), connections, books, database.answers(), NoSecrets, reach, clock, scope)
+    }
 
     private suspend fun pick(folder: String) {
         val answers = SourceKind.Answers(SourceKind.Way.Password, files.picked(folder))
@@ -115,7 +130,7 @@ class PhoneSourceTest {
         folders().remove(folder)
         // The reader may still undo it.
         assertThat(permissions.persistedUriPermissions).hasSize(1)
-        ConnectedSources(setOf(kind), database.connections(), books, NoSecrets, clock).source(id)
+        sources().source(id)
         withTimeout(5_000) { while (permissions.persistedUriPermissions.isNotEmpty()) delay(10) }
     }
 

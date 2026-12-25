@@ -224,6 +224,19 @@ abstract class Books {
     @Query("SELECT DISTINCT cover FROM works WHERE cover IN (:covers)")
     abstract suspend fun shownOf(covers: List<String>): List<String>
 
+    /** The languages of the books, the one with most of them first. */
+    @Query(
+        "SELECT language FROM works WHERE gone = 0 AND language IS NOT NULL GROUP BY language ORDER BY count(*) DESC"
+    )
+    abstract fun languages(): Flow<List<String>>
+
+    /** What was opened last among the books one can listen to, for a car. */
+    @Query(
+        "SELECT * FROM works WHERE gone = 0 AND id IN (SELECT work FROM copies WHERE format IN (:formats)) " +
+            "ORDER BY openedAt IS NULL, openedAt DESC, sortTitle LIMIT :limit OFFSET :from"
+    )
+    abstract suspend fun audio(from: Int, limit: Int, formats: Set<String> = AudioFormats): List<Work>
+
     @Query("SELECT cover FROM works WHERE id = :work")
     abstract suspend fun cover(work: Long): String?
 

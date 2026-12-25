@@ -44,6 +44,7 @@ CLIENT = re.compile(
 IMPORT = re.compile(r"""(?:from|import|require\(|import\()\s*['"]([^'"]+)['"]""")
 
 
+
 def files(folder: Path, *patterns: str) -> list[Path]:
     found = (file for pattern in patterns for file in folder.rglob(pattern))
     return sorted(file for file in found if not {"build", "node_modules"} & set(file.relative_to(folder).parts))

@@ -1,6 +1,8 @@
 # What only BookDuet's modules use. Everything shared with Lirelle stays in ../gradle/libs.versions.toml.
 [versions]
 adaptiveNavigation3 = "1.3.0"
+# The same as in ../gradle/libs.versions.toml: both are parts of what is there.
+coroutines = "1.11.0"
 documentfile = "1.1.0"
 ksp = "2.3.16"
 media3 = "1.11.2"
@@ -12,9 +14,11 @@ work = "2.12.0"
 
 [libraries]
 adaptive-navigation3 = { module = "androidx.compose.material3.adaptive:adaptive-navigation3", version.ref = "adaptiveNavigation3" }
+coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "coroutines" }
 documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version = "2.11.1" }
 media3-extractor = { module = "androidx.media3:media3-extractor", version.ref = "media3" }
+media3-inspector = { module = "androidx.media3:media3-inspector", version.ref = "media3" }
 navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
 navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 test-runner = { module = "androidx.test:runner", version.ref = "testRunner" }

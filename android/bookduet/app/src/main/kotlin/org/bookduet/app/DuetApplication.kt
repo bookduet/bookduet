@@ -9,11 +9,13 @@ import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import okhttp3.OkHttpClient
 import org.bookduet.nav.Outside
+import org.bookduet.nav.To
+import org.bookduet.player.HasPlayer
 import org.bookduet.screen.settings.AboutApp
 import org.bookduet.screen.stats.HasReminder
-import org.bookduet.screen.stats.Reminder
 import org.bookduet.sources.HasChores
 import org.bookduet.sources.KeystoreSecrets
 import org.bookduet.sources.Secrets
@@ -23,17 +25,23 @@ open class DuetApplication :
     Application(),
     SingletonImageLoader.Factory,
     HasReminder,
-    HasChores {
+    HasChores,
+    HasPlayer {
     private val http by lazy { OkHttpClient() }
 
     open val graph: DuetGraph by lazy {
-        graphWith(DuetDatabase.open(this), http, PhoneClock, KeystoreSecrets(this))
+        createGraphFactory<AppGraph.Factory>()
+            .with(DuetDatabase.open(this), http, PhoneClock, KeystoreSecrets(this))
     }
 
-    override val reminder: Reminder get() = graph.reminder
+    override val reminder get() = graph.reminder
+    override val chores get() = graph.chores
+    override val playing get() = graph.playing
+
+    /** Places asked for from outside the app's own screens, as by a tap on the notification of the player. */
+    internal val asked = Channel<To>(Channel.CONFLATED)
 
     override fun newImageLoader(context: PlatformContext) = coverLoader(context, http) { graph.sources }
-    override val chores get() = graph.chores
 
     override fun onCreate() {
         super.onCreate()
@@ -47,15 +55,15 @@ open class DuetApplication :
     internal open fun outside(activity: ComponentActivity): Outside = AndroidOutside(activity)
 
     @Suppress("LongParameterList") // Everything a test puts something else in place of.
-    protected fun graphWith(
+    protected fun <G : DuetGraph> DuetGraph.Factory<G>.with(
         database: DuetDatabase,
         http: OkHttpClient,
         clock: Clock,
         secrets: Secrets,
         version: String = BuildConfig.VERSION_NAME,
         scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    ): DuetGraph = createGraphFactory<DuetGraph.Factory>().create(
-        this,
+    ): G = create(
+        this@DuetApplication,
         database,
         http,
         clock,

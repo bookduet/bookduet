@@ -33,9 +33,6 @@ interface SourceKind {
     /** Whether the server at this address is of this kind, asked when another kind found it isn't its own. */
     suspend fun isAt(address: String): Boolean = false
 
-    /** How many folders it reads, for one that is the phone itself. */
-    fun folders(connected: Connected): Int? = null
-
     fun open(connected: Connected, secrets: Map<String, String>): Source
 
     data class Shown(

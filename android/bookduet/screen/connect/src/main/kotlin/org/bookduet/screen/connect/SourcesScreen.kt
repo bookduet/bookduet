@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -48,7 +49,7 @@ class SourcesModel(sources: Sources, connections: Connections, advice: Advice) :
         val books = sizes.associate { it.source to it.books }
         val (servers, others) = all.partition { kinds[it.kind]?.shown?.group == SourceKind.Group.Server }
         val phone = others.filter { kinds[it.kind]?.shown?.group != SourceKind.Group.Free }
-        val folders = phone.mapNotNull { kinds[it.kind]?.folders(it) }
+        val folders = phone.mapNotNull { sources.source(it.id)?.folders?.all()?.first()?.size }
         val free = others.count { kinds[it.kind]?.shown?.group == SourceKind.Group.Free }
         fun on(kind: InfoSource.Kind) = asked.filter { it.kind == kind }.ifEmpty { null }?.count { it.on }
         SourcesView(
