@@ -7,9 +7,9 @@ import org.bookduet.store.Work
  * is one there.
  */
 interface ByName {
-    /** Null without such a server. Throws a [SourceProblem] when it can't say now what it calls the book. */
+    /** Null without such a server. It isn't asked anything yet. */
     suspend fun find(work: Work): Found?
 
-    /** [source] is the one the server was connected as, and [key] what it calls the book. */
+    /** [source] is the one the server was connected as, and [key] the name it knows the book by. */
     class Found(val source: String, val key: String, val sync: Sync)
 }

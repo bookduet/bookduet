@@ -17,7 +17,6 @@ import org.bookduet.sources.ByName
 import org.bookduet.sources.ServerClocks
 import org.bookduet.sources.Source
 import org.bookduet.sources.SourceKind
-import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Sources
 import org.bookduet.store.Connected
 import org.bookduet.store.DuetDatabase
@@ -73,10 +72,7 @@ class TestPhone(
     }
 
     private val byName = object : ByName {
-        override suspend fun find(work: Work): ByName.Found? {
-            if (ours?.offline == true) throw SourceProblem.Unreachable("ours", 1)
-            return ours?.let { ByName.Found("home", work.title, it) }
-        }
+        override suspend fun find(work: Work) = ours?.let { ByName.Found("home", work.title, it) }
     }
 
     /** As the app starts it: again after a crash. */

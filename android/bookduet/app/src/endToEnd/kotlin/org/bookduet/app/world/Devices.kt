@@ -26,7 +26,5 @@ val OnOtherDevices = World.Part {
             DevicePlace("web", "Web reader", "text", 11.0 / 312, page = 12, seenAt = day(21, 9))
         )
     )
-    answer("POST $Ours/about", World::class.java.getResource("/about.json")!!.readText())
-    answer("GET $Ours/places/", Json.encodeToString(all))
-    answer("PUT $Ours/places/", "", 204)
+    answer("POST $Ours/places", Json.encodeToString(all))
 }
