@@ -1,6 +1,7 @@
 package org.bookduet.app
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -12,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -41,6 +43,20 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
         return withContext(Dispatchers.IO) {
             activity.contentResolver.openOutputStream(file)?.use { it.write(bytes) } != null
         }
+    }
+
+    override suspend fun share(name: String, type: String, bytes: ByteArray): Boolean {
+        val file = withContext(Dispatchers.IO) {
+            // What was shared before has been read by now.
+            val folder = activity.cacheDir.resolve("shared").apply { deleteRecursively() }.apply { mkdirs() }
+            folder.resolve(name).apply { writeBytes(bytes) }
+        }
+        val address = FileProvider.getUriForFile(activity, "${activity.packageName}.shared", file)
+        val send = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, address)
+            .putExtra(Intent.EXTRA_TITLE, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The chooser passes the permission on only for what is in the clip.
+        send.clipData = ClipData.newUri(activity.contentResolver, name, address)
+        return start(Intent.createChooser(send, null))
     }
 
     override suspend fun allow(permission: String): Boolean =

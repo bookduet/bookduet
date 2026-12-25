@@ -9,10 +9,12 @@ import dev.zacsweers.metro.Provides
 import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.OkHttpClient
+import org.bookduet.library.AtStart
 import org.bookduet.library.Listening
 import org.bookduet.library.Settings
 import org.bookduet.nav.Screens
 import org.bookduet.screen.settings.AboutApp
+import org.bookduet.screen.stats.Reminder
 import org.bookduet.sources.Secrets
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.Sources
@@ -25,9 +27,13 @@ interface DuetGraph {
     val sources: Sources
     val screens: Set<Screens>
     val settings: Settings
+    val atStart: Set<AtStart>
+    val reminder: Reminder
 
     /** Empty until the first kind of source joins by itself. */
     @Multibinds(allowEmpty = true) fun kinds(): Set<SourceKind>
+
+    @Multibinds(allowEmpty = true) fun startsWithApp(): Set<AtStart>
 
     @Provides fun context(app: Application): Context = app
 
