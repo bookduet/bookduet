@@ -1,5 +1,7 @@
 package org.bookduet.screen.reader.file
 
+import android.content.Context
+import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
@@ -15,6 +17,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class OpenerTest {
@@ -121,6 +124,15 @@ class OpenerTest {
         assertThat(problemWith(file("a.kfx", "CONT\u0002\u0000".toByteArray()))).isEqualTo(Why.Kfx)
         assertThat(problemWith(file("a.bin", ByteArray(100)))).isEqualTo(Why.Unknown)
         assertThat(problemWith(File(folder.root, "gone.epub"))).isEqualTo(Why.Gone)
+    }
+
+    @Test
+    fun `a file of another app that is gone is said to be gone`() {
+        val address = "content://books/1"
+        shadowOf(ApplicationProvider.getApplicationContext<Context>().contentResolver)
+            .registerInputStreamSupplier(address.toUri()) { throw IllegalArgumentException("Failed to determine") }
+        val problem = assertThrows(CantOpen::class.java) { runBlocking { opener.open(address, "Город") } }
+        assertThat(problem.why).isEqualTo(Why.Gone)
     }
 
     @Test

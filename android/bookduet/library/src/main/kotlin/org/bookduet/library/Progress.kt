@@ -57,10 +57,10 @@ class Progress(
     suspend fun at(here: Here) = one.withLock { keep(here, clock.millis()) }
 
     /**
-     * Like [at], for a voice, which moves the page too: to [text] when the voice knows what it reads, else to the same
-     * part of the whole, unless the page is there already. [over] when the voice stops here.
+     * Like [at], for a voice, which moves the page too: to [text] in the copy [textOf] when the voice knows what it
+     * reads, else to the same part of the whole, unless the page is there already. [over] when the voice stops here.
      */
-    suspend fun heard(here: Here, text: String? = null, over: Boolean = false) = one.withLock {
+    suspend fun heard(here: Here, text: String? = null, textOf: Long? = null, over: Boolean = false) = one.withLock {
         val page = places.of(here.work).first().find { it.device == Place.ThisDevice && it.kind == PlaceKind.Text }
         val now = clock.millis()
         keep(here, now, over)
@@ -74,7 +74,8 @@ class Progress(
                     here.fraction,
                     text.orEmpty(),
                     chapter = here.chapter,
-                    seenAt = now - Behind
+                    seenAt = now - Behind,
+                    copy = textOf
                 )
             )
         }

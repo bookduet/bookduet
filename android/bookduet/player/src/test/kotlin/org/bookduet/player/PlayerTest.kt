@@ -286,6 +286,10 @@ class PlayerTest {
         player.pause()
         val start = checkNotNull(now.sentence).replace("/4,/", "/4/").substringBefore(',')
         soon("the place in the text") { listener.place(work, PlaceKind.Text)?.at?.dropLast(1) == start }
+        // Of two copies only this one has that sentence there.
+        val copy = waitFor { listener.database.books().copies(work) }.single().id
+        assertThat(now.textOf).isEqualTo(copy)
+        assertThat(listener.place(work, PlaceKind.Text)?.copy).isEqualTo(copy)
     }
 
     @Test

@@ -62,9 +62,10 @@ internal class Reels(
     }
 
     private suspend fun spoken(book: ShelfBook): Reel {
-        val text = texts.of(book.copies.toSay() ?: throw NoText(), book.work.language)
+        val copy = book.copies.toSay() ?: throw NoText()
+        val text = texts.of(copy, book.work.language)
         val language = text.language ?: Locale.getDefault()
-        return Spoken(text, speech, voices.phoneVoice(language), context.cacheDir.resolve("spoken"))
+        return Spoken(text, copy.id, speech, voices.phoneVoice(language), context.cacheDir.resolve("spoken"))
     }
 
     private fun List<Copy>.toSay() =

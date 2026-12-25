@@ -6,6 +6,7 @@ import app.tfdn.lirelle.core.reader.archive.EpubArchive
 import dev.zacsweers.metro.Inject
 import java.io.BufferedInputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.util.Locale
@@ -26,6 +27,8 @@ internal class Texts(private val context: Context, private val saver: Saver) {
         val here = saver.here(copy) as? Opened.Here ?: throw SourceProblem.Broken("no file")
         try {
             read(here, language?.let(::localeOf))
+        } catch (_: FileNotFoundException) {
+            throw SourceProblem.NotFound()
         } catch (problem: IOException) {
             throw SourceProblem.Broken("can't be read", problem)
         } catch (_: SecurityException) {
@@ -37,26 +40,35 @@ internal class Texts(private val context: Context, private val saver: Saver) {
     /** What a file is, its first bytes say better than its name. */
     private fun read(here: Opened.Here, language: Locale?): BookText {
         if (!open(here).use { it.isZip() }) return open(here).use { Fb2(language).read(it) }
-        val inside = open(here).use { stream -> firstFb2(ZipInputStream(stream))?.let { Fb2(language).read(it) } }
+        val inside = open(here).use { stream ->
+            fb2In(ZipInputStream(stream, Charsets.ISO_8859_1))?.let {
+                Fb2(language).read(it)
+            }
+        }
         return inside
             ?: archive(here) { EpubArchive(it.toOkioPath()).use { archive -> Epub(archive, language).read() } }
     }
 
     private fun InputStream.isZip() = read() == 'P'.code && read() == 'K'.code
 
-    /** Many FB2 are kept zipped, one in each archive. */
-    private fun firstFb2(zip: ZipInputStream): InputStream? {
-        val first = generateSequence { zip.nextEntry }.firstOrNull { !it.isDirectory } ?: return null
-        return zip.takeIf { first.name.endsWith(".fb2", ignoreCase = true) }
-    }
+    /**
+     * Many FB2 are kept zipped, one in each archive. Old programs wrote the names in the letters of their own country,
+     * but the end of a name is the same in all of them. An EPUB is a zip too, and says so at its start.
+     */
+    private fun fb2In(zip: ZipInputStream): InputStream? =
+        generateSequence { zip.nextEntry }.takeWhile { it.name != "mimetype" && !it.name.startsWith("META-INF/") }
+            .firstOrNull { it.name.endsWith(".fb2", ignoreCase = true) }?.let { zip }
 
     private fun open(here: Opened.Here): InputStream = BufferedInputStream(
-        if (here.address.startsWith("/")) {
-            File(here.address).inputStream()
-        } else {
-            context.contentResolver.openInputStream(Uri.parse(here.address)) ?: throw IOException("nothing there")
-        }
+        if (here.address.startsWith("/")) File(here.address).inputStream() else ofOtherApp(Uri.parse(here.address))
     )
+
+    private fun ofOtherApp(file: Uri): InputStream = try {
+        context.contentResolver.openInputStream(file)
+    } catch (_: IllegalArgumentException) {
+        // So Android's own folders say that a file isn't there.
+        null
+    } ?: throw FileNotFoundException()
 
     /** An archive is read from its end, which only a file can. */
     private fun <T> archive(here: Opened.Here, what: (File) -> T): T {

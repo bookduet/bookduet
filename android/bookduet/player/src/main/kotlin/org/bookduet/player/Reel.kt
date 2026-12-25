@@ -42,6 +42,9 @@ internal interface Reel {
     /** What [piece] says, as a place in the text. Null when nobody knows. */
     fun sentence(piece: Int): Sentence? = null
 
+    /** The copy whose text that is. */
+    val textOf: Long? get() = null
+
     /** The piece that says what is at [place] in the text. */
     fun pieceAt(place: String): Int? = null
 

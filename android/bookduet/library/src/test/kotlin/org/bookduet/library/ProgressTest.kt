@@ -224,11 +224,12 @@ class ProgressTest {
     @Test
     fun `a voice that knows the text moves the page with it`() = runTest {
         two()
-        progress.heard(Here(1, PlaceKind.Audio, 0.5, "1000", chapter = "Two"), "epubcfi(/6/4)")
+        progress.heard(Here(1, PlaceKind.Audio, 0.5, "1000", chapter = "Two"), "epubcfi(/6/4)", textOf = 3)
 
         assertThat(page()!!.at).isEqualTo("epubcfi(/6/4)")
         assertThat(page()!!.fraction).isEqualTo(0.5)
         assertThat(page()!!.chapter).isEqualTo("Two")
+        assertThat(page()!!.copy).isEqualTo(3)
     }
 
     @Test

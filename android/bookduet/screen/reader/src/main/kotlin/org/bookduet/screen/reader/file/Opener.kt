@@ -93,9 +93,14 @@ class Opener(private val context: Context) {
     private fun fileAt(address: String): File {
         if (!address.startsWith("content:")) return File(address).takeIf { it.isFile } ?: throw FileNotFoundException()
         val from = address.toUri()
-        return made("$address ${stampOf(from)}") { to ->
-            val bytes = context.contentResolver.openInputStream(from) ?: throw FileNotFoundException()
-            bytes.use { input -> to.outputStream().use(input::copyTo) }
+        return try {
+            made("$address ${stampOf(from)}") { to ->
+                val bytes = context.contentResolver.openInputStream(from) ?: throw FileNotFoundException()
+                bytes.use { input -> to.outputStream().use(input::copyTo) }
+            }
+        } catch (_: IllegalArgumentException) {
+            // So Android's own folders say that a file isn't there.
+            throw FileNotFoundException()
         }
     }
 

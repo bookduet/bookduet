@@ -62,7 +62,8 @@ class AwardNewsTest {
         (18..23).forEach { world.sat("2026-12-${it}T10:00", 30) }
         start(pause = 10)
         world.sat("2026-12-24T10:00", 30)
-        delay(300)
+        withTimeout(5_000) { while (said == 0) delay(5) }
+        delay(100)
         assertThat(said).isEqualTo(1)
         app.getSystemService(NotificationManager::class.java).cancelAll()
         world.settings.set(Goals.Streak, false)

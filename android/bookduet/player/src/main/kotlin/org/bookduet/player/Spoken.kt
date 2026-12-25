@@ -12,6 +12,7 @@ import org.bookduet.sources.Opened
  */
 internal class Spoken(
     book: BookText,
+    override val textOf: Long,
     private val speech: AllowedSpeech,
     private val voice: PhoneVoice,
     private val folder: File

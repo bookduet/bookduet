@@ -456,7 +456,7 @@ class Player internal constructor(
         val here = Here(work, PlaceKind.Audio, fraction, "$at", chapter = chapter, copy = copy)
         val text = reel.sentence(deck.piece)?.at
         savedAt = clock.millis()
-        saving = scope.launch { progress.heard(here, text, over) }
+        saving = scope.launch { progress.heard(here, text, reel.textOf, over) }
     }
 
     private fun titleOf(line: Line, chapter: Int) =
@@ -486,7 +486,8 @@ class Player internal constructor(
             reel?.sentence(deck.piece)?.let { it.range ?: it.at },
             problem ?: making(),
             voice,
-            finished
+            finished,
+            reel?.textOf
         )
     }
 
