@@ -77,8 +77,7 @@ internal class Controls(
         browser: MediaSession.ControllerInfo,
         params: LibraryParams?
     ): ListenableFuture<LibraryResult<MediaItem>> {
-        // The titles of someone's books are for their car and the phone, not for any app that asks.
-        if (!browser.isTrusted && browser.packageName != context.packageName) {
+        if (!maySee(browser)) {
             return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         }
         val root = item(
@@ -97,7 +96,7 @@ internal class Controls(
         pageSize: Int,
         params: LibraryParams?
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-        if (parentId != Root || !browser.isTrusted && browser.packageName != context.packageName) {
+        if (parentId != Root || !maySee(browser)) {
             return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
         }
         val size = pageSize.coerceAtMost(LongestList)
@@ -109,9 +108,14 @@ internal class Controls(
         browser: MediaSession.ControllerInfo,
         mediaId: String
     ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
+        if (!maySee(browser)) return@future LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
         mediaId.toLongOrNull()?.let { books.work(it).first() }?.let { LibraryResult.ofItem(it.asItem(), null) }
             ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
     }
+
+    /** The titles of someone's books are for their car and the phone, not for any app that asks. */
+    private fun maySee(browser: MediaSession.ControllerInfo) =
+        browser.isTrusted || browser.packageName == context.packageName
 
     private fun Work.asItem() = item(
         "$id",
