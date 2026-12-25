@@ -1,5 +1,6 @@
 package org.bookduet.library.history
 
+import java.io.EOFException
 import java.io.InputStream
 import java.io.Reader
 
@@ -34,14 +35,15 @@ fun InputStream.sheet(): Sheet? {
     if (start.any { it == '\u0000' }) return null
     val said = Regex("^sep=(.)\\s*$", RegexOption.IGNORE_CASE).find(start.lineSequence().first())
     val separator = said?.groupValues?.get(1)?.first() ?: separatorOf(start)
-    val rows = CsvRows(lines, separator).iterator()
+    val table = CsvRows(lines, separator)
+    val rows = table.iterator()
     if (said != null) { val _ = rows.next() }
     val first = rows.asSequence().take(RowsBeforeHeader).toList()
     // A title or a date may stand above the table.
     val fullest = first.maxOfOrNull { filled(it) } ?: return null
     val header = first.indexOfFirst { filled(it) * 2 > fullest }
     val columns = first[header].map { cleaned(it) }.dropLastWhile { it.isEmpty() }
-    return Sheet(columns, first.drop(header + 1).asSequence() + rows.asSequence())
+    return Sheet(columns, first.drop(header + 1).asSequence() + rows.asSequence() + table.end())
 }
 
 private const val RowsBeforeHeader = 10
@@ -113,6 +115,10 @@ private class Lines(private val reader: Reader) {
  */
 private class CsvRows(private val lines: Lines, private val separator: Char) : Sequence<List<String>> {
     private var count = 0
+    private var unclosed = false
+
+    /** No more rows. Only here does a table say that it is damaged: many are looked at that nobody wants. */
+    fun end() = sequence<List<String>> { if (unclosed) throw HistoryProblem.Damaged(EOFException()) }
 
     override fun iterator(): Iterator<List<String>> =
         generateSequence { if (lines.peek() < 0) null else row() }.filter { row -> row.any { it.isNotBlank() } }
@@ -138,17 +144,17 @@ private class CsvRows(private val lines: Lines, private val separator: Char) : S
     private fun quoted(): StringBuilder {
         val cell = StringBuilder()
         lines.take()
-        while (lines.peek() >= 0) {
+        var length = 0
+        var closed = false
+        while (!closed && !unclosed) {
             val letter = lines.take()
-            if (letter != '"'.code) {
-                add(cell, letter)
-            } else if (lines.peek() == '"'.code) {
-                add(cell, lines.take())
-            } else if (endsCell(lines.peek())) {
-                break
-            } else {
+            when {
+                letter < 0 || ++length > Limits.Cell -> unclosed = true
+                letter != '"'.code -> add(cell, letter)
+                lines.peek() == '"'.code -> add(cell, lines.take())
+                endsCell(lines.peek()) -> closed = true
                 // Somebody wrote a quote by hand: "The "Good" Soldier".
-                add(cell, letter)
+                else -> add(cell, letter)
             }
         }
         return cell
@@ -164,6 +170,6 @@ private class CsvRows(private val lines: Lines, private val separator: Char) : S
 /** The books in a file that is one table with [columns]. Null when it isn't, or has others. */
 fun HistoryFile.readTable(vararg columns: String, book: (Row) -> FoundPast): List<FoundPast>? = readSafely {
     open().use { content ->
-        content.sheet()?.takeIf { it.has(*columns) }?.rows?.map(book)?.filter { it.title.isNotEmpty() }?.toList()
+        content.sheet()?.takeIf { it.has(*columns) }?.rows?.map(book)?.books()
     }
 }

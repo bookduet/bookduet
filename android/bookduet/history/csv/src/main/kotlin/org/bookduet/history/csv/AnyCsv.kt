@@ -11,6 +11,7 @@ import org.bookduet.library.history.HistoryFile
 import org.bookduet.library.history.HistoryFormat
 import org.bookduet.library.history.Row
 import org.bookduet.library.history.TableLook
+import org.bookduet.library.history.books
 import org.bookduet.library.history.dayFirstIn
 import org.bookduet.library.history.dayOf
 import org.bookduet.library.history.isbnOf
@@ -83,7 +84,7 @@ class AnyCsv : HistoryFormat, AnyTable {
         seen.withIndex().filter { it.value.onlyNumbers }.associate { (column, cells) -> column to cells.scales() }
 
     override fun read(file: HistoryFile, columns: Columns): List<FoundPast> = file.open().use { content ->
-        content.sheet()?.rows.orEmpty().map { it.book(columns) }.filter { it.title.isNotEmpty() }.toList()
+        content.sheet()?.rows.orEmpty().map { it.book(columns) }.books()
     }
 
     private fun Row.book(columns: Columns): FoundPast {

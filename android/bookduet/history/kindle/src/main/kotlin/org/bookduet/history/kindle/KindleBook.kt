@@ -40,7 +40,11 @@ internal class KindleBook {
         by(row["Author Name"], lastFirst = false)
         by(row["Sortable Author Name"], lastFirst = true)
         if (series == null) series = row["Series Title"].ifEmpty { null }
-        row["Genre"].takeIf { it.isNotEmpty() }?.let { kinds += it }
+        row["Genre"].takeIf { it.isNotEmpty() }?.takeIf { kinds.size < MostKinds }?.let {
+            kinds += it.take(
+                LongestKind
+            )
+        }
         if (row["Ownership Type"].contains("Purchase", ignoreCase = true)) bought = true
     }
 
@@ -75,6 +79,8 @@ internal class KindleBook {
     companion object {
         const val Devices = 0
         const val Insights = 1
+        private const val MostKinds = 10
+        private const val LongestKind = 100
         private const val MinuteMillis = 60_000L
     }
 }
