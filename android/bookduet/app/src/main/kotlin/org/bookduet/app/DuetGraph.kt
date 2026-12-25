@@ -13,6 +13,7 @@ import org.bookduet.library.Listening
 import org.bookduet.library.Settings
 import org.bookduet.nav.Screens
 import org.bookduet.screen.settings.AboutApp
+import org.bookduet.sources.FolderWatch
 import org.bookduet.sources.Secrets
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.Sources
@@ -25,6 +26,8 @@ interface DuetGraph {
     val sources: Sources
     val screens: Set<Screens>
     val settings: Settings
+    val folderWatch: FolderWatch
+    val scope: CoroutineScope
 
     /** Empty until the first kind of source joins by itself. */
     @Multibinds(allowEmpty = true) fun kinds(): Set<SourceKind>

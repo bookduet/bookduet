@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_everything">Search everything</string>
+    <string name="no_books">No books yet</string>
+    <string name="no_books_text">Start with your own, or a free one.</string>
+    <string name="choose_folder">Choose a folder</string>
+    <string name="connect_server">Connect a server</string>
+    <string name="find_free">Find a free book</string>
+</resources>

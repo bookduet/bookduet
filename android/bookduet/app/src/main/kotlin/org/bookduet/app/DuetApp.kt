@@ -48,8 +48,8 @@ private enum class Tab(val place: To.Tab, @param:StringRes val title: Int, @para
 
 /** Every screen, joined. Which one leads where is each area's own: they name each other only as [To]. */
 @Composable
-fun DuetApp(areas: Set<Screens>, outside: Outside) {
-    val trail = rememberTrail()
+fun DuetApp(areas: Set<Screens>, outside: Outside, isFirstStart: Boolean = false) {
+    val trail = rememberTrail(if (isFirstStart) listOf(To.Home, To.Start) else listOf(To.Home))
     val scope = rememberCoroutineScope()
     val messages = remember { Messages(scope) }
     val entries = entryProvider<To>(fallback = ::notBuiltYet) { areas.forEach { with(it) { screens(trail) } } }

@@ -37,6 +37,8 @@ android {
         sourceSets.getByName(it).resources.directories +=
             listOf("$rootDir/../docs/bookduet/screens", "$rootDir/../docs/bookduet/api")
     }
+    sourceSets.getByName("androidTest").kotlin.directories += "../testing/src/documents/kotlin"
+    sourceSets.getByName("androidTest").resources.directories += "../test-resources"
     // F-Droid refuses an app that carries this list, which only Google can read.
     dependenciesInfo { includeInApk = false }
     lint { checkDependencies = true }

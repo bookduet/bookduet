@@ -7,6 +7,7 @@ import org.bookduet.store.Answers
 import org.bookduet.store.Books
 import org.bookduet.store.Connections
 import org.bookduet.store.DuetDatabase
+import org.bookduet.store.FolderFiles
 import org.bookduet.store.Imports
 import org.bookduet.store.Lists
 import org.bookduet.store.Marks
@@ -44,6 +45,8 @@ interface StoreParts {
     @Provides fun savings(database: DuetDatabase): Savings = database.savings()
 
     @Provides fun answers(database: DuetDatabase): Answers = database.answers()
+
+    @Provides fun folderFiles(database: DuetDatabase): FolderFiles = database.folderFiles()
 
     @Provides fun settingRows(database: DuetDatabase): SettingRows = database.settings()
 }

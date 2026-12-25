@@ -10,6 +10,8 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -18,8 +20,10 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.bookduet.nav.Outside
 import org.bookduet.nav.PickedFile
+import org.bookduet.screen.start.Started
 import org.bookduet.sources.Secrets
 import org.bookduet.store.DuetDatabase
+import org.bookduet.store.Setting
 
 /**
  * Everything outside the app, as one test wants it: what is in the phone's database, what servers answer, what time it
@@ -46,9 +50,20 @@ class World {
     }
 
     /** Adds to the world, in order. Each area of the app has its own parts: see the `world` folder. */
-    fun with(parts: List<Part>) = apply { runBlocking { parts.forEach { with(it) { add() } } } }
+    fun with(parts: List<Part>) = apply {
+        runBlocking {
+            // Someone who used the app before. The very first start is a part of its own.
+            database.settings().put(Setting(Started.name, "true"))
+            parts.forEach { with(it) { add() } }
+        }
+    }
+
+    /** The app that runs in this world. */
+    var app: DuetGraph? = null
 
     fun close() {
+        // What the app still does in the background would find its database closed.
+        runBlocking { app?.scope?.coroutineContext?.job?.cancelAndJoin() }
         database.close()
         server.close()
     }
@@ -128,7 +143,10 @@ class TestDuet : DuetApplication() {
                 it.clock,
                 it.secrets,
                 version = "1.0"
-            ).also { graph -> built = graph }
+            ).also { graph ->
+                built = graph
+                it.app = graph
+            }
         }
 
     override fun outside(activity: ComponentActivity): Outside = World.now.phone
