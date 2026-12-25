@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.io.IOException
 import java.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -42,9 +43,10 @@ interface HasAdvice {
 class HttpAdvice(
     private val sources: Sources,
     private val answers: Answers,
-    private val http: OkHttpClient,
+    http: OkHttpClient,
     private val clock: Clock
 ) : Advice {
+    private val http = http.newBuilder().readTimeout(SitesTake).build()
     private val json = Json { ignoreUnknownKeys = true }
 
     override val there: Flow<Boolean> =
@@ -158,6 +160,9 @@ class HttpAdvice(
     private companion object {
         /** Our server takes no more in one question. */
         const val MostBooks = 2_000
+
+        /** Our server waits for the sites it asks, for some answers twice. */
+        val SitesTake = 30.seconds
 
         /** Three months: what isn't asked for any more would only fill the phone. */
         const val KeptFor = 90 * 86_400_000L

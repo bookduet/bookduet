@@ -75,6 +75,15 @@ class HttpAdviceTest {
     }
 
     @Test
+    fun `waits for a server that waits for slow sites`() = runTest {
+        val hasty = OkHttpClient().newBuilder().readTimeout(Duration.ofMillis(50)).build()
+        val advice = HttpAdvice(Ours(), database.answers(), hasty, clock)
+        val slow = MockResponse.Builder().body(sample("search")).headersDelay(300, TimeUnit.MILLISECONDS)
+        server.enqueue(slow.build())
+        assertThat(advice.search("пелевин", "GB", emptyList()).toList()).hasSize(1)
+    }
+
+    @Test
     fun `the last answer is there at once, then the new one`() = runTest {
         repeat(2) { server.enqueue(MockResponse(body = sample("search"))) }
         advice.search("пелевин", "GB", emptyList()).toList()
