@@ -4,6 +4,7 @@ import { mainTitlePart } from '../../common/text-match/title-match';
 import type { Tx } from '../db/db';
 import { genresOf } from './genres';
 import {
+  authorKey,
   authorSound,
   isbnsOf,
   languageOf,
@@ -99,6 +100,11 @@ export class WorksService {
     return this.repository.byId(ids);
   }
 
+  /** The ids of the works with these keys. */
+  async idsOf(keys: readonly string[]): Promise<Set<number>> {
+    return new Set(await this.repository.realIds(keys.flatMap((key) => idOf(key) ?? [])));
+  }
+
   async search(text: string, languages: readonly string[], most = 50): Promise<{ works: Work[]; authors: Author[] }> {
     const words = plainWords(text);
     const authors = onePerAuthor(await this.repository.authorsWith(words, 40)).slice(0, 10);
@@ -121,7 +127,27 @@ export class WorksService {
 
   async byAuthor(name: string, most = 100): Promise<Work[]> {
     const author = await this.repository.authorNamed(name);
-    return author === null ? [] : this.inOrder(await this.repository.byAuthor(author, most));
+    return author === null ? [] : this.byAuthors([author], most);
+  }
+
+  async byAuthors(ids: readonly number[], most: number): Promise<Work[]> {
+    return this.inOrder(await this.repository.byAuthors(ids, most));
+  }
+
+  async volumes(seriesKeys: readonly string[], most: number): Promise<Work[]> {
+    return this.inOrder(await this.repository.volumes(seriesKeys, most));
+  }
+
+  /** The author of each of these names, by its `authorKey`. */
+  authorsNamed(names: readonly string[]): Promise<Map<string, number>> {
+    return this.repository.authorsNamed(names);
+  }
+
+  /** The author somebody means with a whole name or a surname, in any script. Null when it is nobody's. */
+  async authorCalled(name: string): Promise<Author | null> {
+    const words = plainWords(name);
+    const all = await this.repository.authorsWith(words, 20);
+    return all.find((author) => authorKey(author.name) === authorKey(name) || plainWords(author.name).at(-1) === words.at(-1)) ?? null;
   }
 
   async inSeries(name: string, author: string): Promise<Work[]> {

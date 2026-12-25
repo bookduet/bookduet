@@ -17,7 +17,7 @@ import {
 
 import type { Order } from '../score/order';
 
-const COUNTRY = /^[a-z]{2}$/i;
+export const COUNTRY = /^[a-z]{2}$/i;
 
 export class BookNameDto {
   @IsString()

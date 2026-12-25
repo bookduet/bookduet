@@ -10,7 +10,8 @@ import { genreName, genreOf } from '../works/genres';
 import { isbnsOf, languageOf } from '../works/names';
 import { keyOf, seriesOf, shownName, type Author, type Work } from '../works/work';
 import { WorksService, type Asked } from '../works/works.service';
-import { AdviceRepository } from './advice.repository';
+import { AdviceRepository, type Wish } from './advice.repository';
+import { Kept } from './kept';
 import {
   said,
   type About,
@@ -28,9 +29,6 @@ const MOST_BEST = 100;
 const MOST_AUTHORS = 100;
 /** So many titles of a history are looked up while the reader waits; the others are known the next time. */
 const LOOKED_UP_AT_ONCE = 5;
-/** Lists over all books take the database a while, and change slowly. */
-const LISTS_KEEP = 10 * 60_000;
-const MOST_LISTS = 200;
 
 export interface BestAsked {
   genre?: string;
@@ -45,7 +43,7 @@ export interface BestAsked {
 @Injectable()
 export class AdviceService {
   private readonly logger = new Logger(AdviceService.name);
-  private readonly kept = new Map<string, { until: number; what: Promise<unknown> }>();
+  private readonly kept = new Kept();
 
   constructor(
     private readonly works: WorksService,
@@ -142,18 +140,20 @@ export class AdviceService {
     // A genre nobody has heard of has no books, rather than those of all.
     const none = asked.genre && !genre;
     const wish = { order, genre, languages, atLeast, audio };
-    const { ids, count } = none
-      ? { ids: [], count: 0 }
-      : await this.keep(['best', counted, wish], () => this.repository.best(counted, wish, MOST_BEST));
+    const { ids, count } = none ? { ids: [], count: 0 } : await this.bestOf(counted, wish);
     const books = await this.known(await this.works.inOrder(ids), used, languages, counted);
     return { id: order, name: asked.genre ?? '', books, count };
+  }
+
+  bestOf(counted: readonly Counted[], wish: Wish): Promise<{ ids: number[]; count: number }> {
+    return this.kept.get(['best', counted, wish], () => this.repository.best(counted, wish, MOST_BEST));
   }
 
   async authors(userId: number, asked: string | undefined): Promise<{ authors: KnownAuthor[] }> {
     const counted = countedOf(await this.info.usedBy(userId));
     const genre = asked ? genreOf(asked) : null;
     if (asked && !genre) return { authors: [] };
-    return { authors: await this.keep(['authors', counted, genre], () => this.repository.authors(counted, genre, MOST_AUTHORS)) };
+    return { authors: await this.kept.get(['authors', counted, genre], () => this.repository.authors(counted, genre, MOST_AUTHORS)) };
   }
 
   async author(userId: number, name: string): Promise<{ name: string; books: KnownBook[] }> {
@@ -245,7 +245,8 @@ export class AdviceService {
     return (await this.works.get([work.id])).get(work.id)!;
   }
 
-  private async known(works: readonly Work[], used: readonly Used[], languages: readonly string[], only?: readonly Counted[]): Promise<KnownBook[]> {
+  /** As the app shows them, to a reader of these languages. */
+  async known(works: readonly Work[], used: readonly Used[], languages: readonly string[], only?: readonly Counted[]): Promise<KnownBook[]> {
     const facts = await this.info.facts(works, used);
     const shops = used.filter(({ source }) => source.kind === 'Shop').map(({ source }) => source);
     return works.map((work) => {
@@ -269,32 +270,20 @@ export class AdviceService {
     return authors.map(({ id, name, books }) => said<KnownAuthor>({ name, books, score: scores.get(id) }));
   }
 
-  private later(works: readonly Work[], used: readonly Used[]): void {
+  /** Asks the sites that allow it, once the answer is given. */
+  later(works: readonly Work[], used: readonly Used[]): void {
     this.info.later(works, used).catch((error: unknown) => {
       this.logger.warn(`[bookduet.background] [fail] errorClass=${error instanceof Error ? error.name : 'UnknownError'} - not started`);
     });
   }
-
-  private keep<T>(question: unknown, ask: () => Promise<T>): Promise<T> {
-    const key = JSON.stringify(question);
-    const there = this.kept.get(key);
-    if (there && there.until > Date.now()) return there.what as Promise<T>;
-    this.kept.delete(key);
-    const [oldest] = this.kept.keys();
-    if (this.kept.size >= MOST_LISTS) this.kept.delete(oldest);
-    const what = ask();
-    this.kept.set(key, { until: Date.now() + LISTS_KEEP, what });
-    what.catch(() => this.kept.delete(key));
-    return what;
-  }
 }
 
-function marksOf(facts: readonly Fact[] = []): Mark[] {
+export function marksOf(facts: readonly Fact[] = []): Mark[] {
   return facts.flatMap(({ source, value, outOf, ratings }) => (value === null || outOf === null ? [] : [{ source, value, outOf, ratings }]));
 }
 
 /** Whose ratings make this reader's scores. */
-function countedOf(used: readonly Used[]): Counted[] {
+export function countedOf(used: readonly Used[]): Counted[] {
   return used.filter(answers).map((each) => ({ source: each.source.id, country: countryOf(each) }));
 }
 

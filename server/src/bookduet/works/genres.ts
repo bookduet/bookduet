@@ -75,6 +75,19 @@ export function genreOf(word: string): string | null {
   return (named ?? GENRES.find((genre) => genre.also.test(plain)))?.id ?? null;
 }
 
+/** Every genre named somewhere in a sentence. */
+export function genresIn(text: string): string[] {
+  let plain = normalizeTitleText(text);
+  return GENRES.filter(({ en, ru, also }) => {
+    const names = [en, ru].map((name) => `(?:^| )${normalizeTitleText(name)}(?= |$)`);
+    // What named one genre doesn't name another: science fiction is no science.
+    const rest = plain.replace(new RegExp([...names, also.source].join('|'), 'g'), ' ');
+    const isNamed = rest !== plain;
+    plain = rest;
+    return isNamed;
+  }).map((genre) => genre.id);
+}
+
 /** At most [most], in the order a site gives them, which is by weight. */
 export function genresOf(words: readonly string[] = [], most = 5): string[] {
   return [...new Set(words.flatMap((word) => genreOf(word) ?? []))].slice(0, most);

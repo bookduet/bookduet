@@ -78,6 +78,16 @@ export class WorksRepository {
     return new Map(asked.flatMap((row) => (found.has(row.sameAs ?? row.id) ? [[row.id, found.get(row.sameAs ?? row.id)!]] : [])));
   }
 
+  /** Without the books themselves: the ids of the works these ids stand for. */
+  async realIds(ids: readonly number[]): Promise<number[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select({ id: sql<number>`coalesce(${works.sameAs}, ${works.id})` })
+      .from(works)
+      .where(inArray(works.id, [...ids]));
+    return rows.map((row) => row.id);
+  }
+
   /** By the number: every title of the work that has it. */
   async withIsbns(numbers: readonly string[], db: Tx = this.db): Promise<Candidate[]> {
     if (numbers.length === 0) return [];
@@ -218,11 +228,12 @@ export class WorksRepository {
     return rows.map((row) => row.id);
   }
 
-  async byAuthor(authorId: number, most: number): Promise<number[]> {
+  async byAuthors(authorIds: readonly number[], most: number): Promise<number[]> {
+    if (authorIds.length === 0) return [];
     const rows = await this.db
       .select({ id: works.id })
       .from(works)
-      .where(and(eq(works.authorId, authorId), works.known))
+      .where(and(inArray(works.authorId, [...authorIds]), works.known))
       .orderBy(sql`${readersOf} desc nulls last`, asc(works.id))
       .limit(most);
     return rows.map((row) => row.id);
@@ -238,12 +249,31 @@ export class WorksRepository {
     return rows.map((row) => row.id);
   }
 
+  /** Every volume of these series, whoever wrote them. */
+  async volumes(seriesKeys: readonly string[], most: number): Promise<number[]> {
+    if (seriesKeys.length === 0) return [];
+    const rows = await this.db
+      .select({ id: works.id })
+      .from(works)
+      .where(and(arrayOverlaps(works.seriesKeys, [...seriesKeys]), works.known))
+      .orderBy(works.number, works.id)
+      .limit(most);
+    return rows.map((row) => row.id);
+  }
+
   async authorNamed(name: string): Promise<number | null> {
     const [row] = await this.db
       .select()
       .from(authorNames)
       .where(eq(authorNames.key, authorKey(name)));
     return row?.authorId ?? null;
+  }
+
+  /** The author of each of these names, by its key. */
+  async authorsNamed(names: readonly string[]): Promise<Map<string, number>> {
+    const keys = [...new Set(names.map(authorKey))].filter(Boolean);
+    const rows = keys.length === 0 ? [] : await this.db.select().from(authorNames).where(inArray(authorNames.key, keys));
+    return new Map(rows.map((row) => [row.key, row.authorId]));
   }
 
   /** Authors with all these words in a name, in the spelling that has them. */

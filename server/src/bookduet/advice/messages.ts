@@ -33,6 +33,8 @@ export interface KnownBook {
   audio?: boolean;
   minutes?: number;
   shops?: string[];
+  because?: string[];
+  themes?: string[];
 }
 
 export interface KnownAuthor {
@@ -63,6 +65,17 @@ export interface About {
   year?: number;
   language?: string;
   alike: KnownBook[];
+}
+
+export interface Suggestions {
+  rows: Row[];
+}
+
+export interface Row {
+  id: string;
+  kind: 'BecauseOf' | 'LovedInGenres' | 'Genre' | 'Short' | 'Pick' | 'NowAsAudio' | 'NewByAuthors' | 'FromListInShops';
+  about?: string;
+  books: KnownBook[];
 }
 
 export type Offer = Omit<FoundOffer, 'audio'>;

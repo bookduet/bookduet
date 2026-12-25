@@ -108,10 +108,12 @@ export class InfoService {
 
   /** The books that readers of a site find alike to this one. */
   async alike(work: Work, used: readonly Used[]): Promise<Work[]> {
+    const knowing = used.filter((each) => answers(each) && !!each.source.alike);
+    if (knowing.length === 0) return [];
     if (!work.alike) {
-      const asking = used.flatMap((each) => {
+      const asking = knowing.flatMap((each) => {
         const id = work.ids.find((one) => one.source === each.source.id)?.id;
-        if (!answers(each) || !each.source.alike || !id) return [];
+        if (!id) return [];
         return this.once(`alike|${each.source.id}|${id}`, each, async () => {
           const works = await this.take(each, await each.source.alike!(id, this.ask(each, { urgent: true })));
           await this.works.setAlike(work.id, works);

@@ -1,5 +1,5 @@
 import { normalizeTitleText } from '../../common/text-match/title-match';
-import { genreName, genreOf, genresOf } from './genres';
+import { genreName, genreOf, genresIn, genresOf } from './genres';
 
 describe('genres', () => {
   it.each([
@@ -27,6 +27,12 @@ describe('genres', () => {
 
   it('keeps each once, the weightiest first', () =>
     expect(genresOf(['Фэнтези', 'Эпическое фэнтези', 'Приключенческое', 'Что-то ещё'])).toEqual(['fantasy', 'adventure']));
+
+  it('finds them in a sentence', () => {
+    expect(genresIn('Clever science fiction, smart and with some humour')).toEqual(['science-fiction', 'humour']);
+    expect(genresIn('Исторические романы, фантастику и науку')).toEqual(['historical', 'science-fiction']);
+    expect(genresIn('Whatever is good')).toEqual([]);
+  });
 
   it('names one in the language of the book', () => {
     expect(genreName('classics', 'ru')).toBe('Классика');

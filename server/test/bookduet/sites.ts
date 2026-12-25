@@ -71,6 +71,10 @@ export const BOOKS: SiteBook[] = [
   pelevin(11, 'Омон Ра', 1992, [8.1, 5200], { apple: true, audible: [{ narrator: 'Чтец', story: [4.6, 70], voice: [4.4, 40] }] }),
   pelevin(12, 'Generation «П»', 1999, [7.9, 6000], { apple: true }),
   { id: 6, title: 'Черный маг', author: 'Михаил Булгаков', language: 'ru', year: 1928, genres: ['Фэнтези'], fantlab: [8.3, 210] },
+  {
+    ...{ id: 2, title: 'Life of Pi', author: 'Yann Martel', russian: { title: 'Жизнь Пи', author: 'Янн Мартел' }, language: 'en', year: 2001 },
+    ...{ genres: ['Магический реализм', 'Приключения'], fantlab: [8.1, 2100], goodreads: [3.9, 90_000], alike: [11, 4, 6, 1] },
+  },
 ];
 
 const olid = (book: SiteBook) => `OL${book.id}W`;

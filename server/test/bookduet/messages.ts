@@ -57,6 +57,12 @@ export const shapes = new Map(shapesIn(kotlin.replace(/\/\*\*[\s\S]*?\*\//g, '')
 
 export const sample = (name: string): unknown => JSON.parse(readFileSync(join(ROOT, `docs/bookduet/api/${name}.json`), 'utf8'));
 
+/** As Kotlin finds a class: in the one where it is named, then in those around that. */
+function nameOf(type: string, outer: string): string {
+  if (!outer || shapes.has(`${outer}.${type}`)) return outer ? `${outer}.${type}` : type;
+  return nameOf(type, outer.split('.').slice(0, -1).join('.'));
+}
+
 /** Everything in which [value] isn't what the app reads as [type]. */
 export function wrongIn(value: unknown, type: string, at = '', outer = ''): string[] {
   if (type.endsWith('?')) return value === null ? [] : wrongIn(value, type.slice(0, -1), at, outer);
@@ -67,7 +73,8 @@ export function wrongIn(value: unknown, type: string, at = '', outer = ''): stri
     const right = typeof value === plain && (!['Int', 'Long'].includes(type) || Number.isInteger(value));
     return right ? [] : [`${at} is no ${type}: ${JSON.stringify(value)}`];
   }
-  const shape = shapes.get(`${outer}.${type}`) ?? shapes.get(type);
+  const name = nameOf(type, outer);
+  const shape = shapes.get(name);
   if (!shape) return [`${at}: no such type as ${type}`];
   if ('values' in shape) return shape.values.has(value as string) ? [] : [`${at} is no ${type}: ${JSON.stringify(value)}`];
   if (typeof value !== 'object' || value === null) return [`${at} is no ${type}`];
@@ -75,9 +82,9 @@ export function wrongIn(value: unknown, type: string, at = '', outer = ''): stri
   return [
     ...fields.filter(([name]) => !shape.fields.has(name)).map(([name]) => `${at}.${name} is unknown to the app`),
     ...[...shape.fields].filter(([name, field]) => !field.optional && !(name in value)).map(([name]) => `${at}.${name} is missing`),
-    ...fields.flatMap(([name, one]) => {
-      const field = shape.fields.get(name);
-      return field ? wrongIn(one, field.type, `${at}.${name}`, type) : [];
+    ...fields.flatMap(([called, one]) => {
+      const field = shape.fields.get(called);
+      return field ? wrongIn(one, field.type, `${at}.${called}`, name) : [];
     }),
   ];
 }

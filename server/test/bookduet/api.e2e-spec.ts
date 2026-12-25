@@ -17,6 +17,7 @@ describe('What the server says to the app', () => {
     for (const title of ['Белая гвардия', 'Черный маг']) await world.ask('POST', 'score', { title, author: 'Михаил Булгаков' });
     for (const title of ['Омон Ра', 'Ампир «В»']) await world.ask('POST', 'score', { title, author: 'Виктор Пелевин' });
     await world.ask('POST', 'score', { title: 'The Courts of Chaos', author: 'Roger Zelazny' });
+    await world.ask('POST', 'score', { title: 'Жизнь Пи', author: 'Янн Мартел' });
     const series = encodeURI('series?name=Chronicles of Amber&author=Roger Zelazny');
     await vi.waitFor(async () => expect((await world.ask('GET', series)).body).toMatchObject({ books: { length: 4 } }), 10_000);
   }, 60_000);
@@ -36,6 +37,7 @@ describe('What the server says to the app', () => {
     ['GET', 'bestsellers?country=GB', 'BookLists', 'bestsellers'],
     ['POST', 'offers', 'Offers', 'offers', 'offers.request'],
     ['POST', 'match', 'Matches', 'match', 'match.request'],
+    ['POST', 'suggestions', 'Suggestions', 'suggestions', 'suggestions.request'],
     ['GET', 'sources', 'InfoSources', 'sources'],
   ] as const)('%s %s', async (method, path, type, like, request?: string) => {
     expect(wrongIn(sample(like), type)).toEqual([]);

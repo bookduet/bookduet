@@ -43,6 +43,10 @@ To build a screen:
 
 [api](api/) has a sample of what the app and the server say to each other. The app's tests read them. On the server, `api.e2e-spec.ts` in [bookduet](../../server/test/bookduet/) compares each answer with its sample and with the app's own `Messages.kt`: no field missing, none unknown. The sites it asks are in `sites.ts` there, with made-up books.
 
+## Whether suggestions are any good
+
+`worth.test.ts` in [taste](../../server/src/bookduet/taste/) hides the last fifth of what each reader read, and counts how much of it the first ten suggestions find again. A change to the weights in `mix.ts` must not find less. The readers there are made up. For real ones, download [goodbooks-10k](https://github.com/zygmuntz/goodbooks-10k), and in `server/` run `GOODBOOKS=<its folder> npx vitest run src/bookduet/taste/worth.test.ts`. On 268 readers it found 0.91 books for each, where the most popular books of their genres found 0.39.
+
 ## Review
 
 Every pull request is reviewed before it is merged, by an agent that didn't write it. Give it the change, its purpose and this page, not your opinion of the change.

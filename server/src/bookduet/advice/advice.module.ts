@@ -10,5 +10,6 @@ import { AdviceService } from './advice.service';
   imports: [WorksModule, InfoModule],
   controllers: [AdviceController],
   providers: [AdviceService, AdviceRepository],
+  exports: [AdviceService],
 })
 export class AdviceModule {}
