@@ -152,11 +152,19 @@ interface Connections {
         tellFinished(source)
     }
 
+    /** The same for every book, when a server has come. But not the reading time: the others would count it twice. */
+    @Transaction
+    suspend fun tellAll() {
+        tellPlaces(null)
+        tellMarks(null)
+        tellFinished(null)
+    }
+
     @Query("UPDATE places SET sent = 0 WHERE device = '${Place.ThisDevice}' AND $InKnown")
-    suspend fun tellPlaces(source: String)
+    suspend fun tellPlaces(source: String?)
 
     @Query("UPDATE marks SET sent = 0 WHERE deleted = 0 AND $InBooks")
-    suspend fun tellMarks(source: String)
+    suspend fun tellMarks(source: String?)
 
     @Query("UPDATE sittings SET sent = 0 WHERE $InBooks")
     suspend fun tellSittings(source: String)
@@ -167,7 +175,7 @@ interface Connections {
             "WHERE finishedAt IS NOT NULL AND $InKnown " +
             "AND NOT EXISTS (SELECT 1 FROM past WHERE past.work = readings.work AND gaveFinish = readings.finishedAt)"
     )
-    suspend fun tellFinished(source: String)
+    suspend fun tellFinished(source: String?)
 
     /** Says how a check went. A source that was removed meanwhile stays removed. */
     @Query("UPDATE connected SET checkedAt = :at, problem = :problem WHERE id = :id")
@@ -203,7 +211,8 @@ interface Connections {
     }
 
     private companion object {
-        const val InBooks = "work IN (SELECT work FROM copies WHERE source = :source)"
+        /** Null stands for all of them. */
+        const val InBooks = "(:source IS NULL OR work IN (SELECT work FROM copies WHERE source = :source))"
         const val InKnown = "($InBooks OR EXISTS " +
             "(SELECT 1 FROM exchanged WHERE instr(server, :source || '${Exchanged.Ours} ') = 1))"
     }

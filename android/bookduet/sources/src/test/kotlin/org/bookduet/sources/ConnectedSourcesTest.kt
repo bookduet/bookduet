@@ -179,6 +179,33 @@ class ConnectedSourcesTest {
     }
 
     @Test
+    fun `a server that comes later is told what those before it know already`() = runTest {
+        val id = connect("one", answers()).id
+        one.has = listOf(book("1", "War"))
+        sources.check(id)
+        val war = database.books().search("War").single().id
+        val place = Place(war, Place.ThisDevice, PlaceKind.Text, 0.1, "x", seenAt = 1, sent = true)
+        database.places().put(place)
+        database.marks().put(Mark("m", war, MarkKind.Highlight, at = "x", fraction = 0.1, madeAt = 1, sent = true))
+        database.readings().put(Reading(war, 1.0, finishedAt = 5))
+        suspend fun news() = with(database.exchanges()) {
+            listOf(!marks(war).single().sent, !places(war).single().sent, war in allFinishesSaid())
+        }
+        two.breaks = SourceProblem.Broken("busy")
+        two.keepsPlaces = true
+        val later = connect("two", answers("http://two")).id
+        sources.check(later)
+        assertThat(news()).containsExactly(false, false, false)
+        two.breaks = null
+        sources.check(later)
+        assertThat(news()).containsExactly(true, true, true)
+        // Once is enough.
+        database.places().put(place)
+        sources.check(later)
+        assertThat(news()[1]).isFalse()
+    }
+
+    @Test
     fun `another account is told what the reader finished, but not what only a history told`() = runTest {
         val id = connect("one", answers()).id
         one.has = listOf(book("1", "War"), book("2", "Emma"), book("3", "Peace"))
@@ -446,6 +473,11 @@ class ConnectedSourcesTest {
         assertThat(database.connections().all().first()).isEmpty()
     }
 
+    private object NoPlaces : Sync {
+        override suspend fun places(key: String) = emptyList<RemotePlace>()
+        override suspend fun send(key: String, place: Place) = Unit
+    }
+
     private class Kind(override val id: String, val at: String? = null) : SourceKind {
         override val shown = SourceKind.Shown(0, 0, 0)
         override val signIn = SourceKind.SignIn(address = 0, example = "", user = null, action = 0)
@@ -453,6 +485,7 @@ class ConnectedSourcesTest {
         var has = emptyList<FoundBook>()
         var refused = emptyList<Refused>()
         var changes: Changes? = null
+        var keepsPlaces = false
         var wait: CompletableDeferred<Unit>? = null
         var asked = 0
         var breaks: SourceProblem? = null
@@ -477,6 +510,7 @@ class ConnectedSourcesTest {
             return object : Source {
                 override val login = KeyLogin.bearer(secrets["password"].orEmpty())
                 override val changes get() = this@Kind.changes
+                override val sync = NoPlaces.takeIf { keepsPlaces }
                 override fun books(): Flow<List<FoundBook>> = flow {
                     asked++
                     wait?.await()

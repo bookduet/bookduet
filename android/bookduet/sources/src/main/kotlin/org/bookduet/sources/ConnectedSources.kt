@@ -170,7 +170,11 @@ class ConnectedSources(
     private suspend fun check(connected: Connected) {
         checking.update { it + connected.id }
         val problem = try {
-            source(connected.id)?.let { read(connected, it) } ?: return
+            val source = source(connected.id) ?: return
+            val isNew = answers.to(question(connected)).first() == null
+            read(connected, source)
+            // Only now are its books known to be the same as those of others.
+            if (isNew && source.sync != null) connections.tellAll()
             null
         } catch (problem: SourceProblem) {
             problem
@@ -180,10 +184,12 @@ class ConnectedSources(
         connections.checked(connected.id, clock.millis(), problem?.message)
     }
 
+    private fun question(connected: Connected) = "checked ${connected.id}"
+
     private suspend fun read(connected: Connected, source: Source) {
         // Later than the check before, even when that was in the same millisecond.
         val since = maxOf(clock.millis(), (lastAsked[connected.id] ?: 0) + 1).also { lastAsked[connected.id] = it }
-        val question = "checked ${connected.id}"
+        val question = question(connected)
         val last = answers.to(question).first()?.let { Json.decodeFromString<Checked>(it.body) }
         val now = Checked(connected.address, connected.user, connected.options, source.changes?.state())
         val state = now.state
