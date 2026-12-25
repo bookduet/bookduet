@@ -66,7 +66,9 @@ interface SourceKind {
         /** Kinds with the same word here are on one screen, one tab each. */
         val together: String? = null,
         /** Under the form, when there is something to know. */
-        @param:StringRes val note: Int? = null
+        @param:StringRes val note: Int? = null,
+        /** Under an address at home that isn't encrypted, when [isAt] can't always tell whether it is the server. */
+        @param:StringRes val noteAtHome: Int? = null
     )
 
     enum class Way { Password, Browser, ApiKey }
@@ -101,8 +103,8 @@ interface SourceKind {
     )
 
     /**
-     * [secrets] are kept encrypted, apart from the rest. A key that is part of the address belongs there too, never in
-     * [address] or [options]: those are in the reader's backup as they are.
+     * [secrets] are kept encrypted, apart from the rest. A key in the query of the address belongs there too. The
+     * reader's backup has [address] and [options] as they are, also a key in the path, which looks like a folder.
      */
     data class Connection(
         val name: String,

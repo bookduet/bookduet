@@ -1,5 +1,6 @@
 package org.bookduet.screen.connect
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -33,7 +34,7 @@ import org.bookduet.ui.Side
 import org.bookduet.ui.SoftButton
 
 @Composable
-internal fun DetailsScreen(model: DetailsModel, onBack: () -> Unit) {
+internal fun DetailsScreen(model: DetailsModel, @StringRes noteAtHome: Int?, onBack: () -> Unit) {
     val outside = LocalOutside.current
     val messages = LocalMessages.current
     val notCertificate = stringResource(R.string.not_certificate)
@@ -57,12 +58,17 @@ internal fun DetailsScreen(model: DetailsModel, onBack: () -> Unit) {
             }
         }
     }
-    DetailsScreen(model.details, actions, onBack)
+    DetailsScreen(model.details, noteAtHome, actions, onBack)
     if (model.locked != null) Unlock(model::unlock) { model.locked = null }
 }
 
 @Composable
-internal fun DetailsScreen(details: ConnectionDetails, actions: DetailsActions, onBack: () -> Unit) {
+internal fun DetailsScreen(
+    details: ConnectionDetails,
+    @StringRes noteAtHome: Int?,
+    actions: DetailsActions,
+    onBack: () -> Unit
+) {
     // The name of the header that is open; empty for a new one.
     var open by remember { mutableStateOf<String?>(null) }
     val home = details.atHome.orEmpty()
@@ -103,6 +109,7 @@ internal fun DetailsScreen(details: ConnectionDetails, actions: DetailsActions, 
             )
             if (home.isNotBlank() && !home.trim().startsWith("https://", ignoreCase = true)) {
                 Note(stringResource(R.string.at_home_open))
+                if (noteAtHome != null) Note(stringResource(noteAtHome))
             }
         }
     }

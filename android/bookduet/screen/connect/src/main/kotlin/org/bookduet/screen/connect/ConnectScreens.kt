@@ -44,7 +44,8 @@ class ConnectScreens(
             SignInScreen(viewModel { signIn.create(place.kind, place.source) }, place.source, go)
         }
         entry<To.ConnectionDetails> { place ->
-            DetailsScreen(viewModel { details.create(place.source) }, go::back)
+            val note = sources.kinds.find { it.id == place.kind }?.signIn?.noteAtHome
+            DetailsScreen(viewModel { details.create(place.source) }, note, go::back)
         }
         entry<To.Source> { place -> Source(viewModel { one.create(place.id) }, go) }
         entry<To.LibrariesToShow> { place ->

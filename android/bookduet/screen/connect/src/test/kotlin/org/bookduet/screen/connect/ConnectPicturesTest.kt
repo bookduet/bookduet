@@ -88,7 +88,7 @@ class ConnectPicturesTest {
             headers = mapOf("X-Access-Id" to "x"),
             atHome = "http://192.168.1.20:3000"
         )
-        DetailsScreen(details, nothing(), {})
+        DetailsScreen(details, null, nothing(), {})
     }
 
     @Test

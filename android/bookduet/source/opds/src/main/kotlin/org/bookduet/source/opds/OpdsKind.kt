@@ -30,7 +30,8 @@ class OpdsKind(private val http: OkHttpClient, private val connections: Connecti
         user = Shared.string.form_user,
         optional = true,
         action = Shared.string.form_connect,
-        note = R.string.opds_note
+        note = R.string.opds_note,
+        noteAtHome = R.string.opds_at_home
     )
     override val scattered = true
 

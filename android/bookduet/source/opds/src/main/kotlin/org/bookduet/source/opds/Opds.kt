@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.flow
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Request
 import org.bookduet.sources.Catalogue
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Source
@@ -79,9 +80,7 @@ class Opds internal constructor(
         Opened.There(Key.address(copy.key, copy.format)?.toHttpUrlOrNull() ?: throw SourceProblem.NotFound())
 
     internal suspend fun feed(at: HttpUrl): Feed {
-        val answer = web.ask(at) { header("Accept", Accepted) }
-        // Some name themselves by the address they were reached at, which at home is another one.
-        val text = web.good(answer).text.replace("${answer.from.root()}", "${at.root()}")
+        val text = web.text(at) { header("Accept", Accepted) }
         return if (text.trimStart().startsWith("{")) Publications.feed(text, at) else Atom.feed(text, at)
     }
 
@@ -101,7 +100,7 @@ class Opds internal constructor(
     private suspend fun search(search: Search, text: String): HttpUrl? {
         val template = if (search.template) search.address else {
             val page = search.address.toHttpUrl()
-            Atom.template(web.good(web.ask(page)).text, page)
+            Atom.template(web.text(page), page)
         }
         return template?.let { fill(it, text) }?.toHttpUrlOrNull()
     }
@@ -147,4 +146,10 @@ class Opds internal constructor(
             }
         }
     }
+}
+
+/** Some name themselves by the address they were reached at, which at home is another one. */
+private suspend fun Web.text(at: HttpUrl, build: Request.Builder.() -> Unit = {}): String {
+    val answer = ask(at, build)
+    return good(answer).text.replace("${answer.from.root()}", "${at.root()}")
 }
