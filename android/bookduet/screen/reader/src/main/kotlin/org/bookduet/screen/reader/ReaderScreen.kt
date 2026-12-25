@@ -43,9 +43,10 @@ import org.bookduet.screen.reader.look.Paper
 import org.bookduet.screen.reader.look.VolumeKeys
 import org.bookduet.screen.reader.look.now
 import org.bookduet.screen.reader.look.paper
+import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.drawn
 
-/** E1, and E2 and E6 over it; E8 and E14 are sheets of its own. */
+/** E1, or E3 while listening, and E2 and E6 over it; E8 and E14 are sheets of its own. */
 @Composable
 internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
     val now by model.now.collectAsStateWithLifecycle()
@@ -53,33 +54,77 @@ internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
     val paper = habits.papers.now().paper()
     val stage = now.stage
     val open = stage == BookNow.Stage.Open
+    val listening by model.book.voice.isOn.collectAsStateWithLifecycle()
     val selected = model.selected
     LaunchedEffect(model.ended) { if (model.ended) go.instead(To.Finished(work)) }
-    LifecycleResumeEffect(model) { onPauseOrDispose { model.book.places.rest() } }
+    val heard by model.book.voice.playing.collectAsStateWithLifecycle()
+    LaunchedEffect(heard?.finished) { if (listening && heard?.finished == true) go.instead(To.Finished(work)) }
+    LifecycleResumeEffect(model) { onPauseOrDispose { model.book.rest() } }
     KeepScreenOn(open && model.awake)
     Brightness((model.brightness ?: habits.brightness).toFloat())
-    PhoneBars(open && !model.controls, if (model.controls) paperOfApp().dark else paper.dark)
+    // Not with the player below the page: the page would be laid out anew each time.
+    PhoneBars(open && (listening || !model.controls), if (model.controls) paperOfApp().dark else paper.dark)
     VolumeKeysTurn(model::volumeKey.takeIf { open && habits.volume != VolumeKeys.Off })
     WaysBack(model)
-    Box(Modifier.fillMaxSize().background(paper.ground).drawn(codeOf(model))) {
+    WayBackMessage(now, model)
+    Column(Modifier.fillMaxSize().background(paper.ground).drawn(codeOf(model, listening))) {
         if (stage is BookNow.Stage.Failed) {
             FailedToOpen(stage.why, now, go, onTry = model.book::tryAgain)
-            return@Box
+            return@Column
         }
-        PageAndLine(model, now, habits, paper)
-        if (!open) CircularProgressIndicator(Modifier.align(Alignment.Center))
-        AnimatedVisibility(model.controls, Modifier.fillMaxSize(), fadeIn(), fadeOut()) {
-            ReaderControls(model, now, work, go)
+        Box(Modifier.weight(1f)) {
+            PageAndLine(model, now, habits, paper, hasLine = !listening)
+            if (!open) CircularProgressIndicator(Modifier.align(Alignment.Center))
+            // Not the one for a column, which would unfold it from above.
+            androidx.compose.animation.AnimatedVisibility(model.controls, Modifier.fillMaxSize(), fadeIn(), fadeOut()) {
+                ReaderControls(model, now, listening, work, go)
+            }
+            if (selected != null) SelectedWords(model, selected, go)
         }
-        if (selected != null) SelectedWords(model, selected, go)
+        if (listening) Panel(model, work, go)
     }
     ReaderSheets(model, now, work, go)
 }
 
+@Composable
+private fun Panel(model: ReaderModel, work: Long, go: Go) {
+    val look by model.panel.collectAsStateWithLifecycle()
+    PlayingPanel(
+        look,
+        object : PanelTaps {
+            override fun speed() = go.to(To.Speed)
+            override fun skip(seconds: Int) = model.skip(seconds)
+            override fun playOrPause() = model.playOrPause()
+            override fun sleepTimer() = go.to(To.SleepTimer)
+            override fun comeBack() = model.book.voice.comeBack()
+            override fun chooseVoice() = go.to(To.Narrators(work))
+            override fun downloads() = go.to(To.Downloads)
+            override fun download() {
+                model.saveAudio()
+                downloads()
+            }
+        }
+    )
+}
+
+/** After a note or a quote has led the reader into the book, they can still go to where they were in it. */
+@Composable
+private fun WayBackMessage(now: BookNow, model: ReaderModel) {
+    val from = now.cameFrom ?: return
+    val messages = LocalMessages.current
+    val there = stringResource(R.string.moved)
+    val back = stringResource(R.string.back_to_page, now.pageOf(from) ?: return)
+    LaunchedEffect(from) {
+        messages.undoable(there, back) { model.book.places.goTo(from) }
+        model.book.places.toldWayBack()
+    }
+}
+
 /** Which drawing the screen is at the moment. */
-private fun codeOf(model: ReaderModel) = when {
+private fun codeOf(model: ReaderModel, listening: Boolean) = when {
     model.selected != null -> "E6"
     model.controls -> "E2"
+    listening -> "E3"
     else -> "E1"
 }
 
@@ -95,7 +140,7 @@ private fun WaysBack(model: ReaderModel) {
 private fun paperOfApp(): Paper = PageColours.LikeApp.paper()
 
 @Composable
-private fun PageAndLine(model: ReaderModel, now: BookNow, habits: Habits, paper: Paper) {
+private fun PageAndLine(model: ReaderModel, now: BookNow, habits: Habits, paper: Paper, hasLine: Boolean) {
     val next = stringResource(R.string.next_page)
     val back = stringResource(R.string.last_page)
     val menu = stringResource(R.string.show_controls)
@@ -118,11 +163,16 @@ private fun PageAndLine(model: ReaderModel, now: BookNow, habits: Habits, paper:
                 )
             }
         }
-        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(horizontal = 24.dp, vertical = 6.dp)) {
-            val (start, end) = bottomLine(now, habits)
-            Text(start, Modifier.weight(1f), color = paper.soft, style = MaterialTheme.typography.bodySmall)
-            Text(end, color = paper.soft, style = MaterialTheme.typography.bodySmall)
-        }
+        if (hasLine) BottomLine(now, habits, paper)
+    }
+}
+
+@Composable
+private fun BottomLine(now: BookNow, habits: Habits, paper: Paper) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(horizontal = 24.dp, vertical = 6.dp)) {
+        val (start, end) = bottomLine(now, habits)
+        Text(start, Modifier.weight(1f), color = paper.soft, style = MaterialTheme.typography.bodySmall)
+        Text(end, color = paper.soft, style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 import org.bookduet.library.PageColours
 import org.bookduet.library.Settings
 import org.bookduet.library.Undo
+import org.bookduet.library.Voice
 import org.bookduet.nav.Go
 import org.bookduet.nav.LocalOutside
 import org.bookduet.nav.Screens
@@ -79,7 +81,8 @@ class ReaderScreens(
 ) : Screens {
 
     override fun EntryProviderScope<To>.screens(go: Go) {
-        entry<To.Read> { Read(it, go) }
+        // By its book alone, so that the page stays when it is asked for something else.
+        entry<To.Read>({ "read ${it.work}" }) { Read(it, go) }
         entry<To.Contents> { Contents(it, go) }
         entry<To.SearchInBook> { Search(it.work, go) }
         entry<To.ReaderMenu> { Menu(it.work, go) }
@@ -107,9 +110,14 @@ class ReaderScreens(
 
     @Composable
     private fun Read(place: To.Read, go: Go) {
-        // The place asked for counts once: when Android brings the app back, the book opens where the reader was.
-        var asked by rememberSaveable { mutableStateOf(false) }
-        val model = viewModel { ReaderModel(place, place.at.takeUnless { asked }, tools).also { asked = true } }
+        // What was asked for counts once: when Android brings the app back, the book opens where the reader was.
+        val wish = place.toString()
+        var asked by rememberSaveable { mutableStateOf<String?>(null) }
+        val model = viewModel { ReaderModel(place, isAnew = asked != wish, tools) }
+        LaunchedEffect(wish) {
+            if (asked != null && asked != wish) model.asked(place)
+            asked = wish
+        }
         ReaderScreen(model, place.work, go)
     }
 
@@ -134,16 +142,26 @@ class ReaderScreens(
                 ContentsDo(
                     open = { part = it },
                     chapter = { leap(OpenBook.To.Part(it)) },
-                    mark = { mark ->
-                        if (mark.inAudio) go.to(
-                            To.Player(place.work, mark.copy, mark.at.toLongOrNull())
-                        ) else leap(placeOf(mark, now))
-                    },
+                    mark = { mark -> if (mark.inAudio) hear(mark, book, now, go) else leap(placeOf(mark, now)) },
                     remove = { mark -> hold.run { messages.undoable(removed, undo, book.marks.delete(mark)) } },
                     share = { go.to(To.ShareNotes(place.work)) },
                     back = go::back
                 )
             )
+        }
+    }
+
+    /** A mark made while listening is a moment of the sound. The page goes with it when there is one. */
+    private fun hear(mark: Mark, book: OpenBook, now: BookNow, go: Go) {
+        val at = mark.at.toLongOrNull()
+        when {
+            now.book?.hasText != true -> go.to(To.Player(mark.work, mark.copy, at))
+            book.isBeingRead -> {
+                tools.listening.play(mark.work, mark.copy?.let(Voice::Narrator), at)
+                book.voice.start()
+                go.back()
+            }
+            else -> go.instead(To.Read(mark.work, mark.at, listen = true))
         }
     }
 

@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.bookduet.library.canBeSaid
 import org.bookduet.nav.Go
 import org.bookduet.nav.To
 import org.bookduet.screen.reader.book.BookNow
@@ -45,9 +46,9 @@ import org.bookduet.ui.R as UiR
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.TopBar
 
-/** E2: what the middle of the page brings up. */
+/** E2: what the middle of the page brings up. While the reader is [listening], the player is below it already. */
 @Composable
-internal fun ReaderControls(model: ReaderModel, now: BookNow, work: Long, go: Go) {
+internal fun ReaderControls(model: ReaderModel, now: BookNow, listening: Boolean, work: Long, go: Go) {
     Column(Modifier.fillMaxSize(), Arrangement.SpaceBetween) {
         Surface(shadowElevation = 3.dp) {
             TopBar(now.book?.work?.title.orEmpty(), go::back) {
@@ -57,10 +58,10 @@ internal fun ReaderControls(model: ReaderModel, now: BookNow, work: Long, go: Go
             }
         }
         Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
-            Box(Modifier.navigationBarsPadding(), Alignment.Center) {
+            Box(if (listening) Modifier else Modifier.navigationBarsPadding(), Alignment.Center) {
                 Column(Modifier.widthIn(max = 420.dp).padding(horizontal = 20.dp, vertical = 12.dp)) {
                     WhereInBook(model, now)
-                    Sound(model, now, work, go)
+                    if (!listening) Sound(model, now, work, go)
                 }
             }
         }
@@ -108,7 +109,8 @@ internal fun org.bookduet.ui.Messages.wayBack(book: OpenBook, cfi: String, back:
 
 @Composable
 private fun Sound(model: ReaderModel, now: BookNow, work: Long, go: Go) {
-    val audio = now.book?.copies?.filter { it.isAudio }.orEmpty()
+    val copies = now.book?.copies.orEmpty()
+    val audio = copies.filter { it.isAudio }
     val first = audio.firstOrNull()
     val left = first?.minutes?.let { all -> now.spot?.let { (all * (1 - it.start)).toInt() } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -118,7 +120,7 @@ private fun Sound(model: ReaderModel, now: BookNow, work: Long, go: Go) {
                 role = Role.Button,
                 onLongClickLabel = stringResource(R.string.choose_narrator),
                 onLongClick = choose
-            ) { if (first == null) go.to(To.AiVoice(work)) else model.listen() },
+            ) { if (copies.any { it.isAudio || it.canBeSaid }) model.listen() else go.to(To.AiVoice(work)) },
             CircleShape,
             MaterialTheme.colorScheme.primary
         ) {
@@ -132,16 +134,18 @@ private fun Sound(model: ReaderModel, now: BookNow, work: Long, go: Go) {
             Text(stringResource(R.string.listen), style = MaterialTheme.typography.titleSmall)
             if (left != null) SoftText(stringResource(R.string.left, roughly(left)))
         }
-        first?.takeIf { audio.all { it.saved == null } }?.bytes?.let { Download(it, model, go) }
+        first?.takeIf { audio.all { it.saved == null } }?.bytes?.let { bytes ->
+            Download(bytes) {
+                model.saveAudio()
+                go.to(To.Downloads)
+            }
+        }
     }
 }
 
 @Composable
-private fun Download(bytes: Long, model: ReaderModel, go: Go) {
-    TextButton({
-        model.saveAudio()
-        go.to(To.Downloads)
-    }) {
+internal fun Download(bytes: Long, onClick: () -> Unit) {
+    TextButton(onClick) {
         Icon(painterResource(UiR.drawable.ic_download), stringResource(R.string.download), Modifier.size(18.dp))
         Text(sizeOf(bytes), Modifier.padding(start = 6.dp))
     }

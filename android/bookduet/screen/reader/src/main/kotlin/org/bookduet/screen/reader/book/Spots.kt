@@ -21,12 +21,20 @@ internal class Spots {
             said.page == null || said.pages == null -> if (now.pictures) from else said.fraction
             else -> from + (said.page - 1.0) / said.pages.coerceAtLeast(1) * (to - from)
         }
-        return Spot(said.cfi, start, maxOf(start, said.fraction), said.tocId, said.atEnd, said.bookmarkIds)
+        return Spot(
+            said.cfi,
+            start,
+            maxOf(start, said.fraction),
+            said.tocId,
+            said.atEnd,
+            said.turned,
+            said.bookmarkIds
+        )
     }
 
     fun measured(said: FromPage.Measured, now: BookNow): Spot? {
         starts = said.starts
-        return last?.takeIf { now.spot != null }?.let { moved(it, now) } ?: now.spot
+        return last?.takeIf { now.spot != null }?.let { moved(it, now).copy(turned = false) } ?: now.spot
     }
 }
 

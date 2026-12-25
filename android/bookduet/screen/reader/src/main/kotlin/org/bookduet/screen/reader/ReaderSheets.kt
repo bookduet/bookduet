@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,7 +28,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.ZonedDateTime
-import kotlinx.coroutines.launch
 import org.bookduet.nav.Go
 import org.bookduet.nav.LocalOutside
 import org.bookduet.nav.To
@@ -68,16 +66,11 @@ internal fun ReaderSheets(model: ReaderModel, now: BookNow, work: Long, go: Go) 
     }
     if (writing != null) {
         val messages = LocalMessages.current
-        val scope = rememberCoroutineScope()
         val removed = stringResource(R.string.highlight_removed)
         val undo = stringResource(UiR.string.undo)
         ModalBottomSheet(model::stopWriting, sheetState = whole) {
             NoteSheet(writing, { note, colour -> model.save(writing, note, colour) }) { mark ->
-                model.stopWriting()
-                scope.launch {
-                    val back = model.book.marks.delete(mark)
-                    messages.undoable(removed, undo) { back.undo() }
-                }
+                model.remove(mark) { back -> messages.undoable(removed, undo) { back.undo() } }
             }
         }
     }

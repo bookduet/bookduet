@@ -16,6 +16,9 @@
     <string name="page_of">Page %1$d of %2$d</string>
     <string name="page_number">Page %1$d</string>
     <string name="left_in_chapter">%1$s left in chapter</string>
+    <string name="getting_ready">Getting ready</string>
+    <string name="back_to_voice">Back to the voice</string>
+    <string name="saved">Saved</string>
     <string name="chapter_ends">The chapter ends here</string>
     <string name="back_to_page">Back to page %1$d</string>
     <string name="moved">You are at another place now</string>

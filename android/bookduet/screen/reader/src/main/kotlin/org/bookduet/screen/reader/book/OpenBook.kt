@@ -16,16 +16,18 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.bookduet.library.ShelfBook
 import org.bookduet.screen.reader.book.BookNow.Stage
 import org.bookduet.screen.reader.file.CantOpen
 import org.bookduet.screen.reader.file.Why
-import org.bookduet.screen.reader.look.Markers
 import org.bookduet.screen.reader.look.asWritten
 import org.bookduet.screen.reader.page.BookFiles
 import org.bookduet.screen.reader.page.FromPage
@@ -54,6 +56,13 @@ class OpenBook internal constructor(
     private val base = MutableContextWrapper(parts.context)
     private val questions = AtomicInteger()
     private var opening: Job? = null
+    private var wanted = Wanted(null, null)
+
+    /** Where the reader was before they were led to a place in the book, until that is on the page. */
+    private var left: Place? = null
+
+    /** Whether the page that is there has shown something. */
+    private var works = false
     private var files: BookFiles? = null
     private var shownBy = 0
     private var waiting: ToPage? = null
@@ -69,12 +78,13 @@ class OpenBook internal constructor(
     val touches: SharedFlow<FromPage> = heard
     val view: Flow<View?> = shownPage.map { it?.view }
 
-    val marks = BookMarks(work, parts.marks, parts.clock, scope, this)
+    val marks = BookMarks(work, parts.marks, parts.clock, scope, parts.scope, this)
     val search = BookSearch(scope, this)
     private val look = PageDress(parts.settings, parts.fonts)
 
     val twoPages = TwoPagesChoice(work, parts.readings, parts.settings)
-    val places = BookPlaces(work, parts, scope, now, ::go)
+    val voice = BookVoice(work, parts.listening, scope, this)
+    val places = BookPlaces(work, parts, scope, now, voice, ::go)
 
     init {
         scope.launch { places.keep() }
@@ -86,15 +96,22 @@ class OpenBook internal constructor(
 
     /** Opens the book, at [at] when it is given. [copy] is the reader's wish; without one it is the last one read. */
     fun open(copy: Long? = null, at: String? = null) {
-        if (opening != null && (copy == null || copy == now.value.copy?.id)) {
-            at?.let { go(To.Cfi(it)) }
-            return
+        if (opening == null || copy != null && copy != now.value.copy?.id) return open(Wanted(copy, at))
+        if (at != null) {
+            left = places.here()
+            go(To.Cfi(at))
         }
+    }
+
+    private class Wanted(val copy: Long?, val at: String?)
+
+    private fun open(new: Wanted) {
+        wanted = new
         opening?.cancel()
         opening = scope.launch {
-            now.update { BookNow(book = it.book) }
+            now.update { BookNow(book = it.book, columns = it.columns) }
             try {
-                show(copy, at)
+                show(new)
             } catch (problem: CantOpen) {
                 fail(problem.why)
             } catch (_: SourceProblem) {
@@ -105,24 +122,22 @@ class OpenBook internal constructor(
         }
     }
 
-    fun tryAgain() {
-        opening?.cancel()
-        opening = null
-        open()
-    }
+    fun tryAgain() = open(Wanted(now.value.copy?.id ?: wanted.copy, now.value.spot?.cfi ?: wanted.at))
 
-    private suspend fun show(wish: Long?, at: String?) {
+    private suspend fun show(wanted: Wanted) {
         val book = parts.shelf.book(work).first() ?: throw CantOpen(Why.Gone)
         val mine = places.mine()
-        val copy = copyToRead(book.copies, wish ?: mine?.copy) ?: throw CantOpen(Why.OnlyAudio)
+        val copy = copyToRead(book.copies, wanted.copy ?: mine?.copy) ?: throw CantOpen(Why.OnlyAudio)
         close(files)
         val opened = parts.opener.open(here(copy), book.work.title).also { files = it }
         now.update {
-            BookNow(book, copy, length = printed(book.work.pages, copy)?.let { pages -> Length(0, pages) })
+            val length = printed(book.work.pages, copy)?.let { pages -> Length(0, pages) }
+            BookNow(book, copy, length = length, columns = it.columns)
         }
+        left = mine.takeIf { wanted.at != null }
         coroutineScope {
             launch { places.watchOthers(mine) }
-            keepShown(opened, start(mine, book, copy, at))
+            keepShown(opened, start(mine, book, copy, wanted.at))
         }
     }
 
@@ -138,16 +153,23 @@ class OpenBook internal constructor(
 
     private class Start(val cfi: String?, val fraction: Double?)
 
-    /** Android may take the page away: then another is opened where the reader was. */
+    /**
+     * Android may take the page away: then another is opened where the reader was. When that one goes too, before it
+     * has shown anything, it is the book that the page can't bear.
+     */
     private suspend fun keepShown(opened: BookFiles, start: Start) {
-        while (true) {
+        var inVain = 0
+        while (inVain < Tries) {
+            works = false
             try {
                 val spot = now.value.spot
                 listen(opened, spot?.cfi ?: start.cfi, spot?.start ?: start.fraction)
             } catch (_: PageGone) {
                 pace.interrupted()
+                inVain = if (works) 0 else inVain + 1
             }
         }
+        throw CantOpen(Why.Damaged)
     }
 
     private fun printed(pages: Int?, copy: Copy) = copy.pages ?: pages
@@ -183,6 +205,7 @@ class OpenBook internal constructor(
             is FromPage.Measured -> measured(said)
             is FromPage.Moved -> moved(said)
             is FromPage.Failed -> failed(said)
+            is FromPage.VoiceShown -> voice.isShown(said.shown)
             else -> heard.tryEmit(said)
         }
     }
@@ -199,24 +222,41 @@ class OpenBook internal constructor(
         tell(ToPage.Measure)
         marks.draw()
         waiting?.let(::move)
+        voice.follow()
     }
 
-    private fun measured(said: FromPage.Measured) = now.update { before ->
-        val places = said.places.associate { it.id to it.at }
-        val printed = before.copy?.let { printed(before.book?.work?.pages, it) }
-        before.copy(
-            chapters = before.chapters.map { it.copy(at = places[it.id]) },
-            length = Length(said.characters, if (before.pictures) said.starts.size else printed),
-            spot = spots.measured(said, before)
-        )
+    private fun measured(said: FromPage.Measured) {
+        now.update { before ->
+            val places = said.places.associate { it.id to it.at }
+            val printed = before.copy?.let { printed(before.book?.work?.pages, it) }
+            before.copy(
+                chapters = before.chapters.map { it.copy(at = places[it.id]) },
+                length = Length(said.characters, if (before.pictures) said.starts.size else printed),
+                spot = spots.measured(said, before),
+                isMeasured = true
+            )
+        }
+        voice.moved(byReader = false)
+        offerWayBack()
+    }
+
+    /** Only once the pages are counted is it known whether the reader was on this one. */
+    private fun offerWayBack() {
+        val from = left ?: return
+        if (!now.value.isMeasured || now.value.spot == null) return
+        left = null
+        now.update { it.copy(cameFrom = from.takeIf { place -> it.pageOf(place) != it.page }) }
     }
 
     private fun moved(said: FromPage.Moved) {
+        works = true
         val before = now.value
         val spot = spots.moved(said, before)
         // When the reader has read on, the question about the other device is answered.
-        now.update { it.copy(spot = spot, elsewhere = it.elsewhere.takeUnless { said.userMove }) }
-        scope.launch { pace.turned(before.spot.takeIf { said.userMove }, spot, before.length?.characters ?: 0) }
+        now.update { it.copy(spot = spot, elsewhere = it.elsewhere.takeUnless { said.turned }) }
+        scope.launch { pace.turned(before.spot.takeIf { said.turned }, spot, before.length?.characters ?: 0) }
+        voice.moved(said.turned)
+        offerWayBack()
     }
 
     private fun failed(said: FromPage.Failed) {
@@ -249,21 +289,23 @@ class OpenBook internal constructor(
 
     fun back() = tell(ToPage.Back)
 
-    fun go(to: To) = move(
-        when (to) {
-            is To.Cfi -> ToPage.GoTo(cfi = to.cfi)
-            is To.Part -> ToPage.GoTo(href = to.href)
-            is To.Fraction -> ToPage.GoTo(fraction = to.fraction)
-            is To.Found -> ToPage.ShowFound(to.cfi)
-        }
-    )
-
-    /** Keeps the page with a voice that says the sentence at [cfi], as a range; null when it says none. */
-    fun follow(cfi: String?) = tell(ToPage.Voice(cfi?.takeIf(::isCfi), Markers.first().asWritten()))
+    /** The reader wants to go there. */
+    fun go(to: To) {
+        voice.leave()
+        places.stay()
+        move(
+            when (to) {
+                is To.Cfi -> ToPage.GoTo(cfi = to.cfi)
+                is To.Part -> ToPage.GoTo(href = to.href)
+                is To.Fraction -> ToPage.GoTo(fraction = to.fraction)
+                is To.Found -> ToPage.ShowFound(to.cfi)
+            }
+        )
+    }
 
     /** Android lays nothing out that isn't on the screen: until the page is there again, it can't go anywhere. */
     private fun move(message: ToPage) {
-        if (shownBy > 0 && now.value.stage == Stage.Open) {
+        if (isOnScreen && now.value.stage == Stage.Open) {
             waiting = null
             tell(message)
         } else {
@@ -275,20 +317,37 @@ class OpenBook internal constructor(
         shownPage.value?.tell(message)
     }
 
-    /** How far into the book each of [cfis] is. */
-    internal suspend fun where(cfis: List<String>): Map<String, Double> {
-        val number = questions.incrementAndGet()
-        tell(ToPage.Where(number, cfis))
-        return heard.first { it is FromPage.Where && it.asked == number }.let { (it as FromPage.Where).places }
+    /** How far into the book each of [cfis] is, as far as the page can tell. */
+    internal suspend fun where(cfis: List<String>): Map<String, Double> =
+        ask<FromPage.Where>({ ToPage.Where(it, cfis) }) { it.asked }?.places.orEmpty()
+
+    /** The word at a point of the page. */
+    internal suspend fun wordAt(x: Double, y: Double): FromPage.At? = ask({ ToPage.At(it, x, y) }) { it.asked }
+
+    /** Null when Android has taken the page away meanwhile. */
+    private suspend inline fun <reified T : FromPage> ask(
+        crossinline question: (Int) -> ToPage,
+        crossinline number: (T) -> Int
+    ): T? {
+        val asked = questions.incrementAndGet()
+        val answers = heard.onSubscription { tell(question(asked)) }.filterIsInstance<T>()
+        return withTimeoutOrNull(Patience) { answers.first { number(it) == asked } }
     }
 
     // ---- On the screen
+
+    internal val isOnScreen: Boolean get() = shownBy > 0
+
+    /** The app's own colour on the page. */
+    internal val accent: String get() = frame.value?.link?.asWritten().orEmpty()
 
     /** The page is on [screen], until [leave]. While one screen makes way for the next, it may be on both. */
     fun enter(screen: Context) {
         base.baseContext = screen
         shownBy++
-        if (now.value.stage == Stage.Open) waiting?.let(::move)
+        if (now.value.stage != Stage.Open) return
+        waiting?.let(::move)
+        voice.follow()
     }
 
     fun leave() {
@@ -307,23 +366,21 @@ class OpenBook internal constructor(
         tell(dress.style)
         tell(ToPage.Restyle(dress.text))
         // A book of pictures is laid out once and for all when it is opened.
-        if (before.pictures && before.columns != dress.style.columns) again()
-    }
-
-    private fun again() {
-        val at = now.value.spot?.cfi
-        val copy = now.value.copy?.id
-        opening?.cancel()
-        opening = null
-        open(copy, at)
+        if (before.pictures && before.columns != dress.style.columns) tryAgain()
     }
 
     private fun columns() = combine(twoPages.state, frame.filterNotNull()) { two, frame ->
         if (two.on && frame.wide) 2 else 1
     }.distinctUntilChanged()
 
-    internal fun close() {
+    /** The reader has put the book down for now. */
+    fun rest() {
+        pace.interrupted()
         places.rest()
+    }
+
+    internal fun close() {
+        rest()
         scope.cancel()
         close(files)
     }
@@ -335,6 +392,10 @@ class OpenBook internal constructor(
 
     private companion object {
         const val Unheard = 64
+        const val Patience = 5_000L
+
+        /** How many pages one after the other may go before they have shown anything. */
+        const val Tries = 2
     }
 }
 

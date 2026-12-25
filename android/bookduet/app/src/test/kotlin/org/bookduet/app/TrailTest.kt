@@ -22,4 +22,15 @@ class TrailTest {
         trail.back()
         assertThat(trail.isSheet(entries(To.PageLook(1)))).isFalse()
     }
+
+    @Test
+    fun `the page of a book is on the trail once, whatever it is asked for`() {
+        val trail = Trail(mutableStateListOf(To.Home, To.Read(1), To.Devices(1)))
+
+        trail.to(To.Read(1, listen = true))
+        assertThat(trail.stack).containsExactly(To.Home, To.Read(1, listen = true)).inOrder()
+
+        trail.to(To.Read(2))
+        assertThat(trail.stack).hasSize(3)
+    }
 }

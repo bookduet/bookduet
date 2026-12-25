@@ -14,6 +14,8 @@ data class Spot(
     /** The [Chapter.id]. */
     val chapter: Int? = null,
     val atEnd: Boolean = false,
+    /** The reader has turned to it. They haven't when the app went there, or when only the layout changed. */
+    val turned: Boolean = false,
     /** The bookmarks on this page. */
     val bookmarks: List<String> = emptyList()
 )

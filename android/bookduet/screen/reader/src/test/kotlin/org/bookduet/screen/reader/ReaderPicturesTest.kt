@@ -1,20 +1,26 @@
 package org.bookduet.screen.reader
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import org.bookduet.library.PageColours
+import org.bookduet.library.Playing
 import org.bookduet.library.Settings
 import org.bookduet.library.ShelfBook
 import org.bookduet.nav.ContentsPart
@@ -196,6 +202,37 @@ class ReaderPicturesTest {
         override fun instead(place: To) = Unit
 
         override fun back() = Unit
+    }
+
+    private val sound = Playing(
+        1, "Белая гвардия", "Михаил Булгаков", null, false, "Глава 1", 0, listOf(Playing.Chapter("Глава 1", 0)),
+        atMillis = 6 * 60_000, ofMillis = 18 * 60_000 + 5_000, speed = 1f, sleep = null
+    )
+
+    private object NoTaps : PanelTaps {
+        override fun speed() = Unit
+        override fun skip(seconds: Int) = Unit
+        override fun playOrPause() = Unit
+        override fun sleepTimer() = Unit
+        override fun comeBack() = Unit
+        override fun chooseVoice() = Unit
+        override fun download() = Unit
+        override fun downloads() = Unit
+    }
+
+    /** The panel as it is in turn: heard, turned away from, without a voice, and not yet there. */
+    @Test
+    fun playing() = checkPictures("playing") {
+        val saved = PanelLook(sound, false, 15, 15, SoundFile.Saved)
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                PlayingPanel(saved, NoTaps)
+                PlayingPanel(saved.copy(isAway = true, file = SoundFile.OnServer(312_000_000)), NoTaps)
+                val problem = "This phone has no voice for the language of the book"
+                PlayingPanel(saved.copy(now = sound.copy(paused = true, problem = problem), file = null), NoTaps)
+                PlayingPanel(PanelLook(null, false, 15, 30, null), NoTaps)
+            }
+        }
     }
 
     @Test
