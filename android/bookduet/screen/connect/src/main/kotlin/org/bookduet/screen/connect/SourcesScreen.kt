@@ -9,11 +9,9 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import org.bookduet.library.Country
 import org.bookduet.nav.To
-import org.bookduet.server.Advice
 import org.bookduet.server.InfoSource
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.Sources
@@ -34,29 +32,41 @@ internal data class SourcesView(
     val servers: List<Server> = emptyList(),
     /** Null without a server that knows shops. */
     val shops: Int? = null,
+    /** The one whose shops these are. */
+    val country: String = "",
     val ratings: Int? = null
 ) {
     data class Server(val source: Connected, val kind: SourceKind, val books: Int)
 }
 
 @Inject
-class SourcesModel(sources: Sources, connections: Connections, advice: Advice) : ViewModel() {
+class SourcesModel(
+    sources: Sources,
+    connections: Connections,
+    ours: ServerSources,
+    country: Country
+) : ViewModel() {
 
-    private val asked = advice.sources().map { it.what.sources }.onStart { emit(emptyList()) }
-
-    internal val view = combine(sources.connected, connections.sizes(), asked) { all, sizes, asked ->
+    internal val view = combine(
+        sources.connected,
+        connections.sizes(),
+        ours.now,
+        country.now
+    ) { all, sizes, ours, mine ->
+        val asked = (ours as? ServerSources.View.Known)?.all.orEmpty()
         val kinds = sources.kinds.associateBy { it.id }
         val books = sizes.associate { it.source to it.books }
         val (servers, others) = all.partition { kinds[it.kind]?.shown?.group == SourceKind.Group.Server }
         val phone = others.filter { kinds[it.kind]?.shown?.group != SourceKind.Group.Free }
         val folders = phone.mapNotNull { sources.source(it.id)?.folders?.all()?.first()?.size }
         val free = others.count { kinds[it.kind]?.shown?.group == SourceKind.Group.Free }
-        fun on(kind: InfoSource.Kind) = asked.filter { it.kind == kind }.ifEmpty { null }?.count { it.on }
+        fun on(kind: InfoSource.Kind) = asked.filter { it.kind == kind }.ifEmpty { null }?.count { it.works }
         SourcesView(
             folders.sum().takeIf { folders.isNotEmpty() },
             phone.sumOf { books[it.id] ?: 0 },
             servers.map { SourcesView.Server(it, kinds.getValue(it.kind), books[it.id] ?: 0) },
             on(InfoSource.Kind.Shop)?.plus(free) ?: free.takeIf { it > 0 },
+            mine,
             on(InfoSource.Kind.Ratings)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StopAfter), SourcesView())
@@ -84,7 +94,9 @@ internal fun SourcesScreen(view: SourcesView, go: (To) -> Unit, onBack: () -> Un
         }
         item {
             Heading(stringResource(R.string.places_to_get))
-            val shops = view.shops?.let { stringResource(R.string.count_on, it) }
+            val shops = view.shops?.let {
+                stringResource(R.string.two_facts, stringResource(R.string.count_on, it), Country.nameOf(view.country))
+            }
             GoRow(stringResource(R.string.shops_and_free), {
                 go(To.Shops)
             }, text = shops ?: stringResource(R.string.shops_and_free_text), icon = UiR.drawable.ic_shop)

@@ -7,6 +7,7 @@ import org.bookduet.app.world.AudiobookshelfAnswers
 import org.bookduet.app.world.CalibreAnswers
 import org.bookduet.app.world.CatalogueAnswers
 import org.bookduet.app.world.DrawnLibrary
+import org.bookduet.app.world.HardcoverSite
 import org.bookduet.app.world.HiddenLibrary
 import org.bookduet.app.world.HomeServer
 import org.bookduet.app.world.HomeServerAnswers
@@ -15,10 +16,9 @@ import org.bookduet.app.world.HomeServerConnected
 import org.bookduet.app.world.KomgaAnswers
 import org.bookduet.app.world.browserComesBack
 import org.bookduet.app.world.type
+import org.bookduet.nav.To
 
 object SourcesArea : Area('I') {
-
-    override val notBuilt = "I7 I8 I9 I11 I12"
 
     private const val Address = "Server address"
 
@@ -27,11 +27,11 @@ object SourcesArea : Area('I') {
             tab("More")
             tap("F1", "Sources")
         }
-        differs("I1", "8 on, United Kingdom", "4 on", "the free sources and the country come with their own areas")
         from("I1", "I2", "Add a source")
         forms()
         details()
         source()
+        scoresAndShops()
     }
 
     private fun forms() {
@@ -97,6 +97,20 @@ object SourcesArea : Area('I') {
         tapping("I17", "Remove", "remove it") { shows(listOf("I1")) && soon { HomeServer.Id !in connected() } }
         tapping("I17", "Keep it", "keep it") { soon { shown() == setOf("I10") } && HomeServer.Id in connected() }
     }
+
+    private fun scoresAndShops() {
+        arriving("I7", To.Hardcover, DrawnLibrary, HomeServerAnswers, HomeServerConnected, HardcoverSite)
+        from("I1", "I8", "3 sources on")
+        from("I8", "I9", "Goodreads")
+        tapping("I9", "Turn on", "have it on") { isOn("I8", "Goodreads") == true && told("goodreads", """"on":true""") }
+        tapping("I9", "Leave off", "leave it off") { isOn("I8", "Goodreads") == false && !told("goodreads", "on") }
+        from("I1", "I11", "Shops and free books")
+        from("I11", "I12", "Amazon and Audible")
+    }
+
+    /** Whether our server was told [what] about [source]. */
+    internal fun Walker.told(source: String, what: String) =
+        world.serverTold.any { (about, said) -> about == source && what in said }
 
     private fun Walker.connected() = runBlocking { world.database.connections().all().first().map { it.id } }
 }

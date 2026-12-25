@@ -6,6 +6,8 @@ import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import org.bookduet.app.world.DrawnSpeech
+import org.bookduet.history.hardcover.HardcoverApp
+import org.bookduet.history.hardcover.RegisteredApp
 import org.bookduet.player.EngineSpeech
 import org.bookduet.player.Speech
 import org.bookduet.sources.ConnectedSources
@@ -33,3 +35,10 @@ class WorldSources(private val real: ConnectedSources) : Sources by real {
 @SingleIn(AppScope::class)
 @Inject
 class WorldSpeech : Speech by DrawnSpeech
+
+/** A copy of the app that Hardcover knows. */
+@ContributesBinding(AppScope::class, replaces = [RegisteredApp::class])
+@Inject
+class WorldApp : HardcoverApp {
+    override fun id() = "app"
+}
