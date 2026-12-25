@@ -16,10 +16,13 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
 
     /** [among] only when the suggestions are to be from the reader's own books. */
     suspend fun asked(country: String, languages: List<String>, among: List<BookName>? = null): SuggestionsAsked =
-        withContext(Dispatchers.Default) { SuggestionsAsked(taste(), country, languages, among) }
+        withContext(Dispatchers.Default) { 
+            SuggestionsAsked(taste(), country, languages, among?.take(MostNamed)?.map { it.short() })
+        }
 
     private suspend fun taste(): TasteSent {
         val chosen = settings.all().first().associate { it.name to it.value }
+        val hidden = tastes.hidden().first().sortedByDescending { it.at }.map { it.key }
         // Themes and authors are liked in the same way as genres: the server tells them apart by itself.
         val (likes, never) = tastes.all().first().sortedBy { Order.indexOf(it.kind) }.partition { it.liked }
         return TasteSent(
@@ -28,7 +31,7 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
             never = never.map { it.name },
             popular = chosen[Popular]?.toIntOrNull() ?: PopularAtFirst,
             past = past(),
-            hidden = (tastes.hidden().first().map { it.key } + books.keptOutKeys()).distinct()
+            hidden = (hidden + books.keptOutKeys()).distinct().take(MostNamed)
         )
     }
 
@@ -47,11 +50,17 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
                 isbn = same.firstNotNullOfOrNull { it.isbn },
                 language = same.firstNotNullOfOrNull { it.language },
                 key = same.firstNotNullOfOrNull { it.key }
-            ),
+            ).short(),
             stars = same.firstNotNullOfOrNull { it.stars },
             finished = same.any { it.finished },
             at = same.mapNotNull { it.at }.maxOrNull()
         )
+    }
+
+    /** The server refuses a whole question for one name that is longer than any real one. */
+    private fun BookName.short(): BookName {
+        fun String?.code() = this?.takeIf { it.length <= LongestCode }
+        return BookName(title.take(LongestName), author.take(LongestName), isbn.code(), language.code(), key.code())
     }
 
     companion object {
@@ -62,6 +71,9 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
 
         /** Enough to know a reader by. The question is also what its last answer is kept under, so it stays small. */
         private const val MostSent = 500
+        private const val MostNamed = 1_000
+        private const val LongestName = 500
+        private const val LongestCode = 40
         private val Order = listOf(TasteKind.Genre, TasteKind.Author, TasteKind.Theme)
     }
 }

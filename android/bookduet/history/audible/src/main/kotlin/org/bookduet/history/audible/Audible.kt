@@ -11,6 +11,7 @@ import org.bookduet.library.history.HistoryFormat
 import org.bookduet.library.history.Row
 import org.bookduet.library.history.Sheet
 import org.bookduet.library.history.authorOf
+import org.bookduet.library.history.book
 import org.bookduet.library.history.dayOf
 import org.bookduet.library.history.eachFile
 import org.bookduet.library.history.sheet
@@ -19,6 +20,8 @@ import org.bookduet.library.history.titleAndSeries
 
 private const val SecondMillis = 1_000L
 private const val MinuteMillis = 60 * SecondMillis
+/** A day with its hour, or a number. */
+private const val LongestMoment = 30
 private const val ShortestStretch = 10 * SecondMillis
 private const val ShortestBook = 5 * MinuteMillis
 
@@ -44,7 +47,7 @@ class Audible : HistoryFormat {
     /** By their columns: the names of the files change every few years. */
     private fun read(content: InputStream, books: MutableMap<String, Heard>) {
         val sheet = content.sheet() ?: return
-        fun book(row: Row) = row["ASIN"].takeIf { it.isNotEmpty() }?.let { books.getOrPut(it, ::Heard) }
+        fun book(row: Row) = row["ASIN"].takeIf { it.isNotEmpty() }?.let { books.book(it, ::Heard) }
         when {
             sheet.isListening() -> sheet.rows.filterNot { it.isSample() }.forEach { book(it)?.listened(it) }
             sheet.isLibrary() -> sheet.rows.forEach { book(it)?.owned(it) }
@@ -72,12 +75,13 @@ private class Heard {
     private var kinds = emptyList<String>()
 
     /** An audiobook in parts has the same stretch once for each of them. */
-    private val stretches = mutableSetOf<List<String>>()
+    private val stretches = mutableSetOf<String>()
 
     fun listened(row: Row) {
         if (title.isEmpty()) title = titleAndSeries(row["Product Name"]).first.replace(Part, "")
         val heard = row["Event Duration Milliseconds"].toLongOrNull() ?: 0
-        val stretch = listOf(row["Start Date"], row["Start Position Milliseconds"], row["End Position Milliseconds"])
+        val stretch = listOf("Start Date", "Start Position Milliseconds", "End Position Milliseconds")
+            .joinToString(" ") { row[it].take(LongestMoment) }
         if (heard < ShortestStretch || !stretches.add(stretch)) return
         millis += heard
         val day = dayOf(row["Start Date"])

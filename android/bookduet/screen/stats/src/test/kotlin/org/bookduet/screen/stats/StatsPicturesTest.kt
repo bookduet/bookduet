@@ -117,7 +117,7 @@ class StatsPicturesTest {
     @Test
     fun finished() {
         fun book(work: Long, title: String, on: LocalDate, stars: Int?, hours: Int) =
-            FinishedOn(FinishedBook(work, title, "", null, null, null, 0, stars, hours * 60 * Minute), on)
+            FinishedOn(FinishedBook(work, title, "", null, null, null, 0, 0, stars, hours * 60 * Minute), on)
         val books = listOf(
             book(1, "Ананасная вода", today.withDayOfMonth(18), 4, 6),
             book(2, "Nine Princes in Amber", today.withDayOfMonth(14), 5, 5),

@@ -26,6 +26,7 @@ import org.bookduet.store.GenreTime
 import org.bookduet.store.RatedBook
 import org.bookduet.store.Reading
 import org.bookduet.store.Readings
+import org.bookduet.store.Sittings
 import org.bookduet.store.Spent
 import org.bookduet.store.Stats
 import org.bookduet.store.TimeSpent
@@ -92,12 +93,15 @@ class ReadingStats(
     private val settings: Settings,
     private val books: Books,
     private val readings: Readings,
+    private val sittings: Sittings,
     private val clock: Clock
 ) {
     val week: Flow<WeekStats> = time.today.flatMapLatest { today ->
         val day = today.toEpochDay()
         val goals = combine(settings.of(Goals.Yearly), settings.of(Goals.Daily), ::Pair)
-        val habits = combine(stats.pages(day - MonthBack, day), stats.usualHour(day - MonthBack, day), ::Pair)
+        val monthAgo = today.minusDays(MonthBack).atStartOfDay(clock.zone).toInstant().toEpochMilli()
+        val hour = sittings.between(monthAgo, Long.MAX_VALUE).map(::usualHour)
+        val habits = combine(stats.pages(day - MonthBack, day), hour, ::Pair)
         combine(
             stats.days(day - 2 * Week + 1, day),
             time.streak,
@@ -149,7 +153,7 @@ class ReadingStats(
     val all: Flow<AllStats> =
         combine(stats.days(), stats.finished(), stats.authors(MostAuthors)) { days, finished, authors ->
             val years = days.groupBy { LocalDate.ofEpochDay(it.day).year }
-            val first = listOfNotNull(years.keys.minOrNull(), finished.lastOrNull()?.let { dayOf(it.finishedAt).year })
+            val first = listOfNotNull(years.keys.minOrNull(), finished.lastOrNull()?.let { it.finishedOn.year })
             AllStats(
                 finished = finished.size,
                 since = first.minOrNull(),
@@ -160,6 +164,9 @@ class ReadingStats(
                 authors = authors
             )
         }.flowOn(Dispatchers.Default)
+
+    /** Comes whenever something was read or finished. */
+    val changes: Flow<Unit> = stats.changes().map {}
 
     /** This year's. */
     val awards: Flow<Awards> = time.today.map { it.year }.distinctUntilChanged().flatMapLatest { year ->
@@ -173,7 +180,7 @@ class ReadingStats(
             stats.firstNight(from, to, NightUntil, NightLeast),
             habit
         ) { days, finished, series, night, habit ->
-            awardsOf(Year(year, clock.zone, days, finished, series, night, habit))
+            awardsOf(Year(year, days, finished, series, night, habit))
         }
     }.flowOn(Dispatchers.Default)
 
@@ -189,7 +196,7 @@ class ReadingStats(
             stats.ofBook(work, weekAgo)
         ) { found, reading, spent, lately ->
             val began = reading?.startedAt?.let(::dayOf)
-            found?.let { BookStats(it, reading, spent, today, began, null, null, reading?.finishedAt?.let(::dayOf)) }
+            found?.let { BookStats(it, reading, spent, today, began, null, null, reading?.finishedOn) }
                 ?.guessed(lately.millis)
         }
     }
@@ -200,7 +207,7 @@ class ReadingStats(
         stats.books(first.toEpochDay(), first.plusMonths(1).toEpochDay() - 1)
     }
 
-    fun dayOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(clock.zone).toLocalDate()
+    private fun dayOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(clock.zone).toLocalDate()
 
     private fun BookStats.guessed(lately: Long): BookStats {
         if (finishedOn != null) return this

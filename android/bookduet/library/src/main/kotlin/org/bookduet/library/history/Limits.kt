@@ -13,11 +13,26 @@ internal object Limits {
     const val Rows = 1_000_000
     const val Books = 50_000
     const val Columns = 500
-    const val Letters = 20_000
+
+    /** What is kept of a cell, a title or a name. */
+    const val Letters = 500
+
+    /** A review may be long; a cell without its closing quote goes on to the end of the table. */
+    const val Cell = 100_000
 
     /** A zip in a zip in a zip has nothing for us. */
     const val Depth = 2
 }
+
+/** The book [key] stands for, [new] when it wasn't there. A book too many stops the reading. */
+fun <T> MutableMap<String, T>.book(key: String, new: () -> T): T {
+    if (size >= Limits.Books && key !in this) throw HistoryProblem.TooLarge()
+    return getOrPut(key, new)
+}
+
+/** Those with a title. A book too many stops the reading. */
+fun Sequence<FoundPast>.books(): List<FoundPast> = filter { it.title.isNotEmpty() }
+    .onEachIndexed { index, _ -> if (index >= Limits.Books) throw HistoryProblem.TooLarge() }.toList()
 
 /** Counts what is taken out of the file, over all its parts, and stops when it is too much. */
 internal class Budget(private var bytes: Long = Limits.Bytes, private var files: Int = Limits.Files) {

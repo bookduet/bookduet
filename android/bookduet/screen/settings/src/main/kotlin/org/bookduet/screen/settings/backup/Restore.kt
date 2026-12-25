@@ -120,6 +120,7 @@ class Restore(
                 val works = yours.zip(worksOf(yours)).toMap()
                 database.imports().put(books.map { it.of(id, works[it.yours]) })
             }
+            import.notes.chunked(AtOnce).forEach { notes -> database.pastBooks().addNotes(notes.map { it.of(id) }) }
         }
 
         override suspend fun tastes(tastes: List<CopiedTaste>) =
@@ -159,10 +160,12 @@ private fun <T, K> List<T>.newest(key: (T) -> K, here: Map<K, T>, time: (T) -> L
 /** What was done last counts, and what only one of the two knows is kept. */
 internal fun Reading.joinedWith(other: Reading): Reading {
     val (new, old) = if (other.lastAt > lastAt) other to this else this to other
+    val finished = if (new.finishedAt != null) new else old
     return new.copy(
         startedAt = listOfNotNull(new.startedAt, old.startedAt).minOrNull(),
         openedAt = new.openedAt ?: old.openedAt,
-        finishedAt = new.finishedAt ?: old.finishedAt,
+        finishedAt = finished.finishedAt,
+        finishedOffset = finished.finishedOffset,
         stars = new.stars ?: old.stars,
         narratorStars = new.narratorStars ?: old.narratorStars,
         notMyTaste = new.notMyTaste || old.notMyTaste,

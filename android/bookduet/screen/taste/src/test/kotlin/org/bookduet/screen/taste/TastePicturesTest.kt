@@ -9,6 +9,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import org.bookduet.library.history.Columns
 import org.bookduet.library.history.HistoryFormat
 import org.bookduet.library.history.HistoryProblem
@@ -123,7 +124,7 @@ class TastePicturesTest {
 
     @Test
     fun unsure() = checkPictures("unsure") {
-        UnsureScreen(UnsureShown(past(1, "The White Guard", "Bulgakov"), guard, 7), { emptyList() }, {}, {})
+        UnsureScreen(UnsureShown(past(1, "The White Guard", "Bulgakov"), guard, 7), { emptyFlow() }, {}, {})
     }
 
     @Test

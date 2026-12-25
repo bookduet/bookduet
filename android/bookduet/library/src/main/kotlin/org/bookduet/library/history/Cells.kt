@@ -122,6 +122,7 @@ private fun check(twelve: String): Char {
     return '0' + (Tens - sum % Tens) % Tens
 }
 
+private val Spaces = Regex("\\s+")
 private val InSeries =
     Regex("^(.+?)\\s*\\(([^()]+?)[,;:]?\\s*(?:#|Book |Series Book |книга |Книга )\\s*[\\d.\\-–]+\\)$")
 private val Edition = Regex(
@@ -131,14 +132,16 @@ private val Edition = Regex(
 
 /** The title without what shops add to it, and the series when it was in there: "Dune (Dune Chronicles #1)". */
 fun titleAndSeries(text: String): Pair<String, String?> {
-    val title = text.replace(Edition, "").trim().ifEmpty { text.trim() }
+    // Without long runs of spaces: the expressions would try each place to begin and to end in them.
+    val short = text.replace(Spaces, " ").trim().take(Limits.Letters)
+    val title = short.replace(Edition, "").trim().ifEmpty { short }
     val (name, series) = InSeries.matchEntire(title)?.destructured ?: return title to null
     return name to series.trim()
 }
 
 /** The first author, first name first. [lastFirst] when the list always has "Le Guin, Ursula K.". */
 fun authorOf(text: String, lastFirst: Boolean = false): String {
-    val first = text.split(';', '&').firstOrNull { it.isNotBlank() }.orEmpty().trim()
+    val first = text.take(Limits.Letters).split(';', '&').firstOrNull { it.isNotBlank() }.orEmpty().trim()
     val parts = first.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     // "Christie, Agatha" is one author, "Neil Gaiman, Terry Pratchett" are two.
     val turned = parts.size == 2 && (lastFirst || ' ' !in parts[0]) && !parts[1].startsWith("Jr")

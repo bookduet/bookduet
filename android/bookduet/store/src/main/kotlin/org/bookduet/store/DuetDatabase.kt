@@ -12,8 +12,8 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         Work::class, Copy::class, Words::class, Reading::class, Place::class, Mark::class, Sitting::class,
-        Other::class, BookList::class, Listed::class, Taste::class, Import::class, Past::class, Hidden::class,
-        Connected::class, Refused::class, Saving::class, Answer::class, Setting::class,
+        Other::class, BookList::class, Listed::class, Taste::class, Import::class, Past::class,
+        PastNote::class, Hidden::class, Connected::class, Refused::class, Saving::class, Answer::class, Setting::class,
         FolderFile::class
     ],
     views = [KeptOut::class],

@@ -9,6 +9,7 @@ import org.bookduet.library.history.HistoryFile
 import org.bookduet.library.history.HistoryFormat
 import org.bookduet.library.history.Row
 import org.bookduet.library.history.Sheet
+import org.bookduet.library.history.book
 import org.bookduet.library.history.dayOf
 import org.bookduet.library.history.eachFile
 import org.bookduet.library.history.sheet
@@ -33,22 +34,23 @@ class Kindle : HistoryFormat {
 
     override fun read(file: HistoryFile): List<FoundPast>? {
         val books = mutableMapOf<String, KindleBook>()
-        val clipped = mutableListOf<FoundPast>()
+        val clippings = Clippings()
         file.eachFile { path, content ->
             when (".${path.substringAfterLast('.').lowercase()}") {
                 ".csv" -> content.sheet()?.let { read(it, books) }
                 ".json" -> if (path.contains("ownership", ignoreCase = true)) readRights(content, books)
-                ".txt" -> clipped += clippingsIn(content)
+                ".txt" -> clippings.read(content)
             }
         }
         val found = books.values.filter { it.isRead || it.bought }.map { it.toFound() }
             .filterNot { it.title.isEmpty() || NotBooks.containsMatchIn(it.title) }
+        val clipped = clippings.toFound()
         return (found + clipped).takeIf { books.isNotEmpty() || clipped.isNotEmpty() }
     }
 
     private fun read(sheet: Sheet, books: MutableMap<String, KindleBook>) {
         fun book(row: Row, column: String = "ASIN") = row[column].takeIf { it.isNotEmpty() }
-            ?.let { books.getOrPut(it, ::KindleBook) }
+            ?.let { books.book(it, ::KindleBook) }
         val take: (Row) -> Unit = when {
             sheet.has("asin_date_and_content_type") -> { row -> finished(row, books) }
             sheet.has("active_ASIN", "created_timestamp") -> { row ->
@@ -86,7 +88,7 @@ class Kindle : HistoryFormat {
     private fun finished(row: Row, books: MutableMap<String, KindleBook>) {
         val parts = row["asin_date_and_content_type"].split('_')
         if (parts.size < 2) return
-        books.getOrPut(parts[0], ::KindleBook).named(row["product_name"]).finished(dayOf(parts[1]))
+        books.book(parts[0], ::KindleBook).named(row["product_name"]).finished(dayOf(parts[1]))
     }
 
     /** One small file for each thing the reader ever got from Amazon, books and others. */
@@ -99,6 +101,8 @@ class Kindle : HistoryFormat {
         }
     } catch (_: JSONException) {
         // One of thousands is broken: the others are still good.
+    } catch (_: StackOverflowError) {
+        // One made to harm, with lists in lists without end: Android's reader goes into each.
     }
 
     private fun readRight(root: JSONObject, books: MutableMap<String, KindleBook>) {
@@ -110,7 +114,7 @@ class Kindle : HistoryFormat {
                 it.optJSONObject("origin")?.optString("originType").orEmpty() in Bought
         }
         val title = what.optString("Product Name").ifEmpty { what.optString("productName") }
-        books.getOrPut(asin, ::KindleBook).named(title).owned(bought)
+        books.book(asin, ::KindleBook).named(title).owned(bought)
     }
 
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull(::optJSONObject)

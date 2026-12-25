@@ -6,6 +6,7 @@ import android.icu.text.DisplayContext
 import android.icu.text.LocaleDisplayNames
 import android.icu.util.Currency
 import android.icu.util.ULocale
+import android.os.LocaleList
 import android.telephony.TelephonyManager
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -53,6 +54,10 @@ class Country(private val settings: Settings, private val context: Context) {
     companion object {
         private val Mine = choice("country", "")
         private const val Fallback = "GB"
+
+        /** What the reader reads in, as well as the phone can tell: "ru", "en". */
+        fun languages(): List<String> =
+            LocaleList.getDefault().let { all -> List(all.size()) { all[it].language } }.distinct()
 
         /** Every country, by its name in the reader's language. */
         fun all(): List<String> =

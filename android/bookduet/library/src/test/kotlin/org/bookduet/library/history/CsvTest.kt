@@ -78,6 +78,7 @@ class CsvTest {
     fun `a cell without an end doesn't fill the memory, nor do endless rows`() {
         val long = sheet("Title,Author\n\"" + "x".repeat(5_000_000))
         assertThat(long.rows.first()["Title"].length).isLessThan(100_000)
+        assertThrows(HistoryProblem.Damaged::class.java) { long.rows.count() }
         val endless = object : java.io.InputStream() {
             var at = 0
             override fun read(): Int = "ab,c\n"[at++ % 5].code

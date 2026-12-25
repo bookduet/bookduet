@@ -19,6 +19,7 @@ import org.bookduet.store.Other
 import org.bookduet.store.Others
 import org.bookduet.store.Past
 import org.bookduet.store.PastBooks
+import org.bookduet.store.PastMatch
 import org.bookduet.store.samenessOf
 
 /**
@@ -56,7 +57,7 @@ class Recognise(
             val answer = advice.match(some.map { BookName(it.title, it.author, it.isbn) })?.matches
             // Without a server, or when it is out of reach, the rest would go unanswered too.
             if (answer == null || answer.size != some.size) break
-            books.change(
+            books.recognise(
                 some.zip(answer).mapNotNull { (past, match) -> match.book?.let { recognised(past, it, match) } }
             )
         }
@@ -64,9 +65,10 @@ class Recognise(
         if (books.brought(import).first()?.done == true) histories.use(import)
     }
 
-    private suspend fun recognised(past: Past, book: KnownBook, match: Matches.Match): Past {
+    private suspend fun recognised(past: Past, book: KnownBook, match: Matches.Match): PastMatch {
         val _ = others.remember(book.toOther())
-        return past.copy(
+        return PastMatch(
+            id = past.id,
             match = if (match.sure) Match.Found else Match.Unsure,
             key = book.key,
             work = samenessOf(book.title, book.author)?.let { books.ownNamed(it) }

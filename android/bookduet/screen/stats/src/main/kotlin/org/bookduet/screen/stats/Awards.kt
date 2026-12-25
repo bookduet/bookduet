@@ -1,9 +1,8 @@
 package org.bookduet.screen.stats
 
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import org.bookduet.library.Habit
+import org.bookduet.sources.Facts
 import org.bookduet.store.DayTime
 import org.bookduet.store.FinishedBook
 import org.bookduet.store.SeriesSize
@@ -36,7 +35,6 @@ data class SeriesProgress(val name: String, val author: String, val read: Int, v
 /** What the awards of a year are worked out from. [days] and [finished] are those of all time. */
 data class Year(
     val number: Int,
-    val zone: ZoneId,
     val days: List<DayTime>,
     val finished: List<FinishedBook>,
     val series: List<SeriesSize>,
@@ -49,14 +47,14 @@ data class Year(
 /** Only what was really read in the app counts: marking a shelf of old books as finished earns nothing. */
 fun awardsOf(year: Year): Awards {
     val read = year.finished.filter { it.millis >= RealReading }.sortedBy { it.finishedAt }
-    val books = read.filter { year.dayOf(it).year == year.number }
-    val languages = books.filter { it.language != null }.distinctBy { it.language?.lowercase()?.take(2) }
+    val books = read.filter { it.finishedOn.year == year.number }
+    val languages = books.distinctBy { Facts.language(it.language) }.filter { Facts.language(it.language) != null }
     val whole = year.wholeSeries(read).filter { it.year == year.number }
     val reached = mapOf(
-        AwardFor.Books to stepsOf(AwardFor.Books, books.map(year::dayOf)),
+        AwardFor.Books to stepsOf(AwardFor.Books, books.map { it.finishedOn }),
         AwardFor.Hours to year.hours(),
         AwardFor.DaysInRow to year.daysInRow(),
-        AwardFor.Languages to stepsOf(AwardFor.Languages, languages.map(year::dayOf)),
+        AwardFor.Languages to stepsOf(AwardFor.Languages, languages.map { it.finishedOn }),
         AwardFor.Series to stepsOf(AwardFor.Series, whole),
         AwardFor.Night to stepsOf(AwardFor.Night, listOfNotNull(year.firstNight?.let(LocalDate::ofEpochDay)))
     )
@@ -73,8 +71,6 @@ fun awardsOf(year: Year): Awards {
 /** When the first, second and further ones came earns each step of [what]. */
 private fun stepsOf(what: AwardFor, came: List<LocalDate>): List<Award> =
     what.steps.mapNotNull { step -> came.getOrNull(step - 1)?.let { Award(what, step, it) } }
-
-private fun Year.dayOf(book: FinishedBook): LocalDate = Instant.ofEpochMilli(book.finishedAt).atZone(zone).toLocalDate()
 
 private fun Year.hours(): List<Award> {
     var sum = 0L
@@ -106,7 +102,7 @@ private fun Year.countIn(read: List<FinishedBook>) = series.filter { it.yours >=
 
 /** When each series was read to its end. */
 private fun Year.wholeSeries(read: List<FinishedBook>): List<LocalDate> =
-    countIn(read).filter { (series, books) -> books.size >= series.yours }.map { dayOf(it.value.last()) }.sorted()
+    countIn(read).filter { (series, books) -> books.size >= series.yours }.map { it.value.last().finishedOn }.sorted()
 
 private fun Year.unfinishedSeries(read: List<FinishedBook>): SeriesProgress? =
     countIn(read).filter { (series, books) -> books.isNotEmpty() && books.size < series.yours }

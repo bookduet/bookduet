@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.time.LocalDate
 import java.util.TimeZone
 
 /** How far the reader is with a work, and what they think of it. A work without a row was never opened. */
@@ -24,8 +25,18 @@ data class Reading(
     val narratorStars: Int? = null,
     val notMyTaste: Boolean = false,
     /** This book's own choice of two pages when unfolded. Null follows the general one. */
-    val twoPages: Boolean? = null
-)
+    val twoPages: Boolean? = null,
+    /** As in [Sitting.utcOffset], for [finishedAt]. */
+    val finishedOffset: Int = finishedAt?.let(TimeZone.getDefault()::getOffset) ?: 0
+) {
+    /** The reader's day it was finished on, wherever they are now. */
+    val finishedOn: LocalDate? get() = finishedAt?.let { dayOf(it, finishedOffset) }
+}
+
+/** The day it was at [millis] on a clock that was [utcOffset] ahead. */
+fun dayOf(millis: Long, utcOffset: Int): LocalDate = LocalDate.ofEpochDay(Math.floorDiv(millis + utcOffset, DayMillis))
+
+private const val DayMillis = 86_400_000L
 
 /** Text and audio have places of their own: a voice and an eye move at different steps. */
 enum class PlaceKind { Text, Audio }

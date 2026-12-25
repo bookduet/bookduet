@@ -77,7 +77,14 @@ data class Import(
     }
 }
 
-enum class Match { None, Unsure, Found }
+enum class Match {
+    None,
+    Unsure,
+    Found,
+
+    /** The reader said it isn't what we thought. Counted with [None], and never asked about again. */
+    Refused
+}
 
 /** One book of an [Import]. */
 @Entity(
@@ -112,8 +119,26 @@ data class Past(
     /** As in [Work.same]: bringing the same history again finds its own rows by this, and so does a search. */
     val same: String = samenessOf(title, author) ?: plainText(title),
     /** What it wrote into the [Reading] of [work], so that undoing takes back only that. */
-    val gaveFinish: Boolean = false,
-    val gaveStars: Boolean = false
+    val gaveStart: Long? = null,
+    val gaveFinish: Long? = null,
+    val gaveStars: Int? = null
+)
+
+/** What was marked in a book of an [Import], until it is known which of the reader's own books that is. */
+@Entity(
+    tableName = "past_notes",
+    primaryKeys = ["import", "id"],
+    foreignKeys = [ForeignKey(Import::class, ["id"], ["import"], onDelete = ForeignKey.CASCADE)]
+)
+data class PastNote(
+    val import: Long,
+    /** The same for the same words in the same book. */
+    val id: String,
+    /** As in [Past.same]. */
+    val same: String,
+    val text: String?,
+    val note: String?,
+    val madeAt: Long
 )
 
 /** What the reader doesn't want to see again in suggestions: a row, or a book. */

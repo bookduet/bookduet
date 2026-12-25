@@ -54,7 +54,11 @@ object Facts {
         val three = runCatching { language.isO3Language }.getOrNull()
         listOfNotNull(three, language.getDisplayLanguage(Locale.ENGLISH), language.getDisplayLanguage(language))
             .map { it.lowercase() to code }
-    }.toMap() + mapOf("ger" to "de", "fre" to "fr", "dut" to "nl", "chi" to "zh", "cze" to "cs", "gre" to "el")
+    }.toMap() + mapOf(
+        "ger" to "de", "fre" to "fr", "dut" to "nl", "chi" to "zh", "cze" to "cs", "gre" to "el", "rum" to "ro",
+        "per" to "fa", "ice" to "is", "geo" to "ka", "arm" to "hy", "wel" to "cy", "slo" to "sk", "alb" to "sq",
+        "mac" to "mk", "baq" to "eu", "may" to "ms", "bur" to "my", "tib" to "bo", "mao" to "mi"
+    )
     private val Letters = mapOf(
         "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ", "mdash" to "—",
         "ndash" to "–", "hellip" to "…", "laquo" to "«", "raquo" to "»", "ldquo" to "“", "rdquo" to "”",

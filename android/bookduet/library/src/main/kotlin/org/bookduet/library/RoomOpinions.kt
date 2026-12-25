@@ -17,14 +17,17 @@ class RoomOpinions(
 ) : Opinions {
 
     override suspend fun finish(works: List<Long>): Undo = change(works) {
-        it.copy(fraction = 1.0, finishedAt = it.finishedAt ?: clock.millis())
+        val now = clock.millis()
+        val read = it.copy(fraction = 1.0)
+        if (it.finishedAt != null) read else read.copy(finishedAt = now, finishedOffset = clock.offsetAt(now))
     }
 
     /** Back to where the reader was. At the end of a book there is nothing to go on with. */
     override suspend fun notFinished(works: List<Long>): Undo {
         val were = works.chunked(AtOnce).flatMap { places.lastHere(it) }.associate { it.work to it.fraction }
         return change(works) {
-            it.copy(finishedAt = null, fraction = (were[it.work] ?: it.fraction).takeIf { was -> was < 1 } ?: 0.0)
+            val before = (were[it.work] ?: it.fraction).takeIf { was -> was < 1 } ?: 0.0
+            it.copy(finishedAt = null, finishedOffset = 0, fraction = before)
         }
     }
 

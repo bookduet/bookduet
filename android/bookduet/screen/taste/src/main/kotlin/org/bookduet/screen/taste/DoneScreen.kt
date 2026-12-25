@@ -82,8 +82,8 @@ class DoneModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StaysMillis), null)
 
-    fun matched(match: Match): Flow<PagingData<Past>> =
-        Pager(Pages) { books.matched(import, match) }.flow.cachedIn(viewModelScope)
+    fun matched(vararg matches: Match): Flow<PagingData<Past>> =
+        Pager(Pages) { books.matched(import, matches.toList()) }.flow.cachedIn(viewModelScope)
 
     fun lookAgain() = recognise.start(import)
 

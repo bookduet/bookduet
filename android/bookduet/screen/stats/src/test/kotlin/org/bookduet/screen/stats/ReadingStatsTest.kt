@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.bookduet.library.Goals
+import org.bookduet.library.RoomOpinions
 import org.bookduet.store.Mark
 import org.bookduet.store.MarkKind
 import org.bookduet.store.Place
@@ -78,6 +79,49 @@ class ReadingStatsTest {
         world.now = LocalDateTime.parse("2026-03-30T20:00")
         assertThat(world.time.streak.first()?.now).isEqualTo(5)
         assertThat(world.stats.week.first().days.last().on).isEqualTo(LocalDate.of(2026, 3, 31))
+    }
+
+    @Test
+    fun `a streak goes on after landing beyond the date line`() = runTest {
+        world.settings.set(Goals.RestDays, 0)
+        world.add("Emma")
+        world.zone = ZoneId.of("America/Los_Angeles")
+        listOf("2026-12-16T20:00", "2026-12-17T20:00").forEach { world.sat(it, 30) }
+        world.zone = ZoneId.of("Australia/Sydney")
+        world.now = LocalDateTime.parse("2026-12-19T08:00")
+        assertThat(world.time.streak.first()?.now).isEqualTo(2)
+        // More than a day after the last page the 18th is missed.
+        world.now = LocalDateTime.parse("2026-12-19T23:50")
+        assertThat(world.time.streak.first()?.now).isEqualTo(0)
+    }
+
+    @Test
+    fun `the usual time is when most is read, not when sittings begin`() = runTest {
+        world.add("Emma")
+        (17..21).forEach { world.sat("2026-12-${it}T20:55", 60) }
+        assertThat(world.stats.week.first().usualHour).isEqualTo(21)
+        world.sat("2026-12-20T10:00", 8 * 60)
+        assertThat(world.stats.week.first().usualHour).isEqualTo(21)
+    }
+
+    @Test
+    fun `a book stays finished on the reader's day, wherever they fly`() = runTest {
+        world.add("Emma")
+        world.zone = ZoneId.of("America/New_York")
+        world.now = LocalDateTime.parse("2026-12-31T21:00")
+        world.sat("2026-12-31T20:00", 60)
+        val _ = RoomOpinions(readings, world.database.places(), world.clock).finish(listOf(1))
+        world.zone = ZoneId.of("Europe/London")
+        world.now = LocalDateTime.parse("2027-01-01T12:00")
+        val day = LocalDate.of(2026, 12, 31)
+        assertThat(world.finished.all.first().single().on).isEqualTo(day)
+        assertThat(world.stats.book(1).first()!!.finishedOn).isEqualTo(day)
+        assertThat(world.time.finishedThisYear.first()).isEqualTo(0)
+        assertThat(world.stats.awards.first().books).isEqualTo(0)
+        assertThat(world.stats.all.first().since).isEqualTo(2026)
+        val _ = world.finished.move(1, LocalDate.of(2027, 1, 1))
+        assertThat(world.finished.all.first().single().on).isEqualTo(LocalDate.of(2027, 1, 1))
+        assertThat(world.time.finishedThisYear.first()).isEqualTo(1)
     }
 
     @Test

@@ -69,7 +69,7 @@ internal fun Bars(bars: List<Bar>, summary: String, chosen: Int?, onChoose: (Int
 }
 
 private fun DrawScope.goalLine(height: Float, colour: Color) {
-    val y = BarHeight.toPx() * (1 - height)
+    val y = BarHeight.toPx() - TallestBar.toPx() * height
     drawLine(
         colour,
         Offset(0f, y),
@@ -108,8 +108,7 @@ private fun OneBar(bar: Bar, most: Long, chosen: Boolean, modifier: Modifier, on
 
 @Composable
 private fun Piece(millis: Long, most: Long, colour: Color) {
-    // The space between the two pieces of the tallest bar has to fit too.
-    val height = (BarHeight - 2.dp) * (millis.toFloat() / most)
+    val height = TallestBar * (millis.toFloat() / most)
     if (millis > 0) {
         Box(Modifier.fillMaxWidth().height(height.coerceAtLeast(2.dp)).background(colour, RoundedCornerShape(4.dp)))
     }
@@ -152,5 +151,8 @@ internal fun spentText(spent: Spent): String {
 }
 
 private val BarHeight = 120.dp
+
+/** The space between the two pieces of the tallest bar has to fit too. */
+private val TallestBar = BarHeight - 2.dp
 private val WidestChart = 560.dp
 private const val MostInWidth = 7

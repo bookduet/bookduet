@@ -25,10 +25,11 @@ data class Habit(val countsFrom: Int, val restDays: Int, val weekStart: DayOfWee
     /** Every one of [days] that counts, in order as they are given. */
     fun inRow(days: List<DayTime>): List<DayInRow> = Row().apply { days.forEach(::add) }.found
 
-    fun streak(days: List<DayTime>, today: Long): Streak {
+    /** At the moment [now], in milliseconds since 1970, on the reader's [today]. */
+    fun streak(days: List<DayTime>, today: Long, now: Long): Streak {
         val row = Row().apply { days.forEach(::add) }
         val best = row.found.maxOfOrNull { it.number } ?: 0
-        return Streak(if (row.goesOn(today)) row.found.last().number else 0, best)
+        return Streak(if (row.goesOn(today, now)) row.found.last().number else 0, best)
     }
 
     private inner class Row {
@@ -39,17 +40,19 @@ data class Habit(val countsFrom: Int, val restDays: Int, val weekStart: DayOfWee
 
         fun add(day: DayTime) {
             if (!counts(day)) return
-            val quick = last?.let { day.firstAt - it.lastAt < FullDay } == true
-            val goesOn = quick || goesOn(day.day)
+            val goesOn = goesOn(day.day, day.firstAt)
             if (!goesOn) rested = 0
             found += DayInRow(day.day, if (goesOn) found.last().number + 1 else 1)
             last = day
         }
 
-        /** Whether the days between the last one and [next] were rest days that are still allowed. */
-        fun goesOn(next: Long): Boolean {
+        /**
+         * Whether the days between the last one and [next], at the moment [at], were rest days that are still allowed,
+         * or none that the reader had.
+         */
+        fun goesOn(next: Long, at: Long): Boolean {
             val from = last ?: return false
-            return (from.day + 1 until next).all(::rest)
+            return at - from.lastAt < FullDay || (from.day + 1 until next).all(::rest)
         }
 
         private fun rest(day: Long): Boolean {

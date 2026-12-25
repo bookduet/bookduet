@@ -28,6 +28,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -40,6 +41,7 @@ import org.bookduet.store.Match
 import org.bookduet.store.Others
 import org.bookduet.store.Past
 import org.bookduet.store.PastBooks
+import org.bookduet.store.PastMatch
 import org.bookduet.ui.Card
 import org.bookduet.ui.Cover
 import org.bookduet.ui.Heading
@@ -75,16 +77,17 @@ class UnsureModel(
 
     class Next(val shown: UnsureShown?)
 
-    suspend fun find(text: String): List<BookToPick> = picking.find(text)
+    fun find(text: String): Flow<List<BookToPick>> = picking.find(text)
 
     /** It is [book], or stays as the file has it when null. */
     fun answer(past: Past, book: BookToPick?) {
         viewModelScope.launch {
             book?.other?.let { others.remember(it) }
-            books.change(
+            books.setMatches(
                 listOf(
-                    past.copy(
-                        match = if (book == null) Match.None else Match.Found,
+                    PastMatch(
+                        id = past.id,
+                        match = if (book == null) Match.Refused else Match.Found,
                         work = book?.work,
                         key = book?.other?.key ?: past.key.takeIf { book != null && book.work == past.work }
                     )
@@ -104,7 +107,7 @@ class UnsureModel(
 @Composable
 fun UnsureScreen(
     shown: UnsureShown,
-    find: suspend (String) -> List<BookToPick>,
+    find: (String) -> Flow<List<BookToPick>>,
     onAnswer: (BookToPick?) -> Unit,
     onBack: () -> Unit
 ) {
@@ -172,7 +175,7 @@ private fun Candidate(book: BookToPick, chosen: Boolean, onChoose: () -> Unit) =
 @Composable
 private fun FindSheet(
     atFirst: String,
-    find: suspend (String) -> List<BookToPick>,
+    find: (String) -> Flow<List<BookToPick>>,
     onFound: (BookToPick) -> Unit,
     onClose: () -> Unit
 ) {

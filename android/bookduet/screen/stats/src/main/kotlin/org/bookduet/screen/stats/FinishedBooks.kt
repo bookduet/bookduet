@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.bookduet.library.Undo
+import org.bookduet.library.offsetAt
 import org.bookduet.store.FinishedBook
 import org.bookduet.store.Places
 import org.bookduet.store.Reading
@@ -25,17 +26,18 @@ class FinishedBooks(
     private val places: Places,
     private val clock: Clock
 ) {
-    val all: Flow<List<FinishedOn>> = stats.finished().map { books -> books.map { FinishedOn(it, on(it.finishedAt)) } }
+    val all: Flow<List<FinishedOn>> = stats.finished().map { books -> books.map { FinishedOn(it, it.finishedOn) } }
 
     suspend fun move(work: Long, to: LocalDate): Undo = change(work) { before ->
         val time = Instant.ofEpochMilli(before.finishedAt ?: clock.millis()).atZone(clock.zone).toLocalTime()
-        before.copy(finishedAt = to.atTime(time).atZone(clock.zone).toInstant().toEpochMilli())
+        val at = to.atTime(time).atZone(clock.zone).toInstant().toEpochMilli()
+        before.copy(finishedAt = at, finishedOffset = clock.offsetAt(at))
     }
 
     /** The book is where the reader left it, not read to its end. */
     suspend fun forget(work: Long): Undo = change(work) { before ->
         val place = places.of(work).first().maxByOrNull { it.seenAt }
-        before.copy(finishedAt = null, fraction = place?.fraction?.takeIf { it < 1 } ?: 0.0)
+        before.copy(finishedAt = null, finishedOffset = 0, fraction = place?.fraction?.takeIf { it < 1 } ?: 0.0)
     }
 
     private suspend fun change(work: Long, how: suspend (Reading) -> Reading): Undo {
@@ -43,6 +45,4 @@ class FinishedBooks(
         readings.put(how(before))
         return Undo { readings.put(before) }
     }
-
-    private fun on(millis: Long) = Instant.ofEpochMilli(millis).atZone(clock.zone).toLocalDate()
 }

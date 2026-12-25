@@ -21,7 +21,10 @@ class HabitTest {
 
     private fun epoch(day: Int) = LocalDate.of(2026, 12, day).toEpochDay()
 
-    private fun Habit.of(vararg days: Int, today: Int) = streak(days.map { day(it) }, epoch(today))
+    private fun Habit.of(vararg days: Int, today: Int) = streak(days.map { day(it) }, epoch(today), late(today))
+
+    /** The end of [day] in London. */
+    private fun late(day: Int) = (epoch(day) + 1) * 24 * 60 * Minute - 1
 
     @Test
     fun `days one after the other are a row, and the longest is remembered`() {
@@ -41,7 +44,7 @@ class HabitTest {
     fun `a day counts from five minutes, read and heard together`() {
         assertThat(habit.counts(day(1, minutes = 2, heard = 3))).isTrue()
         assertThat(habit.counts(TimeSpent(5 * Minute - 1, 0))).isFalse()
-        val row = habit.copy(restDays = 0).streak(listOf(day(1), day(2, minutes = 4), day(3)), epoch(3))
+        val row = habit.copy(restDays = 0).streak(listOf(day(1), day(2, minutes = 4), day(3)), epoch(3), late(3))
         assertThat(row).isEqualTo(Streak(1, 1))
     }
 
@@ -74,7 +77,7 @@ class HabitTest {
     @Test
     fun `a year without reading ends a row at once`() {
         val days = listOf(day(1), day(1).copy(day = epoch(1) + 100_000, firstAt = Long.MAX_VALUE / 2))
-        assertThat(habit.streak(days, epoch(1) + 100_000)).isEqualTo(Streak(1, 1))
+        assertThat(habit.streak(days, epoch(1) + 100_000, Long.MAX_VALUE / 2)).isEqualTo(Streak(1, 1))
     }
 
     @Test
@@ -82,10 +85,10 @@ class HabitTest {
         val strict = habit.copy(restDays = 0)
         // Thursday evening in Los Angeles, then Saturday morning in Sydney, 15 hours later.
         val flown = listOf(day(17, hour = 22, ahead = -8), day(19, hour = 8, ahead = 11))
-        assertThat(strict.streak(flown, epoch(19)).now).isEqualTo(2)
+        assertThat(strict.streak(flown, epoch(19), late(19)).now).isEqualTo(2)
         // The same dates at home are 34 hours apart.
         val home = listOf(day(17, hour = 22), day(19, hour = 8))
-        assertThat(strict.streak(home, epoch(19)).now).isEqualTo(1)
+        assertThat(strict.streak(home, epoch(19), late(19)).now).isEqualTo(1)
     }
 
     @Test

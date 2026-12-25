@@ -159,4 +159,20 @@ class KindleTest {
             )
         ).inOrder()
     }
+
+    @Test
+    fun `a file made to harm doesn't spoil the others, or is refused`() {
+        val deep = "Digital.Content.Ownership/0.json" to "[".repeat(1_000_000)
+        assertThat(read(mapOf(deep) + whole)).contains(guard)
+        val line = "Emma (Jane Austen)" + "a".repeat(LongLine)
+        assertThat(read(line.toByteArray(), "a.txt")).isNull()
+        val clips = "Emma (Jane Austen)\n- Your Highlight | Added on 3 May 2025\n\n${"a".repeat(
+            LongLine
+        )}\n==========\n"
+        assertThat(read(clips.toByteArray(), "a.txt")!!.single().notes.single().text).hasLength(20_000)
+    }
+
+    private companion object {
+        const val LongLine = 5_000_000
+    }
 }

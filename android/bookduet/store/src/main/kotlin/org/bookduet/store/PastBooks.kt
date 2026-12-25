@@ -3,8 +3,10 @@ package org.bookduet.store
 import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.DatabaseView
+import androidx.room.Delete
 import androidx.room.Embedded
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
@@ -32,8 +34,8 @@ private const val HasWords = "past.same LIKE :a AND past.same LIKE :b AND past.s
         "FROM past JOIN imports ON imports.id = past.import WHERE imports.done AND NOT past.counts " +
         "AND NOT EXISTS (SELECT 1 FROM past AS other JOIN imports AS its ON its.id = other.import " +
         "WHERE other.same = past.same AND its.done AND (other.counts OR other.id < past.id)) " +
-        "AND NOT ($GroupOf = 'Unopened' AND EXISTS (SELECT 1 FROM readings WHERE readings.work = past.work " +
-        "AND NOT notMyTaste AND fraction > 0)) " +
+        "AND NOT ($GroupOf = 'Unopened' AND EXISTS (SELECT 1 FROM works JOIN readings ON readings.work = works.id " +
+        "WHERE (works.id = past.work OR works.same = past.same) AND NOT notMyTaste AND fraction > 0)) " +
         "UNION ALL SELECT NULL, works.id, works.title, works.author, coalesce(works.same, works.sortTitle), NULL, " +
         "'Read' FROM readings JOIN works ON works.id = readings.work WHERE readings.notMyTaste " +
         "AND NOT EXISTS (SELECT 1 FROM past JOIN imports ON imports.id = past.import " +
@@ -71,6 +73,14 @@ data class PastOutcome(val found: Int, val unsure: Int, val unknown: Int, val ou
 data class ImportRow(@Embedded val from: Import, val books: Int, val counting: Int)
 
 data class NamedWork(val id: Long, val title: String, val author: String, val genres: String?, val isbn: String?)
+
+/** Which book a [Past] is, by what was found out of it. */
+data class PastMatch(val id: Long, val match: Match, val work: Long?, val key: String?)
+
+/** What a [Past] gave, with the other columns left as they are: the reader may change these meanwhile. */
+data class PastGift(val id: Long, val gaveStart: Long?, val gaveFinish: Long?, val gaveStars: Int?)
+
+data class NoteInWork(@Embedded val note: PastNote, val work: Long)
 
 /** What a suggestion can start from: a book of the reader's own, or one of their history. */
 data class PastSignal(
@@ -114,8 +124,8 @@ abstract class PastBooks {
     @Query(
         "SELECT coalesce(sum(counts AND `match` = 'Found'), 0) AS found, " +
             "coalesce(sum(counts AND `match` = 'Unsure'), 0) AS unsure, " +
-            "coalesce(sum(counts AND `match` = 'None'), 0) AS unknown, coalesce(sum(NOT counts), 0) AS `out` " +
-            "FROM past WHERE import = :import"
+            "coalesce(sum(counts AND `match` IN ('None', 'Refused')), 0) AS unknown, " +
+            "coalesce(sum(NOT counts), 0) AS `out` FROM past WHERE import = :import"
     )
     abstract fun outcome(import: Long): Flow<PastOutcome>
 
@@ -138,8 +148,8 @@ abstract class PastBooks {
     )
     abstract fun books(import: Long, part: PastGroup?, a: String, b: String, c: String): PagingSource<Int, Past>
 
-    @Query("SELECT * FROM past WHERE import = :import AND counts AND `match` = :match ORDER BY title, author")
-    abstract fun matched(import: Long, match: Match): PagingSource<Int, Past>
+    @Query("SELECT * FROM past WHERE import = :import AND counts AND `match` IN (:matches) ORDER BY title, author")
+    abstract fun matched(import: Long, matches: List<Match>): PagingSource<Int, Past>
 
     @Query("SELECT * FROM past WHERE import = :import AND counts AND `match` = 'Unsure' ORDER BY id LIMIT 1")
     abstract fun nextUnsure(import: Long): Flow<Past?>
@@ -169,6 +179,19 @@ abstract class PastBooks {
 
     @Query("SELECT * FROM past WHERE import = :import AND counts AND `match` = 'None' ORDER BY id")
     abstract suspend fun unknown(import: Long): List<Past>
+
+    @Update(entity = Past::class)
+    abstract suspend fun setMatches(books: List<PastMatch>)
+
+    @Query("SELECT id FROM past WHERE id IN (:books) AND `match` = 'None'")
+    protected abstract suspend fun stillUnknown(books: List<Long>): List<Long>
+
+    /** What the server says of [books], except where the reader was quicker. */
+    @Transaction
+    open suspend fun recognise(books: List<PastMatch>) {
+        val unknown = stillUnknown(books.map { it.id }).toSet()
+        setMatches(books.filter { it.id in unknown })
+    }
 
     @Query("SELECT min(id) FROM works WHERE same = :same")
     abstract suspend fun ownNamed(same: String): Long?
@@ -219,30 +242,69 @@ abstract class PastBooks {
     )
     abstract suspend fun giving(import: Long): List<Past>
 
-    @Query("SELECT * FROM past WHERE import = :import AND (gaveFinish OR gaveStars)")
+    @Query("SELECT * FROM past WHERE import = :import AND (gaveFinish IS NOT NULL OR gaveStars IS NOT NULL)")
     abstract suspend fun gave(import: Long): List<Past>
+
+    /** Everything that was given to [works], from any history. */
+    @Query("SELECT * FROM past WHERE work IN (:works) AND (gaveFinish IS NOT NULL OR gaveStars IS NOT NULL)")
+    abstract suspend fun givers(works: List<Long>): List<Past>
 
     @Query("SELECT * FROM readings WHERE work IN (:works)")
     abstract suspend fun readings(works: List<Long>): List<Reading>
 
     @Upsert
-    abstract suspend fun put(readings: List<Reading>)
+    protected abstract suspend fun put(readings: List<Reading>)
 
     @Query("DELETE FROM readings WHERE work IN (:works)")
-    abstract suspend fun deleteReadings(works: List<Long>)
+    protected abstract suspend fun deleteReadings(works: List<Long>)
 
-    /** Both sides at once: a phone that stops in between must not forget what an import wrote. */
+    @Update(entity = Past::class)
+    protected abstract suspend fun setGifts(gifts: List<PastGift>)
+
+    /**
+     * Both sides at once: a phone that stops in between must not forget what an import wrote. A reading that says
+     * nothing any more is deleted.
+     */
     @Transaction
-    open suspend fun give(readings: List<Reading>, books: List<Past>) {
-        put(readings)
-        change(books)
+    open suspend fun give(readings: List<Reading>, gifts: List<PastGift>) {
+        val (empty, kept) = readings.partition { it == Reading(it.work) }
+        put(kept)
+        deleteReadings(empty.map { it.work })
+        setGifts(gifts)
     }
 
-    @Upsert
-    abstract suspend fun putMarks(marks: List<Mark>)
+    // What was marked in them
 
-    @Query("DELETE FROM marks WHERE id LIKE :start || '%'")
-    abstract suspend fun deleteMarks(start: String)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun addNotes(notes: List<PastNote>)
+
+    @Query("SELECT * FROM past_notes WHERE import = :import")
+    abstract suspend fun notes(import: Long): List<PastNote>
+
+    @Query(
+        "SELECT past_notes.*, past.work FROM past_notes " +
+            "JOIN past ON past.import = past_notes.import AND past.same = past_notes.same " +
+            "WHERE past.import = :import AND past.`match` = 'Found' AND past.work IN (SELECT id FROM works)"
+    )
+    protected abstract suspend fun notesInWorks(import: Long): List<NoteInWork>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun addMarks(marks: List<Mark>)
+
+    @Delete
+    protected abstract suspend fun deleteNotes(notes: List<PastNote>)
+
+    /** What was marked in the books that are known by now becomes the reader's. What is a mark already stays so. */
+    @Transaction
+    open suspend fun moveNotes(import: Long) {
+        val found = notesInWorks(import)
+        addMarks(found.map { (note, work) -> note.toMark(work) })
+        deleteNotes(found.map { it.note })
+    }
+
+    /** The marks [import] made, except those the reader changed: a note of their own, or another colour. */
+    @Query("DELETE FROM marks WHERE id LIKE '$MarkOfPast' || :import || ':%' AND changedAt = madeAt")
+    abstract suspend fun deleteMarks(import: Long)
 
     // What the phone knows of the books of a source, for a history from there
 
@@ -294,24 +356,30 @@ abstract class PastBooks {
 
     // What suggestions start from
 
+    /** Only the day of a book that isn't finished: the question must not change with every page. */
     @Query(
         "SELECT works.title, works.author, works.isbn, works.language, NULL AS `key`, " +
             "coalesce(works.same, works.sortTitle) AS same, CAST(readings.stars AS REAL) AS stars, " +
-            "readings.finishedAt IS NOT NULL AS finished, coalesce(readings.finishedAt, readings.openedAt) AS at " +
+            "readings.finishedAt IS NOT NULL AS finished, " +
+            "coalesce(readings.finishedAt, readings.openedAt / 86400000 * 86400000) AS at " +
             "FROM readings JOIN works ON works.id = readings.work " +
             "WHERE (readings.finishedAt IS NOT NULL OR readings.stars IS NOT NULL) " +
-            "AND works.id NOT IN (SELECT work FROM kept_out WHERE work IS NOT NULL)"
+            "AND NOT readings.notMyTaste AND works.id NOT IN (SELECT work FROM kept_out WHERE work IS NOT NULL) " +
+            "AND coalesce(works.same, works.sortTitle) NOT IN (SELECT same FROM kept_out)"
     )
     abstract suspend fun ownSignals(): List<PastSignal>
 
     @Query(
         "SELECT coalesce(works.title, past.title) AS title, coalesce(works.author, past.author) AS author, " +
-            "coalesce(past.isbn, works.isbn) AS isbn, works.language, past.`key`, " +
+            "coalesce(past.isbn, works.isbn) AS isbn, works.language, " +
+            "CASE WHEN past.`match` != 'Unsure' THEN past.`key` END AS `key`, " +
             "coalesce(works.same, past.same) AS same, past.stars, past.finished, " +
             "coalesce(past.finishedAt, past.startedAt) AS at " +
-            "FROM past JOIN imports ON imports.id = past.import LEFT JOIN works ON works.id = past.work " +
-            "WHERE imports.done AND past.counts " +
-            "AND (past.work IS NULL OR past.work NOT IN (SELECT work FROM readings WHERE notMyTaste))"
+            "FROM past JOIN imports ON imports.id = past.import " +
+            "LEFT JOIN works ON works.id = past.work AND past.`match` != 'Unsure' " +
+            "WHERE imports.done AND past.counts AND NOT EXISTS (SELECT 1 FROM works AS mine " +
+            "JOIN readings ON readings.work = mine.id " +
+            "WHERE notMyTaste AND (mine.id = works.id OR mine.same = past.same))"
     )
     abstract suspend fun pastSignals(): List<PastSignal>
 
@@ -361,6 +429,21 @@ data class SourceBook(
     val fraction: Double,
     val seenAt: Long?,
     val touched: Boolean
+)
+
+private const val MarkOfPast = "past:"
+
+/** Another app's place can't be found here, so [Mark.at] stays empty. It isn't sent: no server has the place. */
+private fun PastNote.toMark(work: Long) = Mark(
+    id = "$MarkOfPast$import:$id",
+    work = work,
+    kind = MarkKind.Highlight,
+    at = "",
+    fraction = 0.0,
+    text = text,
+    note = note,
+    madeAt = madeAt,
+    sent = true
 )
 
 /** What [PastBooks] looks for: the first three words of [text], or anything. */

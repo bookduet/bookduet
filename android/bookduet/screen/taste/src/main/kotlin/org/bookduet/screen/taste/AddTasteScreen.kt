@@ -12,15 +12,23 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.lastOrNull
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.bookduet.library.Country
 import org.bookduet.server.Advice
+import org.bookduet.server.Found
 import org.bookduet.store.PastBooks
 import org.bookduet.store.Taste
 import org.bookduet.store.TasteKind
@@ -49,15 +57,13 @@ class AddTasteModel(
     private val tastes: Tastes,
     private val books: PastBooks,
     private val advice: Advice,
-    private val place: ReaderPlace
+    private val country: Country
 ) : ViewModel() {
     private val text = MutableStateFlow("")
     private val chosen = MutableStateFlow(emptySet<Taste>())
 
-    private val found = text.mapLatest { typed ->
-        if (typed.isBlank()) return@mapLatest emptyList()
-        delay(TypingMillis)
-        find(typed.trim())
+    private val found = text.flatMapLatest { typed ->
+        if (typed.isBlank()) flowOf(emptyList()) else find(typed.trim()).onStart { delay(TypingMillis) }
     }
 
     val shown: StateFlow<AddTasteShown> = combine(text, found, chosen, ::AddTasteShown)
@@ -67,13 +73,18 @@ class AddTasteModel(
         text.value = typed.take(LongestTaste)
     }
 
-    private suspend fun find(typed: String): List<Taste> {
+    /** What the phone knows, and then with what the server does. */
+    private fun find(typed: String): Flow<List<Taste>> = flow {
+        emit(found(typed, null))
+        emitAll(advice.search(typed, country.now.first(), Country.languages()).map { found(typed, it.what) })
+    }
+
+    private suspend fun found(typed: String, known: Found?): List<Taste> {
         val plain = plainText(typed)
         fun fits(name: String) = " ${plainText(name)}".contains(" $plain")
-        val known = advice.search(typed, place.country, place.languages).lastOrNull()?.what
         val own = books.genresWith(typed.lowercase(), typed.lowercase().replaceFirstChar(Char::uppercase))
         val genres = (knownGenres + own.flatMap { it.lines() }).filter { it.isNotBlank() && fits(it) }
-        val authors = known?.authors.orEmpty().map { it.name } + books.authorsWith(plain, MostOfAKind)
+        val authors = books.authorsWith(plain, MostOfAKind) + known?.authors.orEmpty().map { it.name }
         // Anything can be a theme, so what was typed is always one.
         val themes = known?.books.orEmpty().flatMap { it.themes } + typed
         return of(TasteKind.Genre, genres) + of(TasteKind.Author, authors) + of(TasteKind.Theme, themes)

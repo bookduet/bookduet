@@ -2,6 +2,7 @@ package org.bookduet.screen.stats
 
 import java.time.LocalDate
 import kotlin.math.roundToLong
+import org.bookduet.store.Sitting
 
 /**
  * How long the rest of a book takes, going by the [spent] time until [fraction]. Null when it is too early to say.
@@ -32,6 +33,24 @@ fun finishDay(left: Long, lately: Long, days: Int, today: LocalDate): LocalDate?
     return if (more > LongestGuess) null else today.plusDays(more)
 }
 
+/** The hour of the day with the most reading in it. The time of a sitting is shared out over it by the clock. */
+fun usualHour(sittings: List<Sitting>): Int? {
+    val hours = LongArray(HoursInDay)
+    for (sitting in sittings) {
+        val end = sitting.endedAt + sitting.utcOffset
+        var at = sitting.startedAt + sitting.utcOffset
+        val long = end - at
+        while (at < end) {
+            val hour = at / Hour
+            val until = minOf((hour + 1) * Hour, end)
+            hours[(hour % HoursInDay).toInt()] += sitting.millis * (until - at) / long
+            at = until
+        }
+    }
+    return hours.indices.maxBy { hours[it] }.takeIf { hours[it] > 0 }
+}
+
+private const val HoursInDay = 24
 private const val TooEarly = 0.01
 private const val FastestReader = 3
 private const val Five = 5 * 60_000L
