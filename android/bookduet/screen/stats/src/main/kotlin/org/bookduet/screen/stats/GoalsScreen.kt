@@ -13,7 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -31,6 +30,7 @@ import org.bookduet.ui.Side
 import org.bookduet.ui.SureSheet
 import org.bookduet.ui.SwitchRow
 import org.bookduet.ui.ValueRow
+import org.bookduet.ui.booksText
 import org.bookduet.ui.timeText
 
 data class GoalsNow(
@@ -182,9 +182,6 @@ private fun Question(asked: Asked, now: GoalsNow, change: GoalChanges, onClose: 
         onClose
     )
 }
-
-@Composable
-private fun booksText(books: Int) = pluralStringResource(R.plurals.stats_books, books, books)
 
 @Composable
 private fun minutesText(minutes: Int) = timeText(minutes * 60_000L)

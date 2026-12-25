@@ -1,0 +1,4 @@
+[
+ {"id": "af_heart", "name": "Heart", "shortName": "af_heart", "language": "en", "locale": "en-US", "gender": "Female", "providerId": "1", "providerName": "Kokoro"},
+ {"id": "ru-irina", "name": "Irina", "shortName": "ru-irina", "language": "ru", "locale": "ru-RU", "gender": "Female", "providerId": "2", "providerName": "Piper"}
+]

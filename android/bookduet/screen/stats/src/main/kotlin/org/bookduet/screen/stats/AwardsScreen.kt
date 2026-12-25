@@ -34,6 +34,7 @@ import org.bookduet.ui.R as UiR
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.SwitchRow
+import org.bookduet.ui.booksText
 
 @Composable
 internal fun AwardsScreen(
@@ -96,7 +97,7 @@ private fun Next(awards: Awards, go: (To) -> Unit) {
     Heading(stringResource(R.string.awards_next))
     awards.nextBooks?.let { next ->
         GoRow(
-            pluralStringResource(R.plurals.stats_books, next, next),
+            booksText(next),
             { toGo = !toGo },
             text = if (toGo) {
                 stringResource(R.string.stats_to_go, next - awards.books)
@@ -128,7 +129,7 @@ private val AwardFor.icon: Int
     }
 
 internal fun Resources.nameOf(award: Award): String = when (award.what) {
-    AwardFor.Books -> getQuantityString(R.plurals.stats_books, award.number, award.number)
+    AwardFor.Books -> getQuantityString(UiR.plurals.books, award.number, "${award.number}")
     AwardFor.Hours -> getQuantityString(R.plurals.awards_hours, award.number, award.number)
     AwardFor.DaysInRow -> getQuantityString(R.plurals.stats_days, award.number, award.number)
     AwardFor.Languages -> getQuantityString(R.plurals.awards_languages, award.number, award.number)

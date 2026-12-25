@@ -1,0 +1,116 @@
+{
+ "metadata": {
+  "title": "Search results",
+  "modified": "2026-12-25T11:13:49.738004068Z"
+ },
+ "links": [
+  {
+   "title": "Home",
+   "rel": "start",
+   "href": "ORIGIN/opds/v2/catalog",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Search",
+   "rel": "search",
+   "href": "ORIGIN/opds/v2/search{?query}",
+   "type": "application/opds+json",
+   "templated": true
+  }
+ ],
+ "groups": [
+  {
+   "metadata": {
+    "title": "Series"
+   },
+   "navigation": [
+    {
+     "title": "Tiny",
+     "href": "ORIGIN/opds/v2/series/0SMWSRTP3QQG8",
+     "type": "application/opds+json"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Books"
+   },
+   "publications": [
+    {
+     "context": "https://readium.org/webpub-manifest/context.jsonld",
+     "metadata": {
+      "title": "Tiny 001",
+      "modified": "2026-12-25T10:45:12.516Z",
+      "numberOfPages": 5,
+      "belongsTo": {
+       "series": [
+        {
+         "name": "Tiny",
+         "position": 1.0,
+         "links": [
+          {
+           "href": "ORIGIN/opds/v2/series/0SMWSRTP3QQG8",
+           "type": "application/opds+json"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     "links": [
+      {
+       "rel": "self",
+       "href": "ORIGIN/opds/v2/books/0SMWSRTP3QQG9/manifest",
+       "type": "application/divina+json",
+       "properties": {
+        "authenticate": {
+         "href": "ORIGIN/opds/v2/auth",
+         "type": "application/opds-authentication+json"
+        }
+       }
+      },
+      {
+       "rel": "http://opds-spec.org/acquisition",
+       "href": "ORIGIN/opds/v2/books/0SMWSRTP3QQG9/file",
+       "type": "application/vnd.comicbook+zip",
+       "properties": {
+        "authenticate": {
+         "href": "ORIGIN/opds/v2/auth",
+         "type": "application/opds-authentication+json"
+        }
+       }
+      },
+      {
+       "rel": "http://www.cantook.com/api/progression",
+       "href": "ORIGIN/opds/v2/books/0SMWSRTP3QQG9/progression",
+       "type": "application/vnd.readium.progression+json",
+       "properties": {
+        "authenticate": {
+         "href": "ORIGIN/opds/v2/auth",
+         "type": "application/opds-authentication+json"
+        }
+       }
+      }
+     ],
+     "images": [
+      {
+       "href": "ORIGIN/opds/v2/books/0SMWSRTP3QQG9/thumbnail",
+       "type": "image/jpeg",
+       "properties": {
+        "authenticate": {
+         "href": "ORIGIN/opds/v2/auth",
+         "type": "application/opds-authentication+json"
+        }
+       }
+      }
+     ],
+     "readingOrder": [],
+     "resources": [],
+     "toc": [],
+     "landmarks": [],
+     "pageList": []
+    }
+   ]
+  }
+ ]
+}

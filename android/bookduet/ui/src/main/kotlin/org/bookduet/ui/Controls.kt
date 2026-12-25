@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -34,6 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** The one thing to do here. */
 @Composable
@@ -98,6 +100,8 @@ fun <T> Chips(
     }
 }
 
+private val Fitting = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp)
+
 /** Two to four sides of one screen. */
 @Composable
 fun <T> Segments(
@@ -115,7 +119,8 @@ fun <T> Segments(
                 SegmentedButtonDefaults.itemShape(index, all.size),
                 icon = {}
             ) {
-                Text(name(one), maxLines = 1)
+                // Large text shrinks here rather than lose its last letters.
+                Text(name(one), autoSize = Fitting, maxLines = 1)
             }
         }
     }

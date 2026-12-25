@@ -1,10 +1,8 @@
 package org.bookduet.ui
 
 import android.text.format.DateFormat
-import android.text.format.Formatter
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import java.text.NumberFormat
 import java.time.Instant
@@ -25,9 +23,9 @@ fun lengthText(minutes: Int): String = timeText(minutes * MinuteMillis)
 @Composable
 fun ratingsText(count: Int): String = pluralStringResource(R.plurals.ratings, count, countText(count))
 
-/** "310 MB" */
+/** "187 books" */
 @Composable
-fun sizeText(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
+fun booksText(count: Int): String = pluralStringResource(R.plurals.books, count, numberText(count))
 
 /** "14 December", with the year when it is another one than [today]'s. */
 @Composable

@@ -9,13 +9,18 @@ import java.io.File
 import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
 import okhttp3.Headers
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
@@ -24,7 +29,9 @@ import org.bookduet.store.Copy
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
+import org.bookduet.store.Reading
 import org.bookduet.store.SavingState
+import org.bookduet.store.Setting
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -39,14 +46,18 @@ class SavedFilesTest {
     private val database = Room.inMemoryDatabaseBuilder(context, DuetDatabase::class.java).build()
     private val server = MockWebServer()
     private var opened: (Copy) -> Opened = { there("/${it.key}") }
+    private val jobs = TestJobs()
+    private val scope = CoroutineScope(Dispatchers.Default)
     private val saver = SavedFiles(
         context,
         OneSource(),
         database.books(),
         database.savings(),
+        database.settings(),
         OkHttpClient(),
         Clock.systemUTC(),
-        CoroutineScope(Dispatchers.Default)
+        jobs,
+        scope
     )
 
     @Before
@@ -54,8 +65,10 @@ class SavedFilesTest {
 
     @After
     fun close() {
+        scope.cancel()
         server.close()
         database.close()
+        File(context.filesDir, "books").deleteRecursively()
     }
 
     private fun there(path: String, headers: Headers = Headers.EMPTY) = Opened.There(server.url(path), headers)
@@ -93,6 +106,95 @@ class SavedFilesTest {
         answer("the book")
         saver.save(listOf(copy()))
         until<Any> { copy().saved }
+    }
+
+    @Test
+    fun `a download that broke off waits, and goes on from there`() = runBlocking<Unit> {
+        half("the ", version = "\"v1\"")
+        server.enqueue(MockResponse(206, headersOf("ETag", "\"v1\""), "book"))
+        assertThat(savedAs()).isEqualTo("the book")
+        val request = server.takeRequest()
+        assertThat(request.headers["Range"]).isEqualTo("bytes=4-")
+        assertThat(request.headers["If-Range"]).isEqualTo("\"v1\"")
+    }
+
+    @Test
+    fun `a file that changed meanwhile is fetched anew`() = runBlocking<Unit> {
+        half("old ", version = "\"v1\"")
+        server.enqueue(MockResponse(200, headersOf("ETag", "\"v2\""), "the book"))
+        assertThat(savedAs()).isEqualTo("the book")
+    }
+
+    @Test
+    fun `a half whose version isn't known is fetched anew`() = runBlocking<Unit> {
+        half("the ", version = null)
+        answer("the book")
+        assertThat(savedAs()).isEqualTo("the book")
+        assertThat(server.takeRequest().headers["Range"]).isNull()
+    }
+
+    @Test
+    fun `without a connection it waits for one`() = runBlocking<Unit> {
+        server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build())
+        server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build())
+        saver.save(listOf(copy()))
+        assertThat(saver.run()).isFalse()
+        assertThat(database.savings().all().first().single().state).isEqualTo(SavingState.Waiting)
+        answer("the book")
+        assertThat(until { saver.run().takeIf { it } }).isTrue()
+        assertThat(copy().saved).isNotNull()
+    }
+
+    @Test
+    fun `without Wi-Fi it only asks Android, unless the reader allows it`() = runBlocking<Unit> {
+        jobs.wifi = false
+        val following = scope.launch { saver.follow() }
+        saver.save(listOf(copy()))
+        assertThat(jobs.asked).isEqualTo(true to 8L)
+        assertThat(server.requestCount).isEqualTo(0)
+        delay(50)
+        answer("the book")
+        database.settings().put(Setting(SavingRules.WifiOnly, "false"))
+        until<Any> { copy().saved }
+        assertThat(jobs.asked).isEqualTo(false to 8L)
+        following.cancel()
+    }
+
+    @Test
+    fun `one the reader stops leaves nothing behind`() = runBlocking<Unit> {
+        jobs.wifi = false
+        saver.save(listOf(copy()))
+        half("the ", version = "1")
+        saver.stop(copy().id)
+        assertThat(database.savings().all().first()).isEmpty()
+        assertThat(File(context.filesDir, "books").list()).isEmpty()
+    }
+
+    @Test
+    fun `a finished book is removed when the reader wants that, but not at once`() = runTest {
+        answer("the book")
+        val copy = copy()
+        saver.save(listOf(copy))
+        val saved = File(runBlocking { until { copy().saved } })
+        val following = launch { saver.follow() }
+        database.readings().put(Reading(copy.work, finishedAt = saved.lastModified() + 1))
+        database.settings().put(Setting(SavingRules.RemoveFinished, "true"))
+        while (testScheduler.currentTime < 29_000) delay(1_000)
+        assertThat(saved.exists()).isTrue()
+        while (saved.exists()) delay(1_000)
+        assertThat(copy().saved).isNull()
+        following.cancel()
+    }
+
+    private suspend fun half(text: String, version: String?) {
+        val file = File(context.filesDir, "books/${copy().id}.epub.part").apply { parentFile!!.mkdirs() }
+        file.writeText(text)
+        version?.let { File("${file.path}.version").writeText(it) }
+    }
+
+    private suspend fun savedAs(): String {
+        saver.save(listOf(copy()))
+        return File(until { copy().saved }).readText()
     }
 
     @Test
@@ -180,6 +282,19 @@ class SavedFilesTest {
             found = what()
         }
         found
+    }
+
+    private class TestJobs : SavingJobs {
+        var wifi = true
+        var asked: Pair<Boolean, Long>? = null
+
+        override fun ask(wifiOnly: Boolean, bytes: Long) {
+            asked = wifiOnly to bytes
+        }
+
+        override fun forget() = Unit
+
+        override fun fits(wifiOnly: Boolean) = wifi || !wifiOnly
     }
 
     private inner class OneSource : Sources {

@@ -44,6 +44,9 @@ interface Outside {
     /** Opens a screen of the phone's own settings, such as `Settings.ACTION_WIFI_SETTINGS`. */
     fun phoneSettings(action: String): Boolean
 
+    /** How many bytes are free for books on this phone. */
+    fun free(): Long
+
     /** Asks for a permission of Android's. */
     suspend fun allow(permission: String): Boolean
 

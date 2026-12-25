@@ -1,0 +1,17 @@
+[
+ {
+  "id": 1,
+  "bookId": 5,
+  "cfi": "epubcfi(/6/4!/4/2)",
+  "title": "Here",
+  "positionSeconds": null,
+  "createdAt": "2026-12-25T11:02:02.780Z",
+  "note": null,
+  "updatedAt": "2026-12-25T11:02:02.780Z",
+  "clientId": "637f029c-e821-456c-b945-dacc17793360",
+  "origin": "web",
+  "chapterId": null,
+  "bookFileId": 7,
+  "pageIndex": null
+ }
+]

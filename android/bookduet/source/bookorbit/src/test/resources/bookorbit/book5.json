@@ -1,0 +1,190 @@
+{
+ "id": 5,
+ "libraryId": 3,
+ "libraryReadOnly": false,
+ "libraryName": "Read and listen",
+ "status": "present",
+ "folderPath": "/books/L3/Pride",
+ "addedAt": "2026-12-25T11:01:11.641Z",
+ "updatedAt": "2026-12-25T11:01:47.900Z",
+ "title": "Pride and Prejudice",
+ "subtitle": null,
+ "description": null,
+ "isbn10": null,
+ "isbn13": "9780141439518",
+ "publisher": null,
+ "publishedDate": "1813-01-28",
+ "publishedYear": 1813,
+ "editionName": null,
+ "originalPublishedYear": null,
+ "language": "en",
+ "pageCount": null,
+ "seriesId": null,
+ "seriesName": null,
+ "seriesIndex": null,
+ "seriesMemberships": [],
+ "rating": null,
+ "ratingExact": null,
+ "cawpile": null,
+ "personalNote": null,
+ "personalNoteUpdatedAt": null,
+ "communityRatings": [],
+ "coverSource": "extracted",
+ "coverMedia": [
+  "ebook",
+  "audio"
+ ],
+ "covers": {
+  "ebook": {
+   "source": "extracted",
+   "updatedAt": "2026-12-25T11:01:47.884Z",
+   "width": 1200,
+   "height": 1600
+  },
+  "audio": null
+ },
+ "coverAspectRatio": "2/3",
+ "coverVersion": "ebook:2026-12-25T11:01:47.884Z:-",
+ "hardcoverEditionId": null,
+ "lockedFields": [],
+ "providerIds": {
+  "google": null,
+  "goodreads": null,
+  "amazon": null,
+  "hardcover": null,
+  "openLibrary": null,
+  "itunes": null,
+  "audible": null,
+  "librofm": null,
+  "kobo": null,
+  "comicvine": null,
+  "ranobedb": null,
+  "lubimyczytac": null,
+  "aladin": null
+ },
+ "providerLinks": {},
+ "authors": [
+  {
+   "id": 2,
+   "name": "Jane Austen",
+   "sortName": "Unknown"
+  }
+ ],
+ "genres": [],
+ "tags": [],
+ "genreRefs": [],
+ "tagRefs": [],
+ "files": [
+  {
+   "id": 5,
+   "format": "mp3",
+   "role": "content",
+   "sizeBytes": 160576,
+   "absolutePath": "/books/L3/Pride/01.mp3",
+   "createdAt": "2026-12-25T11:01:23.651Z",
+   "filename": "01.mp3",
+   "fileHash": "430a3eb7549c36fa024992a984dcf547",
+   "contentVersion": "2026-12-25T11:01:47.893Z",
+   "durationSeconds": 20,
+   "mediaOverlay": null
+  },
+  {
+   "id": 6,
+   "format": "mp3",
+   "role": "content",
+   "sizeBytes": 160576,
+   "absolutePath": "/books/L3/Pride/02.mp3",
+   "createdAt": "2026-12-25T11:01:35.750Z",
+   "filename": "02.mp3",
+   "fileHash": "327e0b7796c5f4c0d6137295470ac47d",
+   "contentVersion": "2026-12-25T11:01:47.892Z",
+   "durationSeconds": 20,
+   "mediaOverlay": null
+  },
+  {
+   "id": 7,
+   "format": "epub",
+   "role": "primary",
+   "sizeBytes": 31599,
+   "absolutePath": "/books/L3/Pride/pride.epub",
+   "createdAt": "2026-12-25T11:01:47.794Z",
+   "filename": "pride.epub",
+   "fileHash": "196aec54b1595cccbe40b7f9543b4913",
+   "contentVersion": "2026-12-25T11:01:47.851Z",
+   "durationSeconds": null,
+   "mediaOverlay": {
+    "available": false,
+    "durationSeconds": null
+   }
+  }
+ ],
+ "lastWrittenAt": null,
+ "metadataScore": 57,
+ "readAloudSync": {
+  "mode": "auto",
+  "overlayFileId": null,
+  "audioDurationSeconds": 40,
+  "overlayDurationSeconds": null,
+  "durationDifferenceSeconds": null,
+  "durationDifferenceRatio": null,
+  "koreaderDownloadAvailable": false,
+  "state": "unavailable",
+  "unavailableReason": "no_media_overlay_epub"
+ },
+ "formatPriority": [
+  "epub",
+  "kepub",
+  "pdf",
+  "cbz",
+  "cbr",
+  "cb7",
+  "mobi",
+  "azw3",
+  "azw",
+  "fb2",
+  "djvu",
+  "m4b",
+  "mp3",
+  "m4a",
+  "opus",
+  "ogg",
+  "flac"
+ ],
+ "customMetadata": [],
+ "fileWriteStatus": {
+  "enabled": false,
+  "reason": "library_disabled",
+  "writableFormats": [],
+  "writableFields": []
+ },
+ "readStatus": {
+  "status": "reading",
+  "source": "auto",
+  "startedAt": "2026-12-25T00:00:00.000Z",
+  "finishedAt": null,
+  "updatedAt": "2026-12-25T11:02:03.347Z"
+ },
+ "audioMetadata": {
+  "narrators": [],
+  "durationSeconds": 40,
+  "abridged": false,
+  "chapters": [
+   {
+    "title": "01",
+    "startMs": 0
+   },
+   {
+    "title": "02",
+    "startMs": 20000
+   }
+  ],
+  "chaptersSource": "tracks",
+  "chaptersUpdatedAt": null
+ },
+ "comicMetadata": null,
+ "collections": [],
+ "linkedBooks": [],
+ "linkGroupId": null,
+ "linkIsLead": false,
+ "linkSelf": null
+}

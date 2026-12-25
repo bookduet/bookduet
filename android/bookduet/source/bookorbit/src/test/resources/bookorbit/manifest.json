@@ -1,0 +1,55 @@
+{
+ "schema": "bookorbit.audiobook-manifest",
+ "schemaVersion": 2,
+ "revision": "f8c7de0ff82db52630c3936cdc94ff8684af4088c628a7378c5e95847723e90c",
+ "book": {
+  "id": 5,
+  "title": "Pride and Prejudice",
+  "authors": [
+   "Jane Austen"
+  ],
+  "narrators": [],
+  "hasCover": true
+ },
+ "assets": [
+  {
+   "assetId": "aud_39cda0f4-d073-4535-882a-430e47225fe4",
+   "fileId": 5,
+   "sequence": 0,
+   "format": "mp3",
+   "durationMs": 20000,
+   "sizeBytes": 160576,
+   "etag": "5d27ed824dd0605ed2a240dad49122e0887a5e54e556abbd203c94a4ce903f06"
+  },
+  {
+   "assetId": "aud_72338811-c434-4dd4-8757-3903f486efcf",
+   "fileId": 6,
+   "sequence": 1,
+   "format": "mp3",
+   "durationMs": 20000,
+   "sizeBytes": 160576,
+   "etag": "dd5f7f1ddf08a1c987311a38812c532a996575f05482f444327139fc727557e6"
+  }
+ ],
+ "chapters": [
+  {
+   "id": "ch_8909eed82c5c604494da546f31d0c50b",
+   "title": "01",
+   "assetId": "aud_39cda0f4-d073-4535-882a-430e47225fe4",
+   "sequence": 0,
+   "startMs": 0,
+   "endMs": 20000,
+   "assetOffsetMs": 0
+  },
+  {
+   "id": "ch_77ca3c9955081907eb50e0064cc137f8",
+   "title": "02",
+   "assetId": "aud_72338811-c434-4dd4-8757-3903f486efcf",
+   "sequence": 1,
+   "startMs": 20000,
+   "endMs": 40000,
+   "assetOffsetMs": 0
+  }
+ ],
+ "totalDurationMs": 40000
+}

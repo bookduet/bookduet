@@ -3,13 +3,13 @@ package org.bookduet.app
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performTextInput
+import org.bookduet.app.world.DrawnDownloads
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.DrawnNotes
 import org.bookduet.app.world.ReadingYears
 
 object StatsArea : Area('F') {
 
-    override val notBuilt = "F7"
 
     init {
         at("F1", DrawnLibrary, ReadingYears, DrawnNotes) { tab("More") }
@@ -36,6 +36,10 @@ object StatsArea : Area('F') {
         tapping("F9", "Nine Princes in Amber", "put the book on top") { exists("Finished 14 December") }
         tapping("F10", "25 books", "say how many are missing") { exists("8 to go") }
         tapping("F11", "One book", "count the notes of one book") { exists("Share 2 notes") }
+        at("F7", DrawnLibrary, DrawnDownloads) {
+            tab("More")
+            tap("F1", "Downloads")
+        }
         tapping("F12", "Licences", "list what the app contains") { soon { exists("Apache License 2.0") } }
     }
 }

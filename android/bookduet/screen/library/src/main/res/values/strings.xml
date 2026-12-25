@@ -63,10 +63,6 @@
 
     <!-- Series and authors -->
     <string name="read_and_yours">%1$s of %2$s read, you have %3$s</string>
-    <plurals name="books">
-        <item quantity="one">%1$s book</item>
-        <item quantity="other">%1$s books</item>
-    </plurals>
     <string name="you_have_of">%1$s. You have %2$s of %3$s.</string>
     <string name="finished_on">Finished %1$s</string>
     <string name="not_in_library">Not in your library</string>

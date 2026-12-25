@@ -1,0 +1,317 @@
+{
+    "id": "328d7305-644b-4fbb-93e0-e63c5239a44a",
+    "ino": "1670551",
+    "oldLibraryItemId": null,
+    "libraryId": "b18b58b8-b108-4c9c-8f3c-9b0ec4bbcf55",
+    "folderId": "29066c73-f50f-41ab-befb-d6431342ee82",
+    "path": "/books/Jane Austen/Pride and Prejudice",
+    "relPath": "Jane Austen/Pride and Prejudice",
+    "isFile": false,
+    "mtimeMs": 1798195470937,
+    "ctimeMs": 1798195470993,
+    "birthtimeMs": 1798195470043,
+    "addedAt": 1798195522630,
+    "updatedAt": 1798195522630,
+    "isMissing": false,
+    "isInvalid": false,
+    "mediaType": "book",
+    "media": {
+        "id": "21cfe4de-fc2f-4679-b9c0-2d5ac33e4f0a",
+        "metadata": {
+            "title": "Pride and Prejudice",
+            "subtitle": null,
+            "authors": [
+                {
+                    "id": "c26e8208-ba62-4cc0-8527-91de93801a20",
+                    "name": "Jane Austen"
+                }
+            ],
+            "narrators": [],
+            "series": [],
+            "genres": [],
+            "publishedYear": null,
+            "publishedDate": null,
+            "publisher": null,
+            "description": null,
+            "isbn": null,
+            "asin": null,
+            "language": null,
+            "explicit": false,
+            "abridged": false,
+            "titleIgnorePrefix": "Pride and Prejudice",
+            "authorName": "Jane Austen",
+            "authorNameLF": "Austen, Jane",
+            "narratorName": "",
+            "seriesName": "",
+            "descriptionPlain": null
+        },
+        "coverPath": "/metadata/items/328d7305-644b-4fbb-93e0-e63c5239a44a/cover.jpg",
+        "tags": [],
+        "numTracks": 2,
+        "numAudioFiles": 2,
+        "numChapters": 2,
+        "duration": 40,
+        "size": 352751,
+        "ebookFormat": "epub",
+        "libraryItemId": "328d7305-644b-4fbb-93e0-e63c5239a44a",
+        "audioFiles": [
+            {
+                "index": 1,
+                "ino": "1670595",
+                "metadata": {
+                    "filename": "01.mp3",
+                    "ext": ".mp3",
+                    "path": "/books/Jane Austen/Pride and Prejudice/01.mp3",
+                    "relPath": "01.mp3",
+                    "size": 160576,
+                    "mtimeMs": 1798195470917,
+                    "ctimeMs": 1798195470993,
+                    "birthtimeMs": 1798195470862
+                },
+                "addedAt": 1798195522614,
+                "updatedAt": 1798195522614,
+                "trackNumFromMeta": 1,
+                "discNumFromMeta": null,
+                "trackNumFromFilename": 1,
+                "discNumFromFilename": null,
+                "manuallyVerified": false,
+                "exclude": false,
+                "error": null,
+                "format": "MP2/3 (MPEG audio layer 2/3)",
+                "duration": 20,
+                "bitRate": 64000,
+                "language": null,
+                "codec": "mp3",
+                "timeBase": "1/14112000",
+                "channels": 1,
+                "channelLayout": "mono",
+                "chapters": [],
+                "embeddedCoverArt": null,
+                "metaTags": {
+                    "tagAlbum": "Pride and Prejudice",
+                    "tagTitle": "Part 1",
+                    "tagTrack": "1",
+                    "tagEncoder": "Lavf63.16.100"
+                },
+                "mimeType": "audio/mpeg"
+            },
+            {
+                "index": 2,
+                "ino": "1670596",
+                "metadata": {
+                    "filename": "02.mp3",
+                    "ext": ".mp3",
+                    "path": "/books/Jane Austen/Pride and Prejudice/02.mp3",
+                    "relPath": "02.mp3",
+                    "size": 160576,
+                    "mtimeMs": 1798195470990,
+                    "ctimeMs": 1798195470993,
+                    "birthtimeMs": 1798195470937
+                },
+                "addedAt": 1798195522614,
+                "updatedAt": 1798195522614,
+                "trackNumFromMeta": 2,
+                "discNumFromMeta": null,
+                "trackNumFromFilename": 2,
+                "discNumFromFilename": null,
+                "manuallyVerified": false,
+                "exclude": false,
+                "error": null,
+                "format": "MP2/3 (MPEG audio layer 2/3)",
+                "duration": 20,
+                "bitRate": 64000,
+                "language": null,
+                "codec": "mp3",
+                "timeBase": "1/14112000",
+                "channels": 1,
+                "channelLayout": "mono",
+                "chapters": [],
+                "embeddedCoverArt": null,
+                "metaTags": {
+                    "tagAlbum": "Pride and Prejudice",
+                    "tagTitle": "Part 2",
+                    "tagTrack": "2",
+                    "tagEncoder": "Lavf63.16.100"
+                },
+                "mimeType": "audio/mpeg"
+            }
+        ],
+        "chapters": [
+            {
+                "id": 0,
+                "start": 0,
+                "end": 20,
+                "title": "Part 1"
+            },
+            {
+                "id": 1,
+                "start": 20,
+                "end": 40,
+                "title": "Part 2"
+            }
+        ],
+        "ebookFile": {
+            "ino": "1670570",
+            "metadata": {
+                "filename": "pride.epub",
+                "ext": ".epub",
+                "path": "/books/Jane Austen/Pride and Prejudice/pride.epub",
+                "relPath": "pride.epub",
+                "size": 31599,
+                "mtimeMs": 1798195470067,
+                "ctimeMs": 1798195470993,
+                "birthtimeMs": 1798195470066
+            },
+            "isSupplementary": null,
+            "addedAt": 1798195522545,
+            "updatedAt": 1798195522545,
+            "fileType": "ebook",
+            "ebookFormat": "epub"
+        },
+        "tracks": [
+            {
+                "index": 1,
+                "ino": "1670595",
+                "metadata": {
+                    "filename": "01.mp3",
+                    "ext": ".mp3",
+                    "path": "/books/Jane Austen/Pride and Prejudice/01.mp3",
+                    "relPath": "01.mp3",
+                    "size": 160576,
+                    "mtimeMs": 1798195470917,
+                    "ctimeMs": 1798195470993,
+                    "birthtimeMs": 1798195470862
+                },
+                "addedAt": 1798195522614,
+                "updatedAt": 1798195522614,
+                "trackNumFromMeta": 1,
+                "discNumFromMeta": null,
+                "trackNumFromFilename": 1,
+                "discNumFromFilename": null,
+                "manuallyVerified": false,
+                "exclude": false,
+                "error": null,
+                "format": "MP2/3 (MPEG audio layer 2/3)",
+                "duration": 20,
+                "bitRate": 64000,
+                "language": null,
+                "codec": "mp3",
+                "timeBase": "1/14112000",
+                "channels": 1,
+                "channelLayout": "mono",
+                "chapters": [],
+                "embeddedCoverArt": null,
+                "metaTags": {
+                    "tagAlbum": "Pride and Prejudice",
+                    "tagTitle": "Part 1",
+                    "tagTrack": "1",
+                    "tagEncoder": "Lavf63.16.100"
+                },
+                "mimeType": "audio/mpeg",
+                "title": "01.mp3",
+                "startOffset": 0,
+                "contentUrl": "/api/items/328d7305-644b-4fbb-93e0-e63c5239a44a/file/1670595"
+            },
+            {
+                "index": 2,
+                "ino": "1670596",
+                "metadata": {
+                    "filename": "02.mp3",
+                    "ext": ".mp3",
+                    "path": "/books/Jane Austen/Pride and Prejudice/02.mp3",
+                    "relPath": "02.mp3",
+                    "size": 160576,
+                    "mtimeMs": 1798195470990,
+                    "ctimeMs": 1798195470993,
+                    "birthtimeMs": 1798195470937
+                },
+                "addedAt": 1798195522614,
+                "updatedAt": 1798195522614,
+                "trackNumFromMeta": 2,
+                "discNumFromMeta": null,
+                "trackNumFromFilename": 2,
+                "discNumFromFilename": null,
+                "manuallyVerified": false,
+                "exclude": false,
+                "error": null,
+                "format": "MP2/3 (MPEG audio layer 2/3)",
+                "duration": 20,
+                "bitRate": 64000,
+                "language": null,
+                "codec": "mp3",
+                "timeBase": "1/14112000",
+                "channels": 1,
+                "channelLayout": "mono",
+                "chapters": [],
+                "embeddedCoverArt": null,
+                "metaTags": {
+                    "tagAlbum": "Pride and Prejudice",
+                    "tagTitle": "Part 2",
+                    "tagTrack": "2",
+                    "tagEncoder": "Lavf63.16.100"
+                },
+                "mimeType": "audio/mpeg",
+                "title": "02.mp3",
+                "startOffset": 20,
+                "contentUrl": "/api/items/328d7305-644b-4fbb-93e0-e63c5239a44a/file/1670596"
+            }
+        ]
+    },
+    "numFiles": 3,
+    "size": 352751,
+    "lastScan": 1798195522626,
+    "scanVersion": "3.0.1",
+    "libraryFiles": [
+        {
+            "ino": "1670595",
+            "metadata": {
+                "filename": "01.mp3",
+                "ext": ".mp3",
+                "path": "/books/Jane Austen/Pride and Prejudice/01.mp3",
+                "relPath": "01.mp3",
+                "size": 160576,
+                "mtimeMs": 1798195470917,
+                "ctimeMs": 1798195470993,
+                "birthtimeMs": 1798195470862
+            },
+            "isSupplementary": null,
+            "addedAt": 1798195522545,
+            "updatedAt": 1798195522545,
+            "fileType": "audio"
+        },
+        {
+            "ino": "1670596",
+            "metadata": {
+                "filename": "02.mp3",
+                "ext": ".mp3",
+                "path": "/books/Jane Austen/Pride and Prejudice/02.mp3",
+                "relPath": "02.mp3",
+                "size": 160576,
+                "mtimeMs": 1798195470990,
+                "ctimeMs": 1798195470993,
+                "birthtimeMs": 1798195470937
+            },
+            "isSupplementary": null,
+            "addedAt": 1798195522545,
+            "updatedAt": 1798195522545,
+            "fileType": "audio"
+        },
+        {
+            "ino": "1670570",
+            "metadata": {
+                "filename": "pride.epub",
+                "ext": ".epub",
+                "path": "/books/Jane Austen/Pride and Prejudice/pride.epub",
+                "relPath": "pride.epub",
+                "size": 31599,
+                "mtimeMs": 1798195470067,
+                "ctimeMs": 1798195470993,
+                "birthtimeMs": 1798195470066
+            },
+            "isSupplementary": false,
+            "addedAt": 1798195522545,
+            "updatedAt": 1798195522545,
+            "fileType": "ebook"
+        }
+    ]
+}

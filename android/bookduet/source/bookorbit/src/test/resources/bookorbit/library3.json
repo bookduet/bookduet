@@ -1,0 +1,78 @@
+{
+ "items": [
+  {
+   "id": 5,
+   "libraryId": 3,
+   "status": "present",
+   "coverAspectRatio": "2/3",
+   "title": "Pride and Prejudice",
+   "seriesId": null,
+   "seriesName": null,
+   "seriesIndex": null,
+   "seriesUnit": null,
+   "seriesVolumeIndex": null,
+   "seriesMemberships": [],
+   "authors": [
+    "Jane Austen"
+   ],
+   "files": [
+    {
+     "id": 7,
+     "format": "epub",
+     "role": "primary",
+     "sizeBytes": 31599,
+     "mediaOverlay": {
+      "available": false,
+      "durationSeconds": null
+     }
+    },
+    {
+     "id": 5,
+     "format": "mp3",
+     "role": "content",
+     "sizeBytes": 160576
+    },
+    {
+     "id": 6,
+     "format": "mp3",
+     "role": "content",
+     "sizeBytes": 160576
+    }
+   ],
+   "publishedDate": "1813-01-28",
+   "publishedYear": 1813,
+   "language": "en",
+   "genres": [],
+   "rating": null,
+   "ratingExact": null,
+   "readingProgress": 62.5,
+   "readStatus": {
+    "status": "reading",
+    "source": "auto",
+    "startedAt": "2026-12-25T00:00:00.000Z",
+    "finishedAt": null,
+    "updatedAt": "2026-12-25T11:02:03.347Z"
+   },
+   "addedAt": "2026-12-25T11:01:11.641Z",
+   "updatedAt": "2026-12-25T11:01:47.900Z",
+   "coverVersion": "ebook:2026-12-25T11:01:47.884Z:-",
+   "metadataScore": 57,
+   "hasCover": true,
+   "hasMetadataLocks": false,
+   "lockedFields": [],
+   "subtitle": null,
+   "publisher": null,
+   "editionName": null,
+   "pageCount": null,
+   "isbn13": "9780141439518",
+   "hardcoverId": null,
+   "hardcoverEditionId": null,
+   "narrators": [],
+   "tags": [],
+   "customMetadata": []
+  }
+ ],
+ "total": 1,
+ "page": 0,
+ "size": 200
+}

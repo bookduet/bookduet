@@ -1,0 +1,53 @@
+{
+    "id": "8ff1174e-1d3b-4f96-b1d4-c43cd2a6c8ac",
+    "username": "reader",
+    "email": null,
+    "type": "user",
+    "mediaProgress": [
+        {
+            "id": "6b7b4232-6fae-477a-a4c1-21b917faf66c",
+            "userId": "8ff1174e-1d3b-4f96-b1d4-c43cd2a6c8ac",
+            "libraryItemId": "328d7305-644b-4fbb-93e0-e63c5239a44a",
+            "episodeId": null,
+            "mediaItemId": "21cfe4de-fc2f-4679-b9c0-2d5ac33e4f0a",
+            "mediaItemType": "book",
+            "duration": 40,
+            "progress": 0.3125,
+            "currentTime": 12.5,
+            "isFinished": false,
+            "hideFromContinueListening": false,
+            "ebookLocation": "epubcfi(/6/4!/4/2)",
+            "ebookProgress": 0.25,
+            "lastUpdate": 1798195001000,
+            "startedAt": 1798195704262,
+            "finishedAt": null
+        }
+    ],
+    "seriesHideFromContinueListening": [],
+    "bookmarks": [
+        {
+            "libraryItemId": "328d7305-644b-4fbb-93e0-e63c5239a44a",
+            "time": 10,
+            "title": "Here",
+            "createdAt": 1798195704281
+        }
+    ],
+    "isActive": true,
+    "isLocked": false,
+    "lastSeen": null,
+    "createdAt": 1798195528568,
+    "permissions": {
+        "download": true,
+        "update": false,
+        "delete": false,
+        "upload": false,
+        "createEreader": false,
+        "accessAllLibraries": true,
+        "accessAllTags": true,
+        "accessExplicitContent": true,
+        "selectedTagsNotAccessible": false
+    },
+    "librariesAccessible": [],
+    "itemTagsSelected": [],
+    "hasOpenIDLink": false
+}

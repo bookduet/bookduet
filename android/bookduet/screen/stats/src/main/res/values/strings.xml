@@ -35,10 +35,6 @@
     <string name="stats_an_hour">an hour</string>
     <string name="stats_usual_time">your usual time</string>
     <string name="stats_by_book">By book</string>
-    <plurals name="stats_books">
-        <item quantity="one">%1$d book</item>
-        <item quantity="other">%1$d books</item>
-    </plurals>
     <string name="stats_to_go">%1$d to go</string>
     <string name="stats_goal_reached">Goal reached</string>
     <string name="stats_hours">%1$d h: %2$d read, %3$d listened</string>

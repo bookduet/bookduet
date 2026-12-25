@@ -1,6 +1,5 @@
 package org.bookduet.screen.settings
 
-import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -32,6 +30,7 @@ import org.bookduet.ui.SoftText
 import org.bookduet.ui.TopBar
 import org.bookduet.ui.besideCutoutAndBars
 import org.bookduet.ui.drawn
+import org.bookduet.ui.sizeText
 import org.bookduet.ui.timeText
 
 @Composable
@@ -100,7 +99,3 @@ private fun LastWeek(now: MoreNow, onClick: () -> Unit) {
 private fun Modifier.said(text: String) = semantics { contentDescription = text }
 
 private fun number(count: Int): String? = if (count == 0) null else NumberFormat.getIntegerInstance().format(count)
-
-/** "2.1 GB", as Android writes sizes. */
-@Composable
-private fun sizeText(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)

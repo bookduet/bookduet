@@ -1,5 +1,6 @@
 package org.bookduet.sources
 
+import java.security.cert.X509Certificate
 import kotlinx.coroutines.flow.Flow
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -32,6 +33,11 @@ interface Source {
     /** The files [books] came across that can't be opened. */
     suspend fun refused(): List<Refused> = emptyList()
 
+    /** What it wants to see with each request. The shared HTTP client adds it to everything under its address. */
+    val login: Login? get() = null
+
+    /** Null for one that can only be asked for everything. */
+    val changes: Changes? get() = null
     val libraries: Libraries? get() = null
     val sync: Sync? get() = null
     val narration: Narration? get() = null
@@ -43,13 +49,28 @@ sealed interface Opened {
     /** On the phone: a file path or a `content:` address. */
     data class Here(val address: String) : Opened
 
-    /** On a server. [headers] are secret: never log them. */
+    /**
+     * On a server: ask it with the shared HTTP client, which adds the login. [headers] are what else it needs. They are
+     * secret: never log them.
+     */
     data class There(val address: HttpUrl, val headers: Headers = Headers.EMPTY) : Opened
 
     /** An audiobook in several files, in order. */
     data class Parts(val parts: List<Part>) : Opened
 
     data class Part(val from: Opened, val title: String?, val millis: Long?)
+}
+
+/** A server that can tell what changed, so that a check needn't read a whole library again. */
+interface Changes {
+    /** A text that stays the same as long as nothing changes. */
+    suspend fun state(): String
+
+    /** What changed since [state] was [before]. Null when that can't be told: then everything is read. */
+    suspend fun since(before: String): Changed? = null
+
+    /** The [books] that are new or changed, and the [keys] of all there are. */
+    class Changed(val books: Flow<List<FoundBook>>, val keys: Collection<String>)
 }
 
 /** A server that divides its books, so that some of them can stay out. */
@@ -63,6 +84,9 @@ interface Libraries {
 
 /** A server that keeps places, notes and reading time. What it doesn't keep it ignores. */
 interface Sync {
+    /** Whether it keeps reading time. */
+    val time: Boolean get() = false
+
     /** The places of every device in the book the source calls [key], the reader's other apps included. */
     suspend fun places(key: String): List<RemotePlace>
 
@@ -114,7 +138,18 @@ interface Catalogue {
 sealed class SourceProblem(message: String, cause: Throwable? = null) : Exception(message, cause) {
     class Unreachable(val host: String, val port: Int?, cause: Throwable? = null) : SourceProblem("no answer", cause)
 
+    /** It is there, but it isn't sure that it is the right one: its certificate is of the reader's own making. */
+    class Untrusted(val host: String, val certificate: X509Certificate) : SourceProblem("certificate not trusted")
+
+    /** It answers only without encryption, and isn't on a home network: a password would be open to others. */
+    class NotEncrypted(val address: HttpUrl) : SourceProblem("not encrypted")
+
+    class NotAnAddress : SourceProblem("not an address")
+
     class WrongLogin : SourceProblem("wrong login")
+
+    /** The server has no page to sign in on in the browser. */
+    class NoPage : SourceProblem("no page to sign in on")
 
     /** There is a server, but of another kind; [kind] when it can be told which. */
     class OtherServer(val kind: String?, cause: Throwable? = null) : SourceProblem("another kind of server", cause)

@@ -1,0 +1,136 @@
+{
+    "content": [
+        {
+            "id": "0SMWSRTP3QQG9",
+            "seriesId": "0SMWSRTP3QQG8",
+            "seriesTitle": "Tiny",
+            "libraryId": "0SMWSRTM3QW5S",
+            "name": "Tiny 001",
+            "url": "/books/Tiny/Tiny 001.cbz",
+            "number": 1,
+            "created": "2026-12-25T10:45:11Z",
+            "lastModified": "2026-12-25T10:45:12Z",
+            "fileLastModified": "2026-12-25T10:44:30Z",
+            "sizeBytes": 4815,
+            "size": "4.7 KiB",
+            "media": {
+                "status": "READY",
+                "mediaType": "application/zip",
+                "pagesCount": 5,
+                "comment": "",
+                "epubDivinaCompatible": false,
+                "epubIsKepub": false,
+                "mediaProfile": "DIVINA"
+            },
+            "metadata": {
+                "title": "Tiny 001",
+                "titleLock": false,
+                "summary": "",
+                "summaryLock": false,
+                "number": "1",
+                "numberLock": false,
+                "numberSort": 1.0,
+                "numberSortLock": false,
+                "releaseDate": null,
+                "releaseDateLock": false,
+                "authors": [],
+                "authorsLock": false,
+                "notableEntities": [],
+                "notableEntitiesLock": false,
+                "tags": [],
+                "tagsLock": false,
+                "isbn": "",
+                "isbnLock": false,
+                "links": [],
+                "linksLock": false,
+                "created": "2026-12-25T10:45:11Z",
+                "lastModified": "2026-12-25T10:45:12Z"
+            },
+            "readProgress": null,
+            "deleted": false,
+            "fileHash": "9faefbd5310bbe39a1c21ddf48e66480",
+            "oneshot": false
+        },
+        {
+            "id": "0SMWSRTP7QMYT",
+            "seriesId": "0SMWSRTP7QMYS",
+            "seriesTitle": "Bulgakov",
+            "libraryId": "0SMWSRTM3QW5S",
+            "name": "Белая гвардия",
+            "url": "/books/Bulgakov/Белая гвардия.epub",
+            "number": 1,
+            "created": "2026-12-25T10:45:12Z",
+            "lastModified": "2026-12-25T10:45:12Z",
+            "fileLastModified": "2026-12-25T10:44:30Z",
+            "sizeBytes": 149500,
+            "size": "146 KiB",
+            "media": {
+                "status": "READY",
+                "mediaType": "application/epub+zip",
+                "pagesCount": 2,
+                "comment": "",
+                "epubDivinaCompatible": false,
+                "epubIsKepub": false,
+                "mediaProfile": "EPUB"
+            },
+            "metadata": {
+                "title": "Белая гвардия",
+                "titleLock": false,
+                "summary": "Киев, 1918.",
+                "summaryLock": false,
+                "number": "1",
+                "numberLock": false,
+                "numberSort": 1.0,
+                "numberSortLock": false,
+                "releaseDate": "1925-01-01",
+                "releaseDateLock": false,
+                "authors": [
+                    {
+                        "name": "Михаил Булгаков",
+                        "role": "writer"
+                    }
+                ],
+                "authorsLock": false,
+                "notableEntities": [],
+                "notableEntitiesLock": false,
+                "tags": [],
+                "tagsLock": false,
+                "isbn": "",
+                "isbnLock": false,
+                "links": [],
+                "linksLock": false,
+                "created": "2026-12-25T10:45:12Z",
+                "lastModified": "2026-12-25T10:45:12Z"
+            },
+            "readProgress": null,
+            "deleted": false,
+            "fileHash": "1355179c5971fc6a6f6483eeac5f5374",
+            "oneshot": false
+        }
+    ],
+    "pageable": {
+        "pageNumber": 0,
+        "pageSize": 100,
+        "sort": {
+            "empty": true,
+            "sorted": false,
+            "unsorted": true
+        },
+        "offset": 0,
+        "paged": true,
+        "unpaged": false
+    },
+    "last": true,
+    "totalElements": 2,
+    "totalPages": 1,
+    "size": 100,
+    "number": 0,
+    "first": true,
+    "numberOfElements": 2,
+    "sort": {
+        "empty": true,
+        "sorted": false,
+        "unsorted": true
+    },
+    "empty": false
+}

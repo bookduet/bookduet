@@ -5,17 +5,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import org.bookduet.library.AuthorOnShelf
 import org.bookduet.ui.GoRow
 import org.bookduet.ui.R as UiR
-import org.bookduet.ui.numberText
-
-@Composable
-internal fun booksText(count: Int) = pluralStringResource(R.plurals.books, count, numberText(count))
+import org.bookduet.ui.booksText
 
 /** B9, below its frame. */
 @Composable

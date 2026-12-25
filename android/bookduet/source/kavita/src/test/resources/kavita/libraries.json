@@ -1,0 +1,64 @@
+[
+    {
+        "lastScanned": "2026-12-25T10:46:07.6532643",
+        "folderWatchMode": 1,
+        "includeInDashboard": true,
+        "includeInRecommended": true,
+        "manageCollections": true,
+        "manageReadingLists": true,
+        "includeInSearch": true,
+        "allowScrobbling": false,
+        "folders": [
+            "/books"
+        ],
+        "collapseSeriesRelationships": false,
+        "libraryFileTypes": [
+            1,
+            2,
+            3,
+            4
+        ],
+        "excludePatterns": [],
+        "allowMetadataMatching": false,
+        "enableMetadata": true,
+        "removePrefixForSortName": false,
+        "inheritWebLinksFromFirstChapter": false,
+        "defaultLanguage": "",
+        "metadataProvider": 2,
+        "hasCoverImage": false,
+        "id": 1,
+        "name": "Books",
+        "type": 2
+    },
+    {
+        "lastScanned": "2026-12-25T10:46:11.9886578",
+        "folderWatchMode": 1,
+        "includeInDashboard": true,
+        "includeInRecommended": true,
+        "manageCollections": true,
+        "manageReadingLists": true,
+        "includeInSearch": true,
+        "allowScrobbling": false,
+        "folders": [
+            "/comics"
+        ],
+        "collapseSeriesRelationships": false,
+        "libraryFileTypes": [
+            1,
+            2,
+            3,
+            4
+        ],
+        "excludePatterns": [],
+        "allowMetadataMatching": false,
+        "enableMetadata": true,
+        "removePrefixForSortName": false,
+        "inheritWebLinksFromFirstChapter": false,
+        "defaultLanguage": "",
+        "metadataProvider": 2,
+        "hasCoverImage": false,
+        "id": 2,
+        "name": "Comics",
+        "type": 1
+    }
+]

@@ -77,7 +77,7 @@ private suspend fun World.connect() {
             "bookorbit",
             "Home server",
             server.url("/").toString(),
-            "jjb",
+            "reader",
             addedAt = day(2),
             checkedAt = day(24)
         )

@@ -38,12 +38,13 @@ import org.bookduet.ui.R as UiR
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.TimeStyle
+import org.bookduet.ui.booksText
 import org.bookduet.ui.timeText
 
 @Composable
 internal fun YearPart(year: YearStats, go: (To) -> Unit) {
     BigNumber(
-        pluralStringResource(R.plurals.stats_books, year.finished, year.finished),
+        booksText(year.finished),
         when {
             year.goal == 0 -> null
             year.finished >= year.goal -> stringResource(R.string.stats_goal_reached)
@@ -89,7 +90,7 @@ internal fun YearPart(year: YearStats, go: (To) -> Unit) {
 internal fun AllPart(all: AllStats, go: (To) -> Unit) {
     var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
     BigNumber(
-        pluralStringResource(R.plurals.stats_books, all.finished, all.finished),
+        booksText(all.finished),
         all.since?.let { stringResource(R.string.stats_since, "$it") }
     )
     Note(totalText(all.spent))
@@ -108,7 +109,7 @@ internal fun AllPart(all: AllStats, go: (To) -> Unit) {
     if (all.authors.isNotEmpty()) {
         Heading(stringResource(R.string.stats_most_read))
         all.authors.forEach { author ->
-            val books = pluralStringResource(R.plurals.stats_books, author.books, author.books)
+            val books = booksText(author.books)
             GoRow(
                 author.author,
                 { go(To.Author(author.author)) },

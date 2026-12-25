@@ -7,16 +7,26 @@ import dev.zacsweers.metro.SingleIn
 import java.time.Clock
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okhttp3.HttpUrl
+import org.bookduet.store.Answer
+import org.bookduet.store.Answers
 import org.bookduet.store.Books
 import org.bookduet.store.Connected
 import org.bookduet.store.Connections
@@ -24,17 +34,20 @@ import org.bookduet.store.Connections
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
+@Suppress("TooManyFunctions") // [Sources], and the steps of a check.
 class ConnectedSources(
     override val kinds: Set<SourceKind>,
     private val connections: Connections,
     private val books: Books,
+    private val answers: Answers,
     private val secrets: Secrets,
-    private val clock: Clock
+    private val reach: Reach,
+    private val clock: Clock,
+    private val scope: CoroutineScope
 ) : Sources {
+    private val checks = ConcurrentHashMap<String, Check>()
     private val open = ConcurrentHashMap<String, Source>()
-
-    /** One check of a source waits for the other: what one of them drops, the other may just have added. */
-    private val turns = ConcurrentHashMap<String, Mutex>()
+    private val opening = Mutex()
 
     private val lastAsked = ConcurrentHashMap<String, Long>()
 
@@ -42,83 +55,148 @@ class ConnectedSources(
 
     override val checking = MutableStateFlow(emptySet<String>())
 
-    override suspend fun source(id: String): Source? {
-        val connected = connections.all().first().find { it.id == id } ?: return null
+    /** Never two of one: each would renew the login the other one uses. */
+    override suspend fun source(id: String): Source? = open[id] ?: opening.withLock {
+        open[id]?.let { return it }
+        val connected = connections.one(id) ?: return null
+        // An older version of the app may not know the kind any more.
         val kind = kinds.find { it.id == connected.kind } ?: return null
-        return open[id] ?: kind.open(connected, secrets.of(id)).also { open[id] = it }
+        kind.open(connected, secrets.of(id)).also { open[id] = it }
     }
 
     override suspend fun connect(kind: String, answers: SourceKind.Answers, change: String?): Connected {
-        val connection = try {
-            kind(kind).connect(answers)
-        } catch (problem: SourceProblem.OtherServer) {
-            // It answered, but not as this kind does. Another kind may know it.
-            val other = problem.kind ?: kinds.find { it.id != kind && it.isAt(answers.address) }?.id
-            throw SourceProblem.OtherServer(other, problem)
-        }
-        val before = connections.all().first().find { it.id == change }
+        val connection = if (kind(kind).signIn == null) kind(kind).connect(answers) else signIn(kind, answers)
+        val before = connections.one(change.orEmpty())
         val id = change ?: UUID.randomUUID().toString()
-        secrets.keep(id, connection.secrets)
-        open -= id
+        secrets.keep(id, connection.secrets + answers.details.asSecrets())
         val connected = Connected(
             id,
             kind,
-            connection.name,
+            answers.name?.trim()?.ifEmpty { null } ?: before?.name ?: connection.name,
             connection.address,
             connection.user,
-            connection.options,
-            addedAt = before?.addedAt ?: clock.millis()
+            connection.options ?: before?.options,
+            addedAt = before?.addedAt ?: clock.millis(),
+            checkedAt = before?.checkedAt
         )
-        connections.put(connected)
+        reopening(id) { connections.put(connected) }
+        reach.changed()
+        scope.launch { check(id) }
         return connected
     }
 
+    private suspend fun signIn(kind: String, answers: SourceKind.Answers): SourceKind.Connection {
+        val address = reach.find(answers.address, answers.details)
+        return try {
+            reach.trying(address, answers.details) { kind(kind).connect(answers.copy(address = address.toString())) }
+        } catch (problem: SourceProblem) {
+            throw betterProblem(problem, address, kind, answers.details)
+        }
+    }
+
+    /** Of a server that answered, but not as [kind] does, another kind may know what it is. */
+    private suspend fun betterProblem(
+        problem: SourceProblem,
+        address: HttpUrl,
+        kind: String,
+        details: SourceKind.ConnectionDetails
+    ): SourceProblem = when (problem) {
+        is SourceProblem.OtherServer, is SourceProblem.NotFound ->
+            SourceProblem.OtherServer(
+                (problem as? SourceProblem.OtherServer)?.kind ?: kindAt(address, details, kind),
+                problem
+            )
+        is SourceProblem.WrongLogin -> {
+            val right = reach.trying(address, details) { kind(kind).isAt(address.toString()) }
+            if (right) problem else kindAt(address, details, kind)?.let { SourceProblem.OtherServer(it, problem) }
+                ?: problem
+        }
+        else -> problem
+    }
+
+    private suspend fun kindAt(address: HttpUrl, details: SourceKind.ConnectionDetails, not: String) =
+        reach.trying(address, details) {
+            kinds.find { it.id != not && it.signIn != null && it.isAt(address.toString()) }?.id
+        }
+
     override suspend fun check(id: String?) = coroutineScope {
-        connections.all().first().filter { id == null || it.id == id }.map { async { check(it) } }.awaitAll()
+        connections.all().first().filter { id == null || it.id == id }.map { async { checked(it.id) } }.awaitAll()
         Unit
     }
 
-    private suspend fun check(connected: Connected) {
-        val id = connected.id
-        turns.computeIfAbsent(id) { Mutex() }.withLock {
-            checking.update { it + id }
+    /** One check of a source at a time: who asks for another waits for the one that runs. */
+    private suspend fun checked(id: String) {
+        while (true) {
+            // As it is now: who asked before the reader changed it must not bring the old check back.
+            val connected = connections.one(id) ?: return
+            val running = checks.computeIfAbsent(id) {
+                Check(connected.options, scope.async(start = CoroutineStart.LAZY) { check(connected) })
+            }
+            // One that began before the reader chose other libraries is of no use.
+            val current = running.options == connected.options
+            if (!current) running.job.cancel()
             try {
-                val problem = problemOf(connected)
-                connections.setChecked(id, clock.millis(), problem?.message)
+                running.job.await()
+                if (current) return
+            } catch (_: CancellationException) {
+                // It was the source that changed or went. Who waits here goes on.
+                currentCoroutineContext().ensureActive()
+                scope.ensureActive()
             } finally {
-                checking.update { it - id }
+                checks.remove(id, running)
             }
         }
     }
 
-    /** Asks for everything [connected] has. Returns what went wrong, if something did. */
-    private suspend fun problemOf(connected: Connected): SourceProblem? = try {
-        val id = connected.id
-        source(id)?.let { source ->
-            // Later than the check before, even when that was in the same millisecond.
-            val since = maxOf(clock.millis(), (lastAsked[id] ?: 0) + 1).also { lastAsked[id] = it }
-            source.books().takeWhile { isThere(id) }.collect { books.add(id, it, since) }
-            // Removed while it was asked: what came after that goes too.
-            books.dropUnseen(id, if (isThere(id)) since else Long.MAX_VALUE, keepSaved = isElsewhere(connected.kind))
-            val refused = source.refused()
-            connections.refuseOnly(id, if (isThere(id)) refused else emptyList())
+    private suspend fun check(connected: Connected) {
+        checking.update { it + connected.id }
+        val problem = try {
+            source(connected.id)?.let { read(connected, it) } ?: return
+            null
+        } catch (problem: SourceProblem) {
+            problem
+        } finally {
+            checking.update { it - connected.id }
         }
-        null
-    } catch (problem: SourceProblem) {
-        problem
+        connections.checked(connected.id, clock.millis(), problem?.message)
     }
 
-    private suspend fun isThere(id: String) = connections.all().first().any { it.id == id }
+    private suspend fun read(connected: Connected, source: Source) {
+        // Later than the check before, even when that was in the same millisecond.
+        val since = maxOf(clock.millis(), (lastAsked[connected.id] ?: 0) + 1).also { lastAsked[connected.id] = it }
+        val question = "checked ${connected.id} ${connected.options.orEmpty()}"
+        val state = source.changes?.state()
+        val before = answers.to(question).first()?.body
+        if (state != null && state == before) return
+        val changed = if (state == null || before == null) null else source.changes?.since(before)
+        (changed?.books ?: source.books()).collect { books.add(connected.id, it, maxOf(since, clock.millis())) }
+        changed?.let { books.seen(connected.id, it.keys, maxOf(since, clock.millis())) }
+        // A catalogue doesn't say what it has no longer: only what it was asked for is here.
+        if (source.catalogue == null) books.dropUnseen(connected.id, since, keepSaved = isElsewhere(connected.kind))
+        connections.refuseOnly(connected.id, source.refused())
+        if (state != null) answers.put(Answer(question, state, since))
+    }
 
     override suspend fun remove(id: String) {
-        val kind = connections.all().first().find { it.id == id }?.kind
-        connections.delete(id)
+        val kind = connections.one(id)?.kind
+        reopening(id) { connections.delete(id) }
         connections.forgetRefused(id)
         secrets.forget(id)
-        open -= id
+        reach.changed()
         books.removeSource(id, keepSaved = kind?.let(::isElsewhere) ?: true)
+    }
+
+    /** What is open of [id] is no good after [change], nor is a check that runs with it. */
+    private suspend fun reopening(id: String, change: suspend () -> Unit) {
+        opening.withLock {
+            change()
+            open -= id
+        }
+        checks.remove(id)?.job?.cancelAndJoin()
     }
 
     /** What was downloaded is the reader's to keep. A file in one of their folders is only listed here. */
     private fun isElsewhere(kind: String) = kinds.find { it.id == kind }?.shown?.group != SourceKind.Group.Phone
+
+    private class Check(val options: String?, val job: Deferred<Unit>)
 }

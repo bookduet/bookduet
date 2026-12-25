@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sources -->
+    <string name="sources">Sources</string>
+    <string name="your_books">Your books</string>
+    <string name="this_phone">This phone</string>
+    <string name="no_folders">Choose the folders with your books</string>
+    <plurals name="folders">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="two_facts">%1$s, %2$s</string>
+    <string name="short_no_answer">doesn\'t answer</string>
+    <string name="short_wrong_login">sign in again</string>
+    <string name="short_problem">something went wrong</string>
+    <string name="places_to_get">Places to get books</string>
+    <string name="shops_and_free">Shops and free books</string>
+    <string name="shops_and_free_text">Litres, Kobo, LibriVox…</string>
+    <string name="count_on">%1$d on</string>
+    <string name="ratings">Ratings</string>
+    <plurals name="sources_on">
+        <item quantity="one">%1$d source on</item>
+        <item quantity="other">%1$d sources on</item>
+    </plurals>
+    <string name="add_source">Add a source</string>
+
+    <!-- Add a source -->
+    <string name="my_server">My server</string>
+    <string name="one_or_other">%1$s or %2$s</string>
+    <string name="without_server">Without a server</string>
+    <string name="folder_on_phone">Folder on this phone</string>
+
+    <!-- The form of a server -->
+    <string name="part_server">Server</string>
+    <string name="part_port">Port</string>
+    <string name="part_usual_port">%1$d, the usual</string>
+    <string name="part_path">Path</string>
+    <string name="part_none">none</string>
+    <string name="not_encrypted">Not encrypted. Fine at home, not over the internet.</string>
+    <string name="name">Name</string>
+    <string name="password">Password</string>
+    <string name="password_hint">The last letter shows briefly.</string>
+    <string name="show_typed">Show what I type</string>
+    <string name="hide_typed">Hide what I type</string>
+    <string name="api_key">API key</string>
+    <string name="browser">Browser</string>
+    <string name="use_browser">Use the browser</string>
+    <string name="use_api_key">Use an API key</string>
+    <string name="use_password">Use a password</string>
+    <string name="connection_details">Connection details</string>
+    <string name="trying">Trying…</string>
+
+    <!-- What can go wrong -->
+    <string name="other_known">This is a %1$s server</string>
+    <string name="other_known_text">The address works, but it isn\'t %1$s.</string>
+    <string name="other_known_action">Add it as %1$s</string>
+    <string name="other_catalogue">This is a catalogue</string>
+    <string name="other_catalogue_action">Add it as a catalogue</string>
+    <string name="other_unknown">This isn\'t %1$s</string>
+    <string name="other_unknown_text">Something else answers at this address. Look at the port and the path.</string>
+    <string name="no_answer">Can\'t reach this server</string>
+    <string name="no_answer_text">%1$s didn\'t answer on port %2$d. Is Tailscale or your VPN on?</string>
+    <string name="wrong_login">Wrong username or password</string>
+    <string name="wrong_login_text">The server is fine. Tap the eye to check what you typed.</string>
+    <string name="wrong_key">The server doesn\'t know this key</string>
+    <string name="wrong_key_text">Copy it again from the server\'s settings, all of it.</string>
+    <string name="browser_failed">You aren\'t signed in yet</string>
+    <string name="browser_failed_text">The browser came back without a login. Try again.</string>
+    <string name="no_page">This server can\'t use the browser</string>
+    <string name="no_page_text">It has no page to sign in on. Sign in with a password.</string>
+    <string name="no_browser_here">There is no browser on this phone</string>
+    <string name="no_browser_text">Sign in with a password.</string>
+    <string name="untrusted">This server has its own certificate</string>
+    <string name="untrusted_text">Nobody but the server says that it is the right one. If it is yours, compare its fingerprint (SHA-256):</string>
+    <string name="untrusted_action">It is the same, trust it</string>
+    <string name="unencrypted">This server isn\'t encrypted</string>
+    <string name="unencrypted_text">It is on the internet, and others could read your password on its way. Better turn on HTTPS on the server.</string>
+    <string name="unencrypted_action">Connect anyway</string>
+    <string name="no_address">This isn\'t an address</string>
+    <string name="no_address_text">It looks like %1$s.</string>
+    <string name="broken">The server couldn\'t answer</string>
+    <string name="broken_text">Something is wrong on the server itself. Try again later, or look at its log.</string>
+
+    <!-- Connection details -->
+    <string name="certificate">Certificate</string>
+    <string name="trust_mine">Trust my certificate</string>
+    <string name="trust_mine_text">For a server that made its own</string>
+    <string name="client_certificate">Client certificate</string>
+    <string name="client_certificate_text">For a server that asks who you are</string>
+    <string name="chosen">Chosen</string>
+    <string name="take_away">Take away</string>
+    <string name="not_certificate">This file isn\'t a certificate.</string>
+    <string name="certificate_password">Password of the file</string>
+    <string name="certificate_password_wrong">The file doesn\'t open with this password.</string>
+    <string name="use_it">Use it</string>
+    <string name="extra_headers">Extra headers</string>
+    <string name="add_header">Add a header</string>
+    <string name="header">Header</string>
+    <string name="header_value">Value</string>
+    <string name="hidden_value" translatable="false">••••</string>
+    <string name="save">Save</string>
+    <string name="at_home">At home</string>
+    <string name="at_home_address">Address on my Wi-Fi</string>
+    <string name="at_home_text">Used when it answers. Otherwise the usual one.</string>
+    <string name="done">Done</string>
+
+    <!-- A connected source -->
+    <string name="connected">Connected</string>
+    <string name="signed_in_as">Signed in as</string>
+    <string name="updated">Updated %1$s</string>
+    <string name="updated_now">Updated just now</string>
+    <string name="never_updated">Not updated yet</string>
+    <string name="updating">Updating…</string>
+    <string name="check_now">Check now</string>
+    <string name="libraries">Libraries</string>
+    <string name="some_of">%1$d of %2$d</string>
+    <string name="use_aloud">Use for reading aloud</string>
+    <string name="use_places">Keep my place in sync</string>
+    <string name="use_stats">Sync reading stats</string>
+    <string name="change_login">Change address or password</string>
+    <string name="problem_no_answer">Didn\'t answer the last time. Is Tailscale or your VPN on?</string>
+    <string name="problem_login">Didn\'t take your login the last time. Sign in again.</string>
+    <string name="problem_certificate">Has another certificate than before. Sign in again to look at it.</string>
+    <string name="problem_other">Something went wrong the last time. Try again later.</string>
+    <string name="remove_source">Remove this source</string>
+    <string name="remove_source_text">Saved books stay on the phone</string>
+    <string name="remove_which">Remove %1$s?</string>
+    <plurals name="remove_books">
+        <item quantity="one">Its %1$d book leaves this app.</item>
+        <item quantity="other">Its %1$d books leave this app.</item>
+    </plurals>
+    <plurals name="remove_saved">
+        <item quantity="one">%1$d saved book stays on the phone.</item>
+        <item quantity="other">%1$d saved books stay on the phone.</item>
+    </plurals>
+    <string name="remove_server">Nothing on the server changes.</string>
+    <string name="remove">Remove</string>
+
+    <!-- Libraries -->
+    <string name="libraries_to_show">Libraries to show</string>
+    <string name="libraries_note">Hidden libraries don\'t appear anywhere and don\'t shape suggestions.</string>
+    <string name="try_again">Try again</string>
+
+    <!-- Downloads -->
+    <string name="free">%1$s free on this phone</string>
+    <string name="now">Now</string>
+    <string name="audiobook">Audiobook</string>
+    <string name="book">Book</string>
+    <string name="number_of">%1$s of %2$s</string>
+    <string name="waits_wifi">waits for Wi-Fi</string>
+    <string name="waits">waits for a network</string>
+    <string name="failed">couldn\'t be saved</string>
+    <string name="stop_saving">Stop saving %1$s</string>
+    <string name="saved">Saved</string>
+    <string name="nothing_saved">Books you save from a server are here, to read without a network.</string>
+    <string name="rules">Rules</string>
+    <string name="wifi_only">Wi-Fi only</string>
+    <string name="remove_finished">Remove when finished</string>
+</resources>

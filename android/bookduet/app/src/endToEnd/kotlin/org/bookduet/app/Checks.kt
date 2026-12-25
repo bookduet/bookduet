@@ -44,6 +44,12 @@ abstract class Checks {
         if (problems.isNotEmpty()) fail(problems.joinToString("\n", "$code ${drawing.title}\n"))
     }
 
+    /** What no drawing can ask for: starts at [code], in the world of its way, and may change that. */
+    protected fun walk(code: String, check: Walker.() -> Unit) {
+        inApp(code, check)
+        if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
+    }
+
     /** Runs [check] on [code] in a new app in a new world. What goes wrong is collected, so that one run tells all. */
     private fun inApp(code: String, check: (Walker) -> Unit) {
         try {

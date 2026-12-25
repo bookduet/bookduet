@@ -14,6 +14,7 @@ import org.bookduet.store.CountedList
 import org.bookduet.ui.ActionRow
 import org.bookduet.ui.GoRow
 import org.bookduet.ui.R as UiR
+import org.bookduet.ui.booksText
 import org.bookduet.ui.numberText
 
 @Composable

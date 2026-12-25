@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads">Downloads</string>
+    <string name="downloading">Saving books on your phone</string>
+    <!-- For the forms of the servers. -->
+    <string name="form_server">Server address</string>
+    <string name="form_user">Username</string>
+    <string name="form_user_or_email">Username or email</string>
+    <string name="form_email">Email</string>
+    <string name="form_sign_in">Sign in</string>
+    <string name="form_connect">Connect</string>
+</resources>

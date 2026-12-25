@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -41,6 +42,9 @@ class World {
     val phone = TestPhone()
     val secrets = TestSecrets()
 
+    /** What the app does without a screen. It ends with the world. */
+    val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     /** What the network answers, by the start of the path; the first that knows an answer gives it. */
     val network = CopyOnWriteArrayList<(RecordedRequest) -> MockResponse?>()
     var offline = false
@@ -53,6 +57,14 @@ class World {
         start()
     }
 
+    /** Every address is this world's [server]. The path says what is asked. */
+    fun http(): OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
+        val asked = chain.request()
+        val here = asked.url.newBuilder().scheme("http").host(server.hostName).port(server.port).build()
+        if (offline) throw IOException("offline")
+        chain.proceed(asked.newBuilder().url(here).build()).newBuilder().request(asked).build()
+    }.build()
+
     /** Adds to the world, in order. Each area of the app has its own parts: see the `world` folder. */
     fun with(parts: List<Part>) = apply {
         runBlocking {
@@ -61,9 +73,6 @@ class World {
             parts.forEach { with(it) { add() } }
         }
     }
-
-    /** The app that runs in this world. */
-    var app: DuetGraph? = null
 
     /** What the app does on its own time ends with this world. */
     private val job = SupervisorJob()
@@ -109,7 +118,16 @@ class TestPhone : Outside {
 
     override val online = MutableStateFlow(true)
 
-    override fun open(address: String) = opened.add(address)
+    /** What happens in the browser once a page is open, such as signing in and coming back. */
+    var inBrowser: (String) -> Unit = {}
+
+    override fun open(address: String): Boolean {
+        opened.add(address)
+        inBrowser(address)
+        return true
+    }
+
+    override fun free() = 48_000_000_000
 
     override suspend fun folder(): String? = folder.also { asked += "folder" }
 
@@ -154,13 +172,15 @@ class TestDuet : DuetApplication() {
             world = it
             graphWith(
                 it.database,
-                OkHttpClient(),
+                it.http(),
                 it.clock,
                 it.secrets,
                 version = "1.0",
                 it.scope
             ).also { graph -> built = graph }
         }
+
+    override fun begin() = Unit
 
     override fun outside(activity: ComponentActivity): Outside = World.now.phone
 }

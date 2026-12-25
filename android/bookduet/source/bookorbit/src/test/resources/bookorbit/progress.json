@@ -1,0 +1,76 @@
+{
+ "items": [
+  {
+   "fileId": 5,
+   "percentage": 0,
+   "updatedAt": null,
+   "text": {
+    "cfi": null,
+    "page": null,
+    "updatedAt": null
+   },
+   "narration": {
+    "seconds": null,
+    "fragment": null,
+    "sectionIndex": null,
+    "percentage": null,
+    "updatedAt": null
+   },
+   "kobo": {
+    "source": null,
+    "type": null,
+    "value": null,
+    "contentPercent": null
+   },
+   "koreader": null
+  },
+  {
+   "fileId": 6,
+   "percentage": 0,
+   "updatedAt": null,
+   "text": {
+    "cfi": null,
+    "page": null,
+    "updatedAt": null
+   },
+   "narration": {
+    "seconds": null,
+    "fragment": null,
+    "sectionIndex": null,
+    "percentage": null,
+    "updatedAt": null
+   },
+   "kobo": {
+    "source": null,
+    "type": null,
+    "value": null,
+    "contentPercent": null
+   },
+   "koreader": null
+  },
+  {
+   "fileId": 7,
+   "percentage": 41,
+   "updatedAt": "2026-12-25T11:02:15.397Z",
+   "text": {
+    "cfi": "epubcfi(/6/4!/4/2)",
+    "page": 3,
+    "updatedAt": "2026-12-25T11:02:15.397Z"
+   },
+   "narration": {
+    "seconds": null,
+    "fragment": null,
+    "sectionIndex": null,
+    "percentage": null,
+    "updatedAt": null
+   },
+   "kobo": {
+    "source": null,
+    "type": null,
+    "value": null,
+    "contentPercent": null
+   },
+   "koreader": null
+  }
+ ]
+}
