@@ -22,9 +22,9 @@ class ByBrowser(private val sources: Sources, private val secrets: Secrets, priv
 
     /** The page to open. */
     suspend fun start(kind: String, answers: SourceKind.Answers, change: String?): String {
-        val address = reach.find(answers.address, answers.details)
+        val address = reach.find(answers.address, answers.details, sources.kind(kind))
         val asked = answers.copy(address = address.toString())
-        val browse = reach.trying(address, answers.details) { sources.kind(kind).browse(asked) }
+        val browse = reach.trying(address, answers.details, sources.kind(kind)) { sources.kind(kind).browse(asked) }
         val own = listOfNotNull(
             Kind to kind,
             Address to asked.address,

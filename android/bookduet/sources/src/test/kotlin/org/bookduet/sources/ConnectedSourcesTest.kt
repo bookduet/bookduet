@@ -246,6 +246,45 @@ class ConnectedSourcesTest {
         assertThat(database.books().count()).isEqualTo(0)
     }
 
+    @Test
+    fun `a library that is shown again brings its books back`() = runTest {
+        val id = connect("one", answers()).id
+        suspend fun choose(options: String?, vararg books: FoundBook) {
+            database.connections().setOptions(id, options)
+            one.has = books.toList()
+            one.changes = Changing("the same", Changes.Changed(flowOf(emptyList()), books.map { it.key }))
+            now++
+            sources.check()
+        }
+        choose(null, book("1", "War"), book("2", "Peace"))
+        choose("2", book("1", "War"))
+        assertThat(database.books().count()).isEqualTo(1)
+        choose(null, book("1", "War"), book("2", "Peace"))
+        assertThat(database.books().count()).isEqualTo(2)
+    }
+
+    @Test
+    fun `at another address the source is read anew`() = runTest {
+        val id = connect("one", answers()).id
+        database.connections().setOptions(id, "hidden there")
+        one.has = listOf(book("1", "War"), book("2", "Peace"))
+        one.changes = Changing("a")
+        sources.check()
+        database.books().run { setSaved(copies(search("Peace").single().id).single().id, "/peace") }
+        now++
+        // It has other books by the same keys, and nothing changed lately.
+        one.has = listOf(book("1", "War"), book("2", "Rest"))
+        one.changes = Changing("a", Changes.Changed(flowOf(emptyList()), listOf("1", "2")))
+        connect("one", answers("http://elsewhere"), change = id)
+        assertThat(connected().options).isNull()
+        val books = database.books()
+        val rest = books.search("Rest").single()
+        assertThat(books.copies(rest.id).single().saved).isNull()
+        // What was downloaded is still what it was.
+        assertThat(books.copies(books.search("Peace").single().id).single().saved).isEqualTo("/peace")
+        assertThat(books.count()).isEqualTo(3)
+    }
+
     private class Changing(val state: String, val changed: Changes.Changed? = null) : Changes {
         override suspend fun state() = state
         override suspend fun since(before: String) = changed

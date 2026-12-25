@@ -30,7 +30,10 @@ interface SourceKind {
     /** Its books may be anywhere on its server, not only under the address the reader typed. */
     val scattered: Boolean get() = false
 
-    /** Whether the server at this address is of this kind, asked when another kind found it isn't its own. */
+    /**
+     * Whether the server at this address is of this kind. Asked, without a login, when another kind found it isn't its
+     * own, and before a login goes to an address at home that isn't encrypted.
+     */
     suspend fun isAt(address: String): Boolean = false
 
     fun open(connected: Connected, secrets: Map<String, String>): Source

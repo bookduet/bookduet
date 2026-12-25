@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import org.bookduet.store.Answer
 import org.bookduet.store.Answers
@@ -75,7 +77,8 @@ class ConnectedSources(
             answers.name?.trim()?.ifEmpty { null } ?: before?.name ?: connection.name,
             connection.address,
             connection.user,
-            connection.options ?: before?.options,
+            connection.options
+                ?: before?.takeIf { it.address == connection.address && it.user == connection.user }?.options,
             addedAt = before?.addedAt ?: clock.millis(),
             checkedAt = before?.checkedAt
         )
@@ -86,9 +89,13 @@ class ConnectedSources(
     }
 
     private suspend fun signIn(kind: String, answers: SourceKind.Answers): SourceKind.Connection {
-        val address = reach.find(answers.address, answers.details)
+        val address = reach.find(answers.address, answers.details, kind(kind))
         return try {
-            reach.trying(address, answers.details) { kind(kind).connect(answers.copy(address = address.toString())) }
+            reach.trying(
+                address,
+                answers.details,
+                kind(kind)
+            ) { kind(kind).connect(answers.copy(address = address.toString())) }
         } catch (problem: SourceProblem) {
             throw betterProblem(problem, address, kind, answers.details)
         }
@@ -107,17 +114,20 @@ class ConnectedSources(
                 problem
             )
         is SourceProblem.WrongLogin -> {
-            val right = reach.trying(address, details) { kind(kind).isAt(address.toString()) }
+            val right = reach.trying(address, details, kind(kind)) { kind(kind).isAt(address.toString()) }
             if (right) problem else kindAt(address, details, kind)?.let { SourceProblem.OtherServer(it, problem) }
                 ?: problem
         }
         else -> problem
     }
 
-    private suspend fun kindAt(address: HttpUrl, details: SourceKind.ConnectionDetails, not: String) =
-        reach.trying(address, details) {
-            kinds.find { it.id != not && it.signIn != null && it.isAt(address.toString()) }?.id
-        }
+    private suspend fun kindAt(address: HttpUrl, details: SourceKind.ConnectionDetails, not: String) = kinds.find {
+        it.id != not && it.signIn != null && reach.trying(
+            address,
+            details,
+            it
+        ) { it.isAt("$address") }
+    }?.id
 
     override suspend fun check(id: String?) = coroutineScope {
         connections.all().first().filter { id == null || it.id == id }.map { async { checked(it.id) } }.awaitAll()
@@ -164,18 +174,27 @@ class ConnectedSources(
     private suspend fun read(connected: Connected, source: Source) {
         // Later than the check before, even when that was in the same millisecond.
         val since = maxOf(clock.millis(), (lastAsked[connected.id] ?: 0) + 1).also { lastAsked[connected.id] = it }
-        val question = "checked ${connected.id} ${connected.options.orEmpty()}"
-        val state = source.changes?.state()
-        val before = answers.to(question).first()?.body
-        if (state != null && state == before) return
+        val question = "checked ${connected.id}"
+        val last = answers.to(question).first()?.let { Json.decodeFromString<Checked>(it.body) }
+        val now = Checked(connected.address, connected.user, connected.options, source.changes?.state())
+        val state = now.state
+        if (state != null && now == last) return
+        val before = last?.state?.takeIf { now.copy(state = it) == last }
         val changed = if (state == null || before == null) null else source.changes?.since(before)
-        (changed?.books ?: source.books()).collect { books.add(connected.id, it, maxOf(since, clock.millis())) }
+        (changed?.books ?: source.books()).collect {
+            if (last != null && last.address != now.address) books.letGoOthers(connected.id, it)
+            books.add(connected.id, it, maxOf(since, clock.millis()))
+        }
         changed?.let { books.seen(connected.id, it.keys, maxOf(since, clock.millis())) }
         // A catalogue doesn't say what it has no longer: only what it was asked for is here.
         if (source.catalogue == null) books.dropUnseen(connected.id, since, keepSaved = isElsewhere(connected.kind))
         connections.refuseOnly(connected.id, source.refused())
-        if (state != null) answers.put(Answer(question, state, since))
+        answers.put(Answer(question, Json.encodeToString(now), since))
     }
+
+    /** What was asked at the last check, and the [state] of the source then. It is no answer to another question. */
+    @Serializable
+    private data class Checked(val address: String?, val user: String?, val options: String?, val state: String?)
 
     override suspend fun remove(id: String) {
         val kind = connections.one(id)?.kind

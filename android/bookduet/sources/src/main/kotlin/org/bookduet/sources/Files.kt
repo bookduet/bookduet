@@ -45,6 +45,7 @@ internal class Files(private val context: Context, private val http: OkHttpClien
             }
         }
 
+    @Suppress("ThrowsCount") // One for each way Android says it.
     private fun copy(from: Opened.Here, to: File): Unit = try {
         val input = if (from.address.isElsewhere()) {
             context.contentResolver.openInputStream(Uri.parse(from.address)) ?: throw SourceProblem.NotFound()
@@ -57,6 +58,9 @@ internal class Files(private val context: Context, private val http: OkHttpClien
         throw SourceProblem.NotFound()
     } catch (_: SecurityException) {
         // The reader took the folder back.
+        throw SourceProblem.NotFound()
+    } catch (_: IllegalArgumentException) {
+        // What Android says of a file that was deleted from a folder.
         throw SourceProblem.NotFound()
     }
 

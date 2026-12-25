@@ -249,10 +249,14 @@ class SavedFilesTest {
     @Test
     fun `one that Android doesn't let us read any more fails like any other`() = runBlocking<Unit> {
         opened = { Opened.Here("content://keeper/gone.epub") }
-        shadowOf(context.contentResolver)
-            .registerInputStreamSupplier(Uri.parse("content://keeper/gone.epub")) { throw SecurityException("no") }
-        saver.save(listOf(copy()))
-        until<Any> { true.takeIf { database.savings().all().first().singleOrNull()?.state == SavingState.Failed } }
+        // The folder was taken back, or the file was deleted from it.
+        listOf(SecurityException("no"), IllegalArgumentException("no child")).forEach { refusal ->
+            shadowOf(context.contentResolver)
+                .registerInputStreamSupplier(Uri.parse("content://keeper/gone.epub")) { throw refusal }
+            saver.save(listOf(copy()))
+            until<Any> { true.takeIf { database.savings().all().first().singleOrNull()?.state == SavingState.Failed } }
+            database.savings().delete(copy().id)
+        }
     }
 
     @Test

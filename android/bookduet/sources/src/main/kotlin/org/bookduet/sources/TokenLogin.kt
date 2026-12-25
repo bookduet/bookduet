@@ -1,5 +1,6 @@
 package org.bookduet.sources
 
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import okhttp3.Response
@@ -32,11 +33,14 @@ class TokenLogin(
     override fun renew(refused: Response): Boolean {
         // Another request was refused too, and has renewed them already.
         if (refused.request.header("Authorization") != "Bearer ${tokens.access}") return true
-        return runBlocking {
+        return runBlocking(InRequest) {
             val new = try {
                 newer(tokens)
-            } catch (_: SourceProblem) {
+            } catch (_: SourceProblem.WrongLogin) {
                 null
+            } catch (problem: SourceProblem) {
+                // That says nothing about the login: it may be good again in a moment.
+                throw IOException("Can't be renewed now", problem)
             } ?: return@runBlocking false
             keep(new)
             tokens = new

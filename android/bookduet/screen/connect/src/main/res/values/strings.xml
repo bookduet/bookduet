@@ -102,6 +102,7 @@
     <string name="at_home">At home</string>
     <string name="at_home_address">Address on my Wi-Fi</string>
     <string name="at_home_text">Used when it answers. Otherwise the usual one.</string>
+    <string name="at_home_open">Better with https:// if your server has it. Without, a device on another Wi-Fi could pretend to be your server.</string>
     <string name="done">Done</string>
 
     <!-- A connected source -->

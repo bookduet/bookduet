@@ -42,8 +42,11 @@ fun HttpUrl.root(): HttpUrl = newBuilder().encodedPath("/").query(null).build()
 
 private fun HttpUrl.names() = encodedPathSegments.dropLastWhile { it.isEmpty() }
 
-fun HttpUrl.isUnder(base: HttpUrl): Boolean =
-    scheme == base.scheme && host == base.host && port == base.port && names().take(base.names().size) == base.names()
+/** Whether both are at one server, reached in the same way: what is meant for one may be shown to the other. */
+internal fun HttpUrl.isWith(other: HttpUrl): Boolean =
+    scheme == other.scheme && host == other.host && port == other.port
+
+fun HttpUrl.isUnder(base: HttpUrl): Boolean = isWith(base) && names().take(base.names().size) == base.names()
 
 /** The same thing on the same server, reached by another address. */
 internal fun HttpUrl.moved(from: HttpUrl, to: HttpUrl): HttpUrl =
