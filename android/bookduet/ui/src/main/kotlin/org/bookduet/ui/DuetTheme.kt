@@ -27,8 +27,14 @@ private val DuetTypography = Typography().run {
 
 /** Screens read [MaterialTheme] and nothing else, so a new look or accent touches no screen. */
 @Composable
-fun DuetTheme(look: Look = Look.Dark, accent: Accent = Accent.Pine, content: @Composable () -> Unit) {
-    MaterialTheme(schemeOf(look.isDark(), accent), shapes = DuetShapes, typography = DuetTypography, content = content)
+fun DuetTheme(
+    look: Look = Look.Dark,
+    accent: Accent = Accent.Pine,
+    trueBlack: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val scheme = schemeOf(look.isDark(), accent, trueBlack)
+    MaterialTheme(scheme, shapes = DuetShapes, typography = DuetTypography, content = content)
 }
 
 /** Whether the page is dark now, for what lies outside the theme such as the system bars. */

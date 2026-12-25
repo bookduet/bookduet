@@ -18,7 +18,13 @@ class SchemesTest {
                 "soft on page" to (onSurfaceVariant to surface),
                 "soft on sheet" to (onSurfaceVariant to surfaceContainerLow),
                 "soft on field" to (onSurfaceVariant to surfaceContainerHigh),
+                "soft on sheet's field" to (onSurfaceVariant to surfaceContainerHighest),
                 "accent on page" to (primary to surface),
+                "accent on sheet" to (primary to surfaceContainerLow),
+                "accent on field" to (primary to surfaceContainerHigh),
+                "message" to (inverseOnSurface to inverseSurface),
+                "undo in a message" to (inversePrimary to inverseSurface),
+                "ink on tint" to (onSurface to secondaryContainer),
                 "accent on tint" to (onPrimaryContainer to primaryContainer),
                 "text on accent" to (onPrimary to primary),
                 "error on page" to (error to surface),
@@ -38,6 +44,7 @@ class SchemesTest {
 
     private fun forEachScheme(check: (String, ColorScheme) -> Unit) = Accent.entries.forEach { accent ->
         check("$accent dark", schemeOf(dark = true, accent))
+        check("$accent true black", schemeOf(dark = true, accent, trueBlack = true))
         check("$accent light", schemeOf(dark = false, accent))
     }
 

@@ -2,6 +2,8 @@ package org.bookduet.nav
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation3.runtime.EntryProviderScope
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 
 /** Moves between places. */
 interface Go {
@@ -32,6 +34,10 @@ interface Outside {
 
     /** Lets the reader say where to keep a file, and writes [bytes] there. False when they don't. */
     suspend fun save(name: String, type: String, bytes: ByteArray): Boolean
+
+    /** The same for a file too large to have in memory: [write] is given where to write it. */
+    suspend fun save(name: String, type: String, write: suspend (OutputStream) -> Unit): Boolean =
+        save(name, type, ByteArrayOutputStream().also { write(it) }.toByteArray())
 
     /** Opens a screen of the phone's own settings, such as `Settings.ACTION_WIFI_SETTINGS`. */
     fun phoneSettings(action: String): Boolean
