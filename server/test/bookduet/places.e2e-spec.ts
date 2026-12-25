@@ -38,24 +38,14 @@ describe('Places in books', () => {
     const said = sample('places') as { places: DevicePlace[] };
     expect(wrongIn(sample('places.request'), 'PlacesAsked')).toEqual([]);
     expect((await world.ask('POST', 'places', sample('places.request'))).status).toBe(200);
-    const key = await keyOf(GUARD);
-    const answer = await world.ask('PUT', `places/${key}`, said);
+    const answer = await world.ask('POST', 'places', { book: GUARD, now: Date.now(), ...said });
     expect(answer).toEqual({ status: 200, body: said });
     expect(wrongIn(answer.body, 'DevicePlaces')).toEqual([]);
     expect(pathsIn(answer.body)).toEqual(pathsIn(said));
-    expect(await world.ask('GET', `places/${key}`)).toEqual({ status: 200, body: said });
   });
 
   it('needs a login, a book there is, and a place that makes sense', async () => {
-    for (const [method, path] of [
-      ['GET', 'places/w1'],
-      ['PUT', 'places/w1'],
-      ['POST', 'places'],
-    ] as const)
-      expect((await world.ask(method, path, method === 'GET' ? undefined : {}, '')).status).toBe(401);
-    for (const key of ['w999999', 'nothing', 'w99999999999999'])
-      for (const method of ['GET', 'PUT'] as const)
-        expect((await world.ask(method, `places/${key}`, method === 'GET' ? undefined : { places: [] })).status).toBe(404);
+    expect((await world.ask('POST', 'places', {}, '')).status).toBe(401);
     expect((await world.ask('POST', 'places', { book: { title: '...', author: '' }, now: 1 })).status).toBe(404);
     for (const wrong of [{ fraction: 1.1 }, { fraction: -1 }, { kind: 'smell' }, { device: '' }, { seenAt: 1.5 }, { seenAt: 1e20 }, { page: 1e12 }])
       expect((await world.ask('POST', 'places', { book: GUARD, now: 1, places: [{ ...place(0.5), ...wrong }] })).status).toBe(400);
@@ -97,9 +87,8 @@ describe('Places in books', () => {
     // One that is a year behind is still the last one read.
     const behind = now - 365 * 24 * HOUR;
     expect((await send(GUARD, [place(0.4, behind, { device: 'old' })], behind))[0]).toMatchObject({ device: 'old', fraction: 0.4 });
-    // Without a word about the clock, no place is from the future.
-    const key = await keyOf(GUARD);
-    await world.ask('PUT', `places/${key}`, { places: [place(0.9, ahead, { device: 'web' })] });
+    // Whatever a device says, no place is from the future.
+    await send(GUARD, [place(0.9, ahead, { device: 'web' })], now);
     expect((await send(GUARD, [], now)).every((each) => each.seenAt <= Date.now())).toBe(true);
   });
 
@@ -120,7 +109,6 @@ describe('Places in books', () => {
     await works.alone((tx) => works.merge(rows[0].id, rows[1].id, tx));
     const both = [place(0.2, now), place(0.3, now, { device: 'web' })];
     for (const book of [one, other]) expect(await send(book, [], now)).toEqual(both);
-    expect((await world.ask('GET', `places/w${rows[1].id}`)).body).toEqual({ places: both });
   });
 
   it("shows nobody another reader's places, and forgets those of deleted users", async () => {

@@ -58,14 +58,6 @@ export class DevicePlaceDto {
   seenAt: number;
 }
 
-export class DevicePlacesDto {
-  @IsArray()
-  @ArrayMaxSize(100)
-  @ValidateNested({ each: true })
-  @Type(() => DevicePlaceDto)
-  places: DevicePlaceDto[];
-}
-
 export class PlacesAskedDto {
   @ValidateNested()
   @Type(() => BookNameDto)

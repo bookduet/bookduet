@@ -7,7 +7,6 @@ import { said } from '../advice/messages';
 import type { Db } from '../db/db';
 import { forgetDeleted } from '../db/forget';
 import { places, works } from '../db/schema';
-import { idOf } from '../works/work';
 import { WorksService, type Asked } from '../works/works.service';
 import type { DevicePlace, DevicePlaceDto } from './places.dto';
 
@@ -22,18 +21,7 @@ export class PlacesService {
     private readonly works: WorksService,
   ) {}
 
-  /** The last one first. */
-  async ofKey(userId: number, key: string): Promise<{ places: DevicePlace[] }> {
-    return { places: await this.of(userId, await this.workWith(key)) };
-  }
-
-  async putKey(userId: number, key: string, sent: readonly DevicePlaceDto[]): Promise<{ places: DevicePlace[] }> {
-    const work = await this.workWith(key);
-    await this.keep(userId, work, sent, 0);
-    return { places: await this.of(userId, work) };
-  }
-
-  /** For an app that knows the book by its name. [now] is what its clock says. */
+  /** Keeps what the device [sent], and tells all there are, the last one first. [now] is what its clock says. */
   async ofBook(userId: number, book: Asked, now: number, sent: readonly DevicePlaceDto[]): Promise<{ places: DevicePlace[] }> {
     const [work] = await this.works.of([book]);
     if (!work) throw new NotFoundException('No book is called that');
@@ -46,12 +34,6 @@ export class PlacesService {
   @SystemCron('0 4 * * *')
   everyDay(): Promise<void> {
     return forgetDeleted(this.db, places);
-  }
-
-  private async workWith(key: string): Promise<number> {
-    const work = (await this.works.get([idOf(key) ?? 0])).values().next().value;
-    if (!work) throw new NotFoundException('No book has this key');
-    return work.id;
   }
 
   private async of(userId: number, workId: number): Promise<DevicePlace[]> {

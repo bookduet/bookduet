@@ -47,12 +47,11 @@ class HttpPlaces(private val sources: Sources, private val http: OkHttpClient, p
 private class HttpPlacesSync(private val web: Web, private val book: BookName, private val clock: Clock) : Sync {
     override val eachDevice = true
 
-    override suspend fun places(key: String): List<RemotePlace> =
-        ask(emptyList()).mapNotNull {
-            // Another kind comes from a newer app.
-            val kind = Kinds.entries.find { (_, name) -> name == it.kind }?.key ?: return@mapNotNull null
-            RemotePlace(it.device, it.name, kind, it.fraction, it.at, it.page, it.seenAt, it.chapter)
-        }
+    override suspend fun places(key: String): List<RemotePlace> = ask(emptyList()).mapNotNull {
+        // Another kind comes from a newer app.
+        val kind = Kinds.entries.find { (_, name) -> name == it.kind }?.key ?: return@mapNotNull null
+        RemotePlace(it.device, it.name, kind, it.fraction, it.at, it.page, it.seenAt, it.chapter)
+    }
 
     override suspend fun send(key: String, place: Place) = send(key, listOf(place))
 
