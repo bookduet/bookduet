@@ -1,5 +1,19 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, real, serial, smallint, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  real,
+  serial,
+  smallint,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 
 // BookDuet's own tables, in a schema of their own. After a change: `pnpm exec drizzle-kit generate --config src/bookduet/db/drizzle.config.ts --name <what>`.
 export const bookduet = pgSchema('bookduet');
@@ -197,6 +211,29 @@ export const choices = bookduet.table(
     token: text('token'),
   },
   (t) => [primaryKey({ columns: [t.userId, t.source] })],
+);
+
+/** Where a reader is in a book on each device: one place in the text and one in the recording. */
+export const places = bookduet.table(
+  'places',
+  {
+    userId: integer('user_id').notNull(),
+    /** Stays as it was when the work turns out to be another. */
+    workId: integer('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    device: text('device').notNull(),
+    kind: text('kind').$type<'text' | 'audio'>().notNull(),
+    name: text('name').notNull(),
+    fraction: doublePrecision('fraction').notNull(),
+    /** In the app's own words: a place in the file, or milliseconds. */
+    at: text('at'),
+    page: integer('page'),
+    chapter: text('chapter'),
+    /** By the server's clock. */
+    seenAt: at('seen_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.workId, t.device, t.kind] }), index('places_work_idx').on(t.workId)],
 );
 
 /** Open Library's monthly files, counted. */

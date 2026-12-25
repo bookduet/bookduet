@@ -233,9 +233,18 @@ data class InfoSource(
 @Serializable
 data class SourceChange(val on: Boolean? = null, val country: String? = null, val token: String? = null)
 
-/** GET places/{key} and PUT places/{key} */
+/** GET places/{key} and PUT places/{key}. Of two places of one device in one kind, the later one is kept. */
 @Serializable
 data class DevicePlaces(val places: List<DevicePlace>)
+
+/** POST places: sends [places], if any, and is told all there are, for a book whose key isn't known. */
+@Serializable
+data class PlacesAsked(
+    val book: BookName,
+    /** The time on this phone, so that a wrong clock does no harm. The answer's times are by the same clock. */
+    val now: Long,
+    val places: List<DevicePlace> = emptyList()
+)
 
 @Serializable
 data class DevicePlace(

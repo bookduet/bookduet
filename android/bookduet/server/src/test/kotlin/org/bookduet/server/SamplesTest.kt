@@ -25,6 +25,7 @@ class SamplesTest {
         "offers" to serializer<Offers>(),
         "offers.request" to serializer<OffersAsked>(),
         "places" to serializer<DevicePlaces>(),
+        "places.request" to serializer<PlacesAsked>(),
         "score" to serializer<ScoreDetails>(),
         "score.request" to serializer<BookName>(),
         "scores" to serializer<Scores>(),

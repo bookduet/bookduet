@@ -5,6 +5,7 @@ import { eq, sql } from 'drizzle-orm';
 import { decryptAesGcm, encryptAesGcm, parseAesGcmKey } from '../../common/secrets/aes-gcm-secret';
 import { DB } from '../../db/db.module';
 import type { Db } from '../db/db';
+import { forgetDeleted } from '../db/forget';
 import { choices, readers } from '../db/schema';
 import type { InfoSource } from './info-source';
 import { InfoSources } from './info-sources';
@@ -80,9 +81,8 @@ export class ChoicesService {
     return new Set(rows.map((row) => row.source));
   }
 
-  /** Users belong to BookOrbit, which doesn't tell us when one is deleted. */
-  async forgetDeleted(): Promise<void> {
-    for (const table of [choices, readers]) await this.db.delete(table).where(sql`${table.userId} not in (select id from public.users)`);
+  forgetDeleted(): Promise<void> {
+    return forgetDeleted(this.db, choices, readers);
   }
 
   private async country(userId: number, asked?: string | null): Promise<string> {

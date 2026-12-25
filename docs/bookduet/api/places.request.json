@@ -1,0 +1,20 @@
+{
+  "book": {
+    "title": "Жизнь Пи",
+    "author": "Янн Мартел",
+    "isbn": "9785000000021",
+    "language": "ru"
+  },
+  "now": 1798150260000,
+  "places": [
+    {
+      "device": "tablet-1",
+      "name": "Tablet",
+      "kind": "text",
+      "fraction": 0.131,
+      "at": "epubcfi(/6/8!/4/2)",
+      "page": 41,
+      "seenAt": 1798150200000
+    }
+  ]
+}
