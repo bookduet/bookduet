@@ -8,7 +8,26 @@ dependencyResolutionManagement {
 }
 
 include(":bookduet:app")
+include(":bookduet:library")
+include(":bookduet:nav")
+include(":bookduet:player")
+include(":bookduet:screen:book")
+include(":bookduet:screen:connect")
+include(":bookduet:screen:discover")
+include(":bookduet:screen:home")
+include(":bookduet:screen:library")
+include(":bookduet:screen:reader")
 include(":bookduet:screen:settings")
+include(":bookduet:screen:stats")
+include(":bookduet:screen:taste")
+include(":bookduet:server")
+include(":bookduet:sources")
 include(":bookduet:store")
 include(":bookduet:testing")
 include(":bookduet:ui")
+
+// A new source or history format needs nothing here: its folder is enough.
+listOf("source", "history").forEach { kind ->
+    settingsDir.resolve("bookduet/$kind").listFiles().orEmpty().filter { it.resolve("build.gradle.kts").exists() }
+        .sorted().forEach { include(":bookduet:$kind:${it.name}") }
+}

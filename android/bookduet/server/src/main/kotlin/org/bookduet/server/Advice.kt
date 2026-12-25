@@ -1,0 +1,56 @@
+package org.bookduet.server
+
+import kotlinx.coroutines.flow.Flow
+
+/** An answer from the server, or the last one it gave when it can't be reached. */
+data class Told<T>(val what: T, val at: Long, val old: Boolean = false)
+
+/**
+ * What our server knows about books. Every question first gives the last answer, then a new one when the server can be
+ * reached. Without a server nothing comes at all, and the screens do without: see [there].
+ */
+interface Advice {
+    /** Whether the reader has connected a server that can answer. */
+    val there: Flow<Boolean>
+
+    fun scores(books: List<BookName>): Flow<Told<Scores>>
+
+    fun score(book: BookName): Flow<Told<ScoreDetails>>
+
+    fun about(book: BookName): Flow<Told<About>>
+
+    fun search(text: String, country: String, languages: List<String>): Flow<Told<Found>>
+
+    fun best(ask: BestAsked): Flow<Told<BookList>>
+
+    fun authors(genre: String?): Flow<Told<Authors>>
+
+    fun author(name: String): Flow<Told<AuthorBooks>>
+
+    fun series(name: String, author: String): Flow<Told<SeriesBooks>>
+
+    fun bestsellers(country: String): Flow<Told<BookLists>>
+
+    fun offers(ask: OffersAsked): Flow<Told<Offers>>
+
+    fun suggestions(ask: SuggestionsAsked): Flow<Told<Suggestions>>
+
+    suspend fun match(books: List<BookName>): Matches?
+
+    fun sources(): Flow<Told<InfoSources>>
+
+    suspend fun change(source: String, change: SourceChange): Boolean
+}
+
+data class BestAsked(
+    val genre: String? = null,
+    val order: Order = Order.Loved,
+    /** One rating site's own list, or all combined. */
+    val from: String? = null,
+    val languages: List<String> = emptyList(),
+    val atLeast: Int = 0,
+    val audio: Boolean = false
+) {
+    /** Many happy readers, the highest score whatever the number, or few readers and a high score. */
+    enum class Order { Loved, Highest, Gems }
+}

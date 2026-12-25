@@ -1,0 +1,119 @@
+package org.bookduet.sources
+
+import kotlinx.coroutines.flow.Flow
+import okhttp3.Headers
+import okhttp3.HttpUrl
+import org.bookduet.store.Copy
+import org.bookduet.store.FoundBook
+import org.bookduet.store.Mark
+import org.bookduet.store.Place
+import org.bookduet.store.PlaceKind
+import org.bookduet.store.Refused
+import org.bookduet.store.Sitting
+
+/**
+ * A place that has books: a folder, a server, a free library. What it can't do stays null, and the app hides what
+ * needs it. Everything here may throw [SourceProblem], and nothing else.
+ */
+interface Source {
+
+    /** Everything it has, in pieces, so that a large library shows its first books at once. */
+    fun books(): Flow<List<FoundBook>>
+
+    /** Where the bytes of [copy] are. */
+    suspend fun open(copy: Copy): Opened
+
+    /** The files [books] came across that can't be opened. */
+    suspend fun refused(): List<Refused> = emptyList()
+
+    val libraries: Libraries? get() = null
+    val sync: Sync? get() = null
+    val narration: Narration? get() = null
+    val catalogue: Catalogue? get() = null
+}
+
+sealed interface Opened {
+    /** On the phone: a file path or a `content:` address. */
+    data class Here(val address: String) : Opened
+
+    /** On a server. [headers] are secret: never log them. */
+    data class There(val address: HttpUrl, val headers: Headers = Headers.EMPTY) : Opened
+
+    /** An audiobook in several files, in order. */
+    data class Parts(val parts: List<Part>) : Opened
+
+    data class Part(val from: Opened, val title: String?, val millis: Long?)
+}
+
+/** A server that divides its books, so that some of them can stay out. */
+interface Libraries {
+    data class Library(val id: String, val name: String, val books: Int, val shown: Boolean)
+
+    suspend fun all(): List<Library>
+
+    suspend fun show(ids: Set<String>)
+}
+
+/** A server that keeps places, notes and reading time. What it doesn't keep it ignores. */
+interface Sync {
+    /** The places of every device in the book the source calls [key], the reader's other apps included. */
+    suspend fun places(key: String): List<RemotePlace>
+
+    suspend fun send(key: String, place: Place)
+
+    suspend fun marks(key: String): List<RemoteMark> = emptyList()
+
+    suspend fun send(key: String, mark: Mark) = Unit
+
+    suspend fun send(key: String, sitting: Sitting) = Unit
+}
+
+/** A [Place] before the phone knows which work it is in. */
+data class RemotePlace(
+    val device: String,
+    val name: String?,
+    val kind: PlaceKind,
+    val fraction: Double,
+    val at: String?,
+    val page: Int?,
+    val seenAt: Long
+)
+
+data class RemoteMark(val id: String, val mark: Mark, val changedAt: Long)
+
+/** A server that can read a book aloud. */
+interface Narration {
+    data class Voice(val id: String, val name: String, val language: String, val about: String?)
+
+    data class Chapter(val number: Int, val title: String, val minutes: Int?, val made: Double)
+
+    suspend fun voices(language: String): List<Voice>
+
+    suspend fun chapters(key: String, voice: String): List<Chapter>
+
+    /** Asks for [chapter], and says how far it is until it is made. */
+    fun make(key: String, voice: String, chapter: Int): Flow<Double>
+
+    suspend fun open(key: String, voice: String, chapter: Int): Opened
+}
+
+/** A source too large to list, such as a free library: it is searched, and a book is added when it is wanted. */
+interface Catalogue {
+    /** [text] empty asks for what is worth showing first. */
+    suspend fun find(text: String, language: String? = null, audio: Boolean? = null, limit: Int = 30): List<FoundBook>
+}
+
+/** Why a source couldn't do it, in the ways the reader can do something about. */
+sealed class SourceProblem(message: String, cause: Throwable? = null) : Exception(message, cause) {
+    class Unreachable(val host: String, val port: Int?, cause: Throwable? = null) : SourceProblem("no answer", cause)
+
+    class WrongLogin : SourceProblem("wrong login")
+
+    /** There is a server, but of another kind; [kind] when it can be told which. */
+    class OtherServer(val kind: String?, cause: Throwable? = null) : SourceProblem("another kind of server", cause)
+
+    class NotFound : SourceProblem("not there any more")
+
+    /** Anything else. [message] is for a report, not for the screen. */
+    class Broken(message: String, cause: Throwable? = null) : SourceProblem(message, cause)
+}

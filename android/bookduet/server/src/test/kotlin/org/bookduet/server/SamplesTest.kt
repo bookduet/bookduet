@@ -1,0 +1,51 @@
+package org.bookduet.server
+
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import java.io.File
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.serializer
+import org.junit.Test
+
+/** The server's tests read the same samples: see `samples.test.ts` there. */
+class SamplesTest {
+
+    private val strict = Json { ignoreUnknownKeys = false }
+    private val messages: Map<String, KSerializer<*>> = mapOf(
+        "about" to serializer<About>(),
+        "about.request" to serializer<BookName>(),
+        "author" to serializer<AuthorBooks>(),
+        "authors" to serializer<Authors>(),
+        "backup" to serializer<Backup>(),
+        "best" to serializer<BookList>(),
+        "bestsellers" to serializer<BookLists>(),
+        "match" to serializer<Matches>(),
+        "match.request" to serializer<MatchAsked>(),
+        "offers" to serializer<Offers>(),
+        "offers.request" to serializer<OffersAsked>(),
+        "places" to serializer<DevicePlaces>(),
+        "score" to serializer<ScoreDetails>(),
+        "score.request" to serializer<BookName>(),
+        "scores" to serializer<Scores>(),
+        "scores.request" to serializer<ScoresAsked>(),
+        "search" to serializer<Found>(),
+        "search.nothing" to serializer<Found>(),
+        "series" to serializer<SeriesBooks>(),
+        "source.request" to serializer<SourceChange>(),
+        "sources" to serializer<InfoSources>(),
+        "suggestions" to serializer<Suggestions>(),
+        "suggestions.request" to serializer<SuggestionsAsked>()
+    )
+
+    @Test
+    fun `every sample is a message the app knows, to the last field`() {
+        val samples = File(checkNotNull(javaClass.getResource("/scores.json")).toURI()).parentFile!!
+            .listFiles { file -> file.extension == "json" }!!
+        assertThat(samples.map { it.nameWithoutExtension }).containsExactlyElementsIn(messages.keys)
+        samples.forEach { sample ->
+            val read = strict.decodeFromString(messages.getValue(sample.nameWithoutExtension), sample.readText())
+            assertWithMessage(sample.name).that(read).isNotNull()
+        }
+    }
+}

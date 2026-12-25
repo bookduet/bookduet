@@ -1,0 +1,146 @@
+package org.bookduet.server
+
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import java.io.IOException
+import java.time.Clock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.serializer
+import okhttp3.Headers
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.bookduet.sources.Sources
+import org.bookduet.store.Answer
+import org.bookduet.store.Answers
+
+/** A source that is also our server says where its other half is. Every source without one leaves it null. */
+interface HasAdvice {
+    /** The address of our part of the server, and what lets us in. */
+    suspend fun advice(): Pair<HttpUrl, Headers>
+}
+
+@ContributesBinding(AppScope::class)
+@SingleIn(AppScope::class)
+@Inject
+@Suppress("TooManyFunctions") // One for each question.
+class HttpAdvice(
+    private val sources: Sources,
+    private val answers: Answers,
+    private val http: OkHttpClient,
+    private val clock: Clock
+) : Advice {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    override val there: Flow<Boolean> =
+        sources.connected.map { all -> all.any { sources.source(it.id) is HasAdvice } }.distinctUntilChanged()
+
+    override fun scores(books: List<BookName>): Flow<Told<Scores>> = post("scores", ScoresAsked(books))
+
+    override fun score(book: BookName): Flow<Told<ScoreDetails>> = post("score", book)
+
+    override fun about(book: BookName): Flow<Told<About>> = post("about", book)
+
+    override fun search(text: String, country: String, languages: List<String>): Flow<Told<Found>> =
+        get("search", "text" to text, "country" to country, "languages" to languages.joinToString(","))
+
+    override fun best(ask: BestAsked): Flow<Told<BookList>> = get(
+        "best",
+        "genre" to ask.genre,
+        "order" to ask.order.name.lowercase(),
+        "from" to ask.from,
+        "languages" to ask.languages.joinToString(","),
+        "atLeast" to ask.atLeast.takeIf { it > 0 }?.toString(),
+        "audio" to ask.audio.takeIf { it }?.toString()
+    )
+
+    override fun authors(genre: String?): Flow<Told<Authors>> = get("authors", "genre" to genre)
+
+    override fun author(name: String): Flow<Told<AuthorBooks>> = get("author", "name" to name)
+
+    override fun series(name: String, author: String): Flow<Told<SeriesBooks>> =
+        get("series", "name" to name, "author" to author)
+
+    override fun bestsellers(country: String): Flow<Told<BookLists>> = get("bestsellers", "country" to country)
+
+    override fun offers(ask: OffersAsked): Flow<Told<Offers>> = post("offers", ask)
+
+    override fun suggestions(ask: SuggestionsAsked): Flow<Told<Suggestions>> = post("suggestions", ask)
+
+    override suspend fun match(books: List<BookName>): Matches? =
+        fetch("POST", "match", emptyList(), json.encodeToString(MatchAsked(books)))?.let { read(serializer(), it) }
+
+    override fun sources(): Flow<Told<InfoSources>> = get("sources")
+
+    override suspend fun change(source: String, change: SourceChange): Boolean =
+        fetch("PUT", "sources/$source", emptyList(), json.encodeToString(change)) != null
+
+    private inline fun <reified T> get(path: String, vararg asked: Pair<String, String?>): Flow<Told<T>> =
+        ask(serializer(), "GET", path, asked.filter { it.second != null }, null)
+
+    private inline fun <reified A, reified T> post(path: String, asked: A): Flow<Told<T>> =
+        ask(serializer(), "POST", path, emptyList(), json.encodeToString(asked))
+
+    private fun <T> ask(
+        type: KSerializer<T>,
+        method: String,
+        path: String,
+        asked: List<Pair<String, String?>>,
+        body: String?
+    ): Flow<Told<T>> = flow {
+        val question = listOfNotNull(
+            path,
+            asked.joinToString("&") { "${it.first}=${it.second}" },
+            body
+        ).joinToString("?")
+        val last = answers.to(question).first()
+        val old = last?.let { read(type, it.body) }
+        if (last != null && old != null) emit(Told(old, last.at, old = true))
+        val text = fetch(method, path, asked, body) ?: return@flow
+        val new = read(type, text) ?: return@flow
+        answers.put(Answer(question, text, clock.millis()))
+        emit(Told(new, clock.millis()))
+    }
+
+    /** Null when there is no server, or it doesn't answer: the caller goes on with what it has. */
+    private suspend fun fetch(
+        method: String,
+        path: String,
+        asked: List<Pair<String, String?>>,
+        body: String?
+    ): String? {
+        val ours = sources.connected.first().firstNotNullOfOrNull { sources.source(it.id) as? HasAdvice } ?: return null
+        val (base, headers) = ours.advice()
+        val address = base.newBuilder().addPathSegments(path)
+            .apply { asked.forEach { (name, value) -> addQueryParameter(name, value) } }.build()
+        val request = Request.Builder().url(address).headers(headers)
+            .method(method, body?.toRequestBody("application/json".toMediaType())).build()
+        return withContext(Dispatchers.IO) {
+            try {
+                http.newCall(request).execute().use { if (it.isSuccessful) it.body.string() else null }
+            } catch (_: IOException) {
+                null
+            }
+        }
+    }
+
+    /** Null for an answer of an older or a newer server that can't be read. */
+    private fun <T> read(type: KSerializer<T>, text: String): T? = try {
+        json.decodeFromString(type, text)
+    } catch (_: SerializationException) {
+        null
+    }
+}

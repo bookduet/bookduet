@@ -1,0 +1,255 @@
+package org.bookduet.server
+
+import kotlinx.serialization.Serializable
+
+// What the app and our server say to each other. docs/bookduet/api has a sample of each, which the tests of both
+// sides read, so that neither can change alone. A field that may be missing has a value here for when it is.
+
+/** How a book is named to the server. The more of it is known, the surer the match. */
+@Serializable
+data class BookName(
+    val title: String,
+    val author: String,
+    val isbn: String? = null,
+    val language: String? = null,
+    /** What the server called it before. Then the rest isn't looked at. */
+    val key: String? = null
+)
+
+@Serializable
+data class ScoreOf(val key: String, val score: Double, val ratings: Int)
+
+/** POST scores */
+@Serializable
+data class ScoresAsked(val books: List<BookName>)
+
+/** In the order asked. Null for a book nobody rated. */
+@Serializable
+data class Scores(val scores: List<ScoreOf?>)
+
+/** POST score: everything behind one. */
+@Serializable
+data class ScoreDetails(
+    val key: String,
+    val score: Double,
+    val ratings: Int,
+    val typical: Double,
+    val sources: List<OfSource>,
+    val narrations: List<Narration> = emptyList()
+) {
+    @Serializable
+    data class OfSource(
+        val id: String,
+        val name: String,
+        val value: Double,
+        val outOf: Int,
+        val ratings: Int,
+        /** The same on our scale. */
+        val ours: Double,
+        val address: String? = null
+    )
+
+    @Serializable
+    data class Narration(
+        val narrator: String,
+        val score: Double,
+        val ratings: Int,
+        val minutes: Int? = null,
+        val shop: String? = null
+    )
+}
+
+/** A book the server talks about, whether or not the reader has it. */
+@Serializable
+data class KnownBook(
+    val key: String,
+    val title: String,
+    val author: String,
+    val series: String? = null,
+    val number: Double? = null,
+    val language: String? = null,
+    val year: Int? = null,
+    val cover: String? = null,
+    val score: Double? = null,
+    val ratings: Int = 0,
+    val audio: Boolean = false,
+    val minutes: Int? = null,
+    /** Names of the shops that have it. */
+    val shops: List<String> = emptyList(),
+    /** Why it is suggested, in words that follow "You liked". Null outside suggestions. */
+    val because: List<String> = emptyList(),
+    val themes: List<String> = emptyList()
+)
+
+@Serializable
+data class KnownAuthor(val name: String, val books: Int, val score: Double? = null)
+
+/** GET search */
+@Serializable
+data class Found(
+    val books: List<KnownBook>,
+    val authors: List<KnownAuthor> = emptyList(),
+    /** Names close to what was typed, when nothing was found. */
+    val meant: List<KnownAuthor> = emptyList()
+)
+
+/** GET best, GET new and GET bestsellers' lists */
+@Serializable
+data class BookList(
+    val id: String,
+    val name: String,
+    val books: List<KnownBook>,
+    val updatedAt: Long? = null,
+    /** How many there are in all. */
+    val count: Int = books.size
+)
+
+@Serializable
+data class BookLists(val lists: List<BookList>)
+
+/** GET authors */
+@Serializable
+data class Authors(val authors: List<KnownAuthor>)
+
+/** GET author: what isn't the reader's yet is the app's to work out. */
+@Serializable
+data class AuthorBooks(val name: String, val books: List<KnownBook>)
+
+/** GET series */
+@Serializable
+data class SeriesBooks(val name: String, val author: String, val books: List<KnownBook>)
+
+/** POST about */
+@Serializable
+data class About(
+    val key: String,
+    val text: String? = null,
+    val genres: List<String> = emptyList(),
+    val pages: Int? = null,
+    val year: Int? = null,
+    val language: String? = null,
+    val alike: List<KnownBook> = emptyList()
+)
+
+/** POST offers */
+@Serializable
+data class OffersAsked(val book: BookName, val country: String, val shops: List<String> = emptyList())
+
+@Serializable
+data class Offers(val books: List<Offer>, val audiobooks: List<Offer>)
+
+@Serializable
+data class Offer(
+    val shop: String,
+    val name: String,
+    val address: String,
+    /** As the shop writes it. Null when it has to be looked at there. */
+    val price: String? = null,
+    val rights: Rights,
+    val title: String? = null,
+    val narrator: String? = null,
+    val minutes: Int? = null
+)
+
+/** What one really gets for the money. */
+@Serializable
+enum class Rights { Kept, KeptIfUnprotected, TheirAppOnly }
+
+/** POST suggestions. The taste goes with it: the server keeps none of it. */
+@Serializable
+data class SuggestionsAsked(
+    val taste: TasteSent,
+    val country: String,
+    val languages: List<String>,
+    /** Only from these, when suggesting among the reader's own. */
+    val among: List<BookName>? = null
+)
+
+@Serializable
+data class TasteSent(
+    val words: String = "",
+    val likes: List<String> = emptyList(),
+    val never: List<String> = emptyList(),
+    /** From 0, only what fits, to 3, mostly what many people read. */
+    val popular: Int = 2,
+    val past: List<PastSent> = emptyList(),
+    val hidden: List<String> = emptyList()
+)
+
+@Serializable
+data class PastSent(val book: BookName, val stars: Double? = null, val finished: Boolean = false, val at: Long? = null)
+
+@Serializable
+data class Suggestions(val rows: List<Row>) {
+    @Serializable
+    data class Row(
+        val id: String,
+        val kind: Kind,
+        /** What the row is about: the book for [Kind.BecauseOf], the genre for [Kind.Genre]. */
+        val about: String? = null,
+        val books: List<KnownBook>
+    )
+
+    @Serializable
+    enum class Kind { BecauseOf, LovedInGenres, Genre, Short, Pick, NowAsAudio, NewByAuthors, FromListInShops }
+}
+
+/** POST match */
+@Serializable
+data class MatchAsked(val books: List<BookName>)
+
+@Serializable
+data class Matches(val matches: List<Match>) {
+    /** [sure] false asks the reader; [book] null when nothing fits. */
+    @Serializable
+    data class Match(val book: KnownBook? = null, val sure: Boolean = false)
+}
+
+/** GET sources */
+@Serializable
+data class InfoSources(val sources: List<InfoSource>)
+
+@Serializable
+data class InfoSource(
+    val id: String,
+    val name: String,
+    val kind: Kind,
+    val on: Boolean,
+    /** Reads pages without the site's blessing: off until the reader has read why. */
+    val unofficial: Boolean = false,
+    val narration: Boolean = false,
+    /** Gives feelings, not numbers. */
+    val reactionsOnly: Boolean = false,
+    val needsLogin: Boolean = false,
+    val signedIn: Boolean = false,
+    /** Countries it sells in or knows; empty for all. */
+    val countries: List<String> = emptyList()
+) {
+    @Serializable
+    enum class Kind { Ratings, Shop }
+}
+
+/** PUT sources/{id} */
+@Serializable
+data class SourceChange(val on: Boolean? = null, val country: String? = null, val token: String? = null)
+
+/** GET places/{key} and PUT places/{key} */
+@Serializable
+data class DevicePlaces(val places: List<DevicePlace>)
+
+@Serializable
+data class DevicePlace(
+    val device: String,
+    val name: String,
+    /** "text" or "audio" */
+    val kind: String,
+    val fraction: Double,
+    val at: String? = null,
+    val page: Int? = null,
+    val chapter: String? = null,
+    val seenAt: Long
+)
+
+/** GET backup and PUT backup: what the phone wrote, unread. */
+@Serializable
+data class Backup(val at: Long, val body: String)

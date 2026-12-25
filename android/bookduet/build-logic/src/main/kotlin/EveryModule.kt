@@ -28,7 +28,7 @@ internal fun Project.everyModule(android: CommonExtension) {
                 // Robolectric reaches into FileDescriptor internals, which JDK 25 no longer exports.
                 it.jvmArgs(
                     "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
-                    "--enable-native-access=ALL-UNNAMED",
+                    "--enable-native-access=ALL-UNNAMED"
                 )
             }
         }
