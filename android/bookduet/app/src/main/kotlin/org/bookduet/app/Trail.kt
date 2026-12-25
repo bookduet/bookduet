@@ -19,7 +19,11 @@ internal class Trail(val stack: SnapshotStateList<To>) : Go {
     /** The tab that is shown, or that the shown screen was opened from. */
     val tab: To.Tab get() = stack.last { it is To.Tab } as To.Tab
 
-    fun isSheet(entry: NavEntry<To>) = stack.lastOrNull() is To.Sheet && entry.contentKey == stack.last().toString()
+    fun isSheet(entry: NavEntry<To>): Boolean {
+        val top = stack.lastOrNull() as? To.Sheet ?: return false
+        // The library keeps to itself how it makes a key of a place.
+        return entry.contentKey == NavEntry<To>(top) {}.contentKey
+    }
 
     override fun to(place: To) {
         when {
