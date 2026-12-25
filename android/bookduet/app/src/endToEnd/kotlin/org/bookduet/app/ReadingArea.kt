@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber") // The numbers of the drawings.
+
 package org.bookduet.app
 
 import kotlinx.coroutines.flow.first
@@ -7,9 +9,11 @@ import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.DrawnPlace
 import org.bookduet.app.world.FurtherOnTablet
 import org.bookduet.app.world.Guard
+import org.bookduet.app.world.GuardAloud
 import org.bookduet.app.world.GuardDictionary
 import org.bookduet.app.world.GuardMarks
 import org.bookduet.app.world.NearTheEnd
+import org.bookduet.app.world.OnOtherDevices
 import org.bookduet.app.world.TwoPagesInGuard
 import org.bookduet.app.world.marks
 import org.bookduet.app.world.pageLook
@@ -25,7 +29,7 @@ private const val Quote = "звезда пастушеская — вечерн�
 
 object ReadingArea : Area('E') {
 
-    override val notBuilt = "E3 E9"
+    override val notBuilt = "E3"
 
     /** The page itself, which only a phone has, or what is over it. */
     private fun Walker.read() {
@@ -55,6 +59,7 @@ object ReadingArea : Area('E') {
         over("E5") { To.Contents(it) }
         walkFrom("E1", "E6") { holdWord("пастушеская") }
         at("E8", DrawnLibrary, Guard, FurtherOnTablet) { open(To.Read(book())) }
+        devices()
         over("E10", CheckedLately) { To.ReaderMenu(it) }
         at("E11", DrawnLibrary, Guard) {
             read()
@@ -69,6 +74,26 @@ object ReadingArea : Area('E') {
         look()
         words()
         lists()
+    }
+
+    private fun devices() {
+        over("E9", GuardAloud, OnOtherDevices) { To.Devices(it) }
+        val named = "a device has the name its owner gave it, in the middle of a line too"
+        differs("E9", "Audiobook, tablet", "Audiobook, Tablet", named)
+        tapping("E9", "Check again", "ask the servers", { world.server.requestCount }) { before ->
+            world.server.requestCount > before as Int
+        }
+        tapping("E9", "Tablet", "go to the tablet's page") { isOnPage(Book, 41) }
+        tapping("E9", "Go", "go to the first of them") { isOnPage(Book, 41) }
+        tapping("E9", "Web reader", "go to that page") { isOnPage(Book, 12) }
+        tapping("E9", "This phone", "stay") { isOnPage(Book, 5) }
+        tapping("E9", "Audiobook, tablet", "play from there") { sees("E7", "[pause]") && isHeard(Book, 7_080_000) }
+        tapping(
+            "E8",
+            "Go to page 41",
+            "go there, with a way back"
+        ) { isOnPage(Book, 41) && sees("E1", "Back to page 5") }
+        tapping("E8", "Stay on page 5", "stay") { isOnPage(Book, 5) }
     }
 
     private fun page() {
