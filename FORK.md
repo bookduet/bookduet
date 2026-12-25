@@ -24,6 +24,7 @@ The server stays at the root so upstream updates merge without moving files. Kee
 ## Changes from upstream
 
 - `.gitignore`, `.dockerignore`: make room for `android/`.
+- `.github/`: BookOrbit's workflows, issue forms, code owners, funding link and dependency updates are removed. Ours are the `bookduet-` files there.
 - `.github/README.md`: BookDuet's front page. GitHub shows it instead of the root `README.md`, which stays BookOrbit's so updates merge cleanly.
 
 Add every change here, with its date once released.
@@ -37,11 +38,19 @@ git fetch bookorbit --tags && git merge v3.14.0      # server: use a release tag
 git fetch lirelle refs/tags/v1.4.0 && git subtree merge --prefix=android FETCH_HEAD   # app: use a release tag
 ```
 
+An update that changes a file we removed stops with "deleted by us". Remove those again, and only those:
+
+```bash
+git status --porcelain | sed -n 's/^DU //p' | xargs -r git rm -q
+```
+
+An update can also bring a new workflow, which merges without a conflict and would run here. `scripts/bookduet/check.sh docs` fails until it is removed: run it before pushing an update.
+
 Do not fetch all of Lirelle's tags: BookOrbit uses the same `v1.2.3` names.
 
 ## Building the app
 
-It needs JDK 25 (Gradle downloads it) and the Android SDK, named in `android/local.properties`.
+It needs JDK 25 (Gradle downloads it) and the Android SDK, named as `sdk.dir` in `local.properties` in `android/`.
 
 ```bash
 cd android && ./gradlew assembleDebug testDebugUnitTest testAndroidHostTest
@@ -49,7 +58,10 @@ cd android && ./gradlew assembleDebug testDebugUnitTest testAndroidHostTest
 
 `testDebugUnitTest` alone runs only the `app` module's tests; the other modules' run under `testAndroidHostTest`.
 
+## Checks
+
+`scripts/bookduet/check.sh` runs the checks, `scripts/bookduet/check.sh app-test` one of them. `.github/workflows/bookduet-checks.yml` runs the same on GitHub, and also looks for secrets and missing licences.
+
 ## Before publishing
 
-- The GitHub workflows at the root are BookOrbit's: they publish images and sync translations. Keep Actions turned off in the repository settings until they are replaced. Deleting them here would cause conflicts on every update. Those in `android/.github` do not run from there.
 - The app still carries Lirelle's name, icon and ID (`app.tfdn.lirelle`), and the website still says BookOrbit. Replace both. Add the notices required by ADDITIONAL_TERMS.md to the website, and Lirelle's copyright and licence to the app's About screen.
