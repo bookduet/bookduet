@@ -261,13 +261,13 @@ const SITES: Record<string, Answer> = {
 export function fakeSites() {
   const asked: string[] = [];
   const sites = { ...SITES };
-  const web: Web = (address, init) => {
+  const web: Web = async (address, init) => {
     asked.push(address);
     const url = new URL(address);
     const site = sites[url.host];
-    if (!site) return Promise.reject(new Error(`No test may ask ${url.host}`));
-    const answer = site(url, init);
-    return Promise.resolve(answer instanceof Response ? answer : Response.json(answer));
+    if (!site) throw new Error(`No test may ask ${url.host}`);
+    const answer = await site(url, init);
+    return answer instanceof Response ? answer : Response.json(answer);
   };
   return { web, asked, sites };
 }

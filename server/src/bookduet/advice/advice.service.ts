@@ -122,14 +122,20 @@ export class AdviceService {
 
   async search(userId: number, text: string, country: string | undefined, languages: readonly string[]): Promise<Found> {
     const used = await this.info.usedBy(userId, country);
-    await this.info.search({ text }, used);
-    const { works, authors } = await this.works.search(text, languages);
-    const nothing = works.length === 0 && authors.length === 0;
+    const all = await this.info.search({ text }, used);
+    const isEmpty = (found: { works: Work[]; authors: Author[] }) => found.works.length === 0 && found.authors.length === 0;
+    let found = await this.works.search(text, languages);
+    // "Nothing" would be wrong while a slow site is still looking.
+    if (!all && isEmpty(found)) {
+      await this.info.search({ text }, used);
+      found = await this.works.search(text, languages);
+    }
+    const { works, authors } = found;
     this.later(works, used);
     return {
       books: await this.known(works, used, languages),
       authors: await this.knownAuthors(authors, used),
-      meant: nothing ? await this.knownAuthors(await this.works.meant(text), used) : [],
+      meant: isEmpty(found) ? await this.knownAuthors(await this.works.meant(text), used) : [],
     };
   }
 

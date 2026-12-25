@@ -137,6 +137,37 @@ describe('Which book is which', () => {
     expect(sources.map((source) => source.id)).toContain('hardcover');
   });
 
+  it('keeps the ratings of the entry most have rated when a site has a book twice', async () => {
+    const marks: Record<string, number> = { 9001: 1, 9002: 11_900, 9003: 2 };
+    const names = { rusname: 'Записки покойника', all_autor_rusname: 'Михаил Булгаков' };
+    world.sites['api.fantlab.ru'] = ({ pathname }) => {
+      if (pathname === '/search-works')
+        return Object.entries(marks).map(([id, count]) => ({ work_id: id, ...names, name_eng: 'novel', midmark_by_weight: [8], markcount: count }));
+      const id = pathname.split('/')[2];
+      return {
+        work_id: id,
+        work_name: names.rusname,
+        authors: [{ type: 'autor', name: names.all_autor_rusname }],
+        rating: { rating: 8, voters: marks[id] },
+      };
+    };
+    const { books } = (await world.ask('GET', encodeURI('search?text=записки покойника&country=GB'))).body as { books: KnownBook[] };
+    expect(books.map((book) => book.ratings)).toEqual([11_900]);
+    // Opened, the site is asked again, about the book itself.
+    const opened = (await score(names.rusname, names.all_autor_rusname)).body as ScoreDetails;
+    expect(opened.sources.map((source) => source.ratings)).toEqual([11_900]);
+  });
+
+  it('waits for a slow site when the others have nothing', async () => {
+    const { 'openlibrary.org': usual } = world.sites;
+    const slow = { key: '/works/OL95W', title: 'Roadside Picnic', author_name: ['Arkady Strugatsky'] };
+    world.sites['api.fantlab.ru'] = () => [];
+    world.sites['openlibrary.org'] = () => new Promise((answer) => setTimeout(() => answer({ docs: [slow] }), 7000));
+    const { books } = (await world.ask('GET', encodeURI('search?text=roadside picnic&country=GB'))).body as { books: KnownBook[] };
+    expect(books.map((book) => book.title)).toEqual(['Roadside Picnic']);
+    world.sites['openlibrary.org'] = usual;
+  }, 20_000);
+
   it('asks a site that answers with a puzzle once, and not for every book', async () => {
     const puzzled = ['books.yandex.ru', 'www.amazon.co.uk'];
     for (const host of puzzled) world.sites[host] = () => new Response('<html>Are you a robot?</html>');
