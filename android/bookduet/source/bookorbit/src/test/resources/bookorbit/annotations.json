@@ -1,0 +1,23 @@
+[
+ {
+  "id": 1,
+  "bookId": 5,
+  "cfi": "epubcfi(/6/4!/4/2,/1:0,/1:5)",
+  "jumpFileId": 7,
+  "pageno": null,
+  "text": "Hello",
+  "color": "#FACC15",
+  "style": "highlight",
+  "note": null,
+  "chapterTitle": null,
+  "origin": "web",
+  "pdf": null,
+  "page": null,
+  "positionStatus": "exact",
+  "chapterIndex": null,
+  "highlightedAt": "2026-12-25T11:02:03.014Z",
+  "createdAt": "2026-12-25T11:02:03.014Z",
+  "updatedAt": "2026-12-25T11:02:03.105Z",
+  "starredAt": null
+ }
+]

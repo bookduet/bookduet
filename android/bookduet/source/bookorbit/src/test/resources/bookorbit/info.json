@@ -1,0 +1,73 @@
+{
+ "containerPath": "content.opf",
+ "rootPath": "",
+ "spine": [
+  {
+   "idref": "titlepage",
+   "href": "titlepage.xhtml",
+   "mediaType": "application/xhtml+xml",
+   "linear": true
+  },
+  {
+   "idref": "html",
+   "href": "index.html",
+   "mediaType": "application/xhtml+xml",
+   "linear": true
+  }
+ ],
+ "manifest": [
+  {
+   "id": "cover",
+   "href": "cover_image.jpg",
+   "mediaType": "image/jpeg",
+   "size": 60212
+  },
+  {
+   "id": "titlepage",
+   "href": "titlepage.xhtml",
+   "mediaType": "application/xhtml+xml",
+   "size": 873
+  },
+  {
+   "id": "html",
+   "href": "index.html",
+   "mediaType": "application/xhtml+xml",
+   "size": 766
+  },
+  {
+   "id": "page_css",
+   "href": "page_styles.css",
+   "mediaType": "text/css",
+   "size": 51
+  },
+  {
+   "id": "css",
+   "href": "stylesheet.css",
+   "mediaType": "text/css",
+   "size": 154
+  },
+  {
+   "id": "ncx",
+   "href": "toc.ncx",
+   "mediaType": "application/x-dtbncx+xml",
+   "size": 683
+  }
+ ],
+ "optionalFiles": [],
+ "toc": {
+  "label": "Table of Contents",
+  "children": [
+   {
+    "label": "Start",
+    "href": "titlepage.xhtml"
+   }
+  ]
+ },
+ "metadata": {
+  "title": "Pride and Prejudice",
+  "creator": "Jane Austen",
+  "language": "en",
+  "identifier": "21a55ac9-5161-4be2-b2b4-034899d09b15"
+ },
+ "coverPath": "cover_image.jpg"
+}

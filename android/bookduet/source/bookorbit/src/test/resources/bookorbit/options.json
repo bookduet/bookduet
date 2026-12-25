@@ -1,0 +1,5 @@
+{
+ "passwordLoginEnabled": true,
+ "allowRegistration": false,
+ "oidcProviders": []
+}

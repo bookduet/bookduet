@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opds">Another catalogue</string>
+    <string name="opds_about">Any OPDS address</string>
+    <string name="opds_address">Catalogue address</string>
+    <string name="opds_note">Leave empty if it\'s open.</string>
+</resources>

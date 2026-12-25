@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calibre">Calibre</string>
+    <string name="calibre_about">Content server</string>
+    <string name="calibre_note">Leave both empty if your server has no login.</string>
+</resources>

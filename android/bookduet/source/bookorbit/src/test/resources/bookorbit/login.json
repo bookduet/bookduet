@@ -1,0 +1,5 @@
+{
+ "accessToken": "access-1", "accessTokenExpiresAt": "2026-12-25T11:14:42.000Z",
+ "refreshToken": "refresh-1", "refreshTokenExpiresAt": "2027-01-01T10:59:42.050Z", "sessionId": 2,
+ "user": {"id": 1, "username": "reader", "name": "Reader", "email": "reader@example.org", "permissions": ["*"]}
+}

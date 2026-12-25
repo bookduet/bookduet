@@ -1,0 +1,151 @@
+{
+    "content": [
+        {
+            "id": "0SMWSRTP3QQG8",
+            "libraryId": "0SMWSRTM3QW5S",
+            "name": "Tiny",
+            "url": "/books/Tiny",
+            "created": "2026-12-25T10:45:11Z",
+            "lastModified": "2026-12-25T10:45:11Z",
+            "fileLastModified": "2026-12-25T10:44:30Z",
+            "booksCount": 1,
+            "booksReadCount": 0,
+            "booksUnreadCount": 1,
+            "booksInProgressCount": 0,
+            "metadata": {
+                "status": "ONGOING",
+                "statusLock": false,
+                "title": "Tiny",
+                "titleLock": false,
+                "titleSort": "Tiny",
+                "titleSortLock": false,
+                "summary": "",
+                "summaryLock": false,
+                "readingDirection": "",
+                "readingDirectionLock": false,
+                "publisher": "",
+                "publisherLock": false,
+                "ageRating": null,
+                "ageRatingLock": false,
+                "language": "",
+                "languageLock": false,
+                "genres": [],
+                "genresLock": false,
+                "tags": [],
+                "tagsLock": false,
+                "totalBookCount": null,
+                "totalBookCountLock": false,
+                "sharingLabels": [],
+                "sharingLabelsLock": false,
+                "links": [],
+                "linksLock": false,
+                "alternateTitles": [],
+                "alternateTitlesLock": false,
+                "created": "2026-12-25T10:45:11Z",
+                "lastModified": "2026-12-25T10:45:12Z"
+            },
+            "booksMetadata": {
+                "authors": [],
+                "notableEntities": [],
+                "tags": [],
+                "releaseDate": null,
+                "summary": "",
+                "summaryNumber": "",
+                "created": "2026-12-25T10:45:11Z",
+                "lastModified": "2026-12-25T10:45:12Z"
+            },
+            "deleted": false,
+            "oneshot": false
+        },
+        {
+            "id": "0SMWSRTP7QMYS",
+            "libraryId": "0SMWSRTM3QW5S",
+            "name": "Bulgakov",
+            "url": "/books/Bulgakov",
+            "created": "2026-12-25T10:45:12Z",
+            "lastModified": "2026-12-25T10:45:12Z",
+            "fileLastModified": "2026-12-25T10:44:30Z",
+            "booksCount": 1,
+            "booksReadCount": 0,
+            "booksUnreadCount": 1,
+            "booksInProgressCount": 0,
+            "metadata": {
+                "status": "ONGOING",
+                "statusLock": false,
+                "title": "Bulgakov",
+                "titleLock": false,
+                "titleSort": "Bulgakov",
+                "titleSortLock": false,
+                "summary": "",
+                "summaryLock": false,
+                "readingDirection": "",
+                "readingDirectionLock": false,
+                "publisher": "",
+                "publisherLock": false,
+                "ageRating": null,
+                "ageRatingLock": false,
+                "language": "ru",
+                "languageLock": false,
+                "genres": [
+                    "роман",
+                    "классика"
+                ],
+                "genresLock": false,
+                "tags": [],
+                "tagsLock": false,
+                "totalBookCount": null,
+                "totalBookCountLock": false,
+                "sharingLabels": [],
+                "sharingLabelsLock": false,
+                "links": [],
+                "linksLock": false,
+                "alternateTitles": [],
+                "alternateTitlesLock": false,
+                "created": "2026-12-25T10:45:12Z",
+                "lastModified": "2026-12-25T10:45:12Z"
+            },
+            "booksMetadata": {
+                "authors": [
+                    {
+                        "name": "Михаил Булгаков",
+                        "role": "writer"
+                    }
+                ],
+                "notableEntities": [],
+                "tags": [],
+                "releaseDate": "1925-01-01",
+                "summary": "Киев, 1918.",
+                "summaryNumber": "1",
+                "created": "2026-12-25T10:45:12Z",
+                "lastModified": "2026-12-25T10:45:12Z"
+            },
+            "deleted": false,
+            "oneshot": false
+        }
+    ],
+    "pageable": {
+        "pageNumber": 0,
+        "pageSize": 100,
+        "sort": {
+            "empty": true,
+            "sorted": false,
+            "unsorted": true
+        },
+        "offset": 0,
+        "paged": true,
+        "unpaged": false
+    },
+    "last": true,
+    "totalElements": 2,
+    "totalPages": 1,
+    "size": 100,
+    "number": 0,
+    "first": true,
+    "numberOfElements": 2,
+    "sort": {
+        "empty": true,
+        "sorted": false,
+        "unsorted": true
+    },
+    "empty": false
+}

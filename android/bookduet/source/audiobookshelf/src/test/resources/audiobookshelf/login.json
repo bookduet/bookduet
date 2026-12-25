@@ -1,0 +1,31 @@
+{
+ "user": {
+  "id": "8ff1174e-1d3b-4f96-b1d4-c43cd2a6c8ac",
+  "username": "reader",
+  "email": null,
+  "type": "user",
+  "mediaProgress": [],
+  "seriesHideFromContinueListening": [],
+  "bookmarks": [],
+  "isActive": true,
+  "isLocked": false,
+  "lastSeen": null,
+  "createdAt": 1798195528568,
+  "permissions": {
+   "download": true,
+   "update": false,
+   "delete": false,
+   "upload": false,
+   "createEreader": false,
+   "accessAllLibraries": true,
+   "accessAllTags": true,
+   "accessExplicitContent": true,
+   "selectedTagsNotAccessible": false
+  },
+  "librariesAccessible": [],
+  "itemTagsSelected": [],
+  "hasOpenIDLink": false,
+  "refreshToken": "refresh-1",
+  "accessToken": "access-1"
+ }
+}

@@ -1,0 +1,74 @@
+{
+ "items": [
+  {
+   "id": 1,
+   "libraryId": 1,
+   "status": "present",
+   "coverAspectRatio": "2/3",
+   "title": "Белая гвардия",
+   "seriesId": 1,
+   "seriesName": "Булгаков",
+   "seriesIndex": "2",
+   "seriesUnit": null,
+   "seriesVolumeIndex": null,
+   "seriesMemberships": [
+    {
+     "seriesId": 1,
+     "seriesName": "Булгаков",
+     "seriesIndex": "2",
+     "unit": null,
+     "volumeIndex": null,
+     "displayOrder": 0,
+     "expectedBookCount": null,
+     "kind": "books"
+    }
+   ],
+   "authors": [
+    "Михаил Булгаков"
+   ],
+   "files": [
+    {
+     "id": 1,
+     "format": "epub",
+     "role": "primary",
+     "sizeBytes": 149500,
+     "mediaOverlay": {
+      "available": false,
+      "durationSeconds": null
+     }
+    }
+   ],
+   "publishedDate": "1925-01-01",
+   "publishedYear": 1925,
+   "language": "ru",
+   "genres": [
+    "Классика",
+    "Роман"
+   ],
+   "rating": null,
+   "ratingExact": null,
+   "readingProgress": null,
+   "readStatus": null,
+   "addedAt": "2026-12-25T10:59:48.184Z",
+   "updatedAt": "2026-12-25T10:59:48.294Z",
+   "coverVersion": "ebook:2026-12-25T10:59:48.278Z:-",
+   "metadataScore": 66,
+   "hasCover": true,
+   "hasMetadataLocks": false,
+   "lockedFields": [],
+   "subtitle": null,
+   "publisher": null,
+   "editionName": null,
+   "pageCount": null,
+   "isbn13": null,
+   "hardcoverId": null,
+   "hardcoverEditionId": null,
+   "narrators": [],
+   "tags": [],
+   "customMetadata": []
+  }
+ ],
+ "total": 1,
+ "page": 0,
+ "size": 200
+}
