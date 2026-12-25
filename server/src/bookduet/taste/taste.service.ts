@@ -7,12 +7,12 @@ import type { Used } from '../info/choices.service';
 import { answers, InfoService } from '../info/info.service';
 import { CAUTION, scoreOf, stepsOf } from '../score/score';
 import { genreOf } from '../works/genres';
-import { authorKey, languageOf, plainWords, sameAuthor, titleKey } from '../works/names';
+import { authorKey, languageOf, plainWords, sameAuthor, titleKey, titlesAlike } from '../works/names';
 import type { Work } from '../works/work';
 import { WorksService, type Asked } from '../works/works.service';
 import { onlyNext, type Taste } from './mix';
 import { becauseIn, likedAuthors, likedGenres, rowsOf, themesIn, usualGenres, type Book, type Planned } from './rows';
-import type { PastDto, SuggestionsAskedDto } from './taste.dto';
+import type { NamedDto, PastDto, SuggestionsAskedDto } from './taste.dto';
 import { crowdOf, TasteRepository } from './taste.repository';
 import { genresSaid, hasTheme, weightOf } from './words';
 
@@ -57,6 +57,8 @@ export class TasteService {
     const own = among && (await this.ownOf(among.map((book) => ({ book }))));
     const [likes, never] = [await this.named(told.likes), await this.named(told.never)];
     const [hidden, usual] = await Promise.all([this.works.idsOf(told.hidden ?? []), this.kept.get('genres', () => this.repository.genres())]);
+    const isRead = ({ stars, finished, work }: Own) => !!stars || !!finished || hidden.has(work.id);
+    const read = past.filter(isRead).map(({ work }) => work);
     const written = genresSaid(told.words ?? '');
     for (const genre of written.never) never.genres.add(genre);
 
@@ -76,10 +78,11 @@ export class TasteService {
 
     const { works, listed } = own
       ? { works: own.map(({ work }) => work), listed: undefined }
-      : await this.pool(tasteFrom(await books(known)), usual, used, languages);
+      : await this.pool(tasteFrom(await books(known)), usual, used, languages, read);
+    // The next volume may be one the reader doesn't have. Then a later one isn't.
+    const missing = own ? await this.volumesOf(works, read) : [];
     // Those of the reader last: by now they know what is like them.
-    const all = await books([...works, ...known], listed);
-    const isRead = ({ stars, finished, work }: Own) => !!stars || !!finished || hidden.has(work.id);
+    const all = await books([...works, ...missing, ...known], listed);
     const gone = past.filter((each) => !own || isRead(each)).map(({ work }) => all.get(work.id)!);
     const isWanted = wanted({ gone, hidden, never, languages: own ? [] : languages });
     const there = [...new Set(works.map((work) => all.get(work.id)!))];
@@ -89,8 +92,8 @@ export class TasteService {
       usual,
       choices: onlyNext(
         there.filter(isWanted),
-        there,
-        past.filter(isRead).map(({ work }) => all.get(work.id)!),
+        [...there, ...missing.map((work) => all.get(work.id)!)],
+        read.map((work) => all.get(work.id)!),
       ),
       waiting: past
         .filter((each) => !isRead(each))
@@ -109,22 +112,32 @@ export class TasteService {
     return books.flatMap(({ book, ...said }, at) => (works[at] ? [{ ...said, work: works[at], called: book }] : []));
   }
 
-  /** The app sends genres, authors and themes as one list. */
-  private async named(words: readonly string[] = []): Promise<Named> {
+  private async named(all: readonly NamedDto[] = []): Promise<Named> {
     const named: Named = { genres: new Set(), authors: [], themes: new Set() };
-    const authors = await this.works.authorsNamed(words);
-    for (const word of words) {
-      const genre = genreOf(word);
-      const id = authors.get(authorKey(word)) ?? (genre ? undefined : (await this.works.authorCalled(word))?.id);
-      if (id !== undefined) named.authors.push({ id: String(id), name: word });
-      else if (genre) named.genres.add(genre);
-      else named.themes.add(word);
+    const authors = await this.works.authorsNamed(all.flatMap(({ kind, name }) => (kind === 'Author' ? [name] : [])));
+    for (const { kind, name } of all) {
+      if (kind === 'Author') {
+        // One that no site told of yet goes by the name, as in `booksOf`. A name without a letter is nobody's.
+        const id = authors.get(authorKey(name)) ?? (await this.works.authorCalled(name))?.id ?? authorKey(name);
+        if (id) named.authors.push({ id: String(id), name });
+        continue;
+      }
+      const genre = kind === 'Genre' ? genreOf(name) : null;
+      if (genre) named.genres.add(genre);
+      // A genre the sites have no name for may still be in what a book is about.
+      else named.themes.add(name);
     }
     return named;
   }
 
   /** Where to look for books: in the genres and by the authors the reader likes, among those like what they liked, and in the lists. */
-  private async pool(taste: Taste<Book>, usual: ReadonlyMap<string, number>, used: readonly Used[], languages: readonly string[]) {
+  private async pool(
+    taste: Taste<Book>,
+    usual: ReadonlyMap<string, number>,
+    used: readonly Used[],
+    languages: readonly string[],
+    read: readonly Work[],
+  ) {
     const counted = countedOf(used);
     const best = (genre: string | null, order: 'loved' | 'gems' = 'loved') =>
       this.advice.bestOf(counted, { order, genre, languages, atLeast: 0, audio: false, skip: 0 });
@@ -147,8 +160,14 @@ export class TasteService {
     const ids = new Set([...byGenre.flatMap((list) => list.ids), ...alike.flat(), ...known, ...listed]);
     const works = [...(await this.works.inOrder([...ids])), ...byAuthors];
     // The volume that comes next may not be among them.
-    const volumes = await this.works.volumes([...new Set(works.flatMap((work) => work.seriesKeys))], MOST_VOLUMES);
-    return { works: [...works, ...volumes], listed };
+    return { works: [...works, ...(await this.volumesOf([...works, ...read], read))], listed };
+  }
+
+  /** Volumes of the series these works are in, first those nearest to the last one that was read. */
+  private volumesOf(works: readonly Work[], read: readonly Work[]): Promise<Work[]> {
+    const last = new Map(works.flatMap((work) => work.seriesKeys.map((key) => [key, 0])));
+    for (const { seriesKeys, number } of read) for (const key of seriesKeys) if (last.has(key)) last.set(key, Math.max(last.get(key)!, number ?? 0));
+    return this.works.volumes(last, MOST_VOLUMES);
   }
 
   /** What there is to know of these works to choose among them. */
@@ -227,14 +246,17 @@ function wanted({ gone, hidden, never, languages }: { gone: Book[]; hidden: Set<
   const ids = new Set([...gone.map(({ id }) => id), ...hidden]);
   // Sites don't always see that two books are the same.
   const nameOf = (book: Book) => `${titleKey(book.work.title)}|${book.author}`;
-  const names = new Set(gone.map(nameOf));
+  const titles = new Map<string, string[]>();
+  for (const book of gone) titles.set(nameOf(book), [...(titles.get(nameOf(book)) ?? []), book.work.title]);
+  // Volumes may differ only in brackets, which `titleKey` leaves out.
+  const isGone = (book: Book) => ids.has(book.id) || !!titles.get(nameOf(book))?.some((title) => titlesAlike(title, book.work.title) === 'sure');
   const authors = new Set(never.authors.map(({ id }) => id));
   const themes = [...never.themes];
   const isBy = (work: Work, name: string) =>
     [work.author, ...work.names.map(({ author }) => author)].some((author) => author && sameAuthor(author, name) !== 'no');
   return (book: Book) => {
     const { work } = book;
-    if (ids.has(book.id) || names.has(nameOf(book)) || authors.has(book.author)) return false;
+    if (isGone(book) || authors.has(book.author)) return false;
     if (languages.length > 0 && work.languages.length > 0 && !work.languages.some((each) => languages.includes(each))) return false;
     if (book.genres.some((genre) => never.genres.has(genre)) || never.authors.some(({ name }) => isBy(work, name))) return false;
     const words = themes.length > 0 ? textOf(work) : [];

@@ -168,13 +168,20 @@ data class SuggestionsAsked(
 @Serializable
 data class TasteSent(
     val words: String = "",
-    val likes: List<String> = emptyList(),
-    val never: List<String> = emptyList(),
+    val likes: List<Named> = emptyList(),
+    val never: List<Named> = emptyList(),
     /** From 0, only what fits, to 3, mostly what many people read. */
     val popular: Int = 2,
     val past: List<PastSent> = emptyList(),
     val hidden: List<String> = emptyList()
-)
+) {
+    @Serializable
+    data class Named(
+        /** "Genre", "Author" or "Theme": London may be any of them. */
+        val kind: String,
+        val name: String
+    )
+}
 
 @Serializable
 data class PastSent(val book: BookName, val stars: Double? = null, val finished: Boolean = false, val at: Long? = null)

@@ -23,12 +23,11 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
 
     private suspend fun taste(): TasteSent {
         val chosen = settings.all().first().associate { it.name to it.value }
-        // Themes and authors are liked in the same way as genres: the server tells them apart by itself.
         val (likes, never) = tastes.all().first().sortedBy { Order.indexOf(it.kind) }.partition { it.liked }
         return TasteSent(
             words = chosen[Words].orEmpty(),
-            likes = likes.map { it.name },
-            never = never.map { it.name },
+            likes = likes.map { TasteSent.Named(it.kind.name, it.name) },
+            never = never.map { TasteSent.Named(it.kind.name, it.name) },
             popular = chosen[Popular]?.toIntOrNull() ?: PopularAtFirst,
             past = past(),
             hidden = (hiddenBooks() + books.keptOutKeys()).distinct().take(MostNamed)

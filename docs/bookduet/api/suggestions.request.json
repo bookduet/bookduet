@@ -2,11 +2,20 @@
  "taste": {
   "words": "Умная проза с юмором, без ужасов.",
   "likes": [
-   "Fantasy",
-   "Зелазны"
+   {
+    "kind": "Genre",
+    "name": "Fantasy"
+   },
+   {
+    "kind": "Author",
+    "name": "Зелазны"
+   }
   ],
   "never": [
-   "Horror"
+   {
+    "kind": "Genre",
+    "name": "Horror"
+   }
   ],
   "popular": 2,
   "past": [
