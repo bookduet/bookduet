@@ -57,6 +57,9 @@ class ConnectedSourcesTest {
     private val secrets = MemorySecrets()
     private val one = Kind("one")
     private val two = Kind("two", at = "http://two")
+    private val library = Library()
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val free = FreeLibraries(setOf(one, two, library), database.settings(), context)
     private var signature: String? = null
     private val http = OkHttpClient().newBuilder().addInterceptor { chain ->
         // Every address in these tests is there.
@@ -65,8 +68,9 @@ class ConnectedSourcesTest {
     }.build()
     private val reach: Reach = Reach(http, database.connections(), secrets, lazy { sources })
     private val sources: ConnectedSources = ConnectedSources(
-        setOf(one, two),
+        setOf(one, two, library),
         database.connections(),
+        free,
         database.books(),
         database.answers(),
         secrets,
@@ -130,7 +134,7 @@ class ConnectedSourcesTest {
             runBlocking { connect("one", answers("http://two")) }
         }
         assertThat(problem.kind).isEqualTo("two")
-        assertThat(sources.connected.first()).isEmpty()
+        assertThat(connected.first()).isEmpty()
     }
 
     @Test
@@ -140,7 +144,7 @@ class ConnectedSourcesTest {
         connect("one", answers().copy(password = "other"), change = id)
         sources.source(id)
         assertThat(one.opened.last().second).containsExactly("password", "other")
-        assertThat(sources.connected.first()).hasSize(1)
+        assertThat(connected.first()).hasSize(1)
         assertThat(connected().addedAt).isEqualTo(1_000L)
     }
 
@@ -219,7 +223,7 @@ class ConnectedSourcesTest {
         while (one.asked == 0) delay(1)
         sources.remove(id)
         check.await()
-        assertThat(sources.connected.first()).isEmpty()
+        assertThat(connected.first()).isEmpty()
         assertThat(database.books().count()).isEqualTo(0)
     }
 
@@ -294,7 +298,31 @@ class ConnectedSourcesTest {
         return connected
     }
 
-    private suspend fun connected() = sources.connected.first().single()
+    private suspend fun connected() = connected.first().single()
+
+    private val connected get() = database.connections().all()
+
+    @Test
+    fun `a free library is there by itself, until the reader turns it off`() = runTest {
+        val shown = sources.connected.first().single()
+        assertThat(shown.id).isEqualTo("library")
+        assertThat(sources.source(shown.id)?.catalogue).isEqualTo(library)
+        assertThat(free.all.first().map { it.kind to it.on }).containsExactly(library to true)
+        database.books().add("library", listOf(book("1", "War")), 1)
+        sources.check()
+        free.turn("library", false)
+        assertThat(sources.connected.first()).isEmpty()
+        assertThat(free.all.first().single().on).isFalse()
+        // Its book stays and opens.
+        val copy = database.books().search("War").flatMap { database.books().copies(it.id) }.single()
+        assertThat(sources.open(copy)).isEqualTo(Opened.Here("/1"))
+    }
+
+    private class Library : FreeLibrary("library", android.R.string.ok, 0, 0, place = 1) {
+        override suspend fun open(copy: Copy) = Opened.Here("/${copy.key}")
+
+        override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int) = emptyList<FoundBook>()
+    }
 
     private fun book(key: String, title: String) = FoundBook(key, title, "Someone", listOf(FoundFile("epub")))
 

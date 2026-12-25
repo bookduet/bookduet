@@ -1,21 +1,21 @@
 package org.bookduet.source.opds
 
-import javax.xml.parsers.DocumentBuilderFactory
 import okhttp3.HttpUrl
 import org.bookduet.sources.Facts
-import org.bookduet.sources.SourceProblem
+import org.bookduet.sources.Xml
+import org.bookduet.sources.all
+import org.bookduet.sources.children
+import org.bookduet.sources.one
+import org.bookduet.sources.said
 import org.bookduet.store.FoundBook
 import org.w3c.dom.Element
-import org.w3c.dom.Node
-import org.xml.sax.InputSource
-import org.xml.sax.SAXException
 
 /** OPDS 1.2: Atom feeds. */
 @Suppress("TooManyFunctions") // Most are one line that makes XML easier to ask.
 internal object Atom {
 
     fun feed(text: String, at: HttpUrl): Feed {
-        val root = root(text).takeIf { it.localName == "feed" } ?: throw SourceProblem.OtherServer(null)
+        val root = Xml.root(text, "feed")
         val links = root.links(at)
         val entries = root.all("entry").map { Entry(it, at) }
         val search = links.filter { it.rel == "search" }.sortedByDescending { "atom+xml" in it.type }.firstOrNull()
@@ -34,9 +34,8 @@ internal object Atom {
 
     /** The template in an OpenSearch description, the page that says how a site is searched. */
     fun template(text: String, at: HttpUrl): String? {
-        val urls = root(
-            text
-        ).all("Url").sortedBy { url -> Searches.indexOfFirst { it in url.getAttribute("type") }.mod(Last) }
+        val urls = Xml.root(text).all("Url")
+            .sortedBy { url -> Searches.indexOfFirst { it in url.getAttribute("type") }.mod(Last) }
         return urls.map { it.getAttribute("template") }.firstOrNull { it.isNotEmpty() }?.let { absolute(it, at) }
     }
 
@@ -44,21 +43,6 @@ internal object Atom {
     fun absolute(href: String, at: HttpUrl): String {
         val words = href.indexOf('{').takeIf { it >= 0 } ?: href.length
         return "${at.resolve(href.take(words)) ?: return href}" + href.drop(words)
-    }
-
-    private fun root(text: String): Element = try {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            isExpandEntityReferences = false
-        }
-        val builder = factory.newDocumentBuilder().apply {
-            // Nothing a catalogue names is fetched while it is read.
-            setEntityResolver { _, _ -> InputSource("".reader()) }
-            setErrorHandler(null)
-        }
-        builder.parse(InputSource(text.trimStart().reader())).documentElement
-    } catch (problem: SAXException) {
-        throw SourceProblem.OtherServer(null, problem)
     }
 
     private class Link(element: Element, at: HttpUrl) {
@@ -102,15 +86,6 @@ internal object Atom {
     }
 
     private fun Element.links(at: HttpUrl) = all("link").map { Link(it, at) }
-
-    private fun Element.children(): Sequence<Node> = generateSequence(firstChild) { it.nextSibling }
-
-    private fun Element.all(name: String) =
-        children().filterIsInstance<Element>().filter { it.localName == name }.toList()
-
-    private fun Element.one(name: String) = all(name).firstOrNull()
-
-    private fun Element.said(name: String) = one(name)?.textContent?.trim()?.ifEmpty { null }
 
     /** A description may be plain, HTML written as text, or XHTML. */
     private fun text(element: Element?): String? = when {

@@ -53,7 +53,8 @@ class Web(private val http: OkHttpClient, val base: HttpUrl, val login: Login? =
             it.body.bytes()
         }
 
-    private suspend fun <T> ask(address: HttpUrl, build: Request.Builder.() -> Unit, read: (Response) -> T): T {
+    /** For an answer that is no text, or too long to keep in memory: [read] it while it comes. */
+    suspend fun <T> ask(address: HttpUrl, build: Request.Builder.() -> Unit, read: (Response) -> T): T {
         val request = Request.Builder().url(address).header("Accept", "application/json, */*;q=0.5").apply(build)
         request.tag(Login::class.java, login ?: NoLogin)
         try {

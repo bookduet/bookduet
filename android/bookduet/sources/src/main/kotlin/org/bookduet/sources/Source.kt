@@ -139,6 +139,9 @@ interface Narration {
 interface Catalogue {
     /** [text] empty asks for what is worth showing first. */
     suspend fun find(text: String, language: String? = null, audio: Boolean? = null, limit: Int = 30): List<FoundBook>
+
+    /** [book] with what [find] left out because it takes a question of its own, such as what it is about. */
+    suspend fun details(book: FoundBook): FoundBook = book
 }
 
 /** Why a source couldn't do it, in the ways the reader can do something about. */

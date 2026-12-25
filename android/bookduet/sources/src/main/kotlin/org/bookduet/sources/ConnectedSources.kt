@@ -19,6 +19,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -38,6 +39,7 @@ import org.bookduet.store.Connections
 class ConnectedSources(
     override val kinds: Set<SourceKind>,
     private val connections: Connections,
+    private val free: FreeLibraries,
     private val books: Books,
     private val answers: Answers,
     private val secrets: Secrets,
@@ -51,14 +53,17 @@ class ConnectedSources(
 
     private val lastAsked = ConcurrentHashMap<String, Long>()
 
-    override val connected: Flow<List<Connected>> = connections.all()
+    override val connected: Flow<List<Connected>> = combine(
+        connections.all(),
+        free.connected
+    ) { all, free -> all + free }
 
     override val checking = MutableStateFlow(emptySet<String>())
 
     /** Never two of one: each would renew the login the other one uses. */
     override suspend fun source(id: String): Source? = open[id] ?: opening.withLock {
         open[id]?.let { return it }
-        val connected = connections.one(id) ?: return null
+        val connected = connections.one(id) ?: free.one(id) ?: return null
         // An older version of the app may not know the kind any more.
         val kind = kinds.find { it.id == connected.kind } ?: return null
         kind.open(connected, secrets.of(id)).also { open[id] = it }
