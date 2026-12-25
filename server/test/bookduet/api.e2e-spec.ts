@@ -49,4 +49,12 @@ describe('What the server says to the app', () => {
     const there = pathsIn(priced.body);
     expect([...pathsIn(sample(like))].filter((field) => !there.has(field))).toEqual([]);
   });
+
+  it.each(['search?text=Пелевин&country=GB', 'best?genre=fantasy'])('%s takes a language as any file writes it', async (path) => {
+    const plain = await world.ask('GET', encodeURI(`${path}&languages=en,ru`));
+    // The last one stands in no list of languages: it is left out, and the books are still found.
+    const spelled = await world.ask('GET', encodeURI(`${path}&languages=en-GB,rus,ru_RU,Russian,klingon`));
+    expect(spelled.status).toBe(200);
+    expect(spelled.body).toEqual(plain.body);
+  });
 });

@@ -190,7 +190,7 @@ export function languageOf(language: string | null | undefined): string | null {
   const named = languageNames().get(given);
   if (named) return named;
   try {
-    const code = new Intl.Locale(given).language;
+    const code = new Intl.Locale(given.replaceAll('_', '-')).language;
     return code.length === 2 ? code : null;
   } catch {
     return null;

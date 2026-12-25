@@ -16,6 +16,7 @@ import {
 } from 'class-validator';
 
 import type { Order } from '../score/order';
+import { languageOf } from '../works/names';
 
 export const COUNTRY = /^[a-z]{2}$/i;
 
@@ -68,15 +69,10 @@ export class OffersAskedDto {
   shops?: string[];
 }
 
-/** The app sends "en,ru", and nothing between the commas for every language. */
+/** The app sends "en,ru", and nothing for every language. A word that is no language, as a file may have it, is left out. */
 const Languages = () =>
   Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string'
-      ? value
-          .split(',')
-          .map((each) => each.trim().toLowerCase())
-          .filter(Boolean)
-      : value,
+    typeof value === 'string' ? [...new Set(value.split(',').flatMap((each) => languageOf(each) ?? []))] : value,
   );
 
 export class SearchAskedDto {
@@ -92,7 +88,7 @@ export class SearchAskedDto {
   @IsOptional()
   @Languages()
   @ArrayMaxSize(20)
-  @Matches(/^[a-z]{2,3}$/, { each: true })
+  @IsString({ each: true })
   languages?: string[];
 }
 
@@ -115,7 +111,7 @@ export class BestAskedDto {
   @IsOptional()
   @Languages()
   @ArrayMaxSize(20)
-  @Matches(/^[a-z]{2,3}$/, { each: true })
+  @IsString({ each: true })
   languages?: string[];
 
   @IsOptional()
