@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import org.bookduet.library.Country
 import org.bookduet.library.DeviceCheck
 import org.bookduet.library.NextReads
 import org.bookduet.library.Opinions
@@ -51,7 +52,8 @@ class BookAdvice(
     val next: NextReads,
     val advice: Advice,
     val scores: KeptScores,
-    val devices: DeviceCheck
+    val devices: DeviceCheck,
+    val country: Country
 )
 
 data class BookState(
@@ -81,8 +83,9 @@ class BookViewModel(private val parts: BookParts, private val more: BookAdvice, 
         parts.places.of(work),
         more.devices.checkedAt(work)
     ) { book, connected, saving, places, checkedAt ->
-        val ownFolders = connected.filter { source ->
-            parts.sources.kinds.find { it.id == source.kind }?.shown?.group == SourceKind.Group.Phone
+        // Not what is left of a source that was removed: its files can't be fetched again.
+        val servers = connected.filter { source ->
+            parts.sources.kinds.find { it.id == source.kind }?.shown?.group != SourceKind.Group.Phone
         }.map { it.id }
         book?.let {
             BookState(
@@ -91,7 +94,7 @@ class BookViewModel(private val parts: BookParts, private val more: BookAdvice, 
                 saving.associateBy(Saving::copy),
                 heardLast(places),
                 checkedAt,
-                it.copies.filter { copy -> copy.saved != null && copy.source !in ownFolders },
+                it.copies.filter { copy -> copy.saved != null && copy.source in servers },
                 parts.clock.millis(),
                 LocalDate.now(parts.clock)
             )

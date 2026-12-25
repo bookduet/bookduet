@@ -38,8 +38,11 @@ fun dayText(millis: Long, today: LocalDate): String {
 
 /** "2%", never more than is read. */
 @Composable
-fun percentText(fraction: Double): String =
-    NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).format((fraction * 100).toInt() / 100.0)
+fun percentText(fraction: Double): String {
+    // To a computer 0.29 * 100 is a little less than 29.
+    val whole = (fraction * 100 + 1e-9).toInt()
+    return NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).format(whole / 100.0)
+}
 
 /** "1,403" */
 @Composable

@@ -14,7 +14,7 @@ import androidx.room.PrimaryKey
     indices = [
         Index(
             "same"
-        ), Index(
+        ), Index("isbnKey"), Index(
             "gone",
             "sortTitle"
         ), Index(
@@ -48,6 +48,8 @@ data class Work(
     val minutes: Int? = null,
     val year: Int? = null,
     val isbn: String? = null,
+    /** The same however the ISBN is written. */
+    val isbnKey: String? = isbnKey(isbn),
     /** An address the picture loader opens, or a file on the phone. */
     val cover: String? = null,
     /** When it was last opened. Also in [Reading]; here it sorts a large library without looking there. */

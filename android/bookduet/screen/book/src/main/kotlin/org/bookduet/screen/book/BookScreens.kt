@@ -14,7 +14,10 @@ import androidx.navigation3.runtime.EntryProviderScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Undo
 import org.bookduet.nav.BookRef
@@ -83,8 +86,8 @@ class BookScreens(private val parts: BookParts, private val more: BookAdvice, pr
                 onNarrators = { go.to(To.Narrators(book.work)) },
                 onSave = {
                     scope.launch {
-                        model.save(it)
-                        go.to(To.Downloads)
+                        withContext(NonCancellable) { model.save(it) }
+                        if (isActive) go.to(To.Downloads)
                     }
                 },
                 onDownloads = { go.to(To.Downloads) },
@@ -104,11 +107,14 @@ class BookScreens(private val parts: BookParts, private val more: BookAdvice, pr
         val messages = LocalMessages.current
         val resources = LocalResources.current
         val undoText = stringResource(UiR.string.undo)
+        // The reader may leave before it is done. It is done all the same, but then it leads nowhere.
         fun undoable(said: Int, how: suspend () -> Undo) {
             scope.launch {
-                val undo = how()
-                messages.undoable(resources.getString(said), undoText, undo::undo)
-                go.back()
+                withContext(NonCancellable) {
+                    val undo = how()
+                    messages.undoable(resources.getString(said), undoText, undo::undo)
+                }
+                if (isActive) go.back()
             }
         }
         BookMenu(
@@ -119,8 +125,8 @@ class BookScreens(private val parts: BookParts, private val more: BookAdvice, pr
                 onFinish = { finished ->
                     if (finished) {
                         scope.launch {
-                            model.finish(true)
-                            go.to(To.Finished(work))
+                            withContext(NonCancellable) { model.finish(true) }
+                            if (isActive) go.to(To.Finished(work))
                         }
                     } else {
                         undoable(R.string.was_unfinished) { model.finish(false) }

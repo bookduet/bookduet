@@ -6,11 +6,13 @@ import java.io.InputStream
 import java.time.Clock
 import org.bookduet.sources.Sources
 import org.bookduet.store.BookList
+import org.bookduet.store.Connected
 import org.bookduet.store.Copying
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.Hidden
 import org.bookduet.store.Import
 import org.bookduet.store.Listed
+import org.bookduet.store.Named
 import org.bookduet.store.Other
 import org.bookduet.store.Reading
 import org.bookduet.store.Setting
@@ -29,11 +31,34 @@ class Restore(
 ) {
     suspend fun from(copy: InputStream): CopySeen = database.withTransaction { reader.read(copy, Joining()) }
 
+    @Suppress("TooManyFunctions") // One for each part of a copy.
     private inner class Joining : CopyTaker {
         private val rows: Copying = database.copying()
 
+        /** The work that each book of the copy turned out to be. */
+        private val found = mutableMapOf<Named, Long>()
+
+        private suspend fun worksOf(books: List<CopiedName>, sure: Map<Named, Long> = emptyMap()): List<Long> {
+            val named = books.map { it.named() }
+            return rows.worksOf(named, clock.millis(), found + sure).also { found += named.zip(it) }
+        }
+
+        /** A book that was renamed since then is known by its marks and sittings. */
+        private suspend fun sameMade(books: List<CopiedBook>): Map<Named, Long> {
+            val marks = rows.marksNamed(
+                books.flatMap { book -> book.marks.map { it.id } }
+            ).associate { it.id to it.work }
+            val sittings = rows.sittingsNamed(books.flatMap { book -> book.sittings.map { it.id } })
+                .associate { it.id to it.work }
+            return books.mapNotNull { book ->
+                val work = book.marks.firstNotNullOfOrNull { marks[it.id] }
+                    ?: book.sittings.firstNotNullOfOrNull { sittings[it.id] }
+                work?.let { book.book.named() to it }
+            }.toMap()
+        }
+
         override suspend fun books(books: List<CopiedBook>) {
-            val works = rows.worksOf(books.map { it.book.named() }, clock.millis())
+            val works = worksOf(books.map { it.book }, sameMade(books))
             val both = books.zip(works)
             joinReadings(both, works)
             val places = rows.places(works).associateBy { Triple(it.work, it.device, it.kind) }
@@ -60,24 +85,39 @@ class Restore(
             here.values.forEach { reading -> reading.openedAt?.let { rows.opened(reading.work, it) } }
         }
 
-        override suspend fun list(list: CopiedList) {
-            val id = rows.lists().find { if (list.wanted) it.wanted else !it.wanted && it.name == list.name }?.id
-                ?: database.lists().make(BookList(0, list.name, list.wanted, list.madeAt))
+        /** A name can be given twice: the time a list was made tells more. */
+        override suspend fun lists(lists: List<CopiedList>) {
+            val left = rows.lists().toMutableList()
+            fun take(which: (BookList) -> Boolean) = left.find(which)?.also { left -= it }?.id
+            val same = lists.associateWith { list ->
+                take { if (list.wanted) it.wanted else !it.wanted && it.name == list.name && it.madeAt == list.madeAt }
+            }
+            lists.forEach { list ->
+                val id = same[list] ?: take { !list.wanted && !it.wanted && it.name == list.name }
+                fill(id ?: database.lists().make(BookList(0, list.name, list.wanted, list.madeAt)), list.books)
+            }
+        }
+
+        private suspend fun fill(id: Long, books: List<CopiedListed>) {
             // SQLite takes two empty numbers for different ones, so what is there already is left out here.
             val here = rows.listed(id).map { it.work to it.other }.toMutableSet()
-            val (yours, others) = list.books.partition { it.elsewhere == null }
-            val works = rows.worksOf(yours.map { it.book.named() }, clock.millis())
+            val (yours, others) = books.partition { it.elsewhere == null }
+            val works = worksOf(yours.map { it.book })
             val all = yours.zip(works) { book, work -> Listed(0, id, work = work, addedAt = book.addedAt) } +
                 others.map { Listed(0, id, other = database.others().remember(it.other()), addedAt = it.addedAt) }
             database.lists().put(all.filter { here.add(it.work to it.other) })
         }
 
+        /** One that the reader has gone through takes the place of the same one here that they haven't. */
         override suspend fun import(import: CopiedImport) {
-            if (rows.imports().any { it.format == import.format && it.at == import.at }) return
+            rows.imports().find { it.format == import.format && it.at == import.at }?.let { here ->
+                if (here.done || !import.done) return
+                database.imports().delete(here.id)
+            }
             val id = database.imports().start(Import(0, import.format, import.from, import.at, import.done))
             import.books.chunked(AtOnce).forEach { books ->
                 val yours = books.mapNotNull { it.yours }
-                val works = yours.zip(rows.worksOf(yours.map { it.named() }, clock.millis())).toMap()
+                val works = yours.zip(worksOf(yours)).toMap()
                 database.imports().put(books.map { it.of(id, works[it.yours]) })
             }
         }
@@ -88,13 +128,17 @@ class Restore(
         override suspend fun hidden(hidden: List<CopiedHidden>) =
             rows.addHidden(hidden.map { Hidden(it.kind, it.key, it.at) })
 
-        /** Only kinds this app has. The reader signs in again: the first check says so. */
+        /**
+         * Only kinds this app has, and only what it could have written itself: a source's id is also the name of the
+         * file with its password. The reader signs in again: the first check says so.
+         */
         override suspend fun sources(sources: List<CopiedSource>) {
             val here = rows.connected()
             val kinds = this@Restore.sources.kinds.map { it.id }
-            sources.filter { it.kind in kinds }.map { it.connected() }.filterNot { new ->
-                here.any { it.id == new.id || it.kind == new.kind && it.address == new.address && it.user == new.user }
-            }.forEach { database.connections().put(it) }
+            sources.filter { it.kind in kinds && Id.matches(it.id) }
+                .filter { it.address == null || it.address.withoutKeys() != null }
+                .filterNot { new -> here.any { it.id == new.id || it.isSameServer(new) } }
+                .forEach { database.connections().put(it.connected()) }
         }
 
         override suspend fun settings(settings: List<CopiedSetting>) =
@@ -103,6 +147,7 @@ class Restore(
 
     private companion object {
         const val AtOnce = 200
+        val Id = Regex("[A-Za-z0-9-]+")
     }
 }
 
@@ -126,6 +171,9 @@ internal fun Reading.joinedWith(other: Reading): Reading {
 }
 
 private val Reading.lastAt: Long get() = listOfNotNull(startedAt, openedAt, finishedAt).maxOrNull() ?: 0
+
+private fun Connected.isSameServer(other: CopiedSource) = kind == other.kind && user == other.user &&
+    address?.withoutKeys()?.trimEnd('/') == other.address?.withoutKeys()?.trimEnd('/')
 
 private fun CopiedListed.other() = checkNotNull(elsewhere).let {
     Other(0, it.key, book.title, book.author, book.series, book.number, book.language, it.cover, it.free)

@@ -34,6 +34,15 @@ class PartsTest {
     }
 
     @Test
+    fun `percentages are what is read, never less for how computers count`() {
+        val all = (0..100).map { it / 100.0 } + 0.999
+        val said = mutableListOf<String>()
+        screen.setContent { all.forEach { said += percentText(it) } }
+        screen.waitForIdle()
+        assertThat(said).isEqualTo((0..100).map { "$it%" } + "99%")
+    }
+
+    @Test
     fun `without a browser a link shows its address`() {
         val noBrowser = object : UriHandler {
             override fun openUri(uri: String) = throw IllegalArgumentException("Can't open $uri.")

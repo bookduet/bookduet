@@ -3,6 +3,7 @@ package org.bookduet.app
 import androidx.compose.runtime.mutableStateListOf
 import androidx.navigation3.runtime.entryProvider
 import com.google.common.truth.Truth.assertThat
+import org.bookduet.nav.LibraryPart
 import org.bookduet.nav.To
 import org.junit.Test
 
@@ -21,5 +22,13 @@ class TrailTest {
 
         trail.back()
         assertThat(trail.isSheet(entries(To.PageLook(1)))).isFalse()
+    }
+
+    @Test
+    fun `a list is above all lists, and what was open before isn't under it`() {
+        val trail = Trail(mutableStateListOf(To.Home, To.NotMyTaste))
+        trail.to(To.Library(list = 7))
+        trail.back()
+        assertThat(trail.stack).containsExactly(To.Home, To.Library(LibraryPart.Lists)).inOrder()
     }
 }

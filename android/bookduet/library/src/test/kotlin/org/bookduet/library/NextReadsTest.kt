@@ -72,6 +72,15 @@ class NextReadsTest {
     }
 
     @Test
+    fun `a part the reader refused isn't offered again`() = runTest {
+        add(book("Amber 1", "Roger").part("Amber", 1.0), book("Amber 2", "Roger").part("Amber", 2.0))
+        finish("Amber 1", at = 1)
+        database.readings().put(Reading(id("Amber 2"), notMyTaste = true))
+        assertThat(next.nextParts(5).first()).isEmpty()
+        assertThat(next.after(books.work(id("Amber 1")).first()!!)).isNull()
+    }
+
+    @Test
     fun `close books share an author or a rare genre, and later parts wait`() = runTest {
         add(
             book("Last", "Ann", "Sea"),

@@ -7,8 +7,10 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.test.core.app.ActivityScenario
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.ReadLately
+import org.bookduet.app.world.TwoLists
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -45,6 +47,8 @@ class UnfoldedTest {
 
     private fun walk(steps: Walker.() -> Unit) = walker.steps()
 
+    private fun goBack() = activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
     private fun leftOf(matcher: SemanticsMatcher) =
         app.onAllNodes(matcher, useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot.left
 
@@ -75,6 +79,23 @@ class UnfoldedTest {
         expect("D6")
         tap("D6", "Not my taste")
         assertThat(soon { shown().containsAll(setOf("B2", "D1")) }).isTrue()
+    }
+
+    @Test
+    fun `going back from a book beside a list leaves the list`() {
+        runBlocking { with(TwoLists) { World.now.add() } }
+        walk {
+            tab("Library")
+            tap("B2", "Lists")
+            tap("B10", "Summer holiday")
+            tap("B2", "Жизнь Пи")
+            expect("D1")
+            goBack()
+            assertThat(soon { shown() == setOf("B2") }).isTrue()
+            assertThat(exists("Summer holiday")).isTrue()
+            goBack()
+            expect("B10")
+        }
     }
 
     @Test

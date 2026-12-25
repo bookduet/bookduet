@@ -37,8 +37,12 @@ data class SortState(val shown: Shown, val count: Int, val sources: List<Connect
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SortViewModel(private val books: ShownBooks, shelf: Shelf, connections: Connections) : ViewModel() {
+    /** With what the reader looks for: the button leads back to those books. */
+    private val count = combine(books.shown, books.text) { shown, text -> shown.copy(text = text) }
+        .flatMapLatest(shelf::count)
+
     val state: StateFlow<SortState?> =
-        combine(books.shown, books.shown.flatMapLatest(shelf::count), connections.all(), ::SortState)
+        combine(books.shown, count, connections.all(), ::SortState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
     fun change(how: (Shown) -> Shown) {

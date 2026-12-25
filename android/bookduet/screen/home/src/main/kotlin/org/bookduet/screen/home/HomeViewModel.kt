@@ -55,6 +55,10 @@ class HomeParts(
 class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewModel() {
     private val shelf = parts.shelf
 
+    /** In a large library it takes seconds, and the rest of Home doesn't wait for it. */
+    private val close = parts.next.closeToLast(MostClose)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
+
     /** Null for the moment until the database has answered. */
     val state: StateFlow<HomeState?> = online.distinctUntilChanged()
         .flatMapLatest { if (it) connected() else offline() }
@@ -72,7 +76,7 @@ class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewM
     private fun connected(): Flow<HomeState> = combine(
         shelf.lastOpened(),
         parts.next.nextParts(MostParts),
-        parts.next.closeToLast(MostClose),
+        close,
         shelf.count(Shown())
     ) { last, next, close, count ->
         val above = next.map { it.book.work.id } + listOfNotNull(last?.work?.id)

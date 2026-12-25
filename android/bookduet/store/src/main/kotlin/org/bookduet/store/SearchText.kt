@@ -53,6 +53,14 @@ internal fun isbnKey(isbn: String?): String? {
     }
 }
 
+/** Volumes of one book may share an ISBN. The numbers in their titles, "2" or "II", tell them apart. */
+internal fun differInNumber(title: String, other: String): Boolean = numbersIn(title) != numbersIn(other)
+
+private fun numbersIn(title: String) = plainText(title).split(' ')
+    .mapNotNull { word -> word.toIntOrNull() ?: Roman.indexOf(word).takeIf { it >= 0 }?.plus(1) }
+
+private val Roman = "i ii iii iv v vi vii viii ix x xi xii".split(' ')
+
 private const val Books978 = "978"
 private const val ShortIsbn = 10
 private const val LongIsbn = 13

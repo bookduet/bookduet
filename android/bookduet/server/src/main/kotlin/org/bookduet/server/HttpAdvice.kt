@@ -8,6 +8,7 @@ import java.io.IOException
 import java.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -48,7 +49,10 @@ class HttpAdvice(
     override val there: Flow<Boolean> =
         sources.connected.map { all -> all.any { sources.source(it.id) is HasAdvice } }.distinctUntilChanged()
 
-    override fun scores(books: List<BookName>): Flow<Told<Scores>> = post("scores", ScoresAsked(books))
+    override fun scores(books: List<BookName>): Flow<Told<Scores>> =
+        combine(books.chunked(MostBooks).map { post<_, Scores>("scores", ScoresAsked(it)) }) { told ->
+            Told(Scores(told.flatMap { it.what.scores }), told.minOf { it.at }, told.any { it.old })
+        }
 
     override fun score(book: BookName): Flow<Told<ScoreDetails>> = post("score", book)
 
@@ -80,8 +84,12 @@ class HttpAdvice(
 
     override fun suggestions(ask: SuggestionsAsked): Flow<Told<Suggestions>> = post("suggestions", ask)
 
-    override suspend fun match(books: List<BookName>): Matches? =
-        fetch("POST", "match", emptyList(), json.encodeToString(MatchAsked(books)))?.let { read(serializer(), it) }
+    override suspend fun match(books: List<BookName>): Matches? = Matches(
+        books.chunked(MostBooks).flatMap { some ->
+            val answer = fetch("POST", "match", emptyList(), json.encodeToString(MatchAsked(some))) ?: return null
+            read(serializer<Matches>(), answer)?.matches ?: return null
+        }
+    )
 
     override fun sources(): Flow<Told<InfoSources>> = get("sources")
 
@@ -142,5 +150,10 @@ class HttpAdvice(
         json.decodeFromString(type, text)
     } catch (_: SerializationException) {
         null
+    }
+
+    private companion object {
+        /** Our server takes no more in one question. */
+        const val MostBooks = 2_000
     }
 }

@@ -1,5 +1,6 @@
 package org.bookduet.screen.library
 
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -15,7 +16,11 @@ import dev.zacsweers.metro.Inject
 import java.text.NumberFormat
 import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.bookduet.library.Following
 import org.bookduet.library.Listable
 import org.bookduet.library.NextReads
 import org.bookduet.library.Undo
@@ -29,7 +34,6 @@ import org.bookduet.server.KnownBook
 import org.bookduet.server.toOther
 import org.bookduet.store.Connections
 import org.bookduet.store.Others
-import org.bookduet.store.Tastes
 import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.R as UiR
 
@@ -43,7 +47,7 @@ class LibraryScreens(
     private val next: NextReads,
     private val others: Others,
     private val connections: Connections,
-    private val tastes: Tastes,
+    private val following: Following,
     private val clock: Clock
 ) : Screens {
 
@@ -76,7 +80,7 @@ class LibraryScreens(
             }
         }
         entry<To.Author> { place ->
-            val model = viewModel { AuthorViewModel(parts, next, tastes, place.name) }
+            val model = viewModel { AuthorViewModel(parts, next, following, place.name) }
             val state by model.state.collectAsStateWithLifecycle()
             AuthorScreen(
                 state,
@@ -117,10 +121,12 @@ class LibraryScreens(
         val ticked by model.ticked.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
         val books = model.books.collectAsLazyPagingItems()
+        // One for both grids, so that ticking a book leaves it where it is.
+        val grid = rememberLazyGridState()
         val taps = BookTaps({ go.to(To.Book(BookRef.Yours(it))) }, model::tick, model::seen)
         if (ticked.isNotEmpty()) {
             val toSave by model.toSave.collectAsStateWithLifecycle()
-            return SelectScreen(books, ticked, toSave, taps, selectTaps(model, ticked, scope, go))
+            return SelectScreen(books, ticked, toSave, grid, taps, selectTaps(model, ticked, scope, go))
         }
         LibraryFrame(part, text, model::search, { go.to(To.SortAndFilter) }, { go.to(To.Library(it)) }) {
             when (part) {
@@ -128,6 +134,7 @@ class LibraryScreens(
                     BooksPart(
                         it,
                         books,
+                        grid,
                         taps
                     ) { how -> scope.launch { model.change(how) } }
                 }
@@ -160,7 +167,8 @@ class LibraryScreens(
         val numbers = NumberFormat.getIntegerInstance()
         val count = ticked.size
         fun undoable(what: Int, how: suspend () -> Undo) {
-            scope.launch {
+            // The books are unticked at once, so the reader may be gone before it is done.
+            scope.launch(NonCancellable) {
                 val undo = how()
                 messages.undoable(resources.getQuantityString(what, count, numbers.format(count)), undoText, undo::undo)
             }
@@ -170,8 +178,8 @@ class LibraryScreens(
             onAll = { scope.launch { model.tickAll() } },
             onSave = {
                 scope.launch {
-                    model.save()
-                    go.to(To.Downloads)
+                    withContext(NonCancellable) { model.save() }
+                    if (isActive) go.to(To.Downloads)
                 }
             },
             onAddToList = {

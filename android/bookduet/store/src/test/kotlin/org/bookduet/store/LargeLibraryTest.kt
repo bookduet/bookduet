@@ -25,14 +25,14 @@ class LargeLibraryTest {
 
         // "Книга" is in every title: nothing a reader types can match more.
         listOf("а", "вой", "толст", "толстой война", "книга", "книга 154999").forEach { text ->
-            val taken = List(5) { millis { books.search(text) } }.min()
+            val taken = quickest { books.search(text) }
             println("\"$text\": $taken ms")
             assertWithMessage("books with \"$text\"").that(books.search(text)).isNotEmpty()
             assertWithMessage("milliseconds to find \"$text\"").that(taken).isLessThan(MostMillis)
         }
         ShelfQuery.Order.entries.forEach { order ->
             val list = books.shelf(ShelfQuery.of(order))
-            val taken = millis { list.load(PagingSource.LoadParams.Refresh(150_000, 60, true)) }
+            val taken = quickest { list.load(PagingSource.LoadParams.Refresh(150_000, 60, true)) }
             println("Page 2,500 by $order: $taken ms")
             assertWithMessage("milliseconds to jump to the end of a list").that(taken).isLessThan(MostMillis)
         }
@@ -41,16 +41,16 @@ class LargeLibraryTest {
             "the authors" to suspend { firstOf(books.authors("")) },
             "a series by name" to suspend { firstOf(books.series(ShelfQuery.wordsOf("война"))) }
         ).forEach { (what, ask) ->
-            val taken = List(5) { millis { ask() } }.min()
+            val taken = quickest { val _ = ask() }
             println("$what: $taken ms")
             assertWithMessage("milliseconds for $what").that(taken).isLessThan(MostMillis)
         }
-        val all = List(5) { millis { firstOf(books.series(ShelfQuery.wordsOf("книга"))) } }.min()
+        val all = quickest { firstOf(books.series(ShelfQuery.wordsOf("книга"))) }
         assertWithMessage("milliseconds for a word that every book has").that(all).isLessThan(MostMillis * 2)
         val nexts = database.nexts()
         val genres = listOf("Genre 1", "Genre 2", "Genre 3", "Genre 40", "Genre 299")
         assertThat(nexts.nearest(genres.associateWith { 1.0 }, 200)).hasSize(200)
-        val near = millis {
+        val near = quickest {
             nexts.countGenres(genres)
             nexts.nearest(genres.associateWith { 1.0 }, 200)
         }
@@ -70,6 +70,9 @@ class LargeLibraryTest {
             generateSequence { if (rows.moveToNext()) rows.getString(rows.getColumnIndexOrThrow("detail")) else null }
                 .joinToString("\n")
         }
+
+    /** The best of five: a busy computer makes some of them slow, never all of them fast. */
+    private suspend fun quickest(what: suspend () -> Unit): Long = List(5) { millis(what) }.min()
 
     private suspend fun millis(what: suspend () -> Unit): Long = measureNanoTime { what() } / 1_000_000
 

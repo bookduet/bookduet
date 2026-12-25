@@ -41,6 +41,9 @@ import org.bookduet.screen.settings.backup.BackupScreen
 import org.bookduet.screen.settings.backup.Backups
 import org.bookduet.screen.settings.backup.Chosen
 import org.bookduet.screen.settings.backup.CopyProblem
+import org.bookduet.screen.settings.backup.Sent
+import org.bookduet.screen.settings.backup.ServersCopy
+import org.bookduet.screen.settings.backup.Theirs
 import org.bookduet.screen.settings.country.CountryNow
 import org.bookduet.screen.settings.country.CountryScreen
 import org.bookduet.screen.settings.country.Languages
@@ -222,7 +225,8 @@ class PreferenceScreens(
         val onServer by settings.of(Backups.OnServer).collectAsStateWithLifecycle(null)
         val last by backups.last.collectAsStateWithLifecycle(null)
         val server by advice.there.collectAsStateWithLifecycle(false)
-        val there by produceState<Chosen?>(null, last) { value = backups.onServer() }
+        val there by produceState<ServersCopy?>(null, last) { value = backups.onServer() }
+        val ours by backups.ours.collectAsStateWithLifecycle(null)
 
         fun during(what: suspend () -> Unit) = scope.launch {
             busy = true
@@ -241,9 +245,11 @@ class PreferenceScreens(
                 last ?: return,
                 clock.instant(),
                 clock.zone,
-                there?.seen?.madeAt,
+                there?.chosen?.seen?.madeAt,
                 chosen?.seen,
-                busy
+                busy,
+                there?.takeIf { copy -> ours?.let { copy.at !in it } ?: false }
+                    ?.let { if (it.tooNew) Theirs.TooNew else Theirs.Known }
             ),
             BackupActions(
                 onServer = { set(Backups.OnServer, it) },
@@ -251,7 +257,14 @@ class PreferenceScreens(
                     during { if (backups.saveTo(outside)) messages.say(resources.getString(R.string.backup_saved)) }
                 },
                 onChoose = { during { chosen = backups.choose(outside) } },
-                onChooseServer = { chosen = there },
+                onChooseServer = { chosen = there?.chosen },
+                onReplace = {
+                    during {
+                        val sent = backups.keepOnServer(replacing = true)
+                        val said = if (sent == Sent.Done) R.string.backup_saved else R.string.backup_not_sent
+                        messages.say(resources.getString(said))
+                    }
+                },
                 onSure = {
                     chosen?.let {
                         during {
@@ -269,5 +282,7 @@ class PreferenceScreens(
     private fun CopyProblem.said() = when (this) {
         is CopyProblem.Damaged -> R.string.backup_damaged
         is CopyProblem.TooNew -> R.string.backup_too_new
+        is CopyProblem.NotRead -> R.string.backup_not_read
+        is CopyProblem.NotSaved -> R.string.backup_not_saved
     }
 }

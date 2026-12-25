@@ -31,7 +31,8 @@ data class Notice(val about: About, val title: String, val lines: List<String>, 
     enum class About(val channel: String, val title: Int) {
         News("news", R.string.notice_news),
         Reminder("reminder", R.string.notice_reminder),
-        Ready("ready", R.string.notice_ready)
+        Ready("ready", R.string.notice_ready),
+        Copy("copy", R.string.backup)
     }
 }
 
@@ -61,11 +62,17 @@ class Notices(private val context: Context) {
             .setContentTitle(notice.title).setContentText(notice.lines.joinToString(" · "))
             .setStyle(Notification.BigTextStyle().bigText(notice.lines.joinToString("\n")))
             .setContentIntent(open).setAutoCancel(true).build()
-        manager.notify(if (notice.about == Notice.About.Ready) ReadyId else DailyId, built)
+        val id = when (notice.about) {
+            Notice.About.News, Notice.About.Reminder -> DailyId
+            Notice.About.Ready -> ReadyId
+            Notice.About.Copy -> CopyId
+        }
+        manager.notify(id, built)
     }
 
     private companion object {
         const val DailyId = 1
         const val ReadyId = 2
+        const val CopyId = 3
     }
 }

@@ -77,12 +77,20 @@ fun AddToList(
     val scope = rememberCoroutineScope()
     var naming by rememberSaveable { mutableStateOf(only) }
     var name by rememberSaveable { mutableStateOf("") }
-    fun make(then: () -> Unit) {
+    var making by remember { mutableStateOf(false) }
+    fun make(leave: Boolean) {
+        // A second tap would make it again, and lead back twice.
+        if (making) return
+        making = true
         scope.launch {
             if (name.isNotBlank()) onMake(name)
-            name = ""
-            naming = false
-            then()
+            if (leave) {
+                onDone()
+            } else {
+                name = ""
+                naming = false
+                making = false
+            }
         }
     }
     SheetContent("B12", stringResource(if (only) R.string.new_list else R.string.add_to_list)) {
@@ -91,14 +99,14 @@ fun AddToList(
                 state.lists.forEach { (list, on) -> TickRow(nameOf(list), on, { onTick(list.id, it) }) }
             }
             if (naming) {
-                TypedName(name, { name = it }, { make(if (only) onDone else ({})) })
+                TypedName(name, { name = it }, { make(leave = only) })
             } else {
                 ActionRow(stringResource(R.string.new_list), { naming = true }, icon = UiR.drawable.ic_add)
             }
         }
         MainButton(
             stringResource(R.string.done),
-            { make(onDone) },
+            { make(leave = true) },
             Modifier.padding(horizontal = Side, vertical = 12.dp)
         )
     }

@@ -8,6 +8,7 @@ import dev.zacsweers.metro.Inject
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -21,10 +22,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import org.bookduet.library.AuthorOnShelf
 import org.bookduet.library.Opinions
 import org.bookduet.library.OwnLists
@@ -68,7 +71,7 @@ class LibraryParts(
 @Suppress("TooManyFunctions") // One for each thing done on the screen.
 class LibraryViewModel(private val parts: LibraryParts) : ViewModel() {
     private val shelf = parts.shelf
-    private val typed = MutableStateFlow("")
+    private val typed = parts.shown.text
 
     /** What is in the search field. It searches the part that is open. */
     val text: StateFlow<String> = typed
@@ -91,7 +94,7 @@ class LibraryViewModel(private val parts: LibraryParts) : ViewModel() {
     val ticked: StateFlow<Set<Long>> = chosen
     val toSave: StateFlow<ToSave> = chosen.mapLatest { copiesToSave(it) }.map { copies ->
         ToSave(copies.sumOf { it.bytes ?: 0 }, copies.any { !it.isAudio }, copies.any { it.isAudio })
-    }.stateIn(viewModelScope, whileShown, ToSave())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, whileShown, ToSave())
 
     private val sizes = ConcurrentHashMap<Pair<String, String>, Int>()
 
@@ -120,8 +123,10 @@ class LibraryViewModel(private val parts: LibraryParts) : ViewModel() {
 
     private fun takeTicked() = chosen.value.also { untick() }
 
-    private suspend fun copiesToSave(works: Set<Long>) =
+    /** A whole library can be ticked, which takes a while to go through. */
+    private suspend fun copiesToSave(works: Set<Long>) = withContext(Dispatchers.Default) {
         parts.books.copiesOfAll(works.toList()).groupBy { it.work }.values.flatMap { it.toSave }
+    }
 
     fun seen(work: Work) = parts.scores.wanted(listOf(work))
 
@@ -129,6 +134,8 @@ class LibraryViewModel(private val parts: LibraryParts) : ViewModel() {
     suspend fun sizeOf(series: SeriesOnShelf): Int? = sizes[series.name to series.author]
         ?: parts.advice.series(series.name, series.author).firstOrNull()?.what?.books?.size
             ?.also { sizes[series.name to series.author] = it }
+
+    override fun onCleared() = search("")
 
     private companion object {
         val whileShown = SharingStarted.WhileSubscribed(5.seconds)

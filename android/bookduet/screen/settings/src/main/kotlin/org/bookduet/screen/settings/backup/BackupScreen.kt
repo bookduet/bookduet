@@ -6,6 +6,10 @@ import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
 import android.icu.text.RelativeDateTimeFormatter.Direction
 import android.icu.util.ULocale
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
@@ -16,6 +20,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import org.bookduet.screen.settings.R
+import org.bookduet.ui.ActionRow
 import org.bookduet.ui.GoRow
 import org.bookduet.ui.Note
 import org.bookduet.ui.Page
@@ -36,8 +41,13 @@ data class BackupNow(
     val serverCopy: Long? = null,
     /** The copy the reader chose and hasn't yet agreed to bring back. */
     val chosen: CopySeen? = null,
-    val busy: Boolean = false
+    val busy: Boolean = false,
+    /** Another phone's copy is on the server, and the night's one waits. */
+    val waitsFor: Theirs? = null
 )
+
+/** Whose copy is on the server: one that may be replaced, or one that this app is too old for. */
+enum class Theirs { Known, TooNew }
 
 /** What can be done here. */
 class BackupActions(
@@ -45,6 +55,7 @@ class BackupActions(
     val onSave: () -> Unit,
     val onChoose: () -> Unit,
     val onChooseServer: () -> Unit,
+    val onReplace: () -> Unit,
     val onSure: () -> Unit,
     val onNotSure: () -> Unit
 )
@@ -61,6 +72,7 @@ fun BackupScreen(now: BackupNow, does: BackupActions, onBack: () -> Unit) {
                 icon = UiR.drawable.ic_library
             )
         }
+        if (now.onServer && now.waitsFor != null) item { Waits(now.waitsFor, does.onReplace) }
         if (now.busy) {
             item { PlainRow(stringResource(R.string.backup_busy), icon = UiR.drawable.ic_clock) }
         } else {
@@ -97,6 +109,34 @@ fun BackupScreen(now: BackupNow, does: BackupActions, onBack: () -> Unit) {
             does.onSure,
             does.onNotSure
         )
+    }
+}
+
+/** Says why there is no nightly copy, and asks before the other one goes: it may be all that is left of a phone. */
+@Composable
+private fun Waits(theirs: Theirs, onReplace: () -> Unit) {
+    if (theirs == Theirs.TooNew) {
+        return PlainRow(
+            stringResource(R.string.backup_theirs_new),
+            text = stringResource(R.string.backup_theirs_new_text),
+            icon = UiR.drawable.ic_clock
+        )
+    }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val replace = stringResource(R.string.backup_replace)
+    ActionRow(
+        replace,
+        { asking = true },
+        text = stringResource(R.string.backup_theirs_text),
+        icon = UiR.drawable.ic_clock
+    )
+    if (asking) {
+        SureSheet(
+            stringResource(R.string.backup_replace_sure),
+            stringResource(R.string.backup_replace_text),
+            replace,
+            onReplace
+        ) { asking = false }
     }
 }
 

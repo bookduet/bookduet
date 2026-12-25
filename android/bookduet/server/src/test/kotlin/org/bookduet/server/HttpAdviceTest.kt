@@ -13,8 +13,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import org.bookduet.sources.Opened
@@ -86,8 +89,42 @@ class HttpAdviceTest {
         connected = false
         assertThat(advice.there.first()).isFalse()
         assertThat(advice.sources().toList()).isEmpty()
-        assertThat(advice.match(emptyList())).isNull()
+        assertThat(advice.match(names(1))).isNull()
         assertThat(server.requestCount).isEqualTo(0)
+    }
+
+    private fun names(count: Int) = List(count) { BookName("Book $it", "Ann") }
+
+    /** Answers each question as our server does: as many answers as books, and none to too many at once. */
+    private fun answerAsMany(answer: (String) -> String, name: String) {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val asked = Json.decodeFromString<MatchAsked>(request.body!!.utf8()).books
+                if (asked.size > 2_000) return MockResponse(code = 400)
+                return MockResponse(body = """{"$name":[${asked.joinToString { answer(it.title) }}]}""")
+            }
+        }
+    }
+
+    @Test
+    fun `more books than the server takes at once are asked about in parts, and stay in order`() = runTest {
+        val all = names(4_100)
+        answerAsMany({ """{"key":"$it","score":4.0,"ratings":1}""" }, "scores")
+        val told = advice.scores(all).toList().last()
+        assertThat(told.what.scores.map { it?.key }).isEqualTo(all.map { it.title })
+        assertThat(told.old).isFalse()
+        assertThat(server.requestCount).isEqualTo(3)
+        assertThat(advice.scores(all).first().old).isTrue()
+
+        answerAsMany({ """{"book":{"key":"$it","title":"$it","author":"Ann"},"sure":true}""" }, "matches")
+        assertThat(advice.match(all)!!.matches.map { it.book?.key }).isEqualTo(all.map { it.title })
+    }
+
+    @Test
+    fun `when one part gets no answer there is none, so that no book gets that of another`() = runTest {
+        server.enqueue(MockResponse(body = """{"matches":[]}"""))
+        server.enqueue(MockResponse(code = 500))
+        assertThat(advice.match(names(2_001))).isNull()
     }
 
     @Test
@@ -100,22 +137,28 @@ class HttpAdviceTest {
         assertThat("${sent.method} ${sent.url.encodedPath}").isEqualTo("PUT /api/v1/bookduet/backup")
         assertThat(sent.headers["Authorization"]).isEqualTo("Bearer x")
         server.enqueue(MockResponse(body = sent.body!!.utf8()))
-        val (at, back) = copy.kept()!!
-        assertThat(at).isEqualTo(9)
-        assertThat(back.contentEquals(bytes)).isTrue()
+        val back = copy.kept() as Kept.Copy
+        assertThat(back.at).isEqualTo(9)
+        assertThat(back.bytes.contentEquals(bytes)).isTrue()
     }
 
     @Test
-    fun `a server without a copy, or that can't keep one, is no error`() = runTest {
+    fun `a server without a copy says so, and one that gives no answer isn't taken for it`() = runTest {
         val copy = HttpServerCopy(Ours(), OkHttpClient())
-        listOf(MockResponse(code = 404), MockResponse(body = "<html>"), MockResponse(body = """{"at":9,"body":"{}"}"""))
-            .forEach {
-                server.enqueue(it)
-                assertThat(copy.kept()).isNull()
-            }
+        listOf(MockResponse(code = 404), MockResponse(code = 204), MockResponse(body = "null")).forEach {
+            server.enqueue(it)
+            assertThat(copy.kept()).isEqualTo(Kept.None)
+        }
+        listOf(MockResponse(code = 500), MockResponse(code = 401), MockResponse(body = "<html>")).forEach {
+            server.enqueue(it)
+            assertThat(copy.kept()).isNull()
+        }
+        server.enqueue(MockResponse(body = sample("backup")))
+        assertThat((copy.kept() as Kept.Copy).at).isEqualTo(1798081800000)
         server.enqueue(MockResponse(code = 413))
         assertThat(copy.keep(9) { ByteArray(3).inputStream() }).isFalse()
         connected = false
+        assertThat(copy.kept()).isNull()
         assertThat(copy.keep(9) { ByteArray(3).inputStream() }).isFalse()
     }
 

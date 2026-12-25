@@ -1,5 +1,6 @@
 package org.bookduet.screen.library
 
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import java.time.LocalDate
 import org.bookduet.library.AuthorOnShelf
@@ -29,7 +30,7 @@ class LibraryPicturesTest {
 
     @Test
     fun books() = checkPictures("books") {
-        Frame(LibraryPart.Books) { BooksPart(Shown(), paged(someBooks), taps) {} }
+        Frame(LibraryPart.Books) { BooksPart(Shown(), paged(someBooks), rememberLazyGridState(), taps) {} }
     }
 
     @Test
@@ -53,7 +54,14 @@ class LibraryPicturesTest {
     @Test
     fun selected() = checkPictures("selected") {
         val toSave = ToSave(640_000_000, books = true, audio = true)
-        SelectScreen(paged(someBooks), setOf(1, 3), toSave, taps, SelectTaps({}, {}, {}, {}, {}, {}))
+        SelectScreen(
+            paged(someBooks),
+            setOf(1, 3),
+            toSave,
+            rememberLazyGridState(),
+            taps,
+            SelectTaps({}, {}, {}, {}, {}, {})
+        )
     }
 
     @Test

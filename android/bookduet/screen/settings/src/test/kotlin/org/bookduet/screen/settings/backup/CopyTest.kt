@@ -107,7 +107,7 @@ class CopyTest {
         val lists = rows.lists()
         return mapOf(
             "readings" to rows.readings(ids).map { names[it.work] to it.copy(work = 0) }.toSet(),
-            "places" to rows.places(ids).map { names[it.work] to it.copy(work = 0) }.toSet(),
+            "places" to rows.places(ids).map { names[it.work] to it.copy(work = 0, at = "") }.toSet(),
             "marks" to rows.marks(ids).map { names[it.work] to it.copy(work = 0) }.toSet(),
             "sittings" to rows.sittings(ids).map { names[it.work] to it.copy(work = 0) }.toSet(),
             "lists" to lists.map { it.copy(id = 0) },
@@ -204,6 +204,142 @@ class CopyTest {
             .containsExactly("same", "newer", "mine", "only here")
         assertThat(new.copying().settings()).containsExactly(Setting("look", "Dark"), Setting("accent", "Plum"))
         assertThat(new.lists().all().first().single().name).isEqualTo("Want to read")
+    }
+
+    @Test
+    fun `a place of this phone comes back as how far it was, for its file may be another one`() = runTest {
+        old.fill()
+        val copy = copyOf(old)
+        bringTo(new, copy)
+        bringTo(old, copy)
+        suspend fun DuetDatabase.where() = copying().places(copying().touched(0, 9).map { it.id })
+            .associate { it.device to (it.at to it.fraction) }
+        assertThat(new.where()).containsExactly(Place.ThisDevice, "" to 0.4, "tablet", "123" to 0.5)
+        assertThat(old.where()[Place.ThisDevice]).isEqualTo("cfi" to 0.4)
+    }
+
+    @Test
+    fun `two volumes with one ISBN keep their own places and stars`() = runTest {
+        fun volume(number: Int) = FoundBook("$number", "War and Peace. Volume $number", "Leo Tolstoy", epub, isbn = "1")
+            .copy(isbn = "9780140444179")
+        suspend fun DuetDatabase.stars() = copying().readings(copying().touched(0, 9).map { it.id }).map { it.stars }
+        old.books().add("s", listOf(volume(1), volume(2)), 1)
+        old.books().search(
+            "war"
+        ).forEachIndexed { at, work -> old.readings().put(Reading(work.id, 1.0, stars = 5 - at)) }
+        new.books().add("s", listOf(volume(1)), 1)
+        bringTo(new, copyOf(old))
+        assertThat(new.stars()).containsExactly(5, 4).inOrder()
+    }
+
+    @Test
+    fun `a book renamed since the copy is still the same one, on lists too`() = runTest {
+        old.books().add("s", listOf(emma.copy(title = "Emmma")), 1)
+        val id = old.books().search("emmma").single().id
+        old.readings().put(Reading(id, 1.0, finishedAt = 9))
+        old.sittings().put(Sitting("s1", id, PlaceKind.Text, 2, 9, 7))
+        old.lists().put(listOf(Listed(0, old.lists().make(BookList(0, "Mine", madeAt = 1)), work = id, addedAt = 1)))
+        val copy = copyOf(old)
+        old.books().add("s", listOf(emma), 2)
+        bringTo(old, copy)
+        assertThat(old.readings().finished().first().map { it.work }).containsExactly(id)
+        assertThat(old.copying().listed(1).map { it.work }).containsExactly(id)
+    }
+
+    @Test
+    fun `sources from a file that another hand wrote are left out`() = runTest {
+        fun source(id: String, address: String) =
+            """{"id":"$id","kind":"bookorbit","name":"Home","address":"$address","addedAt":1}"""
+        old.connections().put(Connected("home", "bookorbit", "Home", "https://home.example/", addedAt = 8))
+        val bad = listOf(
+            source("../../databases/bookduet.db", "https://a.example/"),
+            source("", "https://b.example/"),
+            source("c", "file:///data"),
+            source("d", "https://d.example/")
+        )
+        val copy = changed(copyOf(old)) { name, text ->
+            when (name) {
+                "sources.json" -> bad.joinToString(",", "[", "]")
+                "end.json" -> text.replace("\"sources\":1", "\"sources\":4")
+                else -> text
+            }
+        }
+        bringTo(new, copy)
+        assertThat(new.copying().connected().map { it.id }).containsExactly("d")
+    }
+
+    @Test
+    fun `a server is the same one however its address is written, and a key in it stays here`() = runTest {
+        val address = "https://home.example/opds?apiKey=secret"
+        old.connections().put(Connected("old", "bookorbit", "Home", address, "me", addedAt = 8))
+        old.connections().put(Connected("root", "bookorbit", "Root", "https://root.example/", "me", addedAt = 8))
+        new.connections().put(Connected("new", "bookorbit", "Home", "https://home.example/opds/", "me", addedAt = 9))
+        new.connections().put(Connected("top", "bookorbit", "Root", "https://root.example", "me", addedAt = 9))
+        val copy = copyOf(old)
+        assertThat(textOf(copy)).doesNotContain("secret")
+        bringTo(new, copy)
+        assertThat(new.copying().connected().map { it.id }).containsExactly("new", "top")
+    }
+
+    @Test
+    fun `lists of one name stay two`() = runTest {
+        suspend fun DuetDatabase.names() = lists().all().first().associate { list ->
+            list.madeAt to copying().listed(list.id).map { copying().works(listOf(it.work!!)).single().title }
+        }
+        old.books().add("s", listOf(emma, amber), 1)
+        listOf("emma" to 3L, "amber" to 5L).forEach { (book, at) ->
+            val list = old.lists().make(BookList(0, "Holidays", madeAt = at))
+            old.lists().put(listOf(Listed(0, list, work = old.books().search(book).single().id, addedAt = 1)))
+        }
+        val before = old.names()
+        // The second is here already, the first isn't.
+        new.lists().make(BookList(0, "Holidays", madeAt = 5))
+        val copy = copyOf(old)
+        listOf(old, new).forEach { bringTo(it, copy) }
+        assertThat(old.names()).isEqualTo(before)
+        assertThat(new.names()).isEqualTo(before)
+    }
+
+    @Test
+    fun `what the reader said of a history isn't lost to one they haven't gone through`() = runTest {
+        suspend fun DuetDatabase.history(done: Boolean) {
+            val import = imports().start(Import(0, "kindle", "Kindle", 7, done))
+            imports().put(listOf(Past(0, import, "Emma", "J. Austen", counts = !done)))
+        }
+        suspend fun DuetDatabase.counts() = copying().imports().map { it.done to copying().past(it.id).single().counts }
+        old.history(done = true)
+        new.history(done = false)
+        val (done, undone) = copyOf(old) to copyOf(new)
+        bringTo(new, done)
+        assertThat(new.counts()).containsExactly(true to false)
+        bringTo(new, undone)
+        assertThat(new.counts()).containsExactly(true to false)
+    }
+
+    @Test
+    fun `a small file that unpacks to more than fits in memory is refused`() = runTest {
+        suspend fun refused(part: String, megabytes: Int, start: String, rest: String, end: String) {
+            val bomb = ByteArrayOutputStream().also { bytes ->
+                ZipOutputStream(bytes).use { zip ->
+                    if (part != "about.json") {
+                        zip.putNextEntry(ZipEntry("about.json"))
+                        zip.write("""{"version":1,"madeAt":1}""".toByteArray())
+                    }
+                    zip.putNextEntry(ZipEntry(part))
+                    zip.write(start.toByteArray())
+                    val piece = ByteArray(1_000_000) { 'a'.code.toByte() }
+                    repeat(megabytes) { zip.write(piece) }
+                    zip.write(rest.toByteArray())
+                    zip.putNextEntry(ZipEntry("end.json"))
+                    zip.write(end.toByteArray())
+                }
+            }.toByteArray()
+            val problem = runCatching { CopyReader().look(ByteArrayInputStream(bomb)) }.exceptionOrNull()
+            assertThat(problem).isInstanceOf(CopyProblem.Damaged::class.java)
+        }
+        // Only the length of one text is wrong with it.
+        refused("about.json", 2, """{"version":1,"madeAt":1,"app":"""", "\"}", "{}")
+        refused("settings.json", 100, """[{"name":"look","value":"""", "\"}]", """{"settings":1}""")
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.bookduet.screen.settings
 
+import androidx.compose.runtime.Composable
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -8,6 +9,7 @@ import org.bookduet.library.PageColours
 import org.bookduet.screen.settings.backup.BackupActions
 import org.bookduet.screen.settings.backup.BackupNow
 import org.bookduet.screen.settings.backup.BackupScreen
+import org.bookduet.screen.settings.backup.Theirs
 import org.bookduet.screen.settings.country.CountryNow
 import org.bookduet.screen.settings.country.CountryScreen
 import org.bookduet.screen.settings.country.ShopCountry
@@ -98,7 +100,13 @@ class PreferencePicturesTest {
     }
 
     @Test
-    fun backup() = checkPictures("backup") {
+    fun backup() = checkPictures("backup") { Backup() }
+
+    @Test
+    fun `backup beside another phone's`() = checkPictures("backup_waits") { Backup(Theirs.Known) }
+
+    @Composable
+    private fun Backup(waitsFor: Theirs? = null) {
         val now = Instant.parse("2026-12-24T21:05:00Z")
         BackupScreen(
             BackupNow(
@@ -107,9 +115,10 @@ class PreferencePicturesTest {
                 last = Instant.parse("2026-12-24T03:10:00Z").toEpochMilli(),
                 now = now,
                 zone = ZoneId.of("Europe/London"),
-                serverCopy = Instant.parse("2026-12-23T03:10:00Z").toEpochMilli()
+                serverCopy = Instant.parse("2026-12-23T03:10:00Z").toEpochMilli(),
+                waitsFor = waitsFor
             ),
-            BackupActions({}, {}, {}, {}, {}, {}),
+            BackupActions({}, {}, {}, {}, {}, {}, {}),
             onBack = {}
         )
     }

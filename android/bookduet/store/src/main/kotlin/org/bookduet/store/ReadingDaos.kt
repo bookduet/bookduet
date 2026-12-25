@@ -35,6 +35,13 @@ interface Places {
     @Query("SELECT * FROM places WHERE work = :work ORDER BY device != '${Place.ThisDevice}', seenAt DESC")
     fun of(work: Long): Flow<List<Place>>
 
+    /** Where the reader was last in each of [works] on this phone, on the page or with a voice. */
+    @Query(
+        "SELECT * FROM places AS here WHERE device = '${Place.ThisDevice}' AND work IN (:works) AND seenAt = " +
+            "(SELECT max(seenAt) FROM places WHERE work = here.work AND device = '${Place.ThisDevice}')"
+    )
+    suspend fun lastHere(works: List<Long>): List<Place>
+
     @Query("SELECT * FROM places WHERE device = '${Place.ThisDevice}' AND sent = 0")
     suspend fun toSend(): List<Place>
 

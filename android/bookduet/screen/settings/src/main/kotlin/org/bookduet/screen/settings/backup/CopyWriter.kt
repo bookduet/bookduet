@@ -112,16 +112,10 @@ class CopyWriter(database: DuetDatabase, private val clock: Clock) {
 
 /** Null for a folder of this phone: another one doesn't have it, and couldn't open it if it had. */
 private fun Connected.copied(): CopiedSource? {
-    val web = address?.toHttpUrlOrNull()
-    if (address != null && web == null) return null
-    // An address can carry a login: "https://me:secret@home.example".
-    return CopiedSource(
-        id,
-        kind,
-        name,
-        web?.newBuilder()?.username("")?.password("")?.build()?.toString(),
-        user,
-        options,
-        addedAt
-    )
+    val web = address?.let { it.withoutKeys() ?: return null }
+    return CopiedSource(id, kind, name, web, user, options, addedAt)
 }
+
+/** An address can carry a login: "https://me:secret@home.example/?apiKey=secret". Null when it isn't a web address. */
+internal fun String.withoutKeys(): String? = toHttpUrlOrNull()?.newBuilder()
+    ?.username("")?.password("")?.query(null)?.fragment(null)?.build()?.toString()

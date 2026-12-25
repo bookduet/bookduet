@@ -5,15 +5,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -60,10 +60,11 @@ internal fun otherEditions(work: Work, yours: List<Copy>, offers: Offers?): List
     return books.map { ToGet(it, audio = false) } + sound.map { ToGet(it, audio = true) }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class EditionsViewModel(parts: BookParts, more: BookAdvice, work: Long) : ViewModel() {
     val state: StateFlow<EditionsState?> = flow {
         val first = parts.shelf.book(work).first()?.work ?: return@flow
-        val offers: Flow<Offers?> = more.advice.offers(OffersAsked(first.bookName(), Locale.getDefault().country))
+        val offers = more.country.now.flatMapLatest { more.advice.offers(OffersAsked(first.bookName(), it)) }
             .map<_, Offers?> { it.what }.onStart { emit(null) }
         emitAll(
             combine(parts.shelf.book(work), parts.sources.connected, offers) { book, connected, told ->

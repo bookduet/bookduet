@@ -29,14 +29,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.bookduet.library.Following
 import org.bookduet.library.NextReads
 import org.bookduet.library.Order
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Shown
 import org.bookduet.server.KnownBook
-import org.bookduet.store.Taste
-import org.bookduet.store.TasteKind
-import org.bookduet.store.Tastes
 import org.bookduet.store.Work
 import org.bookduet.ui.LinkText
 import org.bookduet.ui.Page
@@ -67,7 +65,7 @@ data class AuthorState(
 class AuthorViewModel(
     private val parts: LibraryParts,
     next: NextReads,
-    private val tastes: Tastes,
+    private val following: Following,
     private val name: String
 ) : ViewModel() {
     private val part = MutableStateFlow(AuthorPart.All)
@@ -83,8 +81,13 @@ class AuthorViewModel(
             .sortedWith(compareByDescending(nullsFirst<Double>()) { it.score })
     }
 
-    val state: StateFlow<AuthorState> = combine(part, yours, rest, tastes.all()) { part, count, rest, all ->
-        AuthorState(name, part, count, rest, all.any { it.liked && it.isThisAuthor() })
+    val state: StateFlow<AuthorState> = combine(
+        part,
+        yours,
+        rest,
+        following.follows(name)
+    ) { part, count, rest, followed ->
+        AuthorState(name, part, count, rest, followed)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), AuthorState(name))
 
     val books: Flow<PagingData<ShelfBook>> = part.map { it == AuthorPart.Audiobooks }
@@ -97,18 +100,10 @@ class AuthorViewModel(
 
     /** An author one follows is one of the reader's likes: their new books come first in Discover. */
     fun follow(on: Boolean) {
-        viewModelScope.launch {
-            if (on) {
-                tastes.put(Taste(kind = TasteKind.Author, name = name, liked = true))
-            } else {
-                tastes.delete(TasteKind.Author, name)
-            }
-        }
+        viewModelScope.launch { following.follow(name, on) }
     }
 
     fun seen(work: Work) = parts.scores.wanted(listOf(work))
-
-    private fun Taste.isThisAuthor() = kind == TasteKind.Author && name == this@AuthorViewModel.name
 }
 
 data class AuthorTaps(
