@@ -106,6 +106,27 @@ class HardcoverSignInTest {
     }
 
     @Test
+    fun `a site that is busy or broken signs nobody out`() = runTest {
+        listOf(429 to "Throttled", 500 to "Internal Server Error", 400 to "invalid_request").forEach { (code, said) ->
+            answer("""{"status":$code,"error":"$said"}""", code)
+            val _ = assertThrows(SourceProblem.Broken::class.java) { runBlocking { signIn.renew("old") } }
+        }
+        listOf("invalid_grant", "invalid_client", "unauthorized_client").forEach { said ->
+            answer("""{"error":"$said"}""", 401)
+            val _ = assertThrows(SourceProblem.WrongLogin::class.java) { runBlocking { signIn.renew("old") } }
+        }
+    }
+
+    @Test
+    fun `a site that is busy or broken is asked again while the reader types the code`() = runTest {
+        answer(code)
+        answer("""{"error":"Throttled"}""", 429)
+        answer("""{"status":500,"error":"Internal Server Error"}""", 500)
+        answer(tokens)
+        assertThat(signIn.finish(signIn.begin(toRate = false))?.token).isEqualTo("hc_at_1")
+    }
+
+    @Test
     fun `a copy of the app the site wasn't told about can't sign in`() {
         app = ""
         assertThat(signIn.possible).isFalse()

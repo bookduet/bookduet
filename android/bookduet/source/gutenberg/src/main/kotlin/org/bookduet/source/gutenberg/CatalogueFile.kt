@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -46,25 +47,39 @@ internal class CatalogueFile(
     private val books = folder.resolve("books")
     private var coming: Deferred<SourceProblem?>? = null
 
+    /** When the list last didn't come. A site that sends one that can't be read isn't asked for each search. */
+    @Volatile private var failedAt = 0L
+
     suspend fun find(text: String, language: String?, limit: Int): List<Listed> = withContext(Dispatchers.IO) {
         refresh()
         val words = plainText(text).split(' ').filter { it.isNotEmpty() }
-        val found = books.useLines { lines ->
-            val all = lines.map { it.split('\t') }.filter { fields ->
-                (language == null || fields[Language] == language) && words.all { it in fields[Words] }
+        val title = words.joinToString(" ")
+        val same = mutableListOf<List<String>>()
+        // The first of the best are the first lines.
+        val others = mutableListOf<List<String>>()
+        books.useLines { lines ->
+            for (line in lines) {
+                ensureActive()
+                val enough = others.size >= limit * Editions
+                if (enough && words.isEmpty()) break
+                val fields = line.split('\t')
+                val suits = (language == null || fields[Language] == language) && words.all { it in fields[Words] }
+                // The words begin with the title, which is quicker to look at than to make plain.
+                if (suits && fields[Words].startsWith(title) && plainText(fields[Title]) == title) same += fields
+                else if (suits && !enough) others += fields
             }
-            // The first of the best are the first lines; with words the title that is just those goes before them.
-            if (words.isEmpty()) all.take(limit * Editions).toList()
-            else all.toList().sortedBy { plainText(it[Title]) != words.joinToString(" ") }
         }
-        found.map { Listed(it[Number], it[Language], it[Title], it[Author], it[Genres].split('|').filter(::isSaid)) }
-            .distinctBy { samenessOf(it.title, it.author) ?: it.number }.take(limit)
+        (same + others).map(::listed).distinctBy { samenessOf(it.title, it.author) ?: it.number }.take(limit)
     }
+
+    private fun listed(book: List<String>) =
+        Listed(book[Number], book[Language], book[Title], book[Author], book[Genres].split('|').filter(::isSaid))
 
     /** Waits for the list only when there is no older one to go on with. */
     private suspend fun refresh() {
         val since = books.lastModified().takeIf { it > 0 }
-        if (since != null && clock.millis() - since < Week.toMillis()) return
+        val now = clock.millis()
+        if (since != null && (now - since < Week.toMillis() || now - failedAt < Hour.toMillis())) return
         val new = synchronized(this) {
             coming?.takeIf { it.isActive } ?: scope.async(Dispatchers.IO) { problemOf { download(since) } }
                 .also { coming = it }
@@ -76,6 +91,7 @@ internal class CatalogueFile(
         work()
         null
     } catch (problem: SourceProblem) {
+        failedAt = clock.millis()
         problem
     }
 
@@ -109,6 +125,8 @@ internal class CatalogueFile(
                 eachBook(packed) { if ((Best in it["Bookshelves"].orEmpty()) == best) to.appendLine(lineOf(it)) }
             }
         }
+        // The columns have other names now, and the old list is better than none.
+        if (made.length() == 0L) throw SourceProblem.OtherServer(null)
         made.renameTo(books)
     }
 
@@ -155,6 +173,7 @@ internal class CatalogueFile(
         /** Of one book there are seldom more. */
         const val Editions = 3
         val Week: Duration = Duration.ofDays(7)
+        val Hour: Duration = Duration.ofHours(1)
         val HttpDate: DateTimeFormatter = DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC)
     }
 }

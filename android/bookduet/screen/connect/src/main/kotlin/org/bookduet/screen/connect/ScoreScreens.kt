@@ -3,6 +3,7 @@ package org.bookduet.screen.connect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -54,9 +55,9 @@ class ScoreScreens(
         val outside = LocalOutside.current
         val messages = LocalMessages.current
         val none = stringResource(R.string.no_browser_here)
-        val noKey = stringResource(R.string.server_refused_key)
+        val texts = LocalResources.current
         LaunchedEffect(model) { model.brought.collect { go.to(To.WhatCounts(it)) } }
-        LaunchedEffect(model) { model.refused.collect { messages.say(noKey) } }
+        LaunchedEffect(model) { model.refused.collect { messages.say(texts.getString(it)) } }
         AccountScreen(view, model, { if (!outside.open(it)) messages.say(none) }, go::to, go::back)
     }
 

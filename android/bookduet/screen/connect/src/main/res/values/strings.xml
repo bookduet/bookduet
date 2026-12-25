@@ -186,6 +186,7 @@
     <string name="send_ratings">Send my ratings there</string>
     <string name="sign_out">Sign out</string>
     <string name="server_refused_key">You are signed in, but your server didn\'t take the key. Its scores aren\'t used yet.</string>
+    <string name="server_keeps_key">You are signed out here, but your server couldn\'t be told. It may use the key for up to a week.</string>
     <string name="app_unknown">%1$s doesn\'t know this app yet</string>
     <string name="app_unknown_text">Whoever built this copy of BookDuet has to register it there first. Until then you can\'t sign in.</string>
     <string name="code_old">The code is too old</string>

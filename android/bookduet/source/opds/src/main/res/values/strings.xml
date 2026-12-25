@@ -4,4 +4,5 @@
     <string name="opds_about">Any OPDS address</string>
     <string name="opds_address">Catalogue address</string>
     <string name="opds_note">Leave empty if it\'s open.</string>
+    <string name="opds_at_home">If your catalogue asks for a login, this address is only used with https://, or when the catalogue\'s usual address has /opds in it.</string>
 </resources>

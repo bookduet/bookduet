@@ -30,6 +30,7 @@ import org.bookduet.store.plainText
 class LibriVox(http: OkHttpClient) :
     FreeLibrary("librivox", R.string.librivox, R.string.librivox_about, Shared.drawable.source_headphones, place = 2) {
     private val web = Web(http, "https://archive.org".toHttpUrl(), Asker)
+    override val picturesAt = "archive.org"
     private val one = Mutex()
     private var russian = emptyList<Recording>()
 

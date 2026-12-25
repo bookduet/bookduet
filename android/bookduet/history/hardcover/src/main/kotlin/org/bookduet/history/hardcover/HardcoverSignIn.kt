@@ -65,10 +65,11 @@ class HardcoverSignIn(http: OkHttpClient, private val app: HardcoverApp) : SignI
             }
             when (problemOf(answer)) {
                 null -> return tokens(answer)
-                "authorization_pending", "" -> Unit
                 "slow_down" -> every += UsualWait
                 "expired_token" -> return null
-                else -> throw SourceProblem.WrongLogin()
+                in No -> throw SourceProblem.WrongLogin()
+                // The reader hasn't typed it yet, or the site is busy.
+                else -> Unit
             }
         }
         return null
@@ -76,8 +77,11 @@ class HardcoverSignIn(http: OkHttpClient, private val app: HardcoverApp) : SignI
 
     override suspend fun renew(renew: String): Tokens {
         val answer = ask("token", "grant_type" to "refresh_token", "refresh_token" to renew, "client_id" to app.id())
-        if (!problemOf(answer).isNullOrEmpty()) throw SourceProblem.WrongLogin()
-        return tokens(answer)
+        return when (problemOf(answer)) {
+            null -> tokens(answer)
+            in No -> throw SourceProblem.WrongLogin()
+            else -> throw SourceProblem.Broken("Answered ${answer.code}")
+        }
     }
 
     override suspend fun leave(renew: String) {
@@ -89,7 +93,7 @@ class HardcoverSignIn(http: OkHttpClient, private val app: HardcoverApp) : SignI
         return web.ask(web.address(path)) { header("User-Agent", FreeLibrary.AppName).post(body) }
     }
 
-    /** Null for a good answer, and empty when the site itself has a problem and says nothing about ours. */
+    /** Null for a good answer, and empty when it can't be read. */
     private fun problemOf(answer: Web.Answer): String? = if (answer.code == Good) null else try {
         Web.Json.decodeFromString<Refused>(answer.text).error
     } catch (_: SerializationException) {
@@ -123,6 +127,9 @@ class HardcoverSignIn(http: OkHttpClient, private val app: HardcoverApp) : SignI
         const val Reads = "read:me:content read:library read:catalog"
         const val Writes = "write:library"
         const val DeviceGrant = "urn:ietf:params:oauth:grant-type:device_code"
+
+        /** That the reader or the site doesn't let the app in. Any other problem is the site's own, and passes. */
+        val No = setOf("access_denied", "invalid_grant", "invalid_client", "unauthorized_client")
         const val Good = 200
         const val UsualWait = 5L
         const val SecondMillis = 1_000L

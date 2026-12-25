@@ -78,6 +78,7 @@ class SourceHistoryTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val reach: Reach = Reach(OkHttpClient(), database.connections(), NoSecrets, lazy { sources })
     private object Free : FreeLibrary("free", android.R.string.ok, 0, 0, place = 1) {
+        override val picturesAt = "free.example"
         override suspend fun open(copy: Copy): Opened = error("unused")
         override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int) = emptyList<FoundBook>()
     }

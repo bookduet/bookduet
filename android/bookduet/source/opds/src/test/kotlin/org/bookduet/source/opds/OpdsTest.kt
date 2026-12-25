@@ -9,6 +9,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceKind.Way
 import org.bookduet.sources.SourceProblem
+import org.bookduet.store.Connected
 import org.bookduet.store.Copy
 import org.bookduet.testing.KindTest
 import org.bookduet.testing.Recorded
@@ -95,6 +96,33 @@ class OpdsTest : KindTest() {
         assertThat(seen).containsExactly(null)
     }
 
+    /** As `Reach` does: the server is asked at its address at home, and what it is signed for is the usual one. */
+    @Test
+    fun `a search at home is asked with the login too, whatever the catalogue calls itself`() = runBlocking<Unit> {
+        val atHome = server.server.url("/")
+        val moved = http.newBuilder().addInterceptor { chain ->
+            val home = chain.request().url.newBuilder().host(atHome.host).port(atHome.port).build()
+            chain.proceed(chain.request().newBuilder().url(home).build())
+        }.build()
+        val login = """Basic realm="books""""
+        val how = """<link rel="search" type="application/opensearchdescription+xml" href="${atHome}opds/how"/>"""
+        server.answer("GET /opds", "<feed>$how</feed>".asAtom())
+        server.answer(
+            "GET /opds/how",
+            """<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+                <Url type="application/atom+xml" template="${atHome}opds/find/{searchTerms}"/>
+                </OpenSearchDescription>"""
+        )
+        server.answer("GET /opds/find/Dune", "<feed>${entry(1)}</feed>".asAtom())
+        server.answerWith { request ->
+            if (request.headers["Authorization"] != null) null
+            else MockResponse(401, headersOf("WWW-Authenticate", login))
+        }
+        val usual = Connected(Id, kind.id, "Books", "http://books.example/opds", "reader", "large", addedAt = 1)
+        val source = OpdsKind(moved, database.connections()).open(usual, mapOf("password" to "secret"))
+        assertThat(source.catalogue!!.find("Dune").map { it.title }).containsExactly("Книга 1")
+    }
+
     private fun String.asAtom() = replaceFirst("<feed", "<feed xmlns=\"http://www.w3.org/2005/Atom\"")
 
     @Test
@@ -141,8 +169,7 @@ class OpdsTest : KindTest() {
         assertThat(found.single().files.single().format).isEqualTo("cbz")
     }
 
-    private fun connected(options: String) =
-        org.bookduet.store.Connected(Id, kind.id, "Books", opds, options = options, addedAt = 1)
+    private fun connected(options: String) = Connected(Id, kind.id, "Books", opds, options = options, addedAt = 1)
 
     @Test
     fun `the words of a search go where the catalogue wants them`() {

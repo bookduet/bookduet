@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import okhttp3.Headers
 import okhttp3.Headers.Companion.headersOf
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.bookduet.store.Connected
 import org.bookduet.store.FoundBook
 
@@ -26,11 +27,18 @@ abstract class FreeLibrary(
     final override val signIn = null
     final override val builtIn = true
     override val onAtFirst = true
+
+    /** The site its covers are on, with all below it. */
+    protected abstract val picturesAt: String
     final override val catalogue: Catalogue get() = this
 
     final override suspend fun connect(answers: SourceKind.Answers) = SourceKind.Connection(id, null, null)
 
     final override fun open(connected: Connected, secrets: Map<String, String>): Source = this
+
+    /** These sites want to know who asks for a picture, too. */
+    final override suspend fun cover(address: String): Opened? = address.toHttpUrlOrNull()
+        ?.takeIf { it.host == picturesAt || it.host.endsWith(".$picturesAt") }?.let { Opened.There(it, AskerHeaders) }
 
     /** Nothing by itself: a book is added when the reader wants it. */
     final override fun books(): Flow<List<FoundBook>> = emptyFlow()

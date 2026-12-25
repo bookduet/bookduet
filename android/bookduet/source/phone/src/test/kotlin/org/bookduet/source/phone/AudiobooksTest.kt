@@ -41,6 +41,11 @@ class AudiobooksTest {
         assertThat(
             books(track("a.mp3", "Dune (Disc 1)"), track("b.mp3", "Dune, CD 2"), track("c.mp3", "Dune [диск 3]"))
         ).hasSize(1)
+        assertThat(books(track("a.mp3", "Dune (Disc 1 of 3)"), track("b.mp3", "Dune (Disc 2 of 3)"))).hasSize(1)
+        assertThat(books(track("a.mp3", "Дюна, диск 1 из 12"), track("b.mp3", "Дюна, диск 12/12"))).hasSize(1)
+        assertThat(
+            books(track("a.mp3", "Dune (Disc 1) (Unabridged)"), track("b.mp3", "Dune (Disc 2) (Unabridged)"))
+        ).hasSize(1)
         assertThat(books(track("a.mp3", "ABCD 1"), track("b.mp3", "ABCD 2"))).hasSize(2)
     }
 

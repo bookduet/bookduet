@@ -99,4 +99,25 @@ class ServerSourcesTest {
         assertThat(sources.change("a", SourceChange(token = "x"))).isTrue()
         assertThat(server.told.last()).isEqualTo("a" to SourceChange(token = "x"))
     }
+
+    @Test
+    fun `two quick changes that aren't taken leave it as it was`() = runTest {
+        val sources = sources()
+        server.on = true
+        val seen = mutableListOf<Boolean>()
+        backgroundScope.launch { sources.now.collect { if (it is View.Known) seen += it.all.single().on } }
+        runCurrent()
+        server.takes = CompletableDeferred()
+        listOf(false, true).forEach { on ->
+            launch { sources.change("a", SourceChange(on = on)) }
+            runCurrent()
+        }
+        // Each shows at once, but the server is asked for one after the other.
+        assertThat(seen).containsExactly(true, false, true).inOrder()
+        assertThat(server.told.map { it.second.on }).containsExactly(false)
+        server.takes.complete(false)
+        runCurrent()
+        assertThat(server.told.map { it.second.on }).containsExactly(false, true).inOrder()
+        assertThat(sources.known().all.single().on).isTrue()
+    }
 }

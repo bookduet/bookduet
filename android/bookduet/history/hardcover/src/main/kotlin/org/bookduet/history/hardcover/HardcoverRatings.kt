@@ -7,6 +7,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.bookduet.library.history.RatedBook
 import org.bookduet.sources.SourceProblem
+import org.bookduet.store.differInNumber
 import org.bookduet.store.samenessOf
 
 /** Writes the reader's stars on their shelves there. */
@@ -31,9 +32,12 @@ internal class HardcoverRatings(private val api: HardcoverApi) {
         return true
     }
 
-    private suspend fun numbered(token: String, book: RatedBook): Int? = book.isbn?.let { isbn ->
+    /** Volumes of a set may share its ISBN, so the numbers in the titles have to be the same too. */
+    private suspend fun numbered(token: String, book: RatedBook): Int? {
+        val isbn = book.isbn.orEmpty().uppercase().filter { it.isDigit() || it == 'X' }.ifEmpty { return null }
         val question = if (isbn.length == LongIsbn) ByNumber else ByNumber.replace("isbn_13", "isbn_10")
-        api.ask<Known>(token, question, buildJsonObject { put("isbn", isbn) }).books.firstOrNull()?.id
+        return api.ask<Known>(token, question, buildJsonObject { put("isbn", isbn) }).books
+            .firstOrNull { !differInNumber(it.title, book.title) }?.id
     }
 
     private suspend fun named(token: String, book: RatedBook): Int? {
@@ -51,7 +55,10 @@ internal class HardcoverRatings(private val api: HardcoverApi) {
     private fun Done?.row(): Int = this?.row?.id ?: throw SourceProblem.Broken("Hardcover didn't take the rating")
 
     @Serializable
-    private class Known(val books: List<Id> = emptyList())
+    private class Known(val books: List<Titled> = emptyList())
+
+    @Serializable
+    private class Titled(val id: Int, val title: String = "")
 
     @Serializable
     private class Id(val id: Int)
@@ -98,7 +105,7 @@ internal class HardcoverRatings(private val api: HardcoverApi) {
         const val Read = 3
         const val LongIsbn = 13
         const val ByNumber = "query ByNumber(\$isbn: String!) " +
-            "{ books(where: { editions: { isbn_13: { _eq: \$isbn } } }, limit: 1) { id } }"
+            "{ books(where: { editions: { isbn_13: { _eq: \$isbn } } }, limit: 1) { id title } }"
         const val ByName = "query ByName(\$words: String!) " +
             "{ search(query: \$words, query_type: \"Book\", per_page: 10, page: 1) { results } }"
         const val OnShelf = "query OnShelf(\$book: Int!) { me { account_privacy_setting_id " +

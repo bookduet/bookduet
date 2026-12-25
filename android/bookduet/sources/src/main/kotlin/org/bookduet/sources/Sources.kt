@@ -40,9 +40,13 @@ suspend fun Sources.open(copy: Copy): Opened =
  */
 internal fun String.isElsewhere() = !startsWith("/")
 
-/** Where the picture at [address] is: the source that wrote the address knows, and says how to be let in. */
+/**
+ * Where the picture at [address] is: the source that wrote the address knows, and says how to be let in. A free library
+ * that is turned off knows it too, for the books that stay.
+ */
 suspend fun Sources.cover(address: String): Opened? =
-    connected.first().firstNotNullOfOrNull { source(it.id)?.cover(address) }
+    (connected.first().map { it.id } + kinds.filter { it.builtIn }.map { it.id }).distinct()
+        .firstNotNullOfOrNull { source(it)?.cover(address) }
 
 /** Books on their way to the phone, and those already there. */
 interface Saver {

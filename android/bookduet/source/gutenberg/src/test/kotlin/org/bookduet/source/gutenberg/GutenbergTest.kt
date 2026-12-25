@@ -3,11 +3,15 @@ package org.bookduet.source.gutenberg
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPOutputStream
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.MockResponse
 import okhttp3.OkHttpClient
 import okio.Buffer
@@ -147,9 +152,80 @@ class GutenbergTest : FreeLibraryTest() {
         assertThat(server.asked).hasSize(1)
     }
 
+    @Test
+    fun `a list that can't be read isn't fetched again for each search, and the old one stays`() {
+        answers()
+        find("white fang")
+        now += Duration.ofDays(8)
+        fun searches() = repeat(5) {
+            assertThat(find("white fang")).hasSize(1)
+            arrived()
+        }
+        server.answerWith { MockResponse(body = "not packed") }
+        searches()
+        assertThat(server.asked).hasSize(2)
+        now += Duration.ofHours(2)
+        // All its columns have other names: no book is a text.
+        catalogue(recorded("catalogue.csv").replaceFirst("Type", "Kind"))
+        searches()
+        assertThat(server.asked).hasSize(3)
+        now += Duration.ofHours(2)
+        catalogue(recorded("catalogue.csv").replace("White Fang", "Black Fang"))
+        find("white fang")
+        arrived()
+        assertThat(find("black fang")).hasSize(1)
+        assertThat(server.asked).hasSize(4)
+    }
+
+    @Test
+    fun `a first list without books is another site's`() {
+        catalogue(recorded("catalogue.csv").replaceFirst("Type", "Kind"))
+        assertThrows(SourceProblem.OtherServer::class.java) { find("white fang") }
+    }
+
+    @Test
+    fun `the title that is just the words comes first, whatever is before it`() {
+        val others = (1..200).joinToString("") { "$it,Text,2000-01-01,The Emma of $it,en,Someone $it,,,\n" }
+        val same = "900,Text,2000-01-01,Emma,en,\"Austen, Jane\",,,\n901,Text,2000-01-01,EMMA!,en,Another,,,\n"
+        catalogue(recorded("catalogue.csv").lines().first() + "\n" + others + same)
+        assertThat(find("emma", limit = 4).map { it.key }).containsExactly("900", "901", "1", "2").inOrder()
+    }
+
+    /** The list is a pipe that never ends here, so only a search that is stopped comes to an end. */
+    @Test
+    fun `a search that is left stops reading the list`() = runBlocking<Unit> {
+        val folder = ApplicationProvider.getApplicationContext<Context>().cacheDir.resolve(library.id)
+        val books = folder.apply { mkdirs() }.resolve("books")
+        assertThat(ProcessBuilder("mkfifo", books.path).start().waitFor()).isEqualTo(0)
+        val reading = CompletableDeferred<Unit>()
+        val writing = AtomicBoolean(true)
+        val writer = scope.launch(Dispatchers.IO) {
+            try {
+                books.writer().use { to ->
+                    repeat(Plenty) { to.appendLine("1\ten\twords\tWords\t\t") }
+                    reading.complete(Unit)
+                    while (writing.get()) to.appendLine("1\ten\twords\tWords\t\t")
+                }
+            } catch (_: IOException) {
+                // Nobody reads it any more.
+            }
+        }
+        val search = scope.launch { library.find("none of them") }
+        try {
+            reading.await()
+            search.cancel()
+            assertThat(withTimeoutOrNull(10.seconds) { search.join() }).isNotNull()
+        } finally {
+            writing.set(false)
+            writer.join()
+        }
+    }
+
     private fun arrived() = runBlocking { scope.coroutineContext.job.children.forEach { it.join() } }
 
     private companion object {
+        /** More than a pipe holds. */
+        const val Plenty = 10_000
         const val Catalogue = "/www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz"
     }
 }

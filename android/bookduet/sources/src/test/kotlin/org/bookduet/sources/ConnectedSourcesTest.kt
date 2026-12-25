@@ -400,9 +400,15 @@ class ConnectedSourcesTest {
         // Its book stays and opens.
         val copy = database.books().search("War").flatMap { database.books().copies(it.id) }.single()
         assertThat(sources.open(copy)).isEqualTo(Opened.Here("/1"))
+        // Its cover is still asked for as it wants.
+        val cover = sources.cover("https://pictures.library.example/1.jpg") as Opened.There
+        assertThat(cover.headers["User-Agent"]).isEqualTo(FreeLibrary.AppName)
+        assertThat(sources.cover("https://notlibrary.example/1.jpg")).isNull()
     }
 
     private class Library : FreeLibrary("library", android.R.string.ok, 0, 0, place = 1) {
+        override val picturesAt = "library.example"
+
         override suspend fun open(copy: Copy) = Opened.Here("/${copy.key}")
 
         override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int) = emptyList<FoundBook>()

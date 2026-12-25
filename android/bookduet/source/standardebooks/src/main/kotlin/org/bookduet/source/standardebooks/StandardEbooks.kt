@@ -42,6 +42,7 @@ class StandardEbooks(http: OkHttpClient, private val clock: Clock) : FreeLibrary
     place = 4
 ) {
     private val web = Web(http, "https://standardebooks.org".toHttpUrl(), Asker)
+    override val picturesAt = "standardebooks.org"
     private val one = Mutex()
     private var newest = emptyList<FoundBook>()
     private var askedAt = 0L
@@ -62,7 +63,7 @@ class StandardEbooks(http: OkHttpClient, private val clock: Clock) : FreeLibrary
 
     private fun Element.asFound(): FoundBook? {
         val id = said("id")?.substringAfter("/ebooks/", "")?.ifEmpty { null } ?: return null
-        val epub = all("link").find { it.getAttribute("href").toHttpUrl() == epub(id) } ?: return null
+        val epub = all("link").find { web.base.resolve(it.getAttribute("href")) == epub(id) } ?: return null
         val subjects = all("category").filter { it.getAttribute("scheme").endsWith("/vocab/subjects") }
         return FoundBook(
             id,

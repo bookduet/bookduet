@@ -80,6 +80,17 @@ class SourcesWalksTest : Checks() {
     }
 
     @Test
+    fun `a catalogue says when it goes to its address at home`() = walk("I13") {
+        tap("I13", "Connection details")
+        type("I15", "Address on my Wi-Fi", "http://192.168.1.20/cops")
+        val note = "If your catalogue asks for a login, this address is only used with https://, " +
+            "or when the catalogue's usual address has /opds in it."
+        see("I15", note)
+        type("I15", "Address on my Wi-Fi", "https://192.168.1.20/cops")
+        assertThat(sees("I15", note)).isFalse()
+    }
+
+    @Test
     fun `an address without a server cannot be saved`() = walk("I13") {
         world.answer("GET /opds", "<html>A shop</html>")
         tap("I13", "Connect")

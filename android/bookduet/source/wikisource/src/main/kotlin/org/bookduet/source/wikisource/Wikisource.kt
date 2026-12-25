@@ -31,6 +31,8 @@ class Wikisource(private val http: OkHttpClient) : FreeLibrary(
     Shared.drawable.source_globe,
     place = 3
 ) {
+    override val picturesAt = "wikimedia.org"
+
     override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int): List<FoundBook> {
         val site = Site.entries.find { it.language == (language ?: guess(text)) }
         if (audio == true || site == null) return emptyList()
@@ -72,10 +74,6 @@ class Wikisource(private val http: OkHttpClient) : FreeLibrary(
         "pilicense" to "free",
         "pilimit" to AtOnce
     ).query?.pages.orEmpty()
-
-    /** Wikimedia's pictures want to know who asks, too. */
-    override suspend fun cover(address: String): Opened? =
-        address.toHttpUrl().takeIf { it.host.endsWith(".wikimedia.org") }?.let { Opened.There(it, AskerHeaders) }
 
     override suspend fun open(copy: Copy): Opened {
         val (language, page) = copy.key.split(':', limit = 2)

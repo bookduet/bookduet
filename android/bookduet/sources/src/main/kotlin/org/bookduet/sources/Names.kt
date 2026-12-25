@@ -8,6 +8,7 @@ object Names {
     /** "Leo Tolstoy" from "Tolstoy, Leo, graf, 1828-1910", and "Лев Толстой" from "Лев Николаевич Толстой". */
     fun person(said: String): String {
         val parts = said.replace(Explained, "").removePrefix("Sir ").split(',').map { it.trim() }
+            .filterIndexed { index, part -> index == 0 || !Younger.matches(part) }
         val name = if (parts.size == 1 || Years.containsMatchIn(parts[1])) parts[0] else "${parts[1]} ${parts[0]}"
         val words = name.split(Regex("\\s+"))
         return words.filterIndexed { index, word -> index !in 1..<words.lastIndex || !Patronymic.matches(word) }
@@ -24,6 +25,9 @@ object Names {
 
     private val Explained = Regex("\\s*[(\\[][^)\\]]*[)\\]]")
     private val Years = Regex("\\d")
+
+    /** After a comma it is no first name. */
+    private val Younger = Regex("(jr|sr|junior|senior|p[èe]re|fils|esq|i{2,3}|iv|мл|ст)\\.?", RegexOption.IGNORE_CASE)
     private val Patronymic = Regex("\\p{IsCyrillic}+(вич|вна|ична|ьич)", RegexOption.IGNORE_CASE)
     private val Extras = listOf(
         Regex("[,:]?\\s*[(\\[]?\\bversion \\d+.*$", RegexOption.IGNORE_CASE),

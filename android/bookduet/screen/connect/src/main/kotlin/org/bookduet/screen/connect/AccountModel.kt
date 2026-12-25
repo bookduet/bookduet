@@ -69,24 +69,26 @@ class AccountModel(
     private val history: AccountHistory,
     private val settings: Settings,
     private val sources: ServerSources,
-    /** The app's: shelves that are on their way are brought to the end. */
+    private val sends: SendsRatings,
+    /** The app's: what is on its way, such as shelves or signing out, is brought to the end. */
     private val scope: CoroutineScope
 ) : ViewModel(), AccountActions {
     private val format = formats.first { it.account != null }
     private val account = checkNotNull(format.account)
     private val sending = SendsRatings.wanted(format)
 
-    private data class Wanted(val scores: Boolean = true, val shelves: Boolean = true)
+    /** Before signing in these are wishes. */
+    private data class Wanted(val scores: Boolean = true, val shelves: Boolean = true, val rate: Boolean = false)
 
     private val step = MutableStateFlow<AccountView.Step>(AccountView.Step.Asking)
     private val wanted = MutableStateFlow(Wanted())
     private var signingIn: Job? = null
 
-    internal val view = combine(step, wanted, sources.now, settings.of(sending)) { step, wanted, server, rate ->
+    internal val view = combine(step, wanted, sources.now, settings.of(sending)) { step, wanted, server, sends ->
         val there = (server as? ServerSources.View.Known)?.all?.find { it.id == format.id }
-        val scores = if (step is AccountView.Step.SignedIn) there?.works == true
-        else wanted.scores
-        AccountView(format.name, step, there != null, scores, wanted.shelves, rate)
+        val signedIn = step is AccountView.Step.SignedIn
+        val scores = if (signedIn) there?.works == true else wanted.scores
+        AccountView(format.name, step, there != null, scores, wanted.shelves, if (signedIn) sends else wanted.rate)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StopAfter), AccountView(format.name))
 
     private val imports = Channel<Long>(Channel.CONFLATED)
@@ -94,13 +96,14 @@ class AccountModel(
     /** An import to look through. */
     internal val brought: Flow<Long> = imports.receiveAsFlow()
 
-    private val refusals = Channel<Unit>(Channel.CONFLATED)
+    private val refusals = Channel<Int>(Channel.CONFLATED)
 
-    /** Our server didn't take the key. */
-    internal val refused: Flow<Unit> = refusals.receiveAsFlow()
+    /** What to say when our server didn't take the key, or may still have it. */
+    internal val refused: Flow<Int> = refusals.receiveAsFlow()
 
     init {
         viewModelScope.launch {
+            wanted.value = Wanted(rate = settings.of(sending).first())
             if (login.of(account) != null) step.value = AccountView.Step.SignedIn() else begin()
         }
     }
@@ -114,11 +117,14 @@ class AccountModel(
         step.value = AccountView.Step.Asking
         signingIn = viewModelScope.launch {
             step.value = try {
-                val toRate = settings.of(sending).first()
+                val toRate = wanted.value.rate
                 val code = account.signIn.begin(toRate)
                 step.value = AccountView.Step.Waiting(code)
                 val tokens = account.signIn.finish(code)
-                if (tokens != null) login.keep(account, tokens, toRate)
+                if (tokens != null) {
+                    login.keep(account, tokens, toRate)
+                    send(toRate && wanted.value.rate)
+                }
                 if (tokens == null) AccountView.Step.Failed(null) else AccountView.Step.SignedIn()
             } catch (problem: SourceProblem) {
                 AccountView.Step.Failed(problem)
@@ -144,20 +150,27 @@ class AccountModel(
         } catch (_: SourceProblem) {
             false
         }
-        if (!taken) refusals.send(Unit)
+        if (!taken) refusals.send(R.string.server_refused_key)
     }
 
     override fun shelves(on: Boolean) {
         wanted.value = wanted.value.copy(shelves = on)
     }
 
-    /** Writing there is asked for only by who wants it, so it takes signing in anew. */
+    /** Writing there is asked for only by who wants it, so it takes signing in anew, and is on only after that. */
     override fun rate(on: Boolean) {
+        wanted.value = wanted.value.copy(rate = on)
         viewModelScope.launch {
-            settings.set(sending, on)
             val now = login.of(account)
+            send(wanted.value.rate && now?.toRate == true)
             if (if (now == null) signingIn != null else on && !now.toRate) begin()
         }
+    }
+
+    /** What waits is sent, or forgotten. */
+    private suspend fun send(on: Boolean) {
+        settings.set(sending, on)
+        sends.start()
     }
 
     override fun bring() {
@@ -180,10 +193,25 @@ class AccountModel(
     }
 
     override fun leave() {
-        viewModelScope.launch {
+        step.value = AccountView.Step.Asking
+        wanted.value = wanted.value.copy(rate = false)
+        // The service may take long to answer, or our server: neither waits for the other.
+        scope.launch { if (!takeFromServer()) refusals.send(R.string.server_keeps_key) }
+        val left = scope.async {
+            send(false)
             login.leave(account)
-            if (view.value.server) sources.change(format.id, SourceChange(token = ""))
+        }
+        viewModelScope.launch {
+            left.await()
             begin()
         }
     }
+
+    /** False when our server may still have the key. */
+    private suspend fun takeFromServer(): Boolean =
+        when (val server = sources.now.first { it != ServerSources.View.Asking }) {
+            is ServerSources.View.Known ->
+                server.all.none { it.id == format.id } || sources.change(format.id, SourceChange(token = ""))
+            else -> server is ServerSources.View.NoServer
+        }
 }
