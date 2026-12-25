@@ -32,4 +32,158 @@
     <string name="about_lirelle">The app is a version of Lirelle, modified since 23 December 2026.\nCopyright 2026 François-Xavier Payet and contributors.</string>
     <string name="about_bookorbit">Powered by BookOrbit</string>
     <string name="about_bookorbit_text">BookDuet\'s server: This is a modified version of BookOrbit and is not an official BookOrbit release. Modified since 23 December 2026.\n\nOriginal project: https://github.com/bookorbit/bookorbit\n\nCopyright (C) 2025-2026 neon. Additional copyright is held by the respective BookOrbit contributors.\n\nLicensed under the GNU Affero General Public License, version 3 only, with additional terms. This software is provided without warranty. You may redistribute and modify it under those terms.</string>
+    <string name="off">Off</string>
+
+    <!-- H1 -->
+    <string name="settings">Settings</string>
+    <string name="settings_page">Page</string>
+    <string name="settings_listening">Listening</string>
+    <string name="settings_downloads">Downloads</string>
+    <string name="settings_goals">Goals and streak</string>
+    <!-- The font of the page and its size: "Literata, 18" -->
+    <string name="settings_font_size">%1$s, %2$d</string>
+    <!-- How fast a voice reads: "1.25×" -->
+    <string name="settings_speed">%1$s×</string>
+    <string name="settings_wifi_only">Wi-Fi only</string>
+    <string name="settings_any_network">Any network</string>
+    <!-- How many kinds of notification are on -->
+    <string name="settings_on">%1$d on</string>
+    <plurals name="settings_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+
+    <!-- H2 -->
+    <string name="look">Look</string>
+    <string name="look_app">App</string>
+    <string name="look_dark">Dark</string>
+    <string name="look_light">Light</string>
+    <string name="look_like_phone">Like phone</string>
+    <string name="look_black">True black</string>
+    <string name="look_colour">Colour</string>
+    <string name="look_pine">Pine</string>
+    <string name="look_ink">Ink</string>
+    <string name="look_plum">Plum</string>
+    <string name="look_clay">Clay</string>
+    <string name="look_page">Book page</string>
+    <string name="look_page_dark">In dark</string>
+    <string name="look_page_light">In light</string>
+    <string name="look_page_dark_title">Book page in dark</string>
+    <string name="look_page_light_title">Book page in light</string>
+    <string name="look_same_as_app">Same as app</string>
+    <string name="look_white">White</string>
+    <string name="look_sepia">Sepia</string>
+    <string name="look_page_black">Black</string>
+
+    <!-- H5 -->
+    <string name="notices">Notifications</string>
+    <string name="notices_series">Next book in my series</string>
+    <string name="notices_series_text">When it comes out</string>
+    <string name="notices_authors">New from authors I follow</string>
+    <string name="notices_audio">A book of mine gets an audiobook</string>
+    <string name="notices_remind">Reading reminder</string>
+    <string name="notices_time">What time</string>
+    <string name="notices_time_done">Use this time</string>
+    <string name="notices_ready">Downloads and AI voice ready</string>
+    <string name="notices_calm">At most one a day, gathered together. Nothing from shops.</string>
+    <string name="notices_server">Once a server that knows of new books is connected</string>
+    <string name="notices_follow_none">You follow nobody yet. An author\'s page has the button.</string>
+    <string name="notices_allow">Allow notifications</string>
+    <string name="notices_allow_text">Android holds them back until you do</string>
+    <string name="notices_refused">Android doesn\'t let BookDuet notify you</string>
+    <string name="notices_phone_settings">Change it</string>
+
+    <!-- The notifications themselves -->
+    <string name="notice_news">New books</string>
+    <string name="notice_reminder">Reading reminder</string>
+    <string name="notice_ready">Downloads and AI voice ready</string>
+    <string name="notice_in_series">Next in your series: %1$s</string>
+    <string name="notice_by_author">New from an author you follow: %1$s</string>
+    <string name="notice_as_audio">Now also an audiobook: %1$s</string>
+    <plurals name="notice_many">
+        <item quantity="one">%1$d new book for you</item>
+        <item quantity="other">%1$d new books for you</item>
+    </plurals>
+    <string name="notice_not_read">No reading yet today. There is still time for a page.</string>
+    <string name="notice_remind">Time for a few pages?</string>
+    <string name="notice_go_on">Go on with %1$s</string>
+    <string name="notice_choose">Your library is waiting</string>
+    <plurals name="notice_saved">
+        <item quantity="one">%1$s is saved on this phone</item>
+        <item quantity="other">%2$d books are saved on this phone</item>
+    </plurals>
+    <plurals name="notice_voice">
+        <item quantity="one">%1$s can be read aloud now</item>
+        <item quantity="other">%2$d books can be read aloud now</item>
+    </plurals>
+
+    <!-- H6 -->
+    <string name="country">Language and country</string>
+    <string name="country_app">App</string>
+    <string name="country_language">Language</string>
+    <string name="country_language_phone">Like phone</string>
+    <string name="country_shops">Country for shops</string>
+    <string name="country_from_phone">Taken from your phone</string>
+    <string name="country_chosen">Chosen by you</string>
+    <string name="country_change">Change</string>
+    <string name="country_about">Decides which shops, prices and bestsellers you see, and which old books are free. We never ask for your location.</string>
+    <string name="country_shop">A shop in another country</string>
+    <string name="country_same">Same</string>
+    <!-- A country, and the money or the site of a shop there: "Russia, ₽" -->
+    <string name="country_and">%1$s, %2$s</string>
+    <string name="country_find">Find a country</string>
+    <string name="country_changed">Country for shops: %1$s</string>
+
+    <!-- H7 -->
+    <string name="privacy">Privacy</string>
+    <string name="privacy_stays">Stays on your phone and server</string>
+    <string name="privacy_stays_text">Your books, notes, history, taste and reading times.</string>
+    <string name="privacy_leaves">Leaves only when you use it</string>
+    <string name="privacy_ratings">Rating sites</string>
+    <string name="privacy_ratings_text">Get the title or its number</string>
+    <string name="privacy_shops">Shops</string>
+    <string name="privacy_shops_text">Open in your browser</string>
+    <string name="privacy_dictionary">Online dictionary</string>
+    <string name="privacy_dictionary_text">Gets the word</string>
+    <string name="privacy_off">Off unless you turn it on</string>
+    <string name="privacy_crashes">Crash reports</string>
+    <string name="privacy_crashes_text">Kept here. You read each one before you send it</string>
+    <string name="privacy_ai">AI outside my server</string>
+    <string name="privacy_ai_text">Lets online voices have the text they read</string>
+    <string name="crash">BookDuet stopped by itself last time</string>
+    <string name="crash_see">See the report</string>
+
+    <!-- H8 -->
+    <string name="backup">Back up and restore</string>
+    <string name="backup_server">Keep a copy on my server</string>
+    <string name="backup_nightly">Every night</string>
+    <string name="backup_nightly_later">Every night, once a BookDuet server is connected</string>
+    <string name="backup_save">Save to a file</string>
+    <string name="backup_save_text">Notes, history, taste, settings</string>
+    <string name="backup_restore">Restore from a file</string>
+    <string name="backup_restore_server">Restore from my server</string>
+    <!-- When the copy was made: "From today, 03:10" -->
+    <string name="backup_from">From %1$s</string>
+    <!-- A day and a time: "today, 03:10" -->
+    <string name="backup_moment">%1$s, %2$s</string>
+    <string name="backup_without">Books and passwords aren\'t included. %1$s</string>
+    <string name="backup_last">Last copy: %1$s.</string>
+    <string name="backup_none">There is no copy yet.</string>
+    <string name="backup_busy">One moment</string>
+    <string name="backup_saved">The copy is saved</string>
+    <string name="backup_restored">All of it is back. Books come with their sources</string>
+    <string name="backup_damaged">This file isn\'t a BookDuet copy, or a part of it is missing. Nothing was changed</string>
+    <string name="backup_too_new">A newer BookDuet made this file. Update the app, then try again</string>
+    <string name="backup_sure">Bring back this copy?</string>
+    <!-- When it was made, "12 books", "38 notes" -->
+    <string name="backup_sure_text">From %1$s, with %2$s and %3$s. It joins what is here: the newer of two stays, and nothing is lost.</string>
+    <string name="backup_sure_yes">Bring back</string>
+    <plurals name="backup_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <plurals name="backup_notes">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
 </resources>

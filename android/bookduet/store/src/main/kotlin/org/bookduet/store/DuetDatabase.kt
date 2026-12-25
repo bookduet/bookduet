@@ -39,6 +39,8 @@ abstract class DuetDatabase : RoomDatabase() {
     abstract fun settings(): SettingRows
     abstract fun stats(): Stats
     abstract fun folderFiles(): FolderFiles
+    abstract fun copying(): Copying
+    abstract fun news(): NewsRows
 
     companion object {
         fun open(context: Context): DuetDatabase =

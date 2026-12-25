@@ -98,7 +98,9 @@ val DrawnTaste = World.Part {
 /** Two more sources, for the row that brings a history from them. */
 val SourcesWithHistory = World.Part {
     database.connections().put(Connected("calibre-1", "calibre", "Calibre", "http://calibre.home", addedAt = day(3)))
-    database.connections().put(Connected("shelf-1", "audiobookshelf", "Audiobookshelf", "http://audio.home", addedAt = day(4)))
+    database.connections().put(
+        Connected("shelf-1", "audiobookshelf", "Audiobookshelf", "http://audio.home", addedAt = day(4))
+    )
 }
 
 /** The reader has Amazon's file on the phone. */

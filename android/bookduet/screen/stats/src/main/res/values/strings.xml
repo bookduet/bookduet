@@ -148,8 +148,6 @@
     <string name="notes_saved">Notes saved</string>
 
     <string name="notice_channel">Reading</string>
-    <string name="notice_remind">Time to read</string>
-    <string name="notice_remind_text">A few pages are enough.</string>
     <string name="notice_award">You earned an award</string>
     <string name="notice_refused">Android doesn\'t let BookDuet notify you. Allow it in the phone\'s settings.</string>
 </resources>

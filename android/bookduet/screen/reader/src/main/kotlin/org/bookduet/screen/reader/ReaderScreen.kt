@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.bookduet.library.PageColours
 import org.bookduet.nav.Go
 import org.bookduet.nav.To
 import org.bookduet.screen.reader.book.BookNow
@@ -40,6 +41,7 @@ import org.bookduet.screen.reader.book.endOf
 import org.bookduet.screen.reader.look.BottomLine
 import org.bookduet.screen.reader.look.Paper
 import org.bookduet.screen.reader.look.VolumeKeys
+import org.bookduet.screen.reader.look.now
 import org.bookduet.screen.reader.look.paper
 import org.bookduet.ui.drawn
 
@@ -48,7 +50,7 @@ import org.bookduet.ui.drawn
 internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
     val now by model.now.collectAsStateWithLifecycle()
     val habits by model.habits.collectAsStateWithLifecycle()
-    val paper = habits.paper.paper()
+    val paper = habits.papers.now().paper()
     val stage = now.stage
     val open = stage == BookNow.Stage.Open
     val selected = model.selected
@@ -90,7 +92,7 @@ private fun WaysBack(model: ReaderModel) {
 }
 
 @Composable
-private fun paperOfApp(): Paper = org.bookduet.screen.reader.look.PaperChoice.LikeApp.paper()
+private fun paperOfApp(): Paper = PageColours.LikeApp.paper()
 
 @Composable
 private fun PageAndLine(model: ReaderModel, now: BookNow, habits: Habits, paper: Paper) {

@@ -22,6 +22,7 @@ import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -67,8 +68,10 @@ fun GoRow(
     value: String? = null,
     @DrawableRes icon: Int? = null
 ) {
-    PlainRow(title, modifier.clickable(role = Role.Button, onClick = onClick), text, icon) {
-        if (value != null) SoftText(value)
+    val below = isLargeText
+    val lines = if (below) listOfNotNull(text, value).joinToString("\n").ifEmpty { null } else text
+    PlainRow(title, modifier.clickable(role = Role.Button, onClick = onClick), lines, icon) {
+        if (value != null && !below) SoftText(value)
         Icon(painterResource(R.drawable.ic_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -140,10 +143,23 @@ fun ValueRow(title: String, value: String, onClick: (() -> Unit)?, modifier: Mod
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SoftText(title, Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.titleSmall)
+        if (isLargeText) {
+            Column(Modifier.weight(1f)) {
+                SoftText(title)
+                Text(value, style = MaterialTheme.typography.titleSmall)
+            }
+        } else {
+            SoftText(title, Modifier.weight(1f))
+            Text(value, style = MaterialTheme.typography.titleSmall)
+        }
     }
 }
+
+/** Whether a title and a value no longer fit beside each other without breaking a word. */
+private val isLargeText: Boolean
+    @Composable get() = LocalDensity.current.fontScale > LargeText
+
+private const val LargeText = 1.5f
 
 /** A word that does something at the end of a row or a heading. */
 @Composable
@@ -154,13 +170,8 @@ fun LinkText(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 fun Heading(text: String, modifier: Modifier = Modifier, end: (@Composable RowScope.() -> Unit)? = null) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 40.dp).padding(
-            start = Side,
-            end = if (end ==
-                null
-            ) Side else 8.dp,
-            top = 12.dp
-        ),
+        modifier.fillMaxWidth().heightIn(min = 40.dp)
+            .padding(start = Side, end = if (end == null) Side else 8.dp, top = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(

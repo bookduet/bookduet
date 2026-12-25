@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.bookduet.library.PageColours
 import org.bookduet.nav.To
 import org.bookduet.screen.reader.book.TwoPages
 import org.bookduet.screen.reader.look.Margins
@@ -30,8 +31,10 @@ import org.bookduet.screen.reader.look.PageChoices
 import org.bookduet.screen.reader.look.PageFont
 import org.bookduet.screen.reader.look.PageLook
 import org.bookduet.screen.reader.look.PageSettingsModel
-import org.bookduet.screen.reader.look.PaperChoice
+import org.bookduet.screen.reader.look.Papers
+import org.bookduet.screen.reader.look.now
 import org.bookduet.screen.reader.look.paper
+import org.bookduet.screen.reader.look.title
 import org.bookduet.ui.Chips
 import org.bookduet.ui.GoRow
 import org.bookduet.ui.Heading
@@ -54,7 +57,8 @@ internal fun PageLookSheet(
 ) {
     SheetContent("E4", stringResource(R.string.page)) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Papers(look.paper, { model.set(PageChoices.Paper, it) })
+            val app = MaterialTheme.colorScheme.surface
+            PaperRow(look.papers.now()) { model.set(Papers.choiceOn(app), it) }
             Chips(
                 fonts,
                 fonts.filter { it.id == look.font }.toSet(),
@@ -97,12 +101,12 @@ private fun spacing(wanted: Double): Double? =
 
 /** The four papers. While the page follows the app, the one it has from there is marked. */
 @Composable
-private fun Papers(chosen: PaperChoice, onChoose: (PaperChoice) -> Unit) {
+private fun PaperRow(chosen: PageColours, onChoose: (PageColours) -> Unit) {
     val now = chosen.paper()
-    val papers = PaperChoice.entries - PaperChoice.LikeApp
+    val papers = PageColours.entries - PageColours.LikeApp
     val marked = if (chosen ==
-        PaperChoice.LikeApp
-    ) papers.first { it.paper().dark == now.dark && it != PaperChoice.Sepia } else chosen
+        PageColours.LikeApp
+    ) papers.first { it.paper().dark == now.dark && it != PageColours.Sepia } else chosen
     Row(
         Modifier.fillMaxWidth().selectableGroup().padding(horizontal = Side - 7.dp, vertical = 4.dp),
         Arrangement.spacedBy(4.dp)
@@ -134,11 +138,9 @@ private fun <T : Any> Stepper(title: String, value: String, less: Step<T>, more:
     }
 }
 
-/** As in the list of fonts; "Sans" is whatever the phone writes with. */
+/** As in the list of fonts. */
 @Composable
-internal fun nameOf(font: PageFont): String = font.name ?: stringResource(
-    if (font.kind == PageFont.Kind.Phone) R.string.font_sans else R.string.font_georgia
-)
+internal fun nameOf(font: PageFont): String = font.name ?: stringResource(font.title)
 
 /** E16: at once, for this book or for all of them. */
 @Composable

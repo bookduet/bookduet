@@ -60,9 +60,18 @@ private enum class Tab(val place: To.Tab, @param:StringRes val title: Int, @para
     More(To.More, R.string.tab_more, UiR.drawable.ic_more)
 }
 
-/** Every screen, joined. Which one leads where is each area's own: they name each other only as [To]. */
+/**
+ * Every screen, joined. Which one leads where is each area's own: they name each other only as [To]. [asked] is
+ * where something outside the app leads, such as a notification. [over] can say something at the bottom.
+ */
 @Composable
-fun DuetApp(graph: DuetGraph, outside: Outside, asked: ReceiveChannel<To>, isFirstStart: Boolean = false) {
+fun DuetApp(
+    graph: DuetGraph,
+    outside: Outside,
+    asked: ReceiveChannel<To>,
+    isFirstStart: Boolean = false,
+    over: @Composable () -> Unit = {}
+) {
     val areas = graph.screens
     val trail = rememberTrail(if (isFirstStart) listOf(To.Home, To.Start) else listOf(To.Home))
     val scope = rememberCoroutineScope()
@@ -91,6 +100,7 @@ fun DuetApp(graph: DuetGraph, outside: Outside, asked: ReceiveChannel<To>, isFir
                         entryProvider = entries
                     )
                     MessageHost(messages, Modifier.align(Alignment.BottomCenter))
+                    over()
                 }
             }
         }

@@ -22,6 +22,7 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.bookduet.library.PageColours
 import org.bookduet.library.Settings
 import org.bookduet.library.Undo
 import org.bookduet.nav.Go
@@ -40,7 +41,6 @@ import org.bookduet.screen.reader.look.PageFont
 import org.bookduet.screen.reader.look.PageSettings
 import org.bookduet.screen.reader.look.PageSettingsModel
 import org.bookduet.screen.reader.look.PageSettingsScreen
-import org.bookduet.screen.reader.look.PaperChoice
 import org.bookduet.screen.reader.look.PhoneBrightness
 import org.bookduet.screen.reader.look.TapZonesScreen
 import org.bookduet.screen.reader.look.paper
@@ -312,7 +312,7 @@ private fun leap(book: OpenBook, now: BookNow, go: Go): (OpenBook.To) -> Unit {
 private fun Behind(book: OpenBook, now: BookNow, screen: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         if (now.stage == BookNow.Stage.Opening) {
-            BookPage(book, PaperChoice.LikeApp.paper(), Modifier.fillMaxSize().alpha(0f))
+            BookPage(book, PageColours.LikeApp.paper(), Modifier.fillMaxSize().alpha(0f))
         }
         Surface(Modifier.fillMaxSize(), content = screen)
     }

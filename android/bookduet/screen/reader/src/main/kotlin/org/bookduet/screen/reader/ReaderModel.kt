@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.bookduet.library.Choices
 import org.bookduet.library.Listening
 import org.bookduet.library.Opinions
 import org.bookduet.library.Settings
@@ -25,10 +26,11 @@ import org.bookduet.screen.reader.book.Desk
 import org.bookduet.screen.reader.book.OpenBook
 import org.bookduet.screen.reader.look.BottomLine
 import org.bookduet.screen.reader.look.PageChoices
-import org.bookduet.screen.reader.look.PaperChoice
+import org.bookduet.screen.reader.look.Papers
 import org.bookduet.screen.reader.look.PhoneBrightness
 import org.bookduet.screen.reader.look.VolumeKeys
 import org.bookduet.screen.reader.look.Zones
+import org.bookduet.screen.reader.look.papers
 import org.bookduet.screen.reader.page.FromPage
 import org.bookduet.screen.reader.words.Meaning
 import org.bookduet.screen.reader.words.Words
@@ -50,7 +52,7 @@ class ReaderTools(
 
 /** What the reader has chosen that matters here and now, unlike the look of the page. */
 data class Habits(
-    val paper: PaperChoice = PaperChoice.LikeApp,
+    val papers: Papers = Papers(Choices.PageInDark.atFirst, Choices.PageInLight.atFirst),
     val zones: Zones = Zones.LeftMenuRight,
     val volume: VolumeKeys = VolumeKeys.Off,
     val bottom: BottomLine = BottomLine.TimeAndPercent,
@@ -72,7 +74,7 @@ class ReaderModel(place: To.Read, at: String?, private val tools: ReaderTools) :
 
     val habits: StateFlow<Habits> = combine(
         listOf<Flow<Any>>(
-            tools.settings.of(PageChoices.Paper),
+            tools.settings.papers(),
             tools.settings.of(PageChoices.Zone),
             tools.settings.of(PageChoices.Volume),
             tools.settings.of(PageChoices.Bottom),

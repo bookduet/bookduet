@@ -201,6 +201,8 @@ class TestDuet : DuetApplication(), Configuration.Provider {
                 .also { graph -> built = graph }
         }
 
+    override val holdsFirstFrame get() = false
+
     override fun begin() = Unit
 
     override fun outside(activity: ComponentActivity): Outside = World.now.phone

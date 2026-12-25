@@ -25,6 +25,16 @@ enum class Accent(
     Clay(Color(0xFFE6AB8B), Color(0xFF34160A), Color(0xFF3B271E), Color(0xFF9A4522), Color(0xFFFAE9E1))
 }
 
+/** What stands for the accent where one chooses it. */
+fun Accent.colour(dark: Boolean): Color = if (dark) onDark else onLight
+
+/** The page of [look] as it is chosen: it shows a look that isn't on now. */
+fun pageOf(dark: Boolean, trueBlack: Boolean = false): Color = when {
+    !dark -> LightGround.page
+    trueBlack -> BlackGround.page
+    else -> DarkGround.page
+}
+
 /** The colours that no accent changes. */
 @Suppress("LongParameterList")
 private class Ground(
@@ -72,8 +82,25 @@ private val LightGround = Ground(
     badTint = Color(0xFFFBEAE7)
 )
 
-internal fun schemeOf(dark: Boolean, accent: Accent): ColorScheme = if (dark) {
-    darkColorScheme().with(DarkGround, accent.onDark, accent.onDarkText, accent.darkTint, accent.onLight)
+/** For screens that switch off where it is black. Sheets and fields stay above it. */
+private val BlackGround = with(DarkGround) {
+    Ground(
+        Color.Black, ink, soft, line,
+        Color(
+            0xFF151B1A
+        ),
+        Color(0xFF171D1C), sheetField, track, star, bad, onBad, badTint
+    )
+}
+
+internal fun schemeOf(dark: Boolean, accent: Accent, trueBlack: Boolean = false): ColorScheme = if (dark) {
+    darkColorScheme().with(
+        if (trueBlack) BlackGround else DarkGround,
+        accent.onDark,
+        accent.onDarkText,
+        accent.darkTint,
+        accent.onLight
+    )
 } else {
     lightColorScheme().with(LightGround, accent.onLight, Color.White, accent.lightTint, accent.onDark)
 }

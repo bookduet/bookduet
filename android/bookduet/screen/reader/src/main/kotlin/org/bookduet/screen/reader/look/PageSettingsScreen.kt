@@ -2,6 +2,7 @@ package org.bookduet.screen.reader.look
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,6 +14,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import org.bookduet.library.PageColours
 import org.bookduet.nav.To
 import org.bookduet.screen.reader.R
 import org.bookduet.screen.reader.nameOf
@@ -49,7 +51,7 @@ internal fun PageSettingsScreen(
         item { SwitchRow(stringResource(R.string.justify), now.look.justify, { model.set(PageChoices.Justify, it) }) }
         item { SwitchRow(stringResource(R.string.hyphens), now.look.hyphens, { model.set(PageChoices.Hyphens, it) }) }
         item { Heading(stringResource(R.string.light)) }
-        item { Row(R.string.page_colours, stringResource(now.look.paper.title)) { asked = Asked.Paper } }
+        item { Row(R.string.page_colours, stringResource(now.look.papers.now().title)) { asked = Asked.Paper } }
         item { Light(now, model) }
         item { Heading(stringResource(R.string.fonts)) }
         item { Row(R.string.font, nameOf(now.font)) { go(To.Fonts) } }
@@ -129,14 +131,17 @@ private fun Choices(asked: Asked, now: PageSettings, model: PageSettingsModel, o
         { model.set(PageChoices.Bottom, it) },
         onClose
     )
-    Asked.Paper -> ChoiceSheet(
-        stringResource(R.string.page_colours),
-        PaperChoice.entries,
-        now.look.paper,
-        { stringResource(it.title) },
-        { model.set(PageChoices.Paper, it) },
-        onClose
-    )
+    Asked.Paper -> {
+        val app = MaterialTheme.colorScheme.surface
+        ChoiceSheet(
+            stringResource(R.string.page_colours),
+            PageColours.entries,
+            now.look.papers.now(),
+            { stringResource(it.title) },
+            { model.set(Papers.choiceOn(app), it) },
+            onClose
+        )
+    }
     Asked.Turning -> ChoiceSheet(
         stringResource(R.string.pages_or_scroll),
         listOf(false, true),

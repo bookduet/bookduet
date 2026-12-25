@@ -40,6 +40,10 @@ android {
     }
     sourceSets.getByName("androidTest").kotlin.directories += "../testing/src/documents/kotlin"
     sourceSets.getByName("androidTest").resources.directories += "../test-resources"
+    // `-Plight` also runs LightTest, which takes long.
+    testOptions.unitTests.all { if (hasProperty("light")) it.systemProperty("light", "true") }
+    // Lists the languages there are texts in, which Android offers in its own settings for the app.
+    androidResources { generateLocaleConfig = true }
     // F-Droid refuses an app that carries this list, which only Google can read.
     dependenciesInfo { includeInApk = false }
     lint { checkDependencies = true }

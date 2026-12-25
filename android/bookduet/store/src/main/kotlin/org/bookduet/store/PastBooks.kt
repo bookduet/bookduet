@@ -19,7 +19,7 @@ private const val GroupOf =
         "WHEN past.opened THEN 'Started' ELSE 'Unopened' END"
 
 /** [Past.same] has every word of the title and the author, plain. Three words are enough to find a book by. */
-private const val Named = "past.same LIKE :a AND past.same LIKE :b AND past.same LIKE :c"
+private const val HasWords = "past.same LIKE :a AND past.same LIKE :b AND past.same LIKE :c"
 
 /**
  * Every book that mustn't shape a suggestion, each once: those a history left out, and those marked "not my taste". A
@@ -124,7 +124,7 @@ abstract class PastBooks {
     @Query(
         "SELECT author, count(*) AS books, sum(counts) AS counting, min(forChildren) AS forChildren FROM past " +
             "WHERE import = :import AND (:a = '%' OR author IN " +
-            "(SELECT author FROM past WHERE import = :import AND $Named)) " +
+            "(SELECT author FROM past WHERE import = :import AND $HasWords)) " +
             "GROUP BY author ORDER BY books DESC, author"
     )
     abstract fun authors(import: Long, a: String, b: String, c: String): PagingSource<Int, PastAuthorRow>
@@ -133,7 +133,7 @@ abstract class PastBooks {
     abstract fun byAuthor(import: Long, author: String): Flow<List<Past>>
 
     @Query(
-        "SELECT * FROM past WHERE import = :import AND (:part IS NULL OR $GroupOf = :part) AND $Named " +
+        "SELECT * FROM past WHERE import = :import AND (:part IS NULL OR $GroupOf = :part) AND $HasWords " +
             "ORDER BY title, author"
     )
     abstract fun books(import: Long, part: PastGroup?, a: String, b: String, c: String): PagingSource<Int, Past>

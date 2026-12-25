@@ -3,6 +3,8 @@ package org.bookduet.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
@@ -23,11 +25,13 @@ fun <T> ChoiceSheet(
 ) {
     ModalBottomSheet(onClose) {
         SheetContent("H13", title) {
-            all.forEach { one ->
-                RadioRow(name(one), one == chosen, {
-                    onChoose(one)
-                    onClose()
-                })
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                all.forEach { one ->
+                    RadioRow(name(one), one == chosen, {
+                        onChoose(one)
+                        onClose()
+                    })
+                }
             }
         }
     }
@@ -39,7 +43,10 @@ fun <T> ChoiceSheet(
 fun SureSheet(title: String, text: String, action: String, onSure: () -> Unit, onClose: () -> Unit) {
     ModalBottomSheet(onClose) {
         SheetContent("I17", title) {
-            Column(Modifier.padding(horizontal = Side), Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Side),
+                Arrangement.spacedBy(8.dp)
+            ) {
                 SoftText(text)
                 MainButton(action, {
                     onSure()

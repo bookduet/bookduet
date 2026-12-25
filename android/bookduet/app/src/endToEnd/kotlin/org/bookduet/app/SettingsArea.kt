@@ -1,7 +1,10 @@
 package org.bookduet.app
 
+import org.bookduet.app.world.CopyInFile
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.DrawnVoices
+import org.bookduet.app.world.KnownShops
+import org.bookduet.app.world.LastCopy
 import org.bookduet.app.world.TwoDictionaries
 import org.bookduet.app.world.dictionaries
 import org.bookduet.app.world.serves
@@ -9,16 +12,20 @@ import org.bookduet.nav.To
 
 object SettingsArea : Area('H') {
 
-    override val notBuilt = "H1 H2 H5 H6 H7 H8"
-
     init {
-        at("H3", TwoDictionaries) { open(To.PageSettings) }
+        arriving("H1", To.Settings, DrawnLibrary)
+        from("H1", "H2", "Look")
+        from("H1", "H3", "Page", parts = listOf(TwoDictionaries))
+        from("H1", "H4", "Listening", parts = listOf(DrawnVoices))
+        from("H1", "H5", "Notifications")
+        from("H1", "H6", "Language and country", parts = listOf(KnownShops))
+        from("H1", "H7", "Privacy")
+        from("H1", "H8", "Back up and restore", parts = listOf(LastCopy, CopyInFile))
         from("H3", "H9", "Font")
         from("H3", "H10", "Tap zones")
         from("H3", "H12", "Dictionary")
         tapping("H10", "Try it here", "say what a tap does there") { sees("H10", "A tap there: Menu") }
         words()
-        at("H4", DrawnLibrary, DrawnVoices) { open(To.Listening) }
         from("H4", "H13", "Skip back")
         from("H4", "H11", "Choose voices")
         tapping("H11", "English", "show the voices for it") { isOn("H11", "English") == true }

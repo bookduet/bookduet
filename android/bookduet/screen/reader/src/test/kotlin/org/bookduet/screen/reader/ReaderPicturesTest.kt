@@ -14,6 +14,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import org.bookduet.library.PageColours
 import org.bookduet.library.Settings
 import org.bookduet.library.ShelfBook
 import org.bookduet.nav.ContentsPart
@@ -35,7 +36,7 @@ import org.bookduet.screen.reader.look.PageLook
 import org.bookduet.screen.reader.look.PageSettings
 import org.bookduet.screen.reader.look.PageSettingsModel
 import org.bookduet.screen.reader.look.PageSettingsScreen
-import org.bookduet.screen.reader.look.PaperChoice
+import org.bookduet.screen.reader.look.Papers
 import org.bookduet.screen.reader.look.TapZonesScreen
 import org.bookduet.screen.reader.look.VolumeKeys
 import org.bookduet.screen.reader.look.Zones
@@ -115,7 +116,7 @@ class ReaderPicturesTest {
     }
 
     private val look = PageLook(
-        PaperChoice.LikeApp,
+        Papers(PageColours.LikeApp, PageColours.LikeApp),
         PageFont.Literata,
         size = 18,
         spacing = 1.5,

@@ -2,12 +2,15 @@ package org.bookduet.screen.reader.look
 
 import android.content.Context
 import android.graphics.Typeface
+import androidx.annotation.StringRes
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.core.net.toUri
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -16,7 +19,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import org.bookduet.library.Choices
+import org.bookduet.library.FontNames
 import org.bookduet.nav.PickedFile
+import org.bookduet.screen.reader.R
 import org.bookduet.screen.reader.page.OwnFonts
 import org.bookduet.screen.reader.page.PageOrigin
 
@@ -33,8 +39,12 @@ data class PageFont(val id: String, val name: String?, val kind: Kind) {
         data class Own(val file: String) : Kind
     }
 
+    /** What one without a name of its own is called; "Sans" is whatever the phone writes with. */
+    @get:StringRes
+    internal val title: Int get() = if (kind == Kind.Phone) R.string.font_sans else R.string.font_georgia
+
     companion object {
-        const val Literata = "literata"
+        val Literata = Choices.PageFont.atFirst
 
         val Shipped = listOf(
             PageFont(Literata, "Literata", Kind.Ours("Literata")),
@@ -47,9 +57,12 @@ data class PageFont(val id: String, val name: String?, val kind: Kind) {
 }
 
 /** The fonts the reader can choose from: ours, the phone's, and those added from files. */
+@ContributesBinding(AppScope::class, binding = binding<FontNames>())
 @SingleIn(AppScope::class)
 @Inject
-class Fonts(private val context: Context) : OwnFonts {
+class Fonts(private val context: Context) :
+    OwnFonts,
+    FontNames {
     private val folder = File(context.filesDir, "fonts")
     private val own = MutableStateFlow(added())
     private val families = mutableMapOf<PageFont, FontFamily>()
@@ -57,6 +70,8 @@ class Fonts(private val context: Context) : OwnFonts {
     val added: StateFlow<List<PageFont>> = own
 
     fun find(id: String): PageFont = (PageFont.Shipped + own.value).find { it.id == id } ?: PageFont.Shipped.first()
+
+    override fun nameOf(font: String): String = find(font).let { it.name ?: context.getString(it.title) }
 
     /** The new font, or null when [picked] isn't one Android can draw with. */
     suspend fun add(picked: PickedFile): PageFont? = withContext(Dispatchers.IO) {

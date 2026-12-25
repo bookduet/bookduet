@@ -42,6 +42,21 @@ fun samenessOf(title: String, author: String): String? {
     return if (names.isEmpty()) null else "${plainText(title)}|${names.joinToString(" ")}"
 }
 
+/** What the ten and the thirteen digits of one ISBN have in common. Null when [isbn] is neither. */
+internal fun isbnKey(isbn: String?): String? {
+    val digits = isbn.orEmpty().filter { it.isDigit() || it == 'X' || it == 'x' }
+    return when {
+        digits.length == ShortIsbn -> digits.dropLast(1)
+        digits.length != LongIsbn -> null
+        digits.startsWith(Books978) -> digits.drop(Books978.length).dropLast(1)
+        else -> digits
+    }
+}
+
+private const val Books978 = "978"
+private const val ShortIsbn = 10
+private const val LongIsbn = 13
+
 /** What SQLite looks for: books with a word starting with each word of [text]. Null when it has no words. */
 internal fun matchOf(text: String): String? =
     separated(text).split(' ').filter { it.isNotEmpty() }.take(MostWords).joinToString(" ") { "\"$it*\"" }

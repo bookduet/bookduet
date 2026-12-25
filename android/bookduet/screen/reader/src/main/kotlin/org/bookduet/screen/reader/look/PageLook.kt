@@ -1,16 +1,19 @@
 package org.bookduet.screen.reader.look
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import org.bookduet.library.Choice
+import org.bookduet.library.Choices
+import org.bookduet.library.PageColours
 import org.bookduet.library.Settings
 import org.bookduet.library.choice
 import org.bookduet.screen.reader.R
 
 /** How the page looks in every book, as the reader has chosen it. */
 data class PageLook(
-    val paper: PaperChoice,
+    val papers: Papers,
     /** The [PageFont.id]. */
     val font: String,
     val size: Int,
@@ -22,13 +25,26 @@ data class PageLook(
     val brightnessByEdge: Boolean
 )
 
-enum class PaperChoice(@param:StringRes val title: Int) {
-    LikeApp(R.string.paper_like_app),
-    White(R.string.paper_white),
-    Sepia(R.string.paper_sepia),
-    Dark(R.string.paper_dark),
-    Black(R.string.paper_black)
+/** The colours of the page while the app is dark, and while it is light. */
+data class Papers(val inDark: PageColours, val inLight: PageColours) {
+    /** For an app whose own pages are of the colour [app]. */
+    fun on(app: Color): PageColours = if (app.isDark()) inDark else inLight
+
+    companion object {
+        /** The one the reader changes when they choose the colours of the page they see. */
+        fun choiceOn(app: Color): Choice<PageColours> = if (app.isDark()) Choices.PageInDark else Choices.PageInLight
+    }
 }
+
+@get:StringRes
+internal val PageColours.title: Int
+    get() = when (this) {
+        PageColours.LikeApp -> R.string.paper_like_app
+        PageColours.White -> R.string.paper_white
+        PageColours.Sepia -> R.string.paper_sepia
+        PageColours.Dark -> R.string.paper_dark
+        PageColours.Black -> R.string.paper_black
+    }
 
 /** [percent] of the width of the page, on each side. */
 enum class Margins(@param:StringRes val title: Int, val percent: Double) {
@@ -58,9 +74,8 @@ enum class BottomLine(@param:StringRes val title: Int) {
 
 /** The choices about the page, each on its own so that changing one touches no other. */
 object PageChoices {
-    val Paper = choice("page.paper", PaperChoice.LikeApp)
-    val Font = choice("page.font", PageFont.Literata)
-    val Size = choice("page.size", atFirst = 18)
+    val Font = Choices.PageFont
+    val Size = Choices.PageSize
     val Spacing = choice("page.spacing", atFirst = 1.5)
     val Margin = choice("page.margins", Margins.Medium)
     val Scroll = choice("page.scroll", false)
@@ -86,11 +101,13 @@ object PageChoices {
 /** As bright as the phone is. */
 const val PhoneBrightness = -1.0
 
+fun Settings.papers(): Flow<Papers> = combine(of(Choices.PageInDark), of(Choices.PageInLight), ::Papers)
+
 fun Settings.pageLook(): Flow<PageLook> {
     fun <T> one(choice: Choice<T>): Flow<Any?> = of(choice)
     return with(PageChoices) {
-        val all = listOf(Paper, Font, Size, Spacing, Margin, Scroll, Justify, Hyphens, BrightnessByEdge)
-        combine(all.map { one(it) }) { chosen ->
+        val all = listOf(Font, Size, Spacing, Margin, Scroll, Justify, Hyphens, BrightnessByEdge)
+        combine(listOf(papers()) + all.map { one(it) }) { chosen ->
             var next = 0
             @Suppress("UNCHECKED_CAST")
             fun <T> take(): T = chosen[next++] as T

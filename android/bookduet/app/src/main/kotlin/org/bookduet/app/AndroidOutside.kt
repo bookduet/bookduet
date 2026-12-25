@@ -9,6 +9,7 @@ import android.net.Network
 import android.net.Uri
 import android.os.StatFs
 import android.provider.OpenableColumns
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
@@ -18,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTre
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import java.io.OutputStream
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +38,8 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
 
     override fun open(address: String) = start(Intent(Intent.ACTION_VIEW, address.toUri()))
 
-    override fun phoneSettings(action: String) = start(Intent(action))
+    override fun phoneSettings(action: String) = 
+        start(Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
 
     override val online: Flow<Boolean> = callbackFlow {
         val network = activity.getSystemService(ConnectivityManager::class.java)
@@ -74,10 +77,14 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
     override suspend fun file(vararg types: String): PickedFile? =
         ask(OpenDocument(), types.toList().toTypedArray())?.let { PickedFile(it.toString(), nameOf(it)) }
 
-    override suspend fun save(name: String, type: String, bytes: ByteArray): Boolean {
+    override suspend fun save(name: String, type: String, bytes: ByteArray): Boolean =
+        save(name, type) { it.write(bytes) }
+
+    override suspend fun save(name: String, type: String, write: suspend (OutputStream) -> Unit): Boolean {
         val file = ask(CreateDocument(type), name) ?: return false
         return withContext(Dispatchers.IO) {
-            activity.contentResolver.openOutputStream(file)?.use { it.write(bytes) } != null
+            // "t": a file that is written over leaves nothing of its old end.
+            activity.contentResolver.openOutputStream(file, "wt")?.use { write(it) } != null
         }
     }
 

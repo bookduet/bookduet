@@ -17,7 +17,7 @@ import org.bookduet.player.HasPlayer
 import org.bookduet.screen.reader.page.Pages
 import org.bookduet.screen.reader.page.WebPages
 import org.bookduet.screen.settings.AboutApp
-import org.bookduet.screen.stats.HasReminder
+import org.bookduet.screen.settings.notices.HasRounds
 import org.bookduet.sources.HasChores
 import org.bookduet.sources.KeystoreSecrets
 import org.bookduet.sources.Secrets
@@ -26,7 +26,7 @@ import org.bookduet.store.DuetDatabase
 open class DuetApplication :
     Application(),
     SingletonImageLoader.Factory,
-    HasReminder,
+    HasRounds,
     HasChores,
     HasPlayer {
     private val http by lazy { OkHttpClient() }
@@ -36,12 +36,15 @@ open class DuetApplication :
             .with(DuetDatabase.open(this), http, PhoneClock, KeystoreSecrets(this))
     }
 
-    override val reminder get() = graph.reminder
+    override val rounds get() = graph.rounds
     override val chores get() = graph.chores
     override val playing get() = graph.playing
 
-    /** Places asked for from outside the app's own screens, as by a tap on the notification of the player. */
+    /** Places asked for from outside the app's own screens, as by a tap on a notification. */
     internal val asked = Channel<To>(Channel.CONFLATED)
+
+    /** Whether nothing is drawn until the look is known. It never would be on a test's clock, which drawing moves. */
+    internal open val holdsFirstFrame: Boolean get() = true
 
     override fun newImageLoader(context: PlatformContext) = coverLoader(context, http) { graph.sources }
 

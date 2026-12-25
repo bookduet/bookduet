@@ -2,18 +2,31 @@ package org.bookduet.app
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.first
 import org.bookduet.nav.To
+import org.bookduet.nav.place
 import org.bookduet.player.PlayerService
+import org.bookduet.screen.settings.look.Appearance
+import org.bookduet.screen.settings.privacy.LastCrash
 import org.bookduet.screen.start.Started
 import org.bookduet.ui.DuetTheme
+import org.bookduet.ui.Look
+import org.bookduet.ui.isDark
+import org.bookduet.ui.pageOf
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as DuetApplication
@@ -21,14 +34,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val outside = app.outside(this)
+        // After a turn or a restart by Android the reader is where they were, not where the intent once led.
+        if (savedInstanceState == null) follow(intent)
+        var known = false
         setContent {
             // Null for the moment the database takes to say it.
             val started by produceState<Boolean?>(null) { value = app.graph.settings.of(Started).first() }
-            DuetTheme { started?.let { DuetApp(app.graph, outside, app.asked, isFirstStart = !it) } }
+            val shown by app.graph.appearance.now.collectAsStateWithLifecycle(null)
+            shown?.let {
+                Follow(it)
+                DuetTheme(it.look, it.accent, it.trueBlack) {
+                    started?.let { started ->
+                        known = true
+                        DuetApp(app.graph, outside, app.asked, isFirstStart = !started) { LastCrash(app.graph.crashes) }
+                    }
+                }
+            }
         }
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
-        // Not once more after a restart: the reader may be elsewhere by then.
-        if (savedInstanceState == null) follow(intent)
+        if (app.holdsFirstFrame) holdUntil { known }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -36,15 +59,47 @@ class MainActivity : ComponentActivity() {
         follow(intent)
     }
 
-    private fun follow(intent: Intent) {
-        // From the browser, where the reader signed in to a server.
-        intent.dataString?.let { app.graph.byBrowser.back.value = it }
-        if (intent.action != PlayerService.Show) return
-        app.graph.listening.now.value?.let { app.asked.trySend(To.Player(it.work)) }
-    }
-
     override fun onStart() {
         super.onStart()
         app.chores.opened()
+    }
+
+    private fun follow(intent: Intent) {
+        // From the browser, where the reader signed in to a server.
+        intent.dataString?.let { app.graph.byBrowser.back.value = it }
+        val player = app.graph.listening.now.value.takeIf { intent.action == PlayerService.Show }
+        (intent.place() ?: player?.let { To.Player(it.work) })?.let(app.asked::trySend)
+    }
+
+    /** The bars, what is behind the page, and what Android shows while the app starts the next time. */
+    @Composable
+    private fun Follow(shown: Appearance.Shown) {
+        val dark = shown.look.isDark()
+        LaunchedEffect(shown, dark) {
+            val bars = if (dark) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            }
+            enableEdgeToEdge(bars, bars)
+            window.setBackgroundDrawable(ColorDrawable(pageOf(dark, shown.trueBlack).toArgb()))
+            splashScreen.setSplashScreenTheme(
+                when (shown.look) {
+                    Look.Dark -> R.style.Theme_BookDuet
+                    Look.Light -> R.style.Theme_BookDuet_Light
+                    Look.LikePhone -> R.style.Theme_BookDuet_LikePhone
+                }
+            )
+        }
+    }
+
+    /** Android shows its start screen until the look is known, so that a light page never starts with a dark flash. */
+    private fun holdUntil(known: () -> Boolean) {
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean = known().also {
+                if (it) content.viewTreeObserver.removeOnPreDrawListener(this)
+            }
+        })
     }
 }

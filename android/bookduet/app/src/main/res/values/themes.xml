@@ -2,9 +2,19 @@
 <resources>
     <!-- Shown until the first screen is drawn: the page colour of the dark look, so that nothing flashes. -->
     <color name="page">#121716</color>
+    <color name="page_light">#FFFFFF</color>
+    <color name="page_like_phone">#FFFFFF</color>
     <color name="launcher_background">#17635D</color>
 
     <style name="Theme.BookDuet" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/page</item>
+    </style>
+
+    <!-- What Android shows while the app starts, once another look was chosen: see MainActivity. -->
+    <style name="Theme.BookDuet.Light">
+        <item name="android:windowBackground">@color/page_light</item>
+    </style>
+    <style name="Theme.BookDuet.LikePhone">
+        <item name="android:windowBackground">@color/page_like_phone</item>
     </style>
 </resources>

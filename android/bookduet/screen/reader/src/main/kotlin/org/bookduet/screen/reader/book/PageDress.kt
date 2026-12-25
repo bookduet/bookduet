@@ -4,10 +4,10 @@ import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import org.bookduet.library.PageColours
 import org.bookduet.library.Settings
 import org.bookduet.screen.reader.look.Fonts
 import org.bookduet.screen.reader.look.PageLook
-import org.bookduet.screen.reader.look.PaperChoice
 import org.bookduet.screen.reader.look.asWritten
 import org.bookduet.screen.reader.look.cssOf
 import org.bookduet.screen.reader.look.pageLook
@@ -29,8 +29,8 @@ internal class PageDress(private val settings: Settings, private val fonts: Font
         }.distinctUntilChanged()
 
     private fun textOf(look: PageLook, frame: Frame, columns: Int): PageStyle {
-        val paper = paperOf(look.paper, frame.app)
-        val groundOfApp = paperOf(PaperChoice.LikeApp, frame.app)
+        val paper = paperOf(look.papers.on(frame.app), frame.app)
+        val groundOfApp = paperOf(PageColours.LikeApp, frame.app)
         return PageStyle(
             background = paper.ground.asWritten(),
             foreground = paper.ink.asWritten(),

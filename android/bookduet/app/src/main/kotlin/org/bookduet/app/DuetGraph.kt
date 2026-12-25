@@ -17,7 +17,9 @@ import org.bookduet.nav.Screens
 import org.bookduet.player.PlayerParts
 import org.bookduet.screen.reader.page.Pages
 import org.bookduet.screen.settings.AboutApp
-import org.bookduet.screen.stats.Reminder
+import org.bookduet.screen.settings.look.Appearance
+import org.bookduet.screen.settings.notices.Rounds
+import org.bookduet.screen.settings.privacy.Crashes
 import org.bookduet.sources.Bare
 import org.bookduet.sources.ByBrowser
 import org.bookduet.sources.Chores
@@ -35,14 +37,16 @@ interface AppGraph : DuetGraph {
 
 /** What a joined app offers. The end-to-end tests join their own. */
 interface DuetGraph {
+    val appearance: Appearance
+    val crashes: Crashes
     val listening: Listening
+    val rounds: Rounds
     val sources: Sources
     val chores: Chores
     val byBrowser: ByBrowser
     val screens: Set<Screens>
     val settings: Settings
     val atStart: Set<AtStart>
-    val reminder: Reminder
     val shelf: Shelf
     val playing: PlayerParts
 

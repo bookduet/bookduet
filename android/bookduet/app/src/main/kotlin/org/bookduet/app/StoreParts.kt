@@ -11,6 +11,7 @@ import org.bookduet.store.FolderFiles
 import org.bookduet.store.Imports
 import org.bookduet.store.Lists
 import org.bookduet.store.Marks
+import org.bookduet.store.NewsRows
 import org.bookduet.store.Nexts
 import org.bookduet.store.Others
 import org.bookduet.store.PastBooks
@@ -24,6 +25,7 @@ import org.bookduet.store.Tastes
 
 /** Each question to the database can be asked for by itself. */
 @ContributesTo(AppScope::class)
+@Suppress("TooManyFunctions") // One for each table.
 interface StoreParts {
     @Provides fun books(database: DuetDatabase): Books = database.books()
 
@@ -57,4 +59,5 @@ interface StoreParts {
     @Provides fun settingRows(database: DuetDatabase): SettingRows = database.settings()
 
     @Provides fun stats(database: DuetDatabase): Stats = database.stats()
+    @Provides fun news(database: DuetDatabase): NewsRows = database.news()
 }

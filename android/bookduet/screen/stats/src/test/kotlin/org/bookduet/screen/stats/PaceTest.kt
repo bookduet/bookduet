@@ -2,8 +2,6 @@ package org.bookduet.screen.stats
 
 import com.google.common.truth.Truth.assertThat
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZonedDateTime
 import org.junit.Test
 
 class PaceTest {
@@ -44,17 +42,6 @@ class PaceTest {
         assertThat(finishDay(456 * Minute, 0, 7, today)).isNull()
         assertThat(finishDay(60_000 * Minute, Minute, 7, today)).isNull()
         assertThat(finishDay(0, Minute, 7, today)).isEqualTo(today)
-    }
-
-    @Test
-    fun `the reminder comes at the reader's time, also when the clocks change`() {
-        val london = ZoneId.of("Europe/London")
-        val nine = 21 * 60
-        val evening = ZonedDateTime.of(2026, 12, 24, 20, 30, 0, 0, london)
-        assertThat(untilNext(nine, evening).toMinutes()).isEqualTo(30)
-        assertThat(untilNext(nine, evening.plusMinutes(30)).toHours()).isEqualTo(24)
-        // The night of 28 March 2027 has an hour less.
-        assertThat(untilNext(nine, ZonedDateTime.of(2027, 3, 27, 21, 0, 0, 0, london)).toHours()).isEqualTo(23)
     }
 
     private companion object {

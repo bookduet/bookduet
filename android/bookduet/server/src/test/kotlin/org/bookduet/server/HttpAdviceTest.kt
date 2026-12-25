@@ -90,6 +90,35 @@ class HttpAdviceTest {
         assertThat(server.requestCount).isEqualTo(0)
     }
 
+    @Test
+    fun `a copy goes to our server as it is, and comes back`() = runTest {
+        val copy = HttpServerCopy(Ours(), OkHttpClient())
+        val bytes = ByteArray(200_001) { (it * 31).toByte() }
+        server.enqueue(MockResponse(code = 204))
+        assertThat(copy.keep(9) { bytes.inputStream() }).isTrue()
+        val sent = server.takeRequest()
+        assertThat("${sent.method} ${sent.url.encodedPath}").isEqualTo("PUT /api/v1/bookduet/backup")
+        assertThat(sent.headers["Authorization"]).isEqualTo("Bearer x")
+        server.enqueue(MockResponse(body = sent.body!!.utf8()))
+        val (at, back) = copy.kept()!!
+        assertThat(at).isEqualTo(9)
+        assertThat(back.contentEquals(bytes)).isTrue()
+    }
+
+    @Test
+    fun `a server without a copy, or that can't keep one, is no error`() = runTest {
+        val copy = HttpServerCopy(Ours(), OkHttpClient())
+        listOf(MockResponse(code = 404), MockResponse(body = "<html>"), MockResponse(body = sample("backup")))
+            .forEach {
+                server.enqueue(it)
+                assertThat(copy.kept()).isNull()
+            }
+        server.enqueue(MockResponse(code = 413))
+        assertThat(copy.keep(9) { ByteArray(3).inputStream() }).isFalse()
+        connected = false
+        assertThat(copy.keep(9) { ByteArray(3).inputStream() }).isFalse()
+    }
+
     private inner class Ours : Sources {
         override val kinds = emptySet<SourceKind>()
         override val connected: Flow<List<Connected>> = flow {
