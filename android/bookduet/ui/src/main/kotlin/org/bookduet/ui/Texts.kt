@@ -29,12 +29,16 @@ fun booksText(count: Int): String = pluralStringResource(R.plurals.books, count,
 
 /** "14 December", with the year when it is another one than [today]'s. */
 @Composable
-fun dayText(millis: Long, today: LocalDate): String {
-    val day = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+fun dayText(day: LocalDate, today: LocalDate): String {
     val locale = LocalConfiguration.current.locales[0]
     val pattern = DateFormat.getBestDateTimePattern(locale, if (day.year == today.year) "dMMMM" else "dMMMMy")
     return DateTimeFormatter.ofPattern(pattern, locale).format(day)
 }
+
+/** The same, for a moment as this phone's clock has it. */
+@Composable
+fun dayText(millis: Long, today: LocalDate): String =
+    dayText(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate(), today)
 
 /** "2%", never more than is read. */
 @Composable

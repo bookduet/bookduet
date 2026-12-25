@@ -73,9 +73,9 @@ fun BookScreen(state: BookState, taps: BookTaps) {
                     icon = UiR.drawable.ic_voice
                 )
             }
-            book.reading?.finishedAt?.let { at ->
+            book.reading?.finishedOn?.let { on ->
                 GoRow(
-                    stringResource(R.string.finished_on, dayText(at, state.today)),
+                    stringResource(R.string.finished_on, dayText(on, state.today)),
                     taps.onFinished,
                     text = book.reading?.stars?.let { pluralStringResource(R.plurals.you_gave, it, it) },
                     icon = UiR.drawable.ic_star

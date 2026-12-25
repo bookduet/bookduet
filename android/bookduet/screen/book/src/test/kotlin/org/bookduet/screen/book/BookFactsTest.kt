@@ -2,7 +2,6 @@ package org.bookduet.screen.book
 
 import com.google.common.truth.Truth.assertThat
 import java.time.Instant
-import java.time.ZoneId
 import org.bookduet.server.About
 import org.bookduet.server.Offer
 import org.bookduet.server.Offers
@@ -36,9 +35,10 @@ class BookFactsTest {
 
     @Test
     fun `days are the reader's own, from midnight to midnight`() {
-        val zone = ZoneId.of("Europe/Amsterdam")
+        val ahead = 3_600_000
         fun at(text: String) = Instant.parse(text).toEpochMilli()
-        fun days(from: String?, to: String) = Reading(1, startedAt = from?.let(::at), finishedAt = at(to)).days(zone)
+        fun days(from: String?, to: String) =
+            Reading(1, startedAt = from?.let(::at), finishedAt = at(to), finishedOffset = ahead).days()
         assertThat(days("2026-12-01T22:00:00Z", "2026-12-01T23:30:00Z")).isEqualTo(1)
         assertThat(days("2026-12-01T10:00:00Z", "2026-12-01T11:00:00Z")).isEqualTo(1)
         assertThat(days("2026-12-02T10:00:00Z", "2026-12-14T09:00:00Z")).isEqualTo(12)

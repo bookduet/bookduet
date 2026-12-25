@@ -20,8 +20,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.text.NumberFormat
-import java.time.Instant
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.NonCancellable
@@ -39,6 +37,7 @@ import org.bookduet.library.Common
 import org.bookduet.library.ReadNext
 import org.bookduet.library.ShelfBook
 import org.bookduet.store.Reading
+import org.bookduet.store.dayOf
 import org.bookduet.ui.Cover
 import org.bookduet.ui.Heading
 import org.bookduet.ui.LinkText
@@ -60,11 +59,9 @@ data class FinishedState(
 )
 
 /** A book begun and finished on one day took one day. */
-internal fun Reading.days(zone: ZoneId): Int? {
-    fun dayOf(at: Long) = Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
-    val from = startedAt ?: return null
-    val to = finishedAt ?: return null
-    return ChronoUnit.DAYS.between(dayOf(from), dayOf(to)).toInt().coerceAtLeast(1)
+internal fun Reading.days(): Int? {
+    val from = dayOf(startedAt ?: return null, finishedOffset)
+    return ChronoUnit.DAYS.between(from, finishedOn ?: return null).toInt().coerceAtLeast(1)
 }
 
 class FinishedViewModel(parts: BookParts, private val more: BookAdvice, private val work: Long) : ViewModel() {
@@ -77,7 +74,7 @@ class FinishedViewModel(parts: BookParts, private val more: BookAdvice, private 
         val minutes = (parts.sittings.of(work).first().sumOf { it.millis } / MinuteMillis).toInt()
         emitAll(
             combine(parts.shelf.book(work).filterNotNull(), next) { book, next ->
-                FinishedState(book, book.reading?.days(parts.clock.zone), minutes, next)
+                FinishedState(book, book.reading?.days(), minutes, next)
             }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)

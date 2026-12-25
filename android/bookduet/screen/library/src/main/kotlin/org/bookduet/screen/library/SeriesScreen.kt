@@ -116,7 +116,7 @@ fun SeriesScreen(state: SeriesState, taps: PartTaps) {
 
 @Composable
 private fun YourPart(number: String?, book: ShelfBook, today: LocalDate, taps: PartTaps) {
-    val finished = book.reading?.finishedAt
+    val finished = book.reading?.finishedOn
     val open = { taps.onOpen(book.work.id) }
     if (finished != null) {
         NumberedRow(number, book.work.title, open, stringResource(R.string.finished_on, dayText(finished, today))) {
