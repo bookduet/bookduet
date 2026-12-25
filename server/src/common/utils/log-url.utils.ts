@@ -9,6 +9,8 @@ export function redactUrlCredentials(url: string): string {
   const queryIndex = url.indexOf('?');
   if (queryIndex === -1) return url;
   const path = url.slice(0, queryIndex);
+  // BookDuet: its questions name the books someone reads.
+  if (path.startsWith('/api/v1/bookduet/')) return path;
   const query = url.slice(queryIndex + 1);
   const redacted = query
     .split('&')

@@ -1,0 +1,57 @@
+import { randomBytes } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { expect, vi } from 'vitest';
+
+import { BUILT_IN } from '../../src/bookduet/info/info-sources';
+import type { InfoSource } from '../../src/bookduet/info/info-source';
+import { Sites } from '../../src/bookduet/info/sites';
+import { closeE2EContext, createE2EContext, type E2EContext } from '../e2e/app-harness';
+import { fakeSites } from './sites';
+
+export interface World extends E2EContext {
+  /** Every address the sites were asked for. */
+  asked: string[];
+  ask(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown, token?: string): Promise<{ status: number; body: unknown }>;
+  /** Waits until Open Library's file, or another, is read. */
+  fileRead(source: string): Promise<void>;
+  close(): Promise<void>;
+}
+
+/** The whole server with an empty BookDuet part, and made-up sites that answer at once. */
+export async function createWorld(): Promise<World> {
+  process.env.BOOK_REQUEST_ENCRYPTION_KEY = randomBytes(32).toString('hex');
+  const context = await createE2EContext({ isolateAppData: true });
+  const { app, db, adminToken } = context;
+  await empty(db);
+  const { web, asked } = fakeSites();
+  Object.assign(app.get(Sites, { strict: false }), { web });
+  for (const source of app.get<InfoSource[]>(BUILT_IN, { strict: false })) Object.assign(source, { pace: { everyMs: 0 } });
+  return {
+    ...context,
+    asked,
+    ask: async (method, path, body, token = adminToken) => {
+      const headers = token ? { authorization: `Bearer ${token}` } : {};
+      const answer = await app.inject({
+        method,
+        url: `/api/v1/bookduet/${path}`,
+        headers,
+        ...(body === undefined ? {} : { payload: body as object }),
+      });
+      return { status: answer.statusCode, body: answer.body ? (JSON.parse(answer.body) as unknown) : null };
+    },
+    fileRead: (source) =>
+      vi.waitFor(
+        async () => {
+          const { rows } = await db.execute(sql`select 1 from bookduet.asked where source = ${source} and question = 'file'`);
+          expect(rows).toHaveLength(1);
+        },
+        { timeout: 20_000, interval: 50 },
+      ),
+    close: () => closeE2EContext(context),
+  };
+}
+
+async function empty(db: E2EContext['db']): Promise<void> {
+  const { rows } = await db.execute<{ name: string }>(sql`select tablename as name from pg_tables where schemaname = 'bookduet'`);
+  await db.execute(sql.raw(`truncate ${rows.map((row) => `bookduet.${row.name}`).join(', ')} restart identity`));
+}

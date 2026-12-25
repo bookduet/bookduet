@@ -1,0 +1,50 @@
+import { pathsIn, sample, wrongIn } from './messages';
+import { createWorld, type World } from './world';
+
+// The server's answers have the very shape of the samples in docs/bookduet/api, which the app reads.
+describe('What the server says to the app', () => {
+  let world: World;
+
+  beforeAll(async () => {
+    world = await createWorld();
+    for (const source of ['goodreads', 'livelib', 'audible', 'yandexbooks'])
+      expect(await world.ask('PUT', `sources/${source}`, sample('source.request'))).toEqual({ status: 204, body: null });
+    expect((await world.ask('PUT', 'sources/hardcover', { token: 'a key' })).status).toBe(204);
+    await world.fileRead('openlibrary');
+    await world.fileRead('livelib');
+    // What many readers did before: opened books, and looked at an author and the bestsellers.
+    for (const path of ['author?name=Roger Zelazny', 'author?name=Виктор Пелевин', 'bestsellers?country=GB']) await world.ask('GET', encodeURI(path));
+    for (const title of ['Белая гвардия', 'Черный маг']) await world.ask('POST', 'score', { title, author: 'Михаил Булгаков' });
+    for (const title of ['Омон Ра', 'Ампир «В»']) await world.ask('POST', 'score', { title, author: 'Виктор Пелевин' });
+    await world.ask('POST', 'score', { title: 'The Courts of Chaos', author: 'Roger Zelazny' });
+    const series = encodeURI('series?name=Chronicles of Amber&author=Roger Zelazny');
+    await vi.waitFor(async () => expect((await world.ask('GET', series)).body).toMatchObject({ books: { length: 4 } }), 10_000);
+  }, 60_000);
+
+  afterAll(() => world?.close());
+
+  it.each([
+    ['POST', 'scores', 'Scores', 'scores', 'scores.request'],
+    ['POST', 'score', 'ScoreDetails', 'score', 'score.request'],
+    ['POST', 'about', 'About', 'about', 'about.request'],
+    ['GET', 'search?text=Пелевин&country=GB&languages=en,ru', 'Found', 'search'],
+    ['GET', 'search?text=Пилевин&country=GB&languages=', 'Found', 'search.nothing'],
+    ['GET', 'best?genre=fantasy&order=loved&languages=', 'BookList', 'best'],
+    ['GET', 'authors', 'Authors', 'authors'],
+    ['GET', 'author?name=Виктор Пелевин', 'AuthorBooks', 'author'],
+    ['GET', 'series?name=Chronicles of Amber&author=Roger Zelazny', 'SeriesBooks', 'series'],
+    ['GET', 'bestsellers?country=GB', 'BookLists', 'bestsellers'],
+    ['POST', 'offers', 'Offers', 'offers', 'offers.request'],
+    ['POST', 'match', 'Matches', 'match', 'match.request'],
+    ['GET', 'sources', 'InfoSources', 'sources'],
+  ] as const)('%s %s', async (method, path, type, like, request?: string) => {
+    expect(wrongIn(sample(like), type)).toEqual([]);
+    const answer = await world.ask(method, encodeURI(path), request && sample(request));
+    expect(answer.status).toBe(200);
+    expect(wrongIn(answer.body, type)).toEqual([]);
+    // Nobody has a lawful way to the prices of the shops in the sample, so every shop is asked for one.
+    const priced = path === 'offers' ? await world.ask('POST', path, { ...(sample('offers.request') as object), shops: [] }) : answer;
+    const there = pathsIn(priced.body);
+    expect([...pathsIn(sample(like))].filter((field) => !there.has(field))).toEqual([]);
+  });
+});
