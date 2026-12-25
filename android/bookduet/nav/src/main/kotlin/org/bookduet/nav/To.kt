@@ -36,13 +36,15 @@ sealed interface To : NavKey {
 
     // C. Discover
     /** C1, C2, C7 and C8 */ @Serializable data class Discover(val part: DiscoverPart = DiscoverPart.Mine) : Tab
-    /** C3 */ @Serializable data class BestOf(val genre: String? = null) : To
-    /** C4 */ @Serializable data object Filter : Sheet
-    /** C5 and C13 */ @Serializable data class Search(val text: String = "") : To
+    /** C3. With [row], everything in that row of Discover instead of a genre. */
+    @Serializable data class BestOf(val genre: String? = null, val row: String? = null) : InTab
+    /** C4. [genre] is that of the list it is opened from. */
+    @Serializable data class Filter(val genre: String? = null) : Sheet
+    /** C5 and C13 */ @Serializable data class Search(val text: String = "") : InTab
     /** C6 */ @Serializable data class WhyThis(val row: String, val book: BookRef) : Sheet
     /** C9 */ @Serializable data class RowOptions(val row: String) : Sheet
-    /** C10 */ @Serializable data object Bestsellers : To
-    /** C11 */ @Serializable data object BestAuthors : To
+    /** C10 */ @Serializable data object Bestsellers : InTab
+    /** C11 */ @Serializable data object BestAuthors : InTab
 
     // D. A book
     /** D1, D2 or D9: yours, not yours yet, or free */ @Serializable data class Book(val book: BookRef) : To

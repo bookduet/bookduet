@@ -125,7 +125,7 @@ fun countText(count: Int): String = when {
 
 private fun colourOf(title: String) = Color(CoverColours[title.hashCode().absoluteValue % CoverColours.size])
 
-private const val BookShape = 0.66f
+const val BookShape = 0.66f
 private const val Thousand = 1_000
 private const val Million = 1_000_000
 private const val AudioBadge = 0xFF17635D

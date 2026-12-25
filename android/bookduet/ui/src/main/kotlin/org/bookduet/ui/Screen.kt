@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -40,7 +43,12 @@ fun Page(
     Column(modifier.fillMaxSize().drawn(code)) {
         TopBar(title, onBack, actions)
         Box(Modifier.weight(1f)) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), content = content)
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                listFromTop(),
+                PaddingValues(bottom = 24.dp),
+                content = content
+            )
         }
         if (bottom != null) {
             Column(
@@ -50,6 +58,20 @@ fun Page(
             )
         }
     }
+}
+
+/**
+ * For a list whose parts come one after the other. At its start it stays there when a part comes in above; by itself it
+ * would stay with what was first until then, and hide the new part.
+ */
+@Composable
+fun listFromTop(): LazyListState {
+    val state = rememberLazyListState()
+    Snapshot.withoutReadObservation {
+        val atTop = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
+        if (atTop && !state.isScrollInProgress) state.requestScrollToItem(0)
+    }
+    return state
 }
 
 /** What a sheet holds. The app puts it at the bottom, over the screen it was opened from. */

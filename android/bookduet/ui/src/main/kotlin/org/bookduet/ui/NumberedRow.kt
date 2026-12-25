@@ -1,4 +1,4 @@
-package org.bookduet.screen.library
+package org.bookduet.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,21 +16,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.bookduet.library.Score
-import org.bookduet.ui.Cover
-import org.bookduet.ui.ScoreBadge
-import org.bookduet.ui.Side
-import org.bookduet.ui.SoftText
-import org.bookduet.ui.countText
 
 /** A book in a list that counts: its number, its cover, and at the end what can be done with it. */
 @Composable
-internal fun NumberedRow(
+fun NumberedRow(
     number: String?,
     title: String,
     onClick: () -> Unit,
     text: String? = null,
-    score: Score? = null,
+    stars: Double? = null,
+    ratings: Int = 0,
     cover: (@Composable () -> Unit)? = null,
     end: @Composable RowScope.() -> Unit = {}
 ) {
@@ -46,7 +41,7 @@ internal fun NumberedRow(
             Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 if (text != null) SoftText(text)
-                if (score != null) ScoreBadge(score.stars, ratings = countText(score.ratings))
+                if (stars != null) ScoreBadge(stars, ratings = countText(ratings))
             }
             end()
         }
@@ -55,4 +50,4 @@ internal fun NumberedRow(
 }
 
 @Composable
-internal fun RowCover(title: String, picture: String?) = Cover(title, picture, width = 52.dp)
+fun RowCover(title: String, picture: String?) = Cover(title, picture, width = 52.dp)

@@ -24,12 +24,13 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import org.bookduet.library.NextReads
-import org.bookduet.library.Score
 import org.bookduet.library.ShelfBook
 import org.bookduet.server.KnownBook
 import org.bookduet.ui.LinkText
+import org.bookduet.ui.NumberedRow
 import org.bookduet.ui.Page
 import org.bookduet.ui.R as UiR
+import org.bookduet.ui.RowCover
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.dayText
@@ -126,7 +127,8 @@ private fun YourPart(number: String?, book: ShelfBook, today: LocalDate, taps: P
             number,
             book.work.title,
             open,
-            score = book.score,
+            stars = book.score?.stars,
+            ratings = book.score?.ratings ?: 0,
             cover = { RowCover(book.work.title, book.work.cover) }
         ) {
             LinkText(stringResource(if (book.hasText) R.string.read else R.string.listen), { taps.onRead(book) })
@@ -144,5 +146,3 @@ private fun MissingPart(number: String?, book: KnownBook, taps: PartTaps) {
         cover = book.cover?.let { { RowCover(book.title, it) } }
     ) { LinkText(stringResource(R.string.find), { taps.onFind(book) }) }
 }
-
-internal fun KnownBook.ourScore() = score?.let { Score(it, ratings) }
