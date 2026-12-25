@@ -259,9 +259,18 @@ data class DevicePlace(
     val seenAt: Long
 )
 
-/**
- * GET backup and PUT backup: the zip the phone wrote, in Base64. The server only looks whether it is whole and how much
- * is in it: an almost empty one never takes the place of the last good one.
- */
+/** GET backup: the zip the phone wrote, in Base64. */
 @Serializable
 data class Backup(val at: Long, val body: String)
+
+/**
+ * PUT backup. The server only looks whether the zip is whole and how much is in it: an almost empty one never takes the
+ * place of the last good one, unless the reader said so.
+ */
+@Serializable
+data class BackupSent(
+    val at: Long,
+    /** The reader agreed that it takes the place of another phone's. */
+    val replacing: Boolean,
+    val body: String
+)

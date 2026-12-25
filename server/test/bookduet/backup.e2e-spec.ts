@@ -18,8 +18,8 @@ async function zip(...parts: string[]): Promise<Buffer> {
 describe('The copy on the server', () => {
   let world: World;
 
-  const put = async (at: number, body: Buffer | string, token?: string) =>
-    (await world.ask('PUT', 'backup', { at, body: typeof body === 'string' ? body : body.toString('base64') }, token)).status;
+  const put = async (at: number, body: Buffer | string, token?: string, replacing = false) =>
+    (await world.ask('PUT', 'backup', { at, replacing, body: typeof body === 'string' ? body : body.toString('base64') }, token)).status;
   const get = async (token?: string) => {
     const { status, body } = await world.ask('GET', 'backup', undefined, token);
     if (status !== 200) return status;
@@ -38,13 +38,14 @@ describe('The copy on the server', () => {
   it('gives back what the sample sends', async () => {
     expect(await get()).toBe(404);
     expect(wrongIn(sample('backup'), 'Backup')).toEqual([]);
-    expect(await world.ask('PUT', 'backup', sample('backup'))).toEqual({ status: 204, body: null });
+    expect(wrongIn(sample('backup.request'), 'BackupSent')).toEqual([]);
+    expect(await world.ask('PUT', 'backup', sample('backup.request'))).toEqual({ status: 204, body: null });
     expect(await world.ask('GET', 'backup')).toEqual({ status: 200, body: sample('backup') });
   });
 
   it('needs a login, and is for its own reader only', async () => {
     expect((await world.ask('GET', 'backup', undefined, '')).status).toBe(401);
-    expect((await world.ask('PUT', 'backup', sample('backup'), '')).status).toBe(401);
+    expect((await world.ask('PUT', 'backup', sample('backup.request'), '')).status).toBe(401);
     const { accessToken, userId } = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);
     const [mine, theirs] = [await zip('mine'), await zip('theirs')];
     expect(await put(1, mine)).toBe(204);
@@ -70,7 +71,8 @@ describe('The copy on the server', () => {
       `${good.toString('base64')}*`,
     ];
     for (const body of wrong) expect(await put(2, body)).toBe(400);
-    expect((await world.ask('PUT', 'backup', { at: 'now', body: good.toString('base64') })).status).toBe(400);
+    expect((await world.ask('PUT', 'backup', { at: 'now', replacing: false, body: good.toString('base64') })).status).toBe(400);
+    expect((await world.ask('PUT', 'backup', { at: 2, replacing: 'yes', body: good.toString('base64') })).status).toBe(400);
     expect(await get()).toEqual({ at: 1, file: good });
   });
 
@@ -102,13 +104,52 @@ describe('The copy on the server', () => {
   it('believes after three months that there is less now, and still keeps the older one', async () => {
     const [good, small] = [await zip('a'.repeat(10_000)), await zip('b'.repeat(1000))];
     await put(1, good);
-    await age(60);
     await put(2, small);
+    await age(60);
     expect(await get()).toEqual({ at: 1, file: good });
     await age(40);
     await put(3, small);
     expect(await get()).toEqual({ at: 3, file: small });
     expect(await world.db.select({ at: copies.madeAt }).from(copies).orderBy(copies.madeAt)).toEqual([{ at: 1 }, { at: 3 }]);
+  });
+
+  it('gives what the reader let take the place of a fuller one, and what came after it', async () => {
+    const [first, second, third] = [await zip('a'.repeat(10_000)), await zip('b'.repeat(3000)), await zip('[]')];
+    await put(1, first);
+    expect(await put(2, second, undefined, true)).toBe(204);
+    expect(await get()).toEqual({ at: 2, file: second });
+    // Night after night.
+    for (const at of [3, 4]) {
+      await put(at, second);
+      expect(await get()).toEqual({ at, file: second });
+    }
+    // Another phone, that never asked.
+    await put(5, third);
+    expect(await get()).toEqual({ at: 4, file: second });
+    // And once it did, on top of the thin one there.
+    await put(6, third, undefined, true);
+    expect(await get()).toEqual({ at: 6, file: third });
+  });
+
+  it('never lets an empty one destroy a smaller one that was believed', async () => {
+    const [good, small, empty] = [await zip('a'.repeat(10_000)), await zip('b'.repeat(3000)), await zip('[]')];
+    await put(1, good);
+    await put(2, small);
+    await age(100);
+    await put(3, small);
+    expect(await get()).toEqual({ at: 3, file: small });
+    for (const at of [4, 5]) {
+      await put(at, empty);
+      expect(await get()).toEqual({ at: 3, file: small });
+    }
+  });
+
+  it('does not believe an empty one at once because the good one is old', async () => {
+    const [good, empty] = [await zip('a'.repeat(10_000)), await zip('[]')];
+    await put(1, good);
+    await age(100);
+    await put(2, empty);
+    expect(await get()).toEqual({ at: 1, file: good });
   });
 
   it('keeps two when several come at once', async () => {

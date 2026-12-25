@@ -18,19 +18,19 @@ const BELIEVED_AFTER = 90 * 24 * 3_600_000;
 export class BackupService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async put(userId: number, madeAt: number, base64: string): Promise<void> {
+  async put(userId: number, madeAt: number, agreed: boolean, base64: string): Promise<void> {
     const body = Buffer.from(base64, 'base64');
     // What isn't Base64 is left out without a word.
     const holds = body.length === Buffer.byteLength(base64, 'base64') ? await heldIn(body) : null;
     if (holds === null) throw new BadRequestException('This is not a whole copy');
-    const copy = { madeAt, holds, body, keptAt: new Date() };
+    const copy = { madeAt, agreed, holds, body, keptAt: new Date() };
     await this.db.transaction(async (tx) => {
       // One at a time for each reader, as two phones may send theirs in the same night.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bookduet.copies'), ${userId})`);
       const [last, older] = await this.both(userId, tx);
-      if (last && !isThin(last, older)) {
+      if (last && !isDoubted(last, older)) {
         await tx.delete(copies).where(and(eq(copies.userId, userId), copies.older));
-        await tx.update(copies).set({ older: true }).where(eq(copies.userId, userId));
+        await tx.update(copies).set({ older: true, keptAt: copy.keptAt }).where(eq(copies.userId, userId));
       }
       await tx
         .insert(copies)
@@ -41,11 +41,10 @@ export class BackupService {
 
   async get(userId: number): Promise<{ at: number; body: string }> {
     const [last, older] = await this.both(userId);
-    const isOlderBetter = !!last && !!older && isThin(last, older) && last.keptAt.getTime() - older.keptAt.getTime() < BELIEVED_AFTER;
     const [copy] = await this.db
       .select()
       .from(copies)
-      .where(and(eq(copies.userId, userId), eq(copies.older, isOlderBetter)));
+      .where(and(eq(copies.userId, userId), eq(copies.older, !!last && isDoubted(last, older))));
     if (!copy) throw new NotFoundException('There is no copy yet');
     return { at: copy.madeAt, body: copy.body.toString('base64') };
   }
@@ -57,7 +56,8 @@ export class BackupService {
 
   /** The last and the older one, without what is in them. */
   private async both(userId: number, db: Pick<Db, 'select'> = this.db): Promise<(Held | undefined)[]> {
-    const rows = await db.select({ older: copies.older, holds: copies.holds, keptAt: copies.keptAt }).from(copies).where(eq(copies.userId, userId));
+    const { older, holds, keptAt, agreed } = copies;
+    const rows = await db.select({ older, holds, keptAt, agreed }).from(copies).where(eq(copies.userId, userId));
     return [rows.find((row) => !row.older), rows.find((row) => row.older)];
   }
 }
@@ -65,10 +65,12 @@ export class BackupService {
 interface Held {
   holds: number;
   keptAt: Date;
+  agreed: boolean;
 }
 
-/** Whether most of what there was is gone, as when an app was set up anew. */
-const isThin = (last: Held, older: Held | undefined) => !!older && last.holds < older.holds / 2;
+/** Whether most of what there was is gone, as when an app was set up anew, and nothing says yet that it should be. */
+const isDoubted = (last: Held, older: Held | undefined) =>
+  !!older && !last.agreed && last.holds < older.holds / 2 && last.keptAt.getTime() - older.keptAt.getTime() < BELIEVED_AFTER;
 
 /** How much a zip has in it. Null when it isn't one, or its end is missing. */
 async function heldIn(zip: Buffer): Promise<number | null> {

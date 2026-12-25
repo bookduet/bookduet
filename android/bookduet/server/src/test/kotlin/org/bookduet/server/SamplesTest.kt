@@ -18,6 +18,7 @@ class SamplesTest {
         "author" to serializer<AuthorBooks>(),
         "authors" to serializer<Authors>(),
         "backup" to serializer<Backup>(),
+        "backup.request" to serializer<BackupSent>(),
         "best" to serializer<BookList>(),
         "bestsellers" to serializer<BookLists>(),
         "match" to serializer<Matches>(),

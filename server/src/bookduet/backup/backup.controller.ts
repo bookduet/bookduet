@@ -22,7 +22,7 @@ export class BackupController {
   @Put()
   @HttpCode(HttpStatus.NO_CONTENT)
   @RouteConfig({ bodyLimit: MOST_BYTES })
-  put(@CurrentUser() user: RequestUser, @Body() { at, body }: BackupDto) {
-    return this.backup.put(user.id, at, body);
+  put(@CurrentUser() user: RequestUser, @Body() { at, replacing, body }: BackupDto) {
+    return this.backup.put(user.id, at, replacing, body);
   }
 }

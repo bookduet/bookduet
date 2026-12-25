@@ -103,13 +103,15 @@ class Backups(
     suspend fun keepOnServer(replacing: Boolean = false): Sent = withContext(Dispatchers.IO) {
         val there = server.kept() ?: return@withContext Sent.Later
         val before = (there as? Kept.Copy)?.at
-        if (before != null && !replacing && before !in ours.first()) return@withContext Sent.Asks
+        val theirs = before?.takeIf { it !in ours.first() }
+        if (theirs != null && !replacing) return@withContext Sent.Asks
         val file = File(context.cacheDir, "copy-${UUID.randomUUID()}.zip")
         try {
             file.outputStream().use { writer.write(it) }
             val at = clock.millis()
-            settings.set(Ours, setOfNotNull(before, at))
-            if (server.keep(at, file::inputStream)) Sent.Done.also { sent() } else Sent.Later
+            // Another phone's stays theirs until this one is there, or the next night would take its place unasked.
+            settings.set(Ours, setOfNotNull(before.takeIf { theirs == null }, at))
+            if (server.keep(at, replacing = theirs != null, file::inputStream)) Sent.Done.also { sent() } else Sent.Later
         } catch (_: IOException) {
             Sent.Later
         } finally {

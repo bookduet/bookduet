@@ -1,0 +1,1 @@
+ALTER TABLE "bookduet"."copies" ADD COLUMN "agreed" boolean DEFAULT false NOT NULL;
