@@ -190,7 +190,8 @@ class BooksOnPhoneTest {
         shot("$name-aloud-tapped")
 
         val page = visible()
-        tapPage(0.9f, 0.5f)
+        // The voice would soon come to the next page itself.
+        repeat(2) { tapPage(0.9f, 0.5f) }
         assertThat(soon { exists("Back to the voice") }).isTrue()
         shot("$name-aloud-away")
         val elsewhere = visible()
