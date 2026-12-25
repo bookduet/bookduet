@@ -3,12 +3,16 @@ import { plainWords } from '../works/names';
 
 // Reads what somebody wrote about their taste. It understands genres, and which of them they don't want.
 
-const NOT = /(?<!\p{L})(без|кроме|ненавижу|не люблю|не нравятся|no|without|except|never|hate|dislike|don['’]t like|do not like)(?!\p{L})/iu;
+const NOT =
+  /(?<!\p{L})(?:без|кроме|ненавижу|не(?!\s+(?:только|против))|no|without|except|never|hate|dislike|avoid|(?:not|cannot|\p{L}*n['’]t)(?!\s+(?:only|just|mind|get enough)))(?!\p{L})/iu;
+/** Where something else begins: what is loved after an "and" isn't what was refused before it. */
+const PARTS =
+  /[.,;:!?\n]|(?<!\p{L})(?:but|но)(?!\p{L})|(?<!\p{L})(?:and|и)(?=\s+(?:(?:I|я|мне)\s+)?(?:love|like|enjoy|prefer|люблю|обожаю|нравится|нравятся)(?!\p{L}))/iu;
 
 export function genresSaid(words: string): { likes: string[]; never: string[] } {
-  const said = words.split(/[.,;:!?\n]|(?<!\p{L})(?:but|но)(?!\p{L})/u).map((part) => {
-    const [wanted, , unwanted = ''] = part.split(NOT, 3);
-    return { likes: genresIn(wanted), never: genresIn(unwanted) };
+  const said = words.split(PARTS).map((part) => {
+    const at = NOT.exec(part)?.index ?? part.length;
+    return { likes: genresIn(part.slice(0, at)), never: genresIn(part.slice(at)) };
   });
   const never = new Set(said.flatMap((part) => part.never));
   return { likes: [...new Set(said.flatMap((part) => part.likes))].filter((genre) => !never.has(genre)), never: [...never] };
