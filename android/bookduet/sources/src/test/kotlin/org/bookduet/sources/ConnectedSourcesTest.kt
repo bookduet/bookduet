@@ -34,6 +34,11 @@ import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
 import org.bookduet.store.Refused
+import org.bookduet.store.Mark
+import org.bookduet.store.MarkKind
+import org.bookduet.store.Place
+import org.bookduet.store.PlaceKind
+import org.bookduet.store.Sitting
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -146,6 +151,28 @@ class ConnectedSourcesTest {
         assertThat(one.opened.last().second).containsExactly("password", "other")
         assertThat(connected.first()).hasSize(1)
         assertThat(connected().addedAt).isEqualTo(1_000L)
+    }
+
+    @Test
+    fun `another account is told all that the reader did, and only that`() = runTest {
+        val id = connect("one", answers()).id
+        one.has = listOf(book("1", "War"))
+        sources.check(id)
+        val war = database.books().search("War").single().id
+        val mark = Mark("m", war, MarkKind.Highlight, at = "x", fraction = 0.1, madeAt = 1, sent = true)
+        database.marks().put(mark)
+        database.places().put(Place(war, Place.ThisDevice, PlaceKind.Text, 0.1, "x", seenAt = 1, sent = true))
+        database.sittings().put(Sitting("s", war, PlaceKind.Text, 1, 2, 1, sent = true))
+        suspend fun news() = with(database.exchanges()) {
+            listOf(marks(war).single().sent, places(war).single().sent, sittings(war).isEmpty())
+        }
+        connect("one", answers().copy(password = "new"), change = id)
+        assertThat(news()).containsExactly(true, true, true)
+        connect("one", answers().copy(user = "somebody"), change = id)
+        assertThat(news()).containsExactly(false, false, false)
+        database.marks().put(mark)
+        connect("one", answers("http://two").copy(user = "somebody"), change = id)
+        assertThat(news().first()).isFalse()
     }
 
     @Test

@@ -19,7 +19,7 @@ import androidx.room.Upsert
     indices = [Index("work")]
 )
 data class Exchanged(
-    /** The source and its name for the book: under another name it is another book there. */
+    /** The source, whose account it shows, and its name for the book: another account or name is another book there. */
     val server: String,
     /** The id of a [Mark] or a [Sitting], or for a [Place] its work and kind. */
     val what: String,

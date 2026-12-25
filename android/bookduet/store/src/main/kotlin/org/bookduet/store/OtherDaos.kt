@@ -139,6 +139,23 @@ interface Connections {
     @Upsert
     suspend fun put(connected: Connected)
 
+    /** What the reader did in the books of [source] is news again: another account there was never told. */
+    @Transaction
+    suspend fun tellAnew(source: String) {
+        tellPlaces(source)
+        tellMarks(source)
+        tellSittings(source)
+    }
+
+    @Query("UPDATE places SET sent = 0 WHERE device = '${Place.ThisDevice}' AND $InBooks")
+    suspend fun tellPlaces(source: String)
+
+    @Query("UPDATE marks SET sent = 0 WHERE deleted = 0 AND $InBooks")
+    suspend fun tellMarks(source: String)
+
+    @Query("UPDATE sittings SET sent = 0 WHERE $InBooks")
+    suspend fun tellSittings(source: String)
+
     /** Says how a check went. A source that was removed meanwhile stays removed. */
     @Query("UPDATE connected SET checkedAt = :at, problem = :problem WHERE id = :id")
     suspend fun checked(id: String, at: Long, problem: String?)
@@ -170,6 +187,10 @@ interface Connections {
     suspend fun refuseOnly(source: String, files: List<Refused>) {
         forgetRefused(source)
         refuse(files)
+    }
+
+    private companion object {
+        const val InBooks = "work IN (SELECT work FROM copies WHERE source = :source)"
     }
 }
 

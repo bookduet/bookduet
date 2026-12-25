@@ -87,7 +87,11 @@ class ConnectedSources(
             addedAt = before?.addedAt ?: clock.millis(),
             checkedAt = before?.checkedAt
         )
-        reopening(id) { connections.put(connected) }
+        val isAnother = before != null && (before.address != connected.address || before.user != connected.user)
+        reopening(id) {
+            connections.put(connected)
+            if (isAnother) connections.tellAnew(id)
+        }
         reach.changed()
         scope.launch { check(id) }
         return connected
@@ -213,6 +217,8 @@ class ConnectedSources(
     /** What is open of [id] is no good after [change], nor is a check that runs with it. */
     private suspend fun reopening(id: String, change: suspend () -> Unit) {
         opening.withLock {
+            // Before too: who sees the change already must not get what was open until then.
+            open -= id
             change()
             open -= id
         }
