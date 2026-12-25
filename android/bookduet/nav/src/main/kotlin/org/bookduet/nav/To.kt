@@ -58,12 +58,16 @@ sealed interface To : NavKey {
     /** D11 */ @Serializable data class Editions(val work: Long) : To
 
     // E. Reading and listening
-    /** E1, with E2, E3, E6, E8 and E14 as things are. [at] is a place as the reader's page writes it. */
+    /**
+     * E1, with E2, E3, E6, E8 and E14 as things are. [at] is a place as the reader's page writes it, or to [listen]
+     * from, how many milliseconds into the sound of [copy]. [again] tells a wish from the same one before.
+     */
     @Serializable data class Read(
         val work: Long,
         val at: String? = null,
         val copy: Long? = null,
-        val listen: Boolean = false
+        val listen: Boolean = false,
+        val again: Int = 0
     ) : To
     /** E4 */ @Serializable data class PageLook(val work: Long) : Sheet
     /** E5 and E15 */ @Serializable data class Contents(
