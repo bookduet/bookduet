@@ -42,6 +42,8 @@ object BookArea : Area('D') {
 
         at("D4", DrawnLibrary, DrawnVoices, DrawnNarrators) {
             open(To.Narrators(runBlocking { world.work("Белая гвардия") }))
+            // The shops answer last, and what they have moves the rest down.
+            val _ = sees("D4", "Buy")
         }
 
         at("D8", DrawnLibrary, DrawnVoices) {
