@@ -22,8 +22,11 @@ import org.bookduet.sources.Sources
 
 /** The last copy of what the reader made, on their own server. The server keeps it and never reads it. */
 interface ServerCopy {
-    /** Sends a copy made [at], read from [open]. False when there is no server or it doesn't take it. */
-    suspend fun keep(at: Long, open: () -> InputStream): Boolean
+    /**
+     * Sends a copy made [at], read from [open]. [replacing] when the reader agreed that it takes the place of another
+     * phone's. False when there is no server or it doesn't take it.
+     */
+    suspend fun keep(at: Long, replacing: Boolean, open: () -> InputStream): Boolean
 
     /** What is there now. Null when that can't be told: there is no server, or it gives no answer. */
     suspend fun kept(): Kept?
@@ -42,8 +45,8 @@ sealed interface Kept {
 class HttpServerCopy(private val sources: Sources, private val http: OkHttpClient) : ServerCopy {
     private val json = Json { ignoreUnknownKeys = true }
 
-    override suspend fun keep(at: Long, open: () -> InputStream): Boolean =
-        ask("PUT", Copied(at, open)) { it.isSuccessful } ?: false
+    override suspend fun keep(at: Long, replacing: Boolean, open: () -> InputStream): Boolean =
+        ask("PUT", Copied(at, replacing, open)) { it.isSuccessful } ?: false
 
     override suspend fun kept(): Kept? = ask("GET", null) { answer ->
         val text = if (answer.isSuccessful) answer.body.string() else ""
@@ -80,12 +83,16 @@ class HttpServerCopy(private val sources: Sources, private val http: OkHttpClien
         }
     }
 
-    /** A [Backup] whose body is written as it is read: a file in letters and digits, which JSON needn't escape. */
-    private class Copied(private val at: Long, private val open: () -> InputStream) : RequestBody() {
+    /** A [BackupSent] whose body is written as it is read: a file in letters and digits, which JSON needn't escape. */
+    private class Copied(
+        private val at: Long,
+        private val replacing: Boolean,
+        private val open: () -> InputStream
+    ) : RequestBody() {
         override fun contentType() = "application/json".toMediaType()
 
         override fun writeTo(sink: BufferedSink) {
-            sink.writeUtf8("{\"at\":$at,\"body\":\"")
+            sink.writeUtf8("{\"at\":$at,\"replacing\":$replacing,\"body\":\"")
             // Closing the encoder writes its last letters, and would close the request with it.
             val letters = object : FilterOutputStream(sink.outputStream()) {
                 override fun write(bytes: ByteArray, from: Int, count: Int) = out.write(bytes, from, count)

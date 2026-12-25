@@ -1,8 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 import type { KnownBook, Row, Suggestions } from '../../src/bookduet/advice/messages';
-import { works } from '../../src/bookduet/db/schema';
+import { authorNames, authors, works } from '../../src/bookduet/db/schema';
 import { InfoRepository } from '../../src/bookduet/info/info.repository';
+import { authorKey, titleKey } from '../../src/bookduet/works/names';
 import { keyOf } from '../../src/bookduet/works/work';
 import { WorksService } from '../../src/bookduet/works/works.service';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
@@ -22,15 +23,18 @@ interface Told {
 }
 
 const ALL_RATED: [number, number] = [4, 200];
+const genre = (name: string) => ({ kind: 'Genre', name });
+const author = (name: string) => ({ kind: 'Author', name });
+const theme = (name: string) => ({ kind: 'Theme', name });
 
 describe('Suggestions', () => {
   let world: World;
   const keys = new Map<string, string>();
 
   /** A book that a site told of before. */
-  const tell = async (title: string, { author = `Author of ${title}`, language = 'en', series, text, rated = ALL_RATED, ...more }: Told = {}) => {
+  const tell = async (title: string, { author: by = `Author of ${title}`, language = 'en', series, text, rated = ALL_RATED, ...more }: Told = {}) => {
     const told = {
-      ...{ id: title, names: [{ title, author, language }], language, ...more },
+      ...{ id: title, names: [{ title, author: by, language }], language, ...more },
       ...{ series: series && { name: series[0], number: series[1] }, text: text ? { language, text } : null },
     };
     const id = await world.app.get(WorksService, { strict: false }).take('openlibrary', told);
@@ -38,7 +42,7 @@ describe('Suggestions', () => {
     await world.app.get(InfoRepository, { strict: false }).tell(id, 'openlibrary', '', { ...told, value, ratings }, 2);
     keys.set(title, keyOf(id));
   };
-  const read = (title: string, more: object = { stars: 5 }, author = `Author of ${title}`) => ({ book: { title, author }, ...more });
+  const read = (title: string, more: object = { stars: 5 }, by = `Author of ${title}`) => ({ book: { title, author: by }, ...more });
   const suggested = async (taste: object = {}, more: object = {}, token?: string): Promise<Row[]> => {
     const answer = await world.ask('POST', 'suggestions', { taste, country: 'GB', languages: ['en'], ...more }, token);
     expect(answer.status).toBe(200);
@@ -68,7 +72,15 @@ describe('Suggestions', () => {
   it('needs a login, and refuses what it cannot read', async () => {
     const asked = { taste: {}, country: 'GB', languages: ['en'] };
     expect((await world.ask('POST', 'suggestions', asked, '')).status).toBe(401);
-    for (const wrong of [{ country: 'Britain' }, { taste: { popular: 4 } }, { taste: { past: [{ stars: 5 }] } }, { taste: null }, { among: 'mine' }])
+    for (const wrong of [
+      { country: 'Britain' },
+      { taste: { popular: 4 } },
+      { taste: { past: [{ stars: 5 }] } },
+      { taste: null },
+      { taste: { likes: ['Horror'] } },
+      { taste: { never: [{ kind: 'Smell', name: 'Rain' }] } },
+      { among: 'mine' },
+    ])
       expect((await world.ask('POST', 'suggestions', { ...asked, ...wrong })).status).toBe(400);
   });
 
@@ -100,22 +112,22 @@ describe('Suggestions', () => {
   it('never suggests what the reader read, hid, or wants nothing of', async () => {
     const past = [read('Fantasy One'), read('Fantasy Two', { stars: 1 }), read('Fantasy Three', { finished: true }), read('Fantasy Four', {})];
     const hidden = [keys.get('Fantasy Five')!, 'something of another kind'];
-    const all = allIn(await suggested({ past, hidden, likes: ['Horror'] }));
+    const all = allIn(await suggested({ past, hidden, likes: [genre('Horror')] }));
     expect([...all].filter((title) => title.startsWith('Fantasy'))).toEqual(['Fantasy Six']);
     expect(all).toContain('Horror One');
 
-    const less = [...allIn(await suggested({ past, never: ['Horror', 'Dan Song'], words: 'Good books, no crime.' }))];
+    const less = [...allIn(await suggested({ past, never: [genre('Horror'), author('Dan Song')], words: 'Good books, no crime.' }))];
     expect(less).toContain('Fantasy Five');
     expect(less.filter((title) => /Horror|Crime|Dragon/.test(title))).toEqual([]);
-    expect(allIn(await suggested({ past, never: ['Song'] }))).not.toContain('Dragon Song');
-    expect(allIn(await suggested({ past, never: ['dragon'] }))).not.toContain('Dragon Song');
+    expect(allIn(await suggested({ past, never: [author('Song')] }))).not.toContain('Dragon Song');
+    expect(allIn(await suggested({ past, never: [theme('dragon')] }))).not.toContain('Dragon Song');
     expect(allIn(await suggested({ past }))).toContain('Dragon Song');
   });
 
   it('tells which books that wait can be heard, but not of what the reader left out', async () => {
     const past = [read('Dragon Song', {}, 'Dan Song')];
     expect(titles(row(await suggested({ past }), 'NowAsAudio')?.books)).toEqual(['Dragon Song']);
-    expect(row(await suggested({ past, never: ['dragon'] }), 'NowAsAudio')).toBeUndefined();
+    expect(row(await suggested({ past, never: [theme('dragon')] }), 'NowAsAudio')).toBeUndefined();
   });
 
   it('takes a hidden book for no sign of taste', async () => {
@@ -126,9 +138,73 @@ describe('Suggestions', () => {
 
   it('suggests of a series what comes next', async () => {
     const saga = async (taste: object) => [...allIn(await suggested(taste))].filter((title) => title.startsWith('Saga'));
-    expect(await saga({ likes: ['Ann Saga'] })).toEqual(['Saga 1']);
+    expect(await saga({ likes: [author('Ann Saga')] })).toEqual(['Saga 1']);
     expect(await saga({ past: [read('Saga 1', { stars: 4 }, 'Ann Saga')] })).toEqual(['Saga 2']);
-    expect(await saga({ likes: ['Ann Saga'], past: [read('Saga 1', {}, 'Ann Saga')] })).toEqual([]);
+    expect(await saga({ likes: [author('Ann Saga')], past: [read('Saga 1', {}, 'Ann Saga')] })).toEqual([]);
+  });
+
+  it('takes a genre, an author and a theme each for what it is', async () => {
+    await tell('Abroad', { genres: ['Travel'] });
+    await tell('The Clock', { genres: ['Fantasy'], text: 'A story of time travel.' });
+    await tell('White Fang', { author: 'Jack London', genres: ['Adventure'], text: 'A wolf in the snow.' });
+    await tell('Fog', { genres: ['Crime'], text: 'A story of London in winter.' });
+    const among = [read('Abroad'), read('The Clock'), read('White Fang', {}, 'Jack London'), read('Fog')].map(({ book }) => book);
+    const left = async (never: object) => [...allIn(await suggested({ never: [never] }, { among }))].sort();
+    expect(await left(theme('time travel'))).toEqual(['Abroad', 'Fog', 'White Fang']);
+    expect(await left(theme('London'))).toEqual(['Abroad', 'The Clock', 'White Fang']);
+    expect(await left(author('London'))).toEqual(['Abroad', 'Fog', 'The Clock']);
+    expect(await left(genre('Travel'))).toEqual(['Fog', 'The Clock', 'White Fang']);
+    // Nobody is called that.
+    expect(await left(author('...'))).toHaveLength(4);
+  });
+
+  it('suggests the next of volumes that differ only in brackets', async () => {
+    for (const number of [1, 2]) await tell(`Epic (Volume ${number})`, { author: 'Eve Epic', genres: ['Fantasy'], series: ['Epic', number] });
+    const all = allIn(await suggested({ past: [read('Epic (Volume 1)', { stars: 5 }, 'Eve Epic')] }));
+    expect([...all].filter((title) => title.startsWith('Epic'))).toEqual(['Epic (Volume 2)']);
+  });
+
+  it('finds the next volume among a thousand of others', async () => {
+    // 25 names that no spelling makes one.
+    const names = [...'bdfgl'].flatMap((one) => [...'bdfgl'].map((other) => `Writer Na${one}o${other}`));
+    const wrote = await world.db
+      .insert(authors)
+      .values(names.map((name) => ({ name })))
+      .returning();
+    await world.db.insert(authorNames).values(wrote.map(({ id, name }) => ({ key: authorKey(name), authorId: id, name, sound: '' })));
+    // The first and second volume of 20 series by each.
+    const volumes = Array.from({ length: 1000 }, (_, at) => {
+      const [{ id, name }, number] = [wrote[at % 25], at < 500 ? 1 : 2];
+      const series = `${name} ${Math.floor(at / 25) % 20}`;
+      const told = { title: `${series}, ${number}`, author: name, authorId: id, series: { en: series }, seriesKeys: [titleKey(series)], number };
+      return { ...told, known: true, language: 'en', languages: ['en'] };
+    });
+    await world.db.insert(works).values(volumes);
+    for (const number of [1, 2, 3, 4, 5])
+      await tell(`Quest ${number}`, {
+        ...{ author: 'Quentin Quest', genres: ['Poetry'], series: ['Quest', number] },
+        // Only the fifth is on a list of the best.
+        rated: number === 5 ? [5, 900_000] : [0, 0],
+      });
+    const past = [1, 2, 3].map((number) => read(`Quest ${number}`, { stars: 3 }, 'Quentin Quest'));
+    try {
+      const all = allIn(await suggested({ past, likes: names.map(author) }));
+      expect([...all].filter((title) => title.startsWith('Quest'))).toEqual(['Quest 4']);
+    } finally {
+      const ids = wrote.map(({ id }) => id);
+      await world.db.delete(works).where(inArray(works.authorId, ids));
+      await world.db.delete(authors).where(inArray(authors.id, ids));
+    }
+  });
+
+  it('takes a later volume for the next one no more when it is all the reader has', async () => {
+    const past = [read('Saga 1', { stars: 5 }, 'Ann Saga')];
+    const saga = async (...numbers: number[]) => {
+      const among = numbers.map((number) => ({ title: `Saga ${number}`, author: 'Ann Saga' }));
+      return [...allIn(await suggested({ past }, { among }))];
+    };
+    expect(await saga(3)).toEqual([]);
+    expect(await saga(3, 2)).toEqual(['Saga 2']);
   });
 
   it('chooses among the books of the reader, called as their app calls them', async () => {
@@ -141,7 +217,7 @@ describe('Suggestions', () => {
       { title: 'Dragon Song', author: 'Dan Song' },
       { title: 'A book no site knows', author: 'Nobody' },
     ];
-    const rows = await suggested({ past: [read('Fantasy One'), read('Fantasy Three', { finished: true })], never: ['Horror'] }, { among });
+    const rows = await suggested({ past: [read('Fantasy One'), read('Fantasy Three', { finished: true })], never: [genre('Horror')] }, { among });
     expect(titles(row(rows, 'Pick')?.books).slice(0, 1)).toEqual(['FANTASY TWO (epub)']);
     expect([...allIn(rows)].sort()).toEqual(['A book no site knows', 'Crime One', 'Dragon Song', 'FANTASY TWO (epub)', 'Немецкая One']);
     expect(titles(row(rows, 'Short')?.books)).toEqual(['FANTASY TWO (epub)']);

@@ -246,7 +246,10 @@ export const copies = bookduet.table(
     older: boolean('older').notNull(),
     /** When the app made it, by its own clock, in milliseconds. */
     madeAt: bigint('made_at', { mode: 'number' }).notNull(),
+    /** When it came, and of the older one when it was put aside. */
     keptAt: at('kept_at').notNull(),
+    /** The reader said that it may take the place of a fuller one. */
+    agreed: boolean('agreed').notNull().default(false),
     /** How many bytes are in it, once unpacked. */
     holds: bigint('holds', { mode: 'number' }).notNull(),
     body: bytea('body').notNull(),

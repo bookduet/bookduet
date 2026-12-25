@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -38,6 +39,15 @@ export class PastDto {
   at?: number | null;
 }
 
+export class NamedDto {
+  @IsIn(['Genre', 'Author', 'Theme'])
+  kind: 'Genre' | 'Author' | 'Theme';
+
+  @IsString()
+  @MaxLength(300)
+  name: string;
+}
+
 /** The app leaves out what the reader never said. */
 export class TasteDto {
   @IsOptional()
@@ -48,16 +58,16 @@ export class TasteDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(1000)
-  @IsString({ each: true })
-  @MaxLength(300, { each: true })
-  likes?: string[];
+  @ValidateNested({ each: true })
+  @Type(() => NamedDto)
+  likes?: NamedDto[];
 
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(1000)
-  @IsString({ each: true })
-  @MaxLength(300, { each: true })
-  never?: string[];
+  @ValidateNested({ each: true })
+  @Type(() => NamedDto)
+  never?: NamedDto[];
 
   @IsOptional()
   @IsInt()

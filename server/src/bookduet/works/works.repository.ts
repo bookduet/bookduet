@@ -249,14 +249,16 @@ export class WorksRepository {
     return rows.map((row) => row.id);
   }
 
-  /** Every volume of these series, whoever wrote them. */
-  async volumes(seriesKeys: readonly string[], most: number): Promise<number[]> {
-    if (seriesKeys.length === 0) return [];
+  /** Volumes of these series, whoever wrote them. [lastRead] has the number of the last one read of each: those nearest to it come first. */
+  async volumes(lastRead: ReadonlyMap<string, number>, most: number): Promise<number[]> {
+    if (lastRead.size === 0) return [];
+    const last = sql`coalesce((${JSON.stringify(Object.fromEntries(lastRead))}::jsonb ->> key)::real, 0)`;
+    const away = sql`(select min(abs(${works.number} - ${last})) from unnest(${works.seriesKeys}) key)`;
     const rows = await this.db
       .select({ id: works.id })
       .from(works)
-      .where(and(arrayOverlaps(works.seriesKeys, [...seriesKeys]), works.known))
-      .orderBy(works.number, works.id)
+      .where(and(arrayOverlaps(works.seriesKeys, [...lastRead.keys()]), works.known))
+      .orderBy(away, works.id)
       .limit(most);
     return rows.map((row) => row.id);
   }

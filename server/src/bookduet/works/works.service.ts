@@ -134,8 +134,8 @@ export class WorksService {
     return this.inOrder(await this.repository.byAuthors(ids, most));
   }
 
-  async volumes(seriesKeys: readonly string[], most: number): Promise<Work[]> {
-    return this.inOrder(await this.repository.volumes(seriesKeys, most));
+  async volumes(lastRead: ReadonlyMap<string, number>, most: number): Promise<Work[]> {
+    return this.inOrder(await this.repository.volumes(lastRead, most));
   }
 
   /** The author of each of these names, by its `authorKey`. */

@@ -168,13 +168,20 @@ data class SuggestionsAsked(
 @Serializable
 data class TasteSent(
     val words: String = "",
-    val likes: List<String> = emptyList(),
-    val never: List<String> = emptyList(),
+    val likes: List<Named> = emptyList(),
+    val never: List<Named> = emptyList(),
     /** From 0, only what fits, to 3, mostly what many people read. */
     val popular: Int = 2,
     val past: List<PastSent> = emptyList(),
     val hidden: List<String> = emptyList()
-)
+) {
+    @Serializable
+    data class Named(
+        /** "Genre", "Author" or "Theme": London may be any of them. */
+        val kind: String,
+        val name: String
+    )
+}
 
 @Serializable
 data class PastSent(val book: BookName, val stars: Double? = null, val finished: Boolean = false, val at: Long? = null)
@@ -237,7 +244,9 @@ data class SourceChange(val on: Boolean? = null, val country: String? = null, va
 @Serializable
 data class DevicePlaces(val places: List<DevicePlace>)
 
-/** POST places: sends [places], if any, and is told all there are. Of two of one device in one kind, the later is kept. */
+/**
+ * POST places: sends [places], if any, and is told all there are. Of two of one device in one kind, the later is kept.
+ */
 @Serializable
 data class PlacesAsked(
     val book: BookName,
@@ -259,9 +268,18 @@ data class DevicePlace(
     val seenAt: Long
 )
 
-/**
- * GET backup and PUT backup: the zip the phone wrote, in Base64. The server only looks whether it is whole and how much
- * is in it: an almost empty one never takes the place of the last good one.
- */
+/** GET backup: the zip the phone wrote, in Base64. */
 @Serializable
 data class Backup(val at: Long, val body: String)
+
+/**
+ * PUT backup. The server only looks whether the zip is whole and how much is in it: an almost empty one never takes the
+ * place of the last good one, unless the reader said so.
+ */
+@Serializable
+data class BackupSent(
+    val at: Long,
+    /** The reader agreed that it takes the place of another phone's. */
+    val replacing: Boolean,
+    val body: String
+)

@@ -69,6 +69,24 @@ describe('names', () => {
       book('Nine Princes in Amber', 'Roger Zelazny'),
       'sure',
     ],
+    [
+      'a number of its own, and one of a series in brackets',
+      book('The 5th Wave (The 5th Wave, #1)', 'Rick Yancey'),
+      book('The 5th Wave', 'Rick Yancey'),
+      'sure',
+    ],
+    ['a title that ends with a number', book('Catch-22 (Catch-22, #1)', 'Joseph Heller'), book('Catch-22', 'Joseph Heller'), 'sure'],
+    [
+      'a year for a title',
+      book('2001: A Space Odyssey (Space Odyssey, #1)', 'Arthur C. Clarke'),
+      book('2001: A Space Odyssey', 'Arthur C. Clarke'),
+      'sure',
+    ],
+    ['a Russian title with a number', book('Метро 2033 (Метро, #1)', 'Дмитрий Глуховский'), book('Метро 2033', 'Дмитрий Глуховский'), 'sure'],
+    ['a volume and an edition', book('Dune (Dune Chronicles #1)', 'Frank Herbert'), book('Dune (40th Anniversary Edition)', 'Frank Herbert'), 'sure'],
+    ['a volume and a Russian edition', book('Дюна (том 1)', 'Фрэнк Герберт'), book('Дюна (5-е издание)', 'Фрэнк Герберт'), 'sure'],
+    ['volumes with ordinals', book('Дозор (1-я книга)', 'Сергей Лукьяненко'), book('Дозор (2-я книга)', 'Сергей Лукьяненко'), 'no'],
+    ['volumes of a title with a number', book('Метро 2033 (том 1)', 'Дмитрий Глуховский'), book('Метро 2033 (том 2)', 'Дмитрий Глуховский'), 'no'],
     ['editions of two years', book('Emma (1815)', 'Jane Austen'), book('Emma (2003)', 'Jane Austen'), 'sure'],
     [
       'the same ISBN, long and short, of a translation',
@@ -94,6 +112,18 @@ describe('names', () => {
       book('Amber 2', 'Roger Zelazny', { isbns: ['9780380809066'] }),
       book('Amber 3', 'Roger Zelazny', { isbns: ['9780380809066'] }),
       'no',
+    ],
+    [
+      'one ISBN on two volumes, one numbered in brackets',
+      book('Amber 2', 'Roger Zelazny', { isbns: ['9780380809066'] }),
+      book('Amber (Volume 3)', 'Roger Zelazny', { isbns: ['9780380809066'] }),
+      'no',
+    ],
+    [
+      'one ISBN, and a series number on one side',
+      book('Catch-22 (Catch-22, #1)', 'Joseph Heller', { isbns: ['9780380809066'] }),
+      book('Catch-22', 'Joseph Heller', { isbns: ['9780380809066'] }),
+      'sure',
     ],
   ])('%s', (_, asked, found, answer) => expect(sameBook(asked, found)).toBe(answer));
 

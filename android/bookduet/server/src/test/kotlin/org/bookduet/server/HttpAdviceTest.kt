@@ -148,11 +148,13 @@ class HttpAdviceTest {
         val copy = HttpServerCopy(Ours(), OkHttpClient())
         val bytes = ByteArray(200_001) { (it * 31).toByte() }
         server.enqueue(MockResponse(code = 204))
-        assertThat(copy.keep(9) { bytes.inputStream() }).isTrue()
+        assertThat(copy.keep(9, replacing = true) { bytes.inputStream() }).isTrue()
         val sent = server.takeRequest()
         assertThat("${sent.method} ${sent.url.encodedPath}").isEqualTo("PUT /api/v1/bookduet/backup")
         assertThat(sent.headers["Authorization"]).isEqualTo("Bearer x")
-        server.enqueue(MockResponse(body = sent.body!!.utf8()))
+        val told = Json.decodeFromString<BackupSent>(sent.body!!.utf8())
+        assertThat(told.at to told.replacing).isEqualTo(9L to true)
+        server.enqueue(MockResponse(body = Json.encodeToString(Backup(told.at, told.body))))
         val back = copy.kept() as Kept.Copy
         assertThat(back.at).isEqualTo(9)
         assertThat(back.bytes.contentEquals(bytes)).isTrue()
@@ -172,10 +174,10 @@ class HttpAdviceTest {
         server.enqueue(MockResponse(body = sample("backup")))
         assertThat((copy.kept() as Kept.Copy).at).isEqualTo(1798081800000)
         server.enqueue(MockResponse(code = 413))
-        assertThat(copy.keep(9) { ByteArray(3).inputStream() }).isFalse()
+        assertThat(copy.keep(9, replacing = false) { ByteArray(3).inputStream() }).isFalse()
         connected = false
         assertThat(copy.kept()).isNull()
-        assertThat(copy.keep(9) { ByteArray(3).inputStream() }).isFalse()
+        assertThat(copy.keep(9, replacing = false) { ByteArray(3).inputStream() }).isFalse()
     }
 
     private inner class Ours : Sources {

@@ -61,7 +61,7 @@ class RoundsTest {
     )
     private var onServer: Kept? = null
     private val server = object : ServerCopy {
-        override suspend fun keep(at: Long, open: () -> java.io.InputStream) = false
+        override suspend fun keep(at: Long, replacing: Boolean, open: () -> java.io.InputStream) = false
 
         override suspend fun kept() = onServer
     }

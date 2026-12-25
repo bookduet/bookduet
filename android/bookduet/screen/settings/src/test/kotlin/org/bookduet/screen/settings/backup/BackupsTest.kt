@@ -73,7 +73,13 @@ class BackupsTest {
         /** Whether the phone hears that its copy arrived. */
         var answers = true
 
-        override suspend fun keep(at: Long, open: () -> InputStream): Boolean {
+        /** Whether it takes anything in. */
+        var works = true
+        var replaced = false
+
+        override suspend fun keep(at: Long, replacing: Boolean, open: () -> InputStream): Boolean {
+            if (!works) return false
+            replaced = replacing
             kept = Kept.Copy(at, open().use { it.readBytes() })
             return answers
         }
@@ -110,7 +116,22 @@ class BackupsTest {
         new.likes()
         assertThat(new.backups.keepOnServer(replacing = true)).isEqualTo(Sent.Done)
         assertThat(onServer()).containsExactly("new")
+        // The server is told, or it would take the smaller copy for an accident.
+        assertThat(server.replaced).isTrue()
         assertThat(new.night()).isEqualTo(Sent.Done)
+        assertThat(server.replaced).isFalse()
+    }
+
+    @Test
+    fun `a copy that didn't get through replaced nothing, so the reader is asked again`() = runTest {
+        lost.likes()
+        val _ = lost.night()
+        server.works = false
+        clock.at = clock.at.plusSeconds(1)
+        assertThat(new.backups.keepOnServer(replacing = true)).isEqualTo(Sent.Later)
+        server.works = true
+        assertThat(new.night()).isEqualTo(Sent.Asks)
+        assertThat(onServer()).containsExactly("lost")
     }
 
     @Test
