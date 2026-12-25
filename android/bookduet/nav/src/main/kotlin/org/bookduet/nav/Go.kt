@@ -2,6 +2,8 @@ package org.bookduet.nav
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation3.runtime.EntryProviderScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** Moves between places. */
 interface Go {
@@ -13,6 +15,9 @@ interface Go {
     /** Leaves what is shown for [place], so that the way back skips it. */
     fun instead(place: To)
 }
+
+/** Listens to [work]: with its page when it has a text, else with the player alone. */
+fun Go.listen(work: Long, hasText: Boolean) = to(if (hasText) To.Read(work, listen = true) else To.Player(work))
 
 /** The screens of one area. Each area adds its own to the app's set, so that adding one changes no list. */
 interface Screens {
@@ -41,6 +46,9 @@ interface Outside {
 
     /** Asks for a permission of Android's. */
     suspend fun allow(permission: String): Boolean
+
+    /** Whether the phone has a connection now, and each time that changes. */
+    val online: Flow<Boolean> get() = flowOf(true)
 }
 
 /** A file chosen outside the app: [address] is what `ContentResolver` opens. */

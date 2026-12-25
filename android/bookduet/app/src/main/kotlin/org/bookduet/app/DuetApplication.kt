@@ -2,6 +2,8 @@ package org.bookduet.app
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import dev.zacsweers.metro.createGraphFactory
 import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
@@ -16,23 +18,28 @@ import org.bookduet.sources.KeystoreSecrets
 import org.bookduet.sources.Secrets
 import org.bookduet.store.DuetDatabase
 
-open class DuetApplication : Application(), HasReminder {
+open class DuetApplication : Application(), SingletonImageLoader.Factory, HasReminder {
+    private val http by lazy { OkHttpClient() }
 
     open val graph: DuetGraph by lazy {
-        graphWith(DuetDatabase.open(this), OkHttpClient(), PhoneClock, KeystoreSecrets(this))
+        graphWith(DuetDatabase.open(this), http, PhoneClock, KeystoreSecrets(this))
     }
 
     override val reminder: Reminder get() = graph.reminder
 
+    override fun newImageLoader(context: PlatformContext) = coverLoader(context, http) { graph.sources }
+
     /** Tests answer for the browser, the file picker and the rest of the phone. */
     internal open fun outside(activity: ComponentActivity): Outside = AndroidOutside(activity)
 
+    @Suppress("LongParameterList") // Everything a test puts something else in place of.
     protected fun graphWith(
         database: DuetDatabase,
         http: OkHttpClient,
         clock: Clock,
         secrets: Secrets,
-        version: String = BuildConfig.VERSION_NAME
+        version: String = BuildConfig.VERSION_NAME,
+        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     ): DuetGraph = createGraphFactory<DuetGraph.Factory>().create(
         this,
         database,
@@ -42,6 +49,6 @@ open class DuetApplication : Application(), HasReminder {
         AboutApp(version) {
             resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use { it.readText() }
         },
-        CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        scope
     ).also { graph -> graph.atStart.forEach { it.start() } }
 }

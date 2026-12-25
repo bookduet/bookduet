@@ -20,7 +20,7 @@ enum class TimeStyle(@param:StringRes internal val both: Int) {
 
 /** A length of time in words. Any time at all is at least a minute. */
 fun Resources.timeText(millis: Long, style: TimeStyle = TimeStyle.Full): String {
-    val minutes = if (millis <= 0) 0 else (millis / MinuteMillis).roundToLong().coerceAtLeast(1)
+    val minutes = if (millis <= 0) 0 else (millis / OneMinute).roundToLong().coerceAtLeast(1)
     val hours = minutes / MinutesInHour
     val rest = minutes % MinutesInHour
     return when {
@@ -35,6 +35,6 @@ fun Resources.timeText(millis: Long, style: TimeStyle = TimeStyle.Full): String 
 @Composable
 fun timeText(millis: Long, style: TimeStyle = TimeStyle.Full): String = LocalResources.current.timeText(millis, style)
 
-private const val MinuteMillis = 60_000.0
+private const val OneMinute = 60_000.0
 private const val MinutesInHour = 60
 private const val Many = 10

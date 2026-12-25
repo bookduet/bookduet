@@ -14,24 +14,27 @@ Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's 
 
 ## App modules
 
-| Module in `android/bookduet/` | Does                                                             | May use of ours                     |
-| ----------------------------- | ---------------------------------------------------------------- | ----------------------------------- |
-| `app`                         | Starts the app and joins the modules                             | everything                          |
-| `ui`                          | Theme, icons and shared parts                                    | nothing                             |
-| `nav`                         | Every place one can go to (`To`), and what screens ask of Android | nothing                             |
-| `store`                       | The phone's database: books, copies, places, notes               | nothing                             |
-| `sources`                     | The list of sources and their contracts                          | `store`                             |
-| `library`                     | One book from many copies: matching, search, sorting             | `store`, `sources`                  |
-| `server`                      | Asks our server for scores, shops and suggestions                | `store`, `sources`                  |
-| `player`                      | Plays audiobooks and voices, also in the background              | `library`, `sources`, `store`       |
-| `source/<name>`               | One place that has books                                         | `sources`, `server` (only our own)  |
-| `history/<name>`              | One reading history format                                       | `store`                             |
-| `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `library`, `server`, `sources`, `store` |
-| `testing`                     | Test support, never shipped                                      | `ui`                                |
+| Module in `android/bookduet/` | Does                                                              | May use of ours                                      |
+| ----------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------- |
+| `app`                         | Starts the app and joins the modules                              | everything                                           |
+| `ui`                          | Theme, icons and shared parts                                     | nothing                                              |
+| `nav`                         | Every place one can go to (`To`), and what screens ask of Android | nothing                                              |
+| `store`                       | The phone's database: books, copies, places, notes                | nothing                                              |
+| `sources`                     | The list of sources and their contracts                           | `store`                                              |
+| `library`                     | One book from many copies: matching, search, sorting              | `store`, `sources`                                   |
+| `server`                      | Asks our server for scores, shops and suggestions                 | `store`, `sources`                                   |
+| `player`                      | Plays audiobooks and voices, also in the background               | `library`, `sources`, `store`                        |
+| `source/<name>`               | One place that has books                                          | `sources`, `server` (only our own)                   |
+| `history/<name>`              | One reading history format                                        | `store`                                              |
+| `screen/<name>`               | One area of screens                                               | `ui`, `nav`, `library`, `server`, `sources`, `store` |
+| `testing`                     | Test support, never shipped                                       | `ui`                                                 |
 
 A source, a history format and an area of screens join the app by being there: `settings.gradle.kts` finds the first two, and each adds itself to the app's sets with `@ContributesIntoSet`. An area's build file is one line, `plugins { id("bookduet.screens") }`.
 
 Screens name each other only as `To`, in `nav`. Each one there has the code of its drawing in [screens](screens/).
+
+Covers load through one image loader, made in `app` from the shared HTTP client. A cover's address may be a file, one of Android's own addresses or a web address.
+For a web address it first asks the sources (`Source.cover`), so that one that needs a login adds it, and no screen has to know.
 
 What the app and the server say to each other is in [api](api/): one sample for each question. The tests of both sides use them, so neither can change alone.
 
@@ -60,6 +63,6 @@ Our tables have their own database schema, migration folder and journal in `db`,
 3. No code names a source outside its own folder. Nothing says "if Calibre".
 4. Upstream code never uses ours. The one exception is `server/src/app.module.ts`, which registers our server modules.
 5. The server's `info` returns the sites' own numbers. Only `score` makes scores.
-6. Text on screen comes from `strings.xml`, and every request goes through the shared HTTP client.
+6. Text on screen comes from `strings.xml`, and every request goes through the shared HTTP client. A string's name has the same text in every module, because the app keeps one of each.
 7. A source that can open a book is in the app. One that only tells something about a book is on the server, because rating files are large, keys don't belong in a public app, and slow lookups should be shared.
 8. Offline first: a screen shows what the phone has, then updates. It never waits for a network to show a book.

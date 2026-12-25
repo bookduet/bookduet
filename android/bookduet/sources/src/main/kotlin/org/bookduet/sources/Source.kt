@@ -23,6 +23,12 @@ interface Source {
     /** Where the bytes of [copy] are. */
     suspend fun open(copy: Copy): Opened
 
+    /**
+     * Where the picture at [address] is, with what lets one in, for an address this source wrote in
+     * [FoundBook.cover]. Null when it isn't this source's, or when it needs no login.
+     */
+    suspend fun cover(address: String): Opened? = null
+
     /** The files [books] came across that can't be opened. */
     suspend fun refused(): List<Refused> = emptyList()
 

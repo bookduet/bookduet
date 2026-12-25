@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_books">Search my books</string>
+    <string name="sort_and_filter">Sort and filter</string>
+    <string name="books">Books</string>
+    <string name="series">Series</string>
+    <string name="authors">Authors</string>
+    <string name="lists">Lists</string>
+    <string name="all">All</string>
+    <string name="on_this_phone">On this phone</string>
+    <string name="audiobooks">Audiobooks</string>
+    <string name="unread">Unread</string>
+    <string name="finished">Finished</string>
+    <string name="percent_saved">%1$s, saved</string>
+    <string name="unknown_author">Unknown author</string>
+    <string name="nothing_found">No book here fits</string>
+    <string name="nothing_found_text">Try another word, or show more in Sort and filter.</string>
+    <string name="show_all">Show all books</string>
+    <string name="no_series">No series yet</string>
+    <string name="no_series_text">Books that say which series they belong to are gathered here.</string>
+
+    <!-- Ticking several books -->
+    <plurals name="selected">
+        <item quantity="one">%1$s selected</item>
+        <item quantity="other">%1$s selected</item>
+    </plurals>
+    <string name="select">Select</string>
+    <string name="close">Close</string>
+    <string name="save_here">Save to this phone</string>
+    <string name="save_both">Books and audio, %1$s</string>
+    <string name="save_books">Books, %1$s</string>
+    <string name="save_audio">Audiobooks, %1$s</string>
+    <string name="saved_already">Already on this phone</string>
+    <string name="add_to_list">Add to a list</string>
+    <string name="mark_finished">Mark as finished</string>
+    <string name="not_my_taste">Not my taste</string>
+    <string name="not_my_taste_text">Keep them, but don\'t suggest from them</string>
+    <plurals name="were_finished">
+        <item quantity="one">%1$s book marked as finished</item>
+        <item quantity="other">%1$s books marked as finished</item>
+    </plurals>
+    <plurals name="were_refused">
+        <item quantity="one">%1$s book kept out of suggestions</item>
+        <item quantity="other">%1$s books kept out of suggestions</item>
+    </plurals>
+    <string name="too_many_for_list">At most %1$s books at once can go on a list</string>
+
+    <!-- Sort and filter -->
+    <string name="sort_by">Sort by</string>
+    <string name="by_opened">Last opened</string>
+    <string name="by_title">Title</string>
+    <string name="by_author">Author</string>
+    <string name="by_score">Score</string>
+    <string name="by_added">Added</string>
+    <string name="show">Show</string>
+    <string name="has_audiobook">Has audiobook</string>
+    <string name="from">From</string>
+    <string name="all_sources">All sources</string>
+    <plurals name="show_books">
+        <item quantity="one">Show %1$s book</item>
+        <item quantity="other">Show %1$s books</item>
+    </plurals>
+
+    <!-- Series and authors -->
+    <string name="read_and_yours">%1$s of %2$s read, you have %3$s</string>
+    <plurals name="books">
+        <item quantity="one">%1$s book</item>
+        <item quantity="other">%1$s books</item>
+    </plurals>
+    <string name="you_have_of">%1$s. You have %2$s of %3$s.</string>
+    <string name="finished_on">Finished %1$s</string>
+    <string name="not_in_library">Not in your library</string>
+    <string name="read">Read</string>
+    <string name="listen">Listen</string>
+    <string name="find">Find</string>
+    <string name="get">Get</string>
+    <string name="yours">Yours</string>
+    <string name="yours_count">%1$s yours</string>
+    <string name="yours_and_more">%1$s yours, %2$s more</string>
+    <string name="follow">Follow</string>
+    <string name="following">Following</string>
+
+    <!-- Lists -->
+    <string name="want_to_read">Want to read</string>
+    <plurals name="books_not_yours">
+        <item quantity="one">%1$s book, %2$s not yours yet</item>
+        <item quantity="other">%1$s books, %2$s not yours yet</item>
+    </plurals>
+    <plurals name="books_refused">
+        <item quantity="one">%1$s book, kept out of suggestions</item>
+        <item quantity="other">%1$s books, kept out of suggestions</item>
+    </plurals>
+    <string name="new_list">New list</string>
+    <string name="list_name">Name of the list</string>
+    <string name="done">Done</string>
+    <string name="empty_list">Nothing on this list yet</string>
+    <string name="empty_list_text">Put a book on it from the book\'s own menu, or tick several books in the library.</string>
+    <string name="not_yours_yet">Not yours yet</string>
+    <string name="list_options">More options</string>
+    <string name="rename">Rename</string>
+    <string name="delete_list">Delete this list</string>
+    <string name="list_deleted">%1$s deleted</string>
+</resources>

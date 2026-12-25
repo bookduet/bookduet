@@ -1,6 +1,7 @@
 package org.bookduet.sources
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import org.bookduet.store.Connected
 import org.bookduet.store.Copy
 
@@ -11,7 +12,7 @@ interface Sources {
 
     fun kind(id: String): SourceKind = kinds.first { it.id == id }
 
-    /** Null once it is removed. */
+    /** Null once it is removed, or when this version of the app doesn't know its kind. */
     suspend fun source(id: String): Source?
 
     /** Connects a source, or changes the connection of [change]. Throws the [SourceProblem] to show. */
@@ -27,6 +28,10 @@ interface Sources {
 /** Where the bytes of [copy] are now: on the phone when it was saved, else where its source says. */
 suspend fun Sources.open(copy: Copy): Opened =
     copy.saved?.let(Opened::Here) ?: source(copy.source)?.open(copy) ?: throw SourceProblem.NotFound()
+
+/** Where the picture at [address] is: the source that wrote the address knows, and says how to be let in. */
+suspend fun Sources.cover(address: String): Opened? =
+    connected.first().firstNotNullOfOrNull { source(it.id)?.cover(address) }
 
 /** Books on their way to the phone, and those already there. */
 interface Saver {

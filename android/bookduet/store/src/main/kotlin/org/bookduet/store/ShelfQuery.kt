@@ -11,8 +11,7 @@ data class WorkOnShelf(
     @Relation(parentColumn = "id", entityColumn = "work") val reading: Reading?
 )
 
-/** [oldest] is the work that was added first: its cover stands for the series. */
-data class SeriesRow(val series: String, val author: String, val oldest: Long, val read: Int, val yours: Int)
+data class SeriesRow(val series: String, val author: String, val read: Int, val yours: Int)
 
 data class AuthorRow(val author: String, val books: Int)
 
@@ -29,6 +28,13 @@ object ShelfQuery {
         Added("works.addedAt DESC, works.id DESC")
     }
 
+    /** The same choice of books, asked for in three ways. */
+    class Question internal constructor(
+        internal val works: RoomRawQuery,
+        internal val count: RoomRawQuery,
+        internal val ids: RoomRawQuery
+    )
+
     enum class State(internal val sql: String) {
         Unread("(readings.finishedAt IS NULL AND coalesce(readings.fraction, 0) = 0)"),
         Finished("readings.finishedAt IS NOT NULL")
@@ -43,13 +49,18 @@ object ShelfQuery {
         states: List<State> = emptyList(),
         notMyTaste: Boolean = false,
         sources: Set<String> = emptySet(),
-        list: Long? = null
-    ): Pair<RoomRawQuery, RoomRawQuery> {
+        list: Long? = null,
+        author: String? = null
+    ): Question {
         val bound = mutableListOf<Any>()
         val where = mutableListOf("works.gone = 0")
         matchOf(text)?.let {
             where += "works.id IN (SELECT rowid FROM words WHERE words MATCH ?)"
             bound += it
+        }
+        if (author != null) {
+            where += "works.sortAuthor = ?"
+            bound += plainText(author)
         }
         if (saved) where += "works.id IN (SELECT work FROM copies WHERE saved IS NOT NULL)"
         if (audio) {
@@ -66,12 +77,18 @@ object ShelfQuery {
             bound += list
         }
         val from = "FROM works LEFT JOIN readings ON readings.work = works.id WHERE ${where.joinToString(" AND ")}"
-        return question("SELECT works.* $from ORDER BY ${order.sql}", bound) to
-            question("SELECT count(*) $from", bound)
+        return Question(
+            question("SELECT works.* $from ORDER BY ${order.sql}", bound),
+            question("SELECT count(*) $from", bound),
+            question("SELECT works.id $from", bound)
+        )
     }
 
     /** What a name must be like to start one of its words with [text]. */
     fun startOf(text: String): String = plainText(text)
+
+    /** What the index of words is asked to find the books with [text]. Null when there is nothing to look for. */
+    fun wordsOf(text: String): String? = matchOf(text)
 
     private fun question(sql: String, bound: List<Any>) = RoomRawQuery(sql) { statement ->
         bound.forEachIndexed { index, value ->

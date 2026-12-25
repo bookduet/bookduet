@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_everything">Search everything</string>
+    <string name="offline">Offline. Showing what\'s on this phone.</string>
+    <string name="go_on">Continue</string>
+    <string name="listen">Listen</string>
+    <string name="read">Read</string>
+    <string name="next_in_series">Next in your series</string>
+    <!-- "Amber 2, after Nine Princes in Amber" -->
+    <string name="part_after">%1$s %2$s, after %3$s</string>
+    <string name="close_to">Unread, close to %1$s</string>
+    <string name="saved_here">Saved on this phone</string>
+    <string name="syncs_later">Your place syncs later.</string>
+</resources>

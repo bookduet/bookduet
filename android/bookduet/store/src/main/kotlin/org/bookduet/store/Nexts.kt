@@ -1,0 +1,138 @@
+package org.bookduet.store
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.RoomRawQuery
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+/** What it takes to say which book to read next. The rule itself is in the library. */
+@Dao
+@Suppress("TooManyFunctions") // One function per question to the database.
+abstract class Nexts {
+    /** When the newest book came: changes when there is something new to choose from. */
+    @Query("SELECT max(addedAt) FROM works WHERE gone = 0")
+    abstract fun newest(): Flow<Long?>
+
+    /** Books the reader is in or has finished, and didn't dislike, the last one first. */
+    @Query(
+        "SELECT works.* FROM readings JOIN works ON works.id = work WHERE gone = 0 AND notMyTaste = 0 " +
+            "AND coalesce(stars, 3) >= 3 AND (finishedAt IS NOT NULL OR fraction > 0) " +
+            "ORDER BY max(coalesce(readings.openedAt, 0), coalesce(finishedAt, 0)) DESC LIMIT :limit"
+    )
+    abstract fun lastRead(limit: Int): Flow<List<Work>>
+
+    /** The last finished parts of series. */
+    @Query(
+        "SELECT works.* FROM readings JOIN works ON works.id = work WHERE gone = 0 AND finishedAt IS NOT NULL " +
+            "AND notMyTaste = 0 AND series IS NOT NULL AND seriesNumber IS NOT NULL " +
+            "ORDER BY finishedAt DESC LIMIT :limit"
+    )
+    abstract fun lastFinishedInSeries(limit: Int): Flow<List<Work>>
+
+    /** The first part of a series after number [after] that isn't finished. */
+    @Transaction
+    @Query(
+        "SELECT * FROM works WHERE gone = 0 AND series = :series AND author = :author AND seriesNumber > :after " +
+            "AND id NOT IN (SELECT work FROM readings WHERE finishedAt IS NOT NULL) ORDER BY seriesNumber LIMIT 1"
+    )
+    abstract suspend fun nextPart(series: String, author: String, after: Double): WorkOnShelf?
+
+    /** What [NearQuery] asks. */
+    @RawQuery
+    internal abstract suspend fun near(query: RoomRawQuery): List<Near>
+
+    @RawQuery
+    internal abstract suspend fun numbers(query: RoomRawQuery): String
+
+    /** How many books have each of [genres], and after them how many have any genre at all. */
+    suspend fun countGenres(genres: List<String>): List<Int> =
+        numbers(NearQuery.count(genres)).split(' ').map { it.toIntOrNull() ?: 0 }
+
+    /** The unread books that share the most [genres], each worth its number; the better loved of equals first. */
+    suspend fun nearest(genres: Map<String, Double>, limit: Int): List<Long> =
+        if (genres.isEmpty()) emptyList() else near(NearQuery.of(genres, limit)).map { it.id }
+
+    /** The unread books of one author. */
+    @Query(
+        "SELECT id FROM works WHERE gone = 0 AND sortAuthor = :sortAuthor AND $Unread " +
+            "ORDER BY score DESC LIMIT :limit"
+    )
+    abstract suspend fun unreadOf(sortAuthor: String, limit: Int): List<Long>
+
+    @Transaction
+    @Query("SELECT * FROM works WHERE id IN (:works)")
+    abstract suspend fun works(works: List<Long>): List<WorkOnShelf>
+
+    /** What the reader thought of authors, from the stars of their books. */
+    @Query(
+        "SELECT sortAuthor, avg(stars) AS stars FROM readings JOIN works ON works.id = work " +
+            "WHERE stars IS NOT NULL GROUP BY sortAuthor"
+    )
+    abstract suspend fun starsOfAuthors(): List<AuthorStars>
+
+    /** The languages the reader reads in. */
+    @Query(
+        "SELECT DISTINCT language FROM works WHERE language IS NOT NULL " +
+            "AND id IN (SELECT work FROM readings WHERE finishedAt IS NOT NULL OR fraction > 0)"
+    )
+    abstract suspend fun languagesRead(): List<String>
+
+    /** Which of the books with these [Work.same] the reader has. */
+    @Query("SELECT same, id FROM works WHERE gone = 0 AND same IN (:names)")
+    abstract suspend fun yoursOf(names: List<String>): List<Yours>
+
+    /** The reader's own of the books named by title and author, by its place in [books]. */
+    suspend fun yours(books: List<Pair<String, String>>): Map<Int, Long> {
+        val names = books.map { (title, author) -> samenessOf(title, author) }
+        val found = names.filterNotNull().distinct().chunked(MaxNames).flatMap { yoursOf(it) }
+            .associate { it.same to it.id }
+        return names.withIndex().mapNotNull { (index, name) -> found[name]?.let { index to it } }.toMap()
+    }
+
+    companion object {
+        private const val MaxNames = 10_000
+
+        /** Not begun, not finished, not refused, and not in a history the reader brought. */
+        internal const val Unread =
+            "id NOT IN (SELECT work FROM readings WHERE finishedAt IS NOT NULL OR fraction > 0 OR notMyTaste = 1) " +
+                "AND id NOT IN (SELECT work FROM past WHERE work IS NOT NULL AND finishedAt IS NOT NULL)"
+    }
+}
+
+data class AuthorStars(val sortAuthor: String, val stars: Double)
+
+data class Yours(val same: String, val id: Long)
+
+internal data class Near(val id: Long, val closeness: Double)
+
+/**
+ * Looks for genres in all books. Everything it reads is in one index, so that 155,000 books are one short read and not
+ * a walk through their descriptions.
+ */
+internal object NearQuery {
+    /** Whether a book has the genre: a whole line of [Work.genres]. */
+    private const val Has = "(instr(char(10) || genres || char(10), char(10) || ? || char(10)) > 0)"
+    private const val From = "FROM works WHERE gone = 0 AND genres IS NOT NULL"
+
+    fun of(genres: Map<String, Double>, limit: Int): RoomRawQuery {
+        val closeness = genres.keys.joinToString(" + ") { "? * $Has" }
+        return RoomRawQuery(
+            "SELECT id, $closeness AS closeness $From AND closeness > 0 AND ${Nexts.Unread} " +
+                "ORDER BY closeness DESC, score DESC, ratings DESC LIMIT $limit"
+        ) { statement ->
+            genres.entries.forEachIndexed { index, (genre, worth) ->
+                statement.bindDouble(index * 2 + 1, worth)
+                statement.bindText(index * 2 + 2, genre)
+            }
+        }
+    }
+
+    fun count(genres: List<String>): RoomRawQuery {
+        val each = genres.joinToString("") { "coalesce(sum($Has), 0) || ' ' || " }
+        return RoomRawQuery("SELECT ${each}count(*) $From") { statement ->
+            genres.forEachIndexed { index, genre -> statement.bindText(index + 1, genre) }
+        }
+    }
+}

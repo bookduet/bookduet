@@ -4,6 +4,7 @@
 import re
 import sys
 from pathlib import Path
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = "android/bookduet"
@@ -95,6 +96,23 @@ def code_problems(file: Path, ours: Path, names: set[tuple[str, str]]) -> list[s
     return found
 
 
+def string_problems(ours: Path) -> list[str]:
+    """The app has one list of strings: of two with the same name, one module would show the other's text."""
+    seen: dict[tuple[str, str], tuple[str, Path]] = {}
+    found = []
+    for file in files(ours, "strings.xml"):
+        inside = file.relative_to(ours)
+        if inside.parts[-3:-1] != ("res", "values") or "main" not in inside.parts:
+            continue
+        for string in ElementTree.parse(file).getroot():
+            key = (string.tag, string.get("name", ""))
+            text = " ".join("".join(string.itertext()).split())
+            first, where = seen.setdefault(key, (text, inside))
+            if text != first:
+                found.append(f"{inside}: {key[1]} has another text in {where}; give it another name")
+    return found
+
+
 def app_problems(root: Path) -> list[str]:
     ours = root / APP
     names = {(kind, folder.name) for kind in ("source", "history") for folder in ours.glob(f"{kind}/*") if folder.is_dir()}
@@ -103,6 +121,7 @@ def app_problems(root: Path) -> list[str]:
         found += build_problems(build, ours)
     for file in files(ours, "*.kt"):
         found += code_problems(file, ours, names)
+    found += string_problems(ours)
     for build in files(root / "android", "build.gradle.kts"):
         if ours not in build.parents and '":bookduet:' in build.read_text(encoding="utf-8"):
             found.append(f"{build.relative_to(root)}: Lirelle's modules must not use ours")

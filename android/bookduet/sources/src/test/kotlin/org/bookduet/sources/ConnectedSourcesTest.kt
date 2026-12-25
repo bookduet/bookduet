@@ -135,6 +135,23 @@ class ConnectedSourcesTest {
         }
     }
 
+    @Test
+    fun `the source a cover belongs to says how to get it`() = runTest {
+        sources.connect("two", answers("http://two"))
+        sources.connect("one", answers())
+        assertThat(sources.cover("http://one/cover/1")).isEqualTo(Opened.Here("/one"))
+        assertThat(sources.cover("http://elsewhere/1")).isNull()
+    }
+
+    @Test
+    fun `a source this version of the app doesn't know is left alone`() = runTest {
+        database.connections().put(Connected("x", "later", "Later", addedAt = 0))
+        sources.check()
+        assertThat(sources.source("x")).isNull()
+        sources.remove("x")
+        assertThat(database.connections().all().first()).isEmpty()
+    }
+
     private class Kind(override val id: String, val at: String? = null) : SourceKind {
         override val shown = SourceKind.Shown(0, 0, 0)
         override val signIn = null
@@ -166,6 +183,9 @@ class ConnectedSourcesTest {
 
                 override suspend fun open(copy: Copy): Opened = Opened.Here("/${copy.key}")
                 override suspend fun refused() = refused
+
+                override suspend fun cover(address: String) =
+                    Opened.Here("/$id").takeIf { address.startsWith(connected.address.orEmpty()) }
             }
         }
     }
