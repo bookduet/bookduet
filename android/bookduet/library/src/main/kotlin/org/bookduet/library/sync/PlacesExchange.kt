@@ -1,0 +1,161 @@
+package org.bookduet.library.sync
+
+import java.time.Clock
+import kotlin.math.abs
+import org.bookduet.library.Progress
+import org.bookduet.sources.RemotePlace
+import org.bookduet.store.Exchanges
+import org.bookduet.store.Place
+import org.bookduet.store.PlaceKind
+
+/** The places of an [Exchange], both ways. */
+internal class PlacesExchange(
+    private val work: Long,
+    private val server: Server,
+    private val phone: ThisPhone,
+    private val rows: Exchanges,
+    private val clock: Clock,
+    private val agreed: Agreed
+) {
+    suspend fun run() {
+        val there = server.sync.places(server.key).filter { it.device != phone.id && it.device != Place.ThisDevice }
+        learn(there.filterNot(::isOwn))
+        val mine = rows.places(work).filter { it.device == Place.ThisDevice }
+        val together = mine.isNotEmpty() && server.has(PlaceKind.Text) && server.has(PlaceKind.Audio) &&
+            server.sync.together(server.key)
+        val send = toTell(mine, together).filter { agreed[whatOf(it.kind)]?.here != it.inShort() }
+            // A server with room for one place keeps the one that was made last.
+            .filterNot { !server.sync.eachDevice && there.isAfter(it) }
+        if (send.isEmpty()) return
+        // Our own server takes both places as one word of this device; elsewhere each goes by itself.
+        (if (server.sync.eachDevice) listOf(send) else send.map(::listOf)).forEach { some ->
+            val told = some.mapNotNull { place -> server.place(place)?.let(::signed) }
+            if (told.isNotEmpty()) server.sync.send(server.key, told)
+            some.forEach { agreed.note(whatOf(it.kind), it.inShort()) }
+        }
+        if (!server.sync.eachDevice) lookBack(send, there, mine.takeIf { together })
+    }
+
+    /** What the other devices should hear. A place that only follows the voice says nothing the voice doesn't. */
+    private fun toTell(mine: List<Place>, together: Boolean): List<Place> {
+        val heard = mine.find { it.kind == PlaceKind.Audio }
+        // Milliseconds of a voice made by a machine mean nothing to anyone else: its text is told.
+        val real = mine.filter { it.kind == PlaceKind.Text || it.copy != null }
+        val follows = { place: Place ->
+            place.kind == PlaceKind.Text && place.at.isEmpty() && heard?.copy != null && place.seenAt <= heard.seenAt
+        }
+        return when {
+            together -> listOfNotNull(real.filterNot(follows).maxByOrNull { it.seenAt })
+            server.sync.eachDevice -> real.filterNot(follows)
+            else -> real
+        }
+    }
+
+    private fun signed(place: Place) =
+        place.copy(device = phone.id, deviceName = phone.name, seenAt = place.seenAt + server.ahead())
+
+    private fun List<RemotePlace>.isAfter(mine: Place): Boolean =
+        any { it.kind == mine.kind && !isOwn(it) && it.seenAt - server.ahead() > mine.seenAt }
+
+    /** What the server got from here last, or what it made of that. It doesn't say whose a place is. */
+    private fun isOwn(there: RemotePlace): Boolean {
+        val last = agreed[whatOf(there.kind)]?.takeUnless { server.sync.eachDevice } ?: return false
+        return last.there == there.inShort() || last.here == "${there.fraction} ${there.at.orEmpty()}"
+    }
+
+    /**
+     * Another of the reader's phones tells its place to its source and to our server. The source doesn't say whose the
+     * place is, our server does: then it is no other device's.
+     */
+    private suspend fun learn(there: List<RemotePlace>) {
+        val named = rows.places(work).filter { it.deviceName != null || it.device == Place.ThisDevice }
+        val whose = there.associateWith { one ->
+            named.find { one.name == null && it.device != one.device && it.isTwinOf(one) }
+        }
+        there.forEach { one ->
+            val twin = whose[one]
+            val led = there.find { it.device == one.device && it.kind != one.kind }
+                ?.takeIf { abs(it.seenAt - one.seenAt) < AtOnce }?.let(whose::get)
+            if (twin != null || led != null) rows.forget(work, one.device, one.kind)
+            when {
+                twin != null -> Unit
+                // The source has worked it out from what that phone told.
+                led == null -> keep(one, one.device, one.name)
+                led.device != Place.ThisDevice -> keep(one, led.device, led.deviceName)
+            }
+        }
+    }
+
+    private fun Place.isTwinOf(there: RemotePlace) =
+        kind == there.kind && abs(fraction - there.fraction) < Progress.SamePage
+
+    private suspend fun keep(there: RemotePlace, device: String, name: String?) {
+        val before = rows.places(work).find { it.device == device && it.kind == there.kind }
+        val new = Place(
+            work,
+            device,
+            there.kind,
+            there.fraction,
+            there.at.orEmpty(),
+            there.page,
+            there.chapter,
+            name ?: before?.deviceName,
+            // No place lies in the future.
+            minOf(there.seenAt - server.ahead(), clock.millis()),
+            sent = true,
+            copy = server.copyOf(there)
+        )
+        // Another server may know of a later one of the same device.
+        if (before == null || new.seenAt >= before.seenAt) rows.replace(before, new)
+    }
+
+    /**
+     * What has become of the places just sent. The server may have put them in words of its own, and one that keeps
+     * the text and the recording together has moved the other place as well: to the exact word, which this phone takes.
+     */
+    private suspend fun lookBack(sent: List<Place>, before: List<RemotePlace>, together: List<Place>?) {
+        val after = server.sync.places(server.key)
+        val (taken, refused) = sent.partition { mine ->
+            val there = after.find { it.kind == mine.kind } ?: return@partition true
+            abs(there.fraction - mine.fraction) < Progress.SamePage ||
+                there.fraction < mine.fraction + Coarse && before.none { it.inShort() == there.inShort() }
+        }
+        taken.forEach { mine ->
+            agreed.note(whatOf(mine.kind), mine.inShort(), after.find { it.kind == mine.kind }?.inShort())
+        }
+        refused.forEach { agreed.note(whatOf(it.kind), "") }
+        val led = taken.singleOrNull().takeIf { together != null } ?: return
+        val followed = after.find { it.kind != led.kind } ?: return
+        val mine = together?.find { it.kind == followed.kind }
+        if (mine != null && mine.seenAt > led.seenAt) return
+        val new = Place(
+            work,
+            Place.ThisDevice,
+            followed.kind,
+            followed.fraction,
+            followed.at.orEmpty(),
+            followed.page,
+            led.chapter,
+            seenAt = led.seenAt - Progress.Behind,
+            sent = true,
+            copy = server.copyOf(followed)
+        )
+        agreed.note(whatOf(new.kind), new.inShort(), followed.inShort())
+        if (new.at.isNotEmpty()) rows.replace(mine, new)
+    }
+
+    private fun whatOf(kind: PlaceKind) = "$work $kind"
+
+    private companion object {
+        /** What one server dates so close together is one step of the reader's. In milliseconds. */
+        const val AtOnce = 5_000L
+
+        /** Some servers know only the file or the page a place is in, and give its start. */
+        const val Coarse = 0.01
+    }
+}
+
+/** Without the time: a server may write its own. */
+private fun Place.inShort() = "$fraction $at"
+
+private fun RemotePlace.inShort() = "$fraction ${at.orEmpty()} ${page ?: ""}"

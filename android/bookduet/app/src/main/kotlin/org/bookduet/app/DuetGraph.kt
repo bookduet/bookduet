@@ -13,6 +13,7 @@ import org.bookduet.library.AtStart
 import org.bookduet.library.Listening
 import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
+import org.bookduet.library.sync.Syncing
 import org.bookduet.nav.Screens
 import org.bookduet.player.PlayerParts
 import org.bookduet.screen.reader.page.Pages
@@ -43,6 +44,7 @@ interface DuetGraph {
     val rounds: Rounds
     val sources: Sources
     val chores: Chores
+    val syncing: Syncing
     val byBrowser: ByBrowser
     val screens: Set<Screens>
     val settings: Settings

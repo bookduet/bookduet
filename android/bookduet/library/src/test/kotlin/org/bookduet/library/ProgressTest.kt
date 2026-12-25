@@ -29,10 +29,14 @@ class ProgressTest {
     ).build()
     private var minute = 0
     private var zone: ZoneOffset = ZoneOffset.UTC
+
+    /** How much later it is each time one looks. */
+    private var tick = 0
+    private var ticks = 0L
     private val clock = object : Clock() {
         override fun getZone(): ZoneId = this@ProgressTest.zone
         override fun withZone(zone: ZoneId) = this
-        override fun instant(): Instant = Instant.ofEpochMilli(minute * 60_000L + 1)
+        override fun instant(): Instant = Instant.ofEpochMilli(minute * 60_000L + 1 + ticks).also { ticks += tick }
     }
     private val books = database.books()
     private val readings = database.readings()
@@ -181,5 +185,14 @@ class ProgressTest {
         progress.heard(Here(1, PlaceKind.Audio, 0.51, "1100"))
         assertThat(page()!!.at).isEmpty()
         assertThat(page()!!.fraction).isEqualTo(0.51)
+    }
+
+    @Test
+    fun `the page that follows a voice is never the later of the two`() = runTest {
+        two()
+        tick = 3
+        progress.heard(Here(1, PlaceKind.Audio, 0.5, "1000"))
+        val voice = database.places().of(1).first().first { it.kind == PlaceKind.Audio }
+        assertThat(page()!!.seenAt).isEqualTo(voice.seenAt - Progress.Behind)
     }
 }
