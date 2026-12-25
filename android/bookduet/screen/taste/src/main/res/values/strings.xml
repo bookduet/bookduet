@@ -114,6 +114,12 @@
     <string name="out_find">Find a book</string>
     <string name="out_back">Bring back</string>
     <string name="out_is_back">%1$s may shape suggestions again</string>
+    <string name="out_rows">Rows you hid in Discover</string>
+    <plurals name="out_rows_count">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <string name="out_rows_back">All rows are back in Discover</string>
     <string name="out_none">Nothing is kept out</string>
     <string name="out_none_text">Books you mark as \"not my taste\", and those you leave out of a history, are listed here.</string>
 

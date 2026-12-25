@@ -111,6 +111,7 @@ private fun NotMine(model: KeptOutModel, go: Go) {
     val messages = LocalMessages.current
     val isBack = stringResource(R.string.out_is_back)
     val neverOpened = stringResource(R.string.counts_never)
+    val rowsBack = stringResource(R.string.out_rows_back)
     val undo = stringResource(UiR.string.undo)
     fun back(name: String, what: suspend KeptOutBooks.() -> Undo) =
         model.bringBack(what) { undone -> messages.undoable(isBack.format(name), undo) { undone.undo() } }
@@ -134,6 +135,8 @@ private fun NotMine(model: KeptOutModel, go: Go) {
             override fun bringBack(book: KeptOut) = back(book.title) { bringBack(book) }
             override fun bringBackAuthor(author: String) = back(author) { bringBackAuthor(author) }
             override fun bringBackNeverOpened() = back(neverOpened) { bringBackNeverOpened() }
+            override fun bringBackRows() =
+                model.bringBackRows { undone -> messages.undoable(rowsBack, undo) { undone.undo() } }
             override fun back() = go.back()
         }
     )
