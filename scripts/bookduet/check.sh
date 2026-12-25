@@ -16,6 +16,7 @@ part_docs() {
   fi
   export PYTHONDONTWRITEBYTECODE=1
   python3 scripts/bookduet/check_docs.py
+  python3 scripts/bookduet/check_structure.py
   python3 -m unittest discover -s scripts/bookduet -p 'test_*.py'
 }
 

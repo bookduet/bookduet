@@ -1,0 +1,55 @@
+# Architecture
+
+BookDuet is one app and one optional server. Phone books, free books and a Calibre server work with the app alone. Scores, shops, suggestions and syncing between devices need the server.
+
+## Ours and theirs
+
+| Ours                                  | Upstream: use it, edit it only when unavoidable                                  |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| `android/bookduet/`                   | `android/core/`, `android/source/`, `android/feature/`, `android/app/` (Lirelle) |
+| `bookduet/` in `server/src/`          | the rest of `server/` (BookOrbit)                                                |
+| `docs/bookduet/`, `scripts/bookduet/` | the rest of `docs/` and `scripts/`                                               |
+
+Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's own app, `android/app/`, keeps building because its tests show when an update breaks something. It is never shipped.
+
+## App modules
+
+| Module in `android/bookduet/` | Does                                                             | May use of ours                     |
+| ----------------------------- | ---------------------------------------------------------------- | ----------------------------------- |
+| `app`                         | Starts the app, joins the modules, says which screen leads where | everything                          |
+| `ui`                          | Theme, icons and shared parts                                    | nothing                             |
+| `store`                       | The phone's database: books, copies, places, notes               | nothing                             |
+| `sources`                     | The list of sources and their contracts                          | `store`                             |
+| `library`                     | One book from many copies: matching, search, sorting             | `store`, `sources`                  |
+| `source/<name>`               | One place that has books                                         | `sources`                           |
+| `history/<name>`              | One reading history format                                       | `store`                             |
+| `screen/<name>`               | One area of screens                                              | `ui`, `library`, `sources`, `store` |
+| `testing`                     | Test support, never shipped                                      | `ui`                                |
+
+A module is created with its first feature, so some of these don't exist yet.
+
+## Server modules
+
+| Module in `bookduet/` in `server/src/` | Does                                                                      |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| `works`                                | Knows that editions and translations are the same work                    |
+| `info`                                 | Ratings, bestsellers and prices: contract, list of sources, cache, limits |
+| `info/sources/<name>`                  | One such source                                                           |
+| `score`                                | Our score and the orders. Pure functions                                  |
+| `taste`                                | History, likes, suggestions                                               |
+| `places`                               | One place per device in each book                                         |
+
+Our tables have their own database schema, migration folder and journal. BookOrbit's migration tool skips every migration older than the last one applied, so mixing ours in could make it skip theirs without an error.
+
+## Rules
+
+`scripts/bookduet/check_structure.py` catches the common ways to break 1 to 6. The review looks for the rest.
+
+1. A screen never uses a source or another screen area. `app` joins them.
+2. Sources never use each other, and only `app` uses them.
+3. No code names a source outside its own folder. Nothing says "if Calibre".
+4. Upstream code never uses ours. The one exception is `server/src/app.module.ts`, which registers our server modules.
+5. The server's `info` returns the sites' own numbers. Only `score` makes scores.
+6. Text on screen comes from `strings.xml`, and every request goes through the shared HTTP client.
+7. A source that can open a book is in the app. One that only tells something about a book is on the server, because rating files are large, keys don't belong in a public app, and slow lookups should be shared.
+8. Offline first: a screen shows what the phone has, then updates. It never waits for a network to show a book.

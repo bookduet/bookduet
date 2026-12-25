@@ -25,6 +25,7 @@ The server stays at the root so upstream updates merge without moving files. Kee
 
 - `.gitignore`, `.dockerignore`: make room for `android/`.
 - `.github/`: BookOrbit's workflows, issue forms, code owners, funding link and dependency updates are removed. Ours are the `bookduet-` files there.
+- `AGENTS.md`, `CLAUDE.md`: a BookDuet section at the top.
 - `android/settings.gradle.kts`, `android/build.gradle.kts`: one line each, for the modules and the plugin of `android/bookduet/`.
 - `android/REUSE.toml`: the licence of `android/bookduet/`.
 - `.github/README.md`: BookDuet's front page. GitHub shows it instead of the root `README.md`, which stays BookOrbit's so updates merge cleanly.
@@ -62,7 +63,7 @@ The app is then in `build/outputs/apk/debug/` of `android/bookduet/app/`.
 
 ## Checks
 
-`scripts/bookduet/check.sh` runs the checks, `scripts/bookduet/check.sh app-test` one of them. `.github/workflows/bookduet-checks.yml` runs the same on GitHub, and also looks for secrets and missing licences.
+`scripts/bookduet/check.sh` runs the checks, `scripts/bookduet/check.sh app-test` one of them. [TESTING.md](docs/bookduet/TESTING.md) explains them and the review every change gets.
 
 ## Before publishing
 

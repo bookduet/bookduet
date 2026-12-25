@@ -4,4 +4,4 @@
 
 ## Review
 
-Which rows of the review table apply, and what was found.
+Which rows of the table in `docs/bookduet/TESTING.md` apply, and what was found.

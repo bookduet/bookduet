@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Fails when BookDuet's code breaks, in a common way, a rule of docs/bookduet/ARCHITECTURE.md."""
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+APP = "android/bookduet"
+SERVER = "server/src/bookduet"
+
+# What a module may use of ours. "screen" stands for every module in screen/, and so on.
+MAY_USE = {
+    "app": {"ui", "store", "sources", "library", "source", "history", "screen"},
+    "ui": set(),
+    "store": set(),
+    "sources": {"store"},
+    "library": {"store", "sources"},
+    "source": {"sources"},
+    "history": {"store"},
+    "screen": {"ui", "library", "sources", "store"},
+    "testing": {"ui"},
+}
+# Any module named in a build file, however it is written: project(":x"), project(path = ":x"), over several lines.
+MODULE = re.compile(r'(\w*)\s*\(\s*project\(\s*(?:path\s*=\s*)?":([\w:-]+)"')
+NAMED = re.compile(r'project\(\s*(?:path\s*=\s*)?":')
+SOURCE_PACKAGE = re.compile(r"\borg\.bookduet\.(source|history)\.(\w+)")
+# Our parts and Material's that show their first text, or a named one.
+TEXT = re.compile(
+    r'\b(?:Text|SoftText|TopBar|ListRow)\(\s*"|\bEmptyScreen\([^")]*"'
+    r'|\b(?:text|title|placeholder|contentDescription)\s*=\s*"'
+)
+# As android/scripts/check-single-http-client.sh does for Lirelle's folders.
+CLIENT = re.compile(
+    r"OkHttpClient\s*\.\s*Builder\s*\(|OkHttpClient\s*\(\s*\)|import okhttp3\.OkHttpClient\.Builder|\bHttpClient\s*\("
+    r"|OkHttpNetworkFetcherFactory\s*\(\s*\)|DefaultHttpDataSource|DefaultDataSourceFactory"
+    r"|DefaultDataSource\.Factory\([^,()]*\)|\.openConnection\(|\.openStream\("
+)
+IMPORT = re.compile(r"""(?:from|import|require\(|import\()\s*['"]([^'"]+)['"]""")
+
+
+def files(folder: Path, *patterns: str) -> list[Path]:
+    found = (file for pattern in patterns for file in folder.rglob(pattern))
+    return sorted(file for file in found if not {"build", "node_modules"} & set(file.relative_to(folder).parts))
+
+
+def uncommented(file: Path) -> str:
+    # Neither "https://x" nor "image/*" starts a comment: only what follows a space or starts a line does.
+    text = file.read_text(encoding="utf-8")
+    return re.sub(r"(^|\s)//.*", r"\1", re.sub(r"(^|\s)/\*.*?\*/", r"\1", text, flags=re.S | re.M), flags=re.M)
+
+
+def build_problems(build: Path, ours: Path) -> list[str]:
+    module = build.parent.relative_to(ours).parts
+    if not module or module[0] == "build-logic":
+        return []
+    text = uncommented(build)
+    used = MODULE.findall(text)
+    found = []
+    if len(used) != len(NAMED.findall(text)):
+        found.append(f"{'/'.join(module)}: name modules as implementation(project(\":name\"))")
+    for how, path in used:
+        area, _, name = path.partition(":")
+        if area == "bookduet":
+            kind = name.split(":")[0]
+            allowed = kind in MAY_USE.get(module[0], set()) or (name == "testing" and "test" in how.lower())
+        else:
+            # A source of ours may build on Lirelle's; nothing else but the app may know there is one.
+            allowed = area != "source" or module[0] in ("app", "source")
+        if not allowed:
+            found.append(f"{'/'.join(module)} must not use {path}")
+    return found
+
+
+def code_problems(file: Path, ours: Path, names: set[tuple[str, str]]) -> list[str]:
+    inside = file.relative_to(ours)
+    if "main" not in inside.parts or inside.parts[0] in ("build-logic", "testing"):
+        return []
+    code = uncommented(file)
+    found = []
+    if TEXT.search(code):
+        found.append(f"{inside}: text on screen belongs in strings.xml")
+    if CLIENT.search(code):
+        found.append(f"{inside}: use the shared HTTP client")
+    quoted = {(kind, name) for kind, name in names if f'"{name}"' in code}
+    for kind, name in sorted(quoted | set(SOURCE_PACKAGE.findall(code))):
+        if inside.parts[0] != "app" and inside.parts[:2] != (kind, name):
+            found.append(f"{inside}: names {kind} {name}")
+    return found
+
+
+def app_problems(root: Path) -> list[str]:
+    ours = root / APP
+    names = {(kind, folder.name) for kind in ("source", "history") for folder in ours.glob(f"{kind}/*") if folder.is_dir()}
+    found = []
+    for build in files(ours, "build.gradle.kts"):
+        found += build_problems(build, ours)
+    for file in files(ours, "*.kt"):
+        found += code_problems(file, ours, names)
+    for build in files(root / "android", "build.gradle.kts"):
+        if ours not in build.parents and '":bookduet:' in build.read_text(encoding="utf-8"):
+            found.append(f"{build.relative_to(root)}: Lirelle's modules must not use ours")
+    return found
+
+
+def server_problems(root: Path) -> list[str]:
+    ours = root / SERVER
+    registers = root / "server/src/app.module.ts"
+    found = []
+    for file in files(root / "server/src", "*.ts"):
+        for target in IMPORT.findall(file.read_text(encoding="utf-8")):
+            if not target.startswith("."):
+                continue
+            used = (file.parent / target).resolve()
+            to = used.relative_to(ours).parts if ours in used.parents else ()
+            if ours in file.parents:
+                inside = file.relative_to(ours).parts
+                if inside[0] == "info" and to[:1] == ("score",):
+                    found.append(f"{'/'.join(inside)}: info returns raw facts, only score makes scores")
+                # sources/index lists them all; every other file under sources/ is one source.
+                if to[:2] == ("info", "sources") and to[2:] not in ((), ("index",)) and inside[:3] != to[:3]:
+                    if inside != ("info", "sources", "index.ts"):
+                        found.append(f"{'/'.join(inside)}: names info source {to[2]}")
+            elif (to or used == ours) and file != registers:
+                found.append(f"{file.relative_to(root)}: BookOrbit's code must not use ours")
+    return found
+
+
+def main() -> int:
+    found = app_problems(ROOT) + server_problems(ROOT)
+    print("\n".join(found) or "Structure: every rule holds.")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

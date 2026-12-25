@@ -1,0 +1,50 @@
+# Testing and review
+
+## Run the checks
+
+| Command                                                      | Checks                                             |
+| ------------------------------------------------------------ | -------------------------------------------------- |
+| `scripts/bookduet/check.sh`                                  | Everything below                                   |
+| `scripts/bookduet/check.sh docs`                             | Paths in docs, structure rules, only our workflows |
+| `scripts/bookduet/check.sh app-static app-lint app-test`     | The app: style, lint, tests, pictures of screens   |
+| `scripts/bookduet/check.sh reader-page`                      | The reader's page in a browser                     |
+| `scripts/bookduet/check.sh server-static server-test client` | The server and its website                         |
+
+GitHub runs the parts a pull request touches, and looks for secrets and missing licences.
+
+## Write tests
+
+- Every change in behaviour comes with a test.
+- Every screen has a picture test: `checkPictures("name") { Screen() }`. It compares dark, light, unfolded and large text with the approved pictures in the module's `src/test/screens/`.
+- After an intended change, run `./gradlew recordRoborazziDebug` in `android/`, look at each changed picture, and commit it.
+- Tests never call a live site. They use recorded answers without personal data.
+
+## Review
+
+Every pull request is reviewed before it is merged, by an agent that didn't write it. Give it the change, its purpose and this page, not your opinion of the change.
+
+**The review stays within the change:** the changed lines and what those lines can break, such as code that calls them.
+
+- An older problem nearby isn't a finding. If it's serious, it gets its own issue and doesn't hold up the merge.
+- No requests for extra features, wider clean-ups or rewrites.
+- A fix stays as small as the finding. A larger one becomes its own change.
+
+What the change touches decides what to look for. Several rows can apply.
+
+| The change touches                    | Look for                                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Anything                              | Does it do what it says? Bugs, missing tests, broken structure rules, code that could be simpler       |
+| A source                              | Terms of the site respected, failures and empty answers handled, no private data in logs or test files |
+| Sign-in, keys, network, opening files | Leaked secrets, unsafe addresses, harmful or broken files                                              |
+| Database or saved places              | Can anyone lose books, notes or their place? Upgrade, interrupted write, two devices at once           |
+| Library or search                     | Speed and memory with 155,000 books                                                                    |
+| Score or suggestions                  | The numbers, worked through by hand on a few books                                                     |
+| Screens                               | Match with the drawing, large text, screen reader, unfolded, dark and light                            |
+| Player or background work             | Calls, headphones pulled out, lost connection, battery, app closed by Android                          |
+| Upstream code or an update            | Is the edit needed, small and listed in `FORK.md`? For updates: conflicts only                         |
+| Docs only                             | Correct and short? Do the steps work when followed?                                                    |
+
+- A finding names the place and what goes wrong, for example "wrong password twice, then the app hangs". Taste isn't a finding.
+- Nothing merges with an open finding. Each is fixed, with a test that would have caught it where one is possible, or answered with the reason. The reviewer then checks only the fixes.
+- At most about 400 changed lines, not counting tests, pictures and recorded answers. Split a larger change first.
+- After each step of the plan, one review looks at what the step added as a whole: duplicate code, contracts that grew crooked, docs that no longer match.

@@ -1,3 +1,13 @@
+## BookDuet
+
+This repository is BookDuet, a fork of BookOrbit (the server, at the root) and Lirelle (the Android app, in `android/`). The rest of this page is BookOrbit's and applies to the server and website.
+
+- [docs/bookduet/ARCHITECTURE.md](docs/bookduet/ARCHITECTURE.md): where code goes and what may use what. Read it before adding a file.
+- [docs/bookduet/TESTING.md](docs/bookduet/TESTING.md): how to run the checks, and the review every change gets.
+- [FORK.md](FORK.md): what we changed upstream, and how to take updates.
+- New code goes in the `bookduet` folders. Edit upstream files only when unavoidable, and list each edit in `FORK.md`.
+- Android only: no iOS code in our modules.
+
 ## Project
 
 - Book/library management app with Kobo device support.
