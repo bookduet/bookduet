@@ -91,7 +91,7 @@ private fun BestRated(genres: List<String>, go: (To) -> Unit) = Column {
 private fun LazyListScope.nowAsAudio(row: SuggestionRow, taps: RowTaps, onNarrators: (Suggestion) -> Unit) {
     item(key = row.id) { RowHeading(row, taps.go) }
     row.books.forEach { one ->
-        item(key = "${row.id} ${one.same}") {
+        item(key = "${row.id} ${one.key}") {
             val places = one.book.shops.size
             PlainRow(
                 one.book.title,

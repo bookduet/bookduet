@@ -87,7 +87,7 @@ internal fun Covers(
         contentPadding = PaddingValues(horizontal = Side, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(books, key = { it.same }) { one ->
+        items(books, key = { it.key }) { one ->
             CoverDoor(one, onOpen, Modifier.width(width), square = square, onWhy = onWhy) { below(one) }
         }
     }

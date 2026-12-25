@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import java.time.Duration
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.bookduet.server.KnownBook
@@ -105,5 +106,39 @@ class DiscoveriesTest {
         assertThat(asked()).isEqualTo(2)
         phone.database.tastes().put(Taste(kind = TasteKind.Genre, name = "Fantasy", liked = true))
         assertThat(asked()).isEqualTo(3)
+    }
+
+    @Test
+    fun `two books, and two rows, that go by the same name are there once`() = runTest {
+        val poems = listOf(known("Poems", "").copy(key = "1"), known("Poems", "").copy(key = "2"))
+        phone.server.rows = listOf(says(Kind.Genre, "Poetry", poems), says(Kind.Genre, "Poetry", listOf(courts)))
+        val board = start().all.answered { it.rows.isNotEmpty() }
+        assertThat(board.rows.map { it.id }).containsExactly("Genre Poetry")
+        assertThat(board.titles("Genre Poetry")).containsExactly("Poems")
+    }
+
+    @Test
+    fun `two books of the reader's own with one name are both there, each with a key of its own`() = runTest {
+        phone.server.there.value = false
+        val books = listOf("1", "2").map { found("Poems", "").copy(key = it, pages = 90) }
+        phone.database.books().add("s", books, 1)
+        val row = start().mine.answered { it.row("Short") != null }.row("Short")!!
+        assertThat(row.books.map { it.key }.toSet()).hasSize(2)
+    }
+
+    @Test
+    fun `a book of their own that they finish leaves the rows at once`() = runTest {
+        phone.own("Read", "One", "Two")
+        phone.finish("Read")
+        phone.server.rows = listOf(
+            says(Kind.BecauseOf, "Read", listOf("One", "Two").map { known(it, "$it's author") })
+        )
+        val mine = start().mine
+        // The reader stays there.
+        backgroundScope.launch { mine.collect {} }
+        mine.answered { it.titles("BecauseOf Read")?.size == 2 }
+        phone.finish("One")
+        assertThat(mine.answered { it.titles("BecauseOf Read") != listOf("One", "Two") }.titles("BecauseOf Read"))
+            .containsExactly("Two")
     }
 }

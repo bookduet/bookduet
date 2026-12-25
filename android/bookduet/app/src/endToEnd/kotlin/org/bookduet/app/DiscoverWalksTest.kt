@@ -5,6 +5,7 @@ package org.bookduet.app
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.test.hasText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,10 +19,13 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.AnyNetwork
+import org.bookduet.app.world.FreeFantasy
 import org.bookduet.app.world.FreeLibrariesSilent
 import org.bookduet.app.world.HomeServer
 import org.bookduet.app.world.LongBestList
+import org.bookduet.app.world.ManyFree
 import org.bookduet.app.world.Phone
+import org.bookduet.app.world.TwoOfOneName
 import org.bookduet.app.world.WantsCourts
 import org.bookduet.app.world.type
 import org.bookduet.nav.PickedFile
@@ -171,6 +175,79 @@ class DiscoverWalksTest : Checks() {
     }
 
     @Test
+    fun `a book rated from the best list leaves it`() = walk("C3") {
+        tap("C3", "The Courts of Chaos")
+        tap("D2", "49K")
+        tap("D3", "4 stars")
+        tap("D3", "Back")
+        tap("D2", "Back")
+        expect("C3")
+        gone("The Courts of Chaos")
+        see("C3", "The Guns of Avalon")
+    }
+
+    @Test
+    fun `the best list is where it was when one comes back from a book`() = walk("C3", LongBestList) {
+        see("C3", "Long list 100")
+        tap("C3", "Long list 101")
+        tap("D2", "Back")
+        expect("C3")
+        assertThat(exists("Long list 101")).isTrue()
+    }
+
+    @Test
+    fun `books that go by one name are all there`() = walk("C1", TwoOfOneName, noServer) {
+        see("C1", "Short, for one evening", "Poems")
+        tap("C1", "Free")
+        write("C7", "poems")
+        see("C7", "Poems")
+    }
+
+    @Test
+    fun `an own book that was read leaves the rows at once`() = walk("C1") {
+        hold("C1", "Ампир «В»")
+        tap("C6", "Already read")
+        expect("D5")
+        putAway("Marked as read")
+        tap("D5", "Back")
+        expect("C1")
+        gone("Ампир «В»")
+    }
+
+    @Test
+    fun `free books go on from where the reader is`() = walk("C7", ManyFree) {
+        write("C7", "long")
+        see("C7", "Long story 30")
+        assertThat(soon { !exists("Long story 1.") && exists("Long story 31.") }).isTrue()
+        see("C7", "Long story 70")
+    }
+
+    @Test
+    fun `free books of a genre are in the order that is chosen`() = walk("C3", FreeFantasy) {
+        tap("C3", "[sort icon]")
+        tap("C4", "Free")
+        tap("C4", "Show the books")
+        see("C3", "Best fantasy")
+        inOrder("Loved by all", "Loved by a few", "Known to nobody")
+        assertThat(sees("C3", "Fantasy of another kind")).isFalse()
+        tap("C3", "Highest rated")
+        inOrder("Loved by a few", "Loved by all", "Known to nobody")
+        tap("C3", "Hidden gems")
+        gone("Loved by all")
+        see("C3", "Loved by a few")
+    }
+
+    @Test
+    fun `without scores free books have no order to choose and no numbers`() = walk("C3", FreeFantasy) {
+        runBlocking { world.database.connections().delete(HomeServer.Id) }
+        tap("C3", "[sort icon]")
+        tap("C4", "Free")
+        tap("C4", "Show the books")
+        see("C3", "Loved by all", "Known to nobody")
+        listOf("Best fantasy", "Highest rated").forEach { gone(it) }
+    }
+
+    @Test
     fun `a filter counts for the list and is there the next time`() = walk("C4") {
         val asked = asked()
         tap("C4", "Русский")
@@ -293,6 +370,17 @@ class DiscoverWalksTest : Checks() {
     }
 
     private fun Walker.gone(label: String) = assertWithMessage("$label is gone").that(soon { !exists(label) }).isTrue()
+
+    /** On a screen that shows all of [labels] at once: from its top to its end. */
+    private fun Walker.inOrder(vararg labels: String) {
+        val isThere = soon {
+            val tops = labels.mapNotNull { label ->
+                app.onAllNodes(hasText(label)).fetchSemanticsNodes(false).firstOrNull()?.positionInRoot?.y
+            }
+            tops.size == labels.size && tops == tops.sorted()
+        }
+        assertWithMessage(labels.joinToString()).that(isThere).isTrue()
+    }
 
     private fun Walker.see(code: String, vararg labels: String) {
         expect(code)

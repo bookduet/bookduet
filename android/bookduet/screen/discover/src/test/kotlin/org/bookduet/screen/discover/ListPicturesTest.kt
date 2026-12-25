@@ -31,6 +31,12 @@ class ListPicturesTest {
     }
 
     @Test
+    fun freeOnly() = checkPictures("best_free") {
+        val books = pages(listOf(Suggestion(known("Dracula", "Bram Stoker")), Suggestion(known("Emma", "Jane Austen"))))
+        BestScreen(BestState("Horror", ranked = false), books.collectAsLazyPagingItems(), {}, {}, {}, {})
+    }
+
+    @Test
     fun noneFits() = checkPictures("best_none") {
         val books = pages(emptyList<Suggestion>())
         val state = BestState(null, BestAsked.Order.Gems, onlyYours = true)

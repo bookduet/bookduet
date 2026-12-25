@@ -41,7 +41,9 @@ data class BestState(
     val genre: String?,
     val order: Order = Order.Loved,
     /** Without a server, and not by the reader's own wish. */
-    val onlyYours: Boolean = false
+    val onlyYours: Boolean = false,
+    /** Not when nobody can say which are the best. */
+    val ranked: Boolean = true
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -54,10 +56,16 @@ class BestModel(lists: BestLists, private val filter: KeptFilter, genre: String?
         .distinctUntilChanged()
 
     val state: StateFlow<BestState> =
-        combine(filter.order, ask.flatMapLatest(lists::isOnlyYours)) { order, own -> BestState(genre, order, own) }
+        combine(
+            filter.order,
+            ask.flatMapLatest(lists::isOnlyYours),
+            ask.flatMapLatest(lists::isRanked)
+        ) { order, own, ranked -> BestState(genre, order, own, ranked) }
             .stateIn(viewModelScope, whileShown, BestState(genre))
 
-    val books: Flow<PagingData<Suggestion>> = ask.flatMapLatest(lists::books).cachedIn(viewModelScope)
+    /** Cached twice: the pages, which can be asked for once, and the list, so that it is there when one comes back. */
+    val books: Flow<PagingData<Suggestion>> =
+        lists.wanted(ask.flatMapLatest(lists::books).cachedIn(viewModelScope), filter.now).cachedIn(viewModelScope)
 
     fun show(order: Order) {
         filter.order.value = order
@@ -74,17 +82,22 @@ internal fun BestScreen(
     go: (To) -> Unit,
     onBack: () -> Unit
 ) {
-    val title = state.genre?.let { stringResource(R.string.best_of, it.replaceFirstChar(Char::lowercase)) }
-        ?: stringResource(R.string.best_books)
+    // The server can also be silent, and then none has a score.
+    val ranked = state.ranked && (books.itemCount == 0 || books.itemSnapshotList.items.any { it.score != null })
+    val title = when {
+        !ranked -> state.genre ?: stringResource(R.string.free_books)
+        state.genre == null -> stringResource(R.string.best_books)
+        else -> stringResource(R.string.best_of, state.genre.replaceFirstChar(Char::lowercase))
+    }
     // The first of the list are enough to see the rule by.
     val example = if (state.order == Order.Loved) lowerDespiteScore(books.itemSnapshotList.items.take(Page)) else null
     Page("C3", title, onBack, actions = { FilterAction(state.genre, go) }) {
-        item(key = "orders") { Chips(Order.entries, setOf(state.order), { nameOf(it) }, onOrder) }
+        if (ranked) item(key = "orders") { Chips(Order.entries, setOf(state.order), { nameOf(it) }, onOrder) }
         if (state.onlyYours) item(key = "yours") { Note(stringResource(R.string.best_yours)) }
-        items(books.itemCount, key = books.itemKey { "book ${it.same}" }) { index ->
+        items(books.itemCount, key = books.itemKey { "book ${it.key}" }) { index ->
             books[index]?.let { one ->
                 Column {
-                    BestRow(index + 1, one, onOpen)
+                    BestRow((index + 1).takeIf { ranked && one.score != null }, one, onOpen)
                     if (index == example) Note(stringResource(R.string.ranks_lower))
                 }
             }
@@ -112,13 +125,14 @@ internal fun WholeRow(row: SuggestionRow?, onOpen: (Suggestion) -> Unit, onBack:
     Page("C3", row?.let { titleOf(it) }.orEmpty(), onBack) {
         itemsIndexed(
             row?.books.orEmpty(),
-            key = { _, one -> one.same }
+            key = { _, one -> one.key }
         ) { index, one -> BestRow(index + 1, one, onOpen) }
     }
 
+/** Without a [number] nobody has said yet how good it is. */
 @Composable
-internal fun BestRow(number: Int, one: Suggestion, onOpen: (Suggestion) -> Unit) = NumberedRow(
-    numberText(number),
+internal fun BestRow(number: Int?, one: Suggestion, onOpen: (Suggestion) -> Unit) = NumberedRow(
+    number?.let { numberText(it) },
     one.book.title,
     { onOpen(one) },
     one.book.author,

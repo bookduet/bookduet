@@ -2,8 +2,11 @@ package org.bookduet.screen.discover
 
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.bookduet.server.ScoreOf
 import org.junit.After
@@ -43,6 +46,33 @@ class FreeShelfTest {
         assertThat(found.books).hasSize(2)
         assertThat(found.failed to found.since).isEqualTo(true to at)
         assertThat(phone.free.find("Alice", emptyList(), null).last().books).isEmpty()
+    }
+
+    @Test
+    fun `books without an author that share their title are there once`() = runTest {
+        phone.library.books = listOf("1", "2").map { found("Poems", "").copy(key = it) }
+        assertThat(phone.free.find("Poems", emptyList(), null).last().books).hasSize(1)
+    }
+
+    @Test
+    fun `more of what was searched comes after what is there`() = runTest {
+        phone.library.books = List(70) { found("Sea $it", "Author $it") }
+        val asked = MutableStateFlow(FreeAsk("Sea"))
+        val seen = mutableListOf<FreeFound>()
+        backgroundScope.launch { phone.free.search(asked).collect { seen += it } }
+        suspend fun until(fits: (FreeFound) -> Boolean) {
+            while (seen.lastOrNull()?.let { !it.busy && fits(it) } != true) delay(1)
+        }
+        until { it.books.size == 30 }
+        val first = seen.last().books
+        seen.clear()
+        // Another library was quicker this time.
+        phone.library.books = phone.library.books!!.reversed()
+        asked.value = FreeAsk("Sea", limit = 60)
+        until { it.books.size > 30 }
+        assertThat(seen.all { it.books.take(30) == first }).isTrue()
+        asked.value = FreeAsk("Emma")
+        until { it.books.isEmpty() }
     }
 
     @Test

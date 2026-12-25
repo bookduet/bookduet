@@ -66,6 +66,9 @@ val DrawnLibrary = World.Part {
     }
 }
 
+/** The only book the reader has finished there is unread again. */
+val NothingRead = World.Part { reading("Nine Princes in Amber") { Reading(it.work) } }
+
 /** Only the two sources, without a book. */
 val DrawnSources = World.Part { connect() }
 

@@ -5,11 +5,13 @@ import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.FourAuthors
 import org.bookduet.app.world.FreeLibraries
+import org.bookduet.app.world.NothingRead
 import org.bookduet.app.world.OtherReaders
 import org.bookduet.app.world.ReadLately
 import org.bookduet.app.world.ReadsBulgakov
 import org.bookduet.app.world.ThreeSeries
 import org.bookduet.app.world.WantsCourts
+import org.bookduet.nav.To
 import org.bookduet.store.Hidden
 
 object DiscoverArea : Area('C') {
@@ -47,7 +49,8 @@ object DiscoverArea : Area('C') {
         listOf("Highest rated", "Hidden gems").forEach { order ->
             tapping("C3", order, "show the books in another order") { isOn("C3", order) == true }
         }
-        from("C3", "C4", "[sort icon]")
+        // How many a list has can only be said when the reader has read none of them.
+        arriving("C4", To.Filter("Fantasy"), DrawnLibrary, NothingRead, OtherReaders, FreeLibraries)
         listOf("FantLab", "LiveLib", "Hardcover", "Has audiobook", "Free", "Yours", "100", "1K", "10K").forEach { one ->
             tapping("C4", one, "keep to it") { isOn("C4", one) == true }
         }
