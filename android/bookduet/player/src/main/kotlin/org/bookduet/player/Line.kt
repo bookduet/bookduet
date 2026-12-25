@@ -1,5 +1,8 @@
 package org.bookduet.player
 
+import kotlin.math.abs
+import org.bookduet.store.plainText
+
 /** Where a sound is: in the [piece]th file or sentence of a book, [millis] from its start. */
 internal data class Spot(val piece: Int, val millis: Long)
 
@@ -49,5 +52,20 @@ internal class Line(private val lengths: List<Long>, chapters: List<Chapter>) {
 
     fun fractionAt(millis: Long): Double = if (total <= 0) 0.0 else (millis.toDouble() / total).coerceIn(0.0, 1.0)
 
-    fun atFraction(fraction: Double): Long = (fraction.coerceIn(0.0, 1.0) * total).toLong()
+    /**
+     * The text and a voice that reads it don't run side by side, but their [chapter]s have the same names: a place in
+     * one of them stays in it.
+     */
+    fun atFraction(fraction: Double, chapter: String? = null): Long {
+        val at = (fraction.coerceIn(0.0, 1.0) * total).toLong()
+        val name = chapter?.let(::plainText)?.ifEmpty { null } ?: return at
+        val index = chapters.indices.singleOrNull { plainText(chapters[it].title.orEmpty()) == name } ?: return at
+        val start = chapters[index].at
+        // That far off, the two only number their chapters differently.
+        return at.coerceIn(start, maxOf(start, endOf(index) - 1)).takeIf { abs(it - at) < total * Apart } ?: at
+    }
+
+    private companion object {
+        const val Apart = 0.15
+    }
 }

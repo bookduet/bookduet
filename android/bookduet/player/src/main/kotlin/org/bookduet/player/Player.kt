@@ -196,23 +196,29 @@ class Player internal constructor(
     }
 
     /** The page and the voice count a book differently, but never by much. A place far off is of another copy. */
-    private fun Reel.timeOf(place: String, fraction: Double): Long {
+    private fun Reel.timeOf(place: String, fraction: Double, chapter: String? = null): Long {
         val told = pieceAt(place)?.let(line::startOf)
-        return told?.takeIf { abs(line.fractionAt(it) - fraction) < AnotherCopy } ?: line.atFraction(fraction)
+        return told?.takeIf { abs(line.fractionAt(it) - fraction) < AnotherCopy } ?: line.atFraction(fraction, chapter)
     }
 
     /** Where the reader was, by ear or by eye, whichever was later. */
     private suspend fun Reel.lastPlace(work: Long, sameVoice: Boolean): Long {
-        val own = places.of(work).first().filter { it.device == Place.ThisDevice }
-        val heard = own.find { it.kind == PlaceKind.Audio }
-        val read = own.find { it.kind == PlaceKind.Text }
-        pausedAt = own.maxOfOrNull { it.seenAt }
+        val mine = places.of(work).first().filter { it.device == Place.ThisDevice }
+        val heard = mine.find { it.kind == PlaceKind.Audio }
+        val read = mine.find { it.kind == PlaceKind.Text }
+        pausedAt = mine.maxOfOrNull { it.seenAt }
         val readOn = read != null &&
-            (heard == null || read.seenAt > heard.seenAt && abs(read.fraction - heard.fraction) > Progress.SamePage)
+            (
+                heard == null || read.seenAt - heard.seenAt > Progress.Behind &&
+                    abs(read.fraction - heard.fraction) > Progress.SamePage
+                )
+        // The time in one recording means nothing in another, nor in a machine's voice.
+        val own = (this@Player.voice as? Voice.Narrator)?.copy
+        val sameSound = if (heard?.copy == null) sameVoice else heard.copy == own
         val at = when {
-            readOn -> timeOf(read.at, read.fraction)
+            readOn -> timeOf(read.at, read.fraction, read.chapter)
             heard == null -> line.atFraction(shelf.book(work).first()?.reading?.fraction ?: 0.0)
-            else -> heard.at.toLongOrNull()?.takeIf { sameVoice } ?: line.atFraction(heard.fraction)
+            else -> heard.at.toLongOrNull()?.takeIf { sameSound } ?: line.atFraction(heard.fraction)
         }
         // A book that is over starts again.
         return at.takeIf { it < line.total - AlmostOver } ?: 0
@@ -408,7 +414,10 @@ class Player internal constructor(
         val reel = reel ?: return
         val at = deck.at
         val fraction = reel.line.fractionAt(at)
-        val here = Here(work, PlaceKind.Audio, fraction, "$at", chapter = titleOf(reel.line, reel.line.chapterAt(at)))
+        val chapter = titleOf(reel.line, reel.line.chapterAt(at))
+        // The time of a machine's voice means nothing to another player.
+        val copy = (voice as? Voice.Narrator)?.copy
+        val here = Here(work, PlaceKind.Audio, fraction, "$at", chapter = chapter, copy = copy)
         val text = reel.sentence(deck.piece)?.at
         savedAt = clock.millis()
         saving = scope.launch {

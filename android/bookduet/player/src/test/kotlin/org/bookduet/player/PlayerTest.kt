@@ -12,6 +12,7 @@ import org.bookduet.library.Sleep
 import org.bookduet.library.Voice
 import org.bookduet.sources.Opened
 import org.bookduet.store.FoundFile
+import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 import org.junit.After
 import org.junit.Test
@@ -221,6 +222,25 @@ class PlayerTest {
         }
         play(work)
         assertThat(now.sentence).isEqualTo("epubcfi(/6/4!/4,/2/6/1:0,/2/6/1:8)")
+    }
+
+    @Test
+    fun `goes on at the exact place that came with the page`() {
+        val work = listener.recording()
+        val copy = waitFor { listener.database.books().copies(work) }.single().id
+        val read = Place(
+            work,
+            Place.ThisDevice,
+            PlaceKind.Text,
+            0.7,
+            "epubcfi(/6/2!/4)",
+            seenAt = listener.clock.millis()
+        )
+        val heard = Place(work, Place.ThisDevice, PlaceKind.Audio, 0.4, "12000", seenAt = read.seenAt - 1, copy = copy)
+        waitFor { listOf(read, heard).forEach { listener.database.places().put(it) } }
+        play(work)
+        assertThat(now.atMillis).isWithin(300).of(12_000)
+        assertThat(pause(work).copy).isEqualTo(copy)
     }
 
     @Test
