@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The network of the end-to-end tests is a server on the phone itself, without encryption. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

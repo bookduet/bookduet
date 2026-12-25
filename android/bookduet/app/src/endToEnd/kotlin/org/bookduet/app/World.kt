@@ -2,8 +2,10 @@ package org.bookduet.app
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.navigation3.runtime.EntryProviderScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -16,8 +18,15 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
+import org.bookduet.app.world.Paper
+import org.bookduet.app.world.PaperPage
+import org.bookduet.nav.Go
 import org.bookduet.nav.Outside
 import org.bookduet.nav.PickedFile
+import org.bookduet.nav.Screens
+import org.bookduet.nav.To
+import org.bookduet.screen.reader.page.Pages
+import org.bookduet.screen.reader.page.WebPages
 import org.bookduet.sources.Secrets
 import org.bookduet.store.DuetDatabase
 
@@ -25,11 +34,12 @@ import org.bookduet.store.DuetDatabase
  * Everything outside the app, as one test wants it: what is in the phone's database, what servers answer, what time it
  * is and what the reader picks in Android's own screens. The app itself is the real one, whole.
  */
-class World {
+class World(
     val database: DuetDatabase = Room.inMemoryDatabaseBuilder(
         ApplicationProvider.getApplicationContext<Context>(),
         DuetDatabase::class.java
     ).build()
+) {
     val clock = TestClock()
     val phone = TestPhone()
     val secrets = TestSecrets()
@@ -43,7 +53,25 @@ class World {
             override fun dispatch(request: RecordedRequest): MockResponse =
                 network.takeUnless { offline }?.firstNotNullOfOrNull { it(request) } ?: MockResponse(code = NotFound)
         }
+        start()
     }
+
+    /** Every address is this world's [server]. The path says what is asked. */
+    fun http(): OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
+        val asked = chain.request()
+        val here = asked.url.newBuilder().scheme("http").host(server.hostName).port(server.port).build()
+        if (offline) throw IOException("offline")
+        chain.proceed(asked.newBuilder().url(here).build()).newBuilder().request(asked).build()
+    }.build()
+
+    /** What draws a book: the real page on a phone, and [PaperPage] where there is none. */
+    var pages: Pages = if (Checks.OnPhone) WebPages else Pages { context, _ -> PaperPage(context, paper) }
+
+    /** What the book says that [PaperPage] shows. */
+    var paper = Paper()
+
+    /** Leads anywhere, for a way that starts in another area. */
+    var go: Go? = null
 
     /** Adds to the world, in order. Each area of the app has its own parts: see the `world` folder. */
     fun with(parts: List<Part>) = apply { runBlocking { parts.forEach { with(it) { add() } } } }
@@ -95,6 +123,12 @@ class TestPhone : Outside {
         return saved.add(name to bytes)
     }
 
+    override fun share(text: String) {
+        asked += "share $text"
+    }
+
+    override fun translate(text: String) = asked.add("translate $text")
+
     override fun phoneSettings(action: String) = asked.add(action)
 
     override suspend fun allow(permission: String) = true
@@ -122,14 +156,18 @@ class TestDuet : DuetApplication() {
     override val graph: DuetGraph
         get() = built?.takeIf { world === World.now } ?: World.now.let {
             world = it
-            graphWith(
-                it.database,
-                OkHttpClient(),
-                it.clock,
-                it.secrets,
-                version = "1.0"
-            ).also { graph -> built = graph }
+            val graph = graphWith(it.database, it.http(), it.clock, it.secrets, version = "1.0", pages = it.pages)
+            Opened(graph, it).also { opened -> built = opened }
         }
+
+    /** The real app, that also lets [World.go] in. */
+    private class Opened(graph: DuetGraph, world: World) : DuetGraph by graph {
+        override val screens: Set<Screens> = graph.screens + object : Screens {
+            override fun EntryProviderScope<To>.screens(go: Go) {
+                world.go = go
+            }
+        }
+    }
 
     override fun outside(activity: ComponentActivity): Outside = World.now.phone
 }

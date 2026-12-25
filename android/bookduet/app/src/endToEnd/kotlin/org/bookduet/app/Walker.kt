@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import org.bookduet.nav.To
 import org.junit.Assert.fail
 
 /** Looks at the app and taps on it as a reader would. A label is what the drawing says: a text, or an icon in []. */
@@ -28,6 +29,9 @@ class Walker(val app: ComposeTestRule, val world: World) {
     fun shown(): Set<String> = Drawing.all.keys.filter { exists(hasTestTag("drawn:$it")) }.toSet()
 
     fun shows(codes: Collection<String>): Boolean = soon { codes.any { exists(hasTestTag("drawn:$it")) } }
+
+    /** Whether the app shows what stands in for a screen that isn't built. */
+    fun showsUnbuilt(): Boolean = exists(hasTestTag("not built"))
 
     fun expect(vararg codes: String) = expect(codes.toList())
 
@@ -45,6 +49,13 @@ class Walker(val app: ComposeTestRule, val world: World) {
             ?: find(code, which and hasAnyDescendant(has(label)))
             ?: return fail("$code: \"$label\" isn't there, or can't be tapped")
         target.performClick()
+        app.waitForIdle()
+    }
+
+    /** Goes to [place] as another area would, for a way that begins there. */
+    fun go(place: To) {
+        soon { world.go != null }
+        app.runOnIdle { world.go?.to(place) ?: fail("The app didn't start") }
         app.waitForIdle()
     }
 

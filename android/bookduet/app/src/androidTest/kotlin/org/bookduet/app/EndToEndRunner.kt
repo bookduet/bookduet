@@ -8,4 +8,10 @@ import androidx.test.runner.AndroidJUnitRunner
 class EndToEndRunner : AndroidJUnitRunner() {
     override fun newApplication(loader: ClassLoader, name: String, context: Context): Application =
         super.newApplication(loader, TestDuet::class.java.name, context)
+
+    /** Android explains once, over the page, how to leave the full screen. */
+    override fun onStart() {
+        uiAutomation.executeShellCommand("settings put secure immersive_mode_confirmations confirmed").close()
+        super.onStart()
+    }
 }
