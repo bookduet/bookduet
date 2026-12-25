@@ -1,10 +1,12 @@
 package org.bookduet.player
 
 import android.content.Context
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player as SoundPlayer
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -32,6 +34,7 @@ internal class Samples(private val context: Context, private val http: OkHttpCli
         hear(Opened.Here(file.path))
     }
 
+    @OptIn(UnstableApi::class)
     suspend fun hear(sound: Opened) = withContext(Dispatchers.Main) {
         last?.release()
         val player = ExoPlayer.Builder(context).setAudioAttributes(ShortSpeech, true).build()

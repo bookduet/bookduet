@@ -72,6 +72,7 @@ internal fun soundsOf(context: Context, http: OkHttpClient, open: suspend (Int) 
     return DefaultMediaSourceFactory(pieces, DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true))
 }
 
+@OptIn(UnstableApi::class)
 private fun DataSpec.at(opened: Opened): DataSpec = when (opened) {
     is Opened.Here -> withUri(opened.uri())
     is Opened.There ->
