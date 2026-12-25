@@ -51,11 +51,18 @@ internal class PlacesExchange(
         }
     }
 
-    private fun signed(place: Place) =
-        place.copy(device = phone.id, deviceName = phone.name, seenAt = place.seenAt + server.ahead())
+    /** The phone's clock may have been ahead when it was made, and right now. */
+    private fun signed(place: Place) = place.copy(
+        device = phone.id,
+        deviceName = phone.name,
+        seenAt = minOf(place.seenAt, clock.millis()) + server.ahead()
+    )
 
-    private fun List<RemotePlace>.isAfter(mine: Place): Boolean =
-        any { it.kind == mine.kind && !isOwn(it) && it.seenAt - server.ahead() > mine.seenAt }
+    /** One that is dated in the future was made by a wrong clock: nobody knows when, and it is in nobody's way. */
+    private fun List<RemotePlace>.isAfter(mine: Place): Boolean = any {
+        val seenAt = it.seenAt - server.ahead()
+        it.kind == mine.kind && !isOwn(it) && seenAt > mine.seenAt && seenAt < clock.millis() + WrongClock
+    }
 
     /** What the server got from here last, or what it made of that. It doesn't say whose a place is. */
     private fun isOwn(there: RemotePlace): Boolean {
@@ -111,7 +118,8 @@ internal class PlacesExchange(
 
     /**
      * What has become of the places just sent. The server may have put them in words of its own, and one that keeps
-     * the text and the recording together has moved the other place as well: to the exact word, which this phone takes.
+     * the text and the recording together may have moved the other place as well: to the exact word, which this phone
+     * takes. It can't when it doesn't know the word itself.
      */
     private suspend fun lookBack(sent: List<Place>, before: List<RemotePlace>, together: List<Place>?) {
         val after = server.sync.places(server.key)
@@ -126,6 +134,8 @@ internal class PlacesExchange(
         refused.forEach { agreed.note(whatOf(it.kind), "") }
         val led = taken.singleOrNull().takeIf { together != null } ?: return
         val followed = after.find { it.kind != led.kind } ?: return
+        val stayed = before.find { it.kind == followed.kind }
+        if (stayed != null && stayed.inShort() == followed.inShort() && stayed.seenAt >= followed.seenAt) return
         val mine = together?.find { it.kind == followed.kind }
         if (mine != null && mine.seenAt > led.seenAt) return
         val new = Place(
@@ -152,6 +162,9 @@ internal class PlacesExchange(
 
         /** Some servers know only the file or the page a place is in, and give its start. */
         const val Coarse = 0.01
+
+        /** Less than this is what two clocks may differ. In milliseconds. */
+        const val WrongClock = 5 * 60_000L
     }
 }
 

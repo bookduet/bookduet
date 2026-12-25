@@ -36,8 +36,20 @@ class FakeServer(override val eachDevice: Boolean = false) :
     var before: () -> Unit = {}
     var offline = false
 
-    /** The words of the text that are read aloud at each part of the recording. */
+    /** Goes offline after so many more things it was sent: the line is cut before it can be looked at again. */
+    var offlineAfter: Int? = null
+
+    /**
+     * The words of the text that are read aloud at each part of the recording. A place in a text without its exact word
+     * moves nothing along: the server can't tell which sentence it is.
+     */
     var aligned = false
+
+    /** Audiobookshelf knows a bookmark in a recording by its second alone, and names it by that. */
+    var wholeSeconds = false
+
+    /** Audiobookshelf and Calibre have no room for a note with a bookmark. */
+    var keepsNotes = true
 
     /** What it does with a time: its own clock is not the phone's. */
     var ahead = 0L
@@ -45,6 +57,11 @@ class FakeServer(override val eachDevice: Boolean = false) :
 
     private fun answer() {
         if (offline) throw SourceProblem.Unreachable("home", 1)
+    }
+
+    private fun cut() {
+        offlineAfter = offlineAfter?.minus(1)
+        if (offlineAfter == 0) offline = true
     }
 
     override fun books(): Flow<List<FoundBook>> = emptyFlow()
@@ -103,13 +120,16 @@ class FakeServer(override val eachDevice: Boolean = false) :
     override suspend fun send(key: String, mark: Mark) {
         before()
         answer()
+        cut()
         sent += "mark ${mark.text} ${if (mark.deleted) "gone" else mark.note}"
-        val known = marks.find { it.id == mark.id || it.mark.at == mark.at }
+        val at = if (wholeSeconds && mark.inAudio) "${mark.at.toLong() / Second * Second}" else mark.at
+        val known = marks.find { it.id == mark.id || it.mark.at == at }
         marks.remove(known)
         if (mark.deleted) return
         // It numbers them itself.
         val id = known?.id ?: "${++number}"
-        marks += RemoteMark(id, mark.copy(id = id, work = 0, copy = null), mark.changedAt)
+        val kept = mark.copy(id = id, work = 0, at = at, note = mark.note.takeIf { keepsNotes }, copy = null)
+        marks += RemoteMark(id, kept, mark.changedAt)
     }
 
     override suspend fun send(key: String, sitting: Sitting) {
@@ -122,6 +142,7 @@ class FakeServer(override val eachDevice: Boolean = false) :
     companion object {
         /** The recording begins with a word of the publisher. */
         const val Shift = 0.02
+        private const val Second = 1_000
 
         fun wordAt(millis: Long) = "epubcfi(/6/4!/$millis)"
 
