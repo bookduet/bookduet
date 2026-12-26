@@ -1,20 +1,20 @@
 package org.bookduet.player.text
 
-import android.text.Html
-import android.util.Xml
-import app.tfdn.lirelle.core.reader.archive.EpubArchive
 import java.net.URLDecoder
 import java.nio.charset.Charset
 import java.util.Locale
+import org.bookduet.file.BookFiles
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
-/** Reads the text of an EPUB, chapter by chapter as its contents name them. */
+/** Reads the text of an EPUB, or its first [most] sentences, chapter by chapter as its contents name them. */
 @Suppress("TooManyFunctions") // Short ones, for the parts of the format.
-internal class Epub(private val archive: EpubArchive, private val language: Locale?) {
-    private val chapters = ChapterMaker()
+internal class Epub(private val files: BookFiles, private val language: Locale?, most: Int = Int.MAX_VALUE) {
+    private val chapters = ChapterMaker(most)
 
-    private class Item(val path: String, val isContents: Boolean, val isNcx: Boolean)
+    private class Item(val path: String, val type: String?, val isContents: Boolean) {
+        val isNcx get() = type == "application/x-dtbncx+xml"
+    }
 
     /** A chapter starts at the element [id] of a file, or where the file does. */
     private class Entry(val path: String, val id: String?, val title: String)
@@ -35,8 +35,8 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
                 "language" -> told = told ?: localeOf(xml.nextText().trim())
                 "item" -> items[xml.getAttributeValue(null, "id").orEmpty()] = Item(
                     pathOf(opf, xml.getAttributeValue(null, "href").orEmpty()).first,
-                    "nav" in xml.getAttributeValue(null, "properties").orEmpty().split(' '),
-                    xml.getAttributeValue(null, "media-type") == "application/x-dtbncx+xml"
+                    xml.getAttributeValue(null, "media-type"),
+                    "nav" in xml.getAttributeValue(null, "properties").orEmpty().split(' ')
                 )
                 "spine" -> spine = Spine(spineOf(xml), step)
             }
@@ -44,8 +44,8 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
         val contents = items.values.sortedByDescending { it.isContents }
             .firstOrNull { it.isContents || it.isNcx }?.let(::contentsOf).orEmpty().groupBy { it.path }
         spine.items.forEachIndexed { index, (id, linear) ->
-            val item = items[id]?.takeIf { linear && !it.isContents } ?: return@forEachIndexed
-            document(item.path, "/${spine.step}/${(index + 1) * 2}", contents[item.path].orEmpty(), language ?: told)
+            val item = items[id]?.takeIf { linear && !it.isContents && !chapters.isFull } ?: return@forEachIndexed
+            document(item, "/${spine.step}/${(index + 1) * 2}", contents[item.path].orEmpty(), language ?: told)
         }
         return BookText(language ?: told, chapters.all())
     }
@@ -83,68 +83,20 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
         if (name.isNotEmpty()) add(Entry(path, id, name))
     }
 
-    private fun document(path: String, step: String, entries: List<Entry>, language: Locale?) {
+    private fun document(item: Item, step: String, entries: List<Entry>, language: Locale?) {
         entries.find { it.id == null }?.let { chapters.start(it.title) }
-        val starts = entries.filter { it.id != null }.associate { it.id to it.title }.toMutableMap()
-        val text = textOf(path) ?: return
-        val told = mutableListOf<() -> Unit>()
-        try {
-            val telling = Telling(step, language ?: Locale.ROOT) { told += { chapters.say(it) } }
-            hear(parserOf(text), telling) { id ->
-                val title = starts.remove(id) ?: return@hear
-                telling.flush()
-                told += { chapters.start(title) }
-            }
-        } catch (_: XmlPullParserException) {
-            // Not quite XHTML. The page mends it in its own way, so its places aren't known here.
-            told.clear()
-            val telling = Telling(null, language ?: Locale.ROOT) { told += { chapters.say(it) } }
-            Html.fromHtml(text, Html.FROM_HTML_MODE_COMPACT).lines().forEach {
-                telling.text(it)
-                telling.flush()
-            }
-        }
-        told.forEach { it() }
+        val starts = entries.filter { it.id != null }.map { ChapterStart("id", it.id.orEmpty(), it.title) }
+        val text = textOf(item.path) ?: return
+        chapters.hear(text, step, language ?: Locale.ROOT, starts, isXhtml = item.type != "text/html")
     }
 
-    private fun hear(xml: XmlPullParser, telling: Telling, onId: (String) -> Unit) {
-        do {
-            // A file may be empty.
-            if (xml.next() == XmlPullParser.END_DOCUMENT) return
-        } while (xml.eventType != XmlPullParser.START_TAG)
-        while (xml.next() != XmlPullParser.END_DOCUMENT) {
-            when (xml.eventType) {
-                XmlPullParser.START_TAG -> {
-                    xml.getAttributeValue(null, "id")?.let(onId)
-                    telling.open(silent = xml.isSilent(), block = xml.name in Blocks)
-                }
-                // The last one is the end of the document itself.
-                XmlPullParser.END_TAG -> if (xml.depth > 1) telling.close()
-                XmlPullParser.TEXT -> telling.text(xml.text)
-            }
-        }
-        telling.flush()
-    }
-
-    /** Pictures, scripts and notes: the eye may skip them, a voice should. */
-    private fun XmlPullParser.isSilent() = name in Silent || getAttributeValue(null, "hidden") != null ||
-        getAttributeValue(Ops, "type").orEmpty().split(' ').any { it in SilentTypes }
-
-    private fun xmlOf(path: String): XmlPullParser? = textOf(path)?.let(::parserOf)
-
-    private fun parserOf(text: String): XmlPullParser = Xml.newPullParser().apply {
-        setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
-        setInput(text.reader())
-    }
+    private fun xmlOf(path: String): XmlPullParser? = textOf(path)?.let { parserOf(withoutNames(it)) }
 
     private fun textOf(path: String): String? {
-        val bytes = archive.readEntry(path) ?: return null
+        val bytes = files.open(path)?.use { it.readNBytes(LongestDocument) } ?: return null
         val declared = Encoding.find(String(bytes, 0, minOf(bytes.size, HeadLength), Charsets.ISO_8859_1))
         val charset = declared?.let { runCatching { Charset.forName(it.groupValues[1]) }.getOrNull() } ?: Charsets.UTF_8
-        return String(bytes, charset).removePrefix("\uFEFF").replace(Entity) { found ->
-            // XML itself knows only five; the page knows them all.
-            if (found.groupValues[1] in OfXml) found.value else Html.fromHtml(found.value, 0).toString()
-        }
+        return String(bytes, charset).removePrefix("\uFEFF")
     }
 
     private fun XmlPullParser.each(what: (XmlPullParser) -> Unit) {
@@ -175,24 +127,12 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
     }
 
     private companion object {
-        const val Ops = "http://www.idpf.org/2007/ops"
         const val HeadLength = 200
+
+        /** No chapter is longer. One that isn't honest is not to fill the memory. */
+        const val LongestDocument = 32 * 1024 * 1024
         val Spaces = Regex("\\s+")
         val Encoding = Regex("^\\W*<\\?xml[^>]*encoding=[\"']([\\w.-]+)[\"']")
-        val Entity = Regex("&(\\w+);")
-        val OfXml = setOf("amp", "lt", "gt", "quot", "apos")
-        val Silent = setOf(
-            "head", "script", "style", "svg", "math", "audio", "video", "template", "rt", "rp", "object", "iframe"
-        )
-        val SilentTypes = setOf(
-            "noteref", "footnote", "footnotes", "endnote", "endnotes", "rearnote", "rearnotes", "pagebreak", "toc"
-        )
-        val Blocks = setOf(
-            "address", "article", "aside", "blockquote", "body", "br", "caption", "dd", "details", "dialog",
-            "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4",
-            "h5", "h6", "header", "hgroup", "hr", "li", "main", "nav", "ol", "p", "pre", "section", "table",
-            "tbody", "td", "tfoot", "th", "thead", "tr", "ul"
-        )
 
         /** The path in the archive that [href], written in the file [from], leads to, and the element there. */
         fun pathOf(from: String, href: String): Pair<String, String?> {
@@ -200,10 +140,17 @@ internal class Epub(private val archive: EpubArchive, private val language: Loca
             val id = href.substringAfter('#', "").ifEmpty { null }
             if (path.isEmpty()) return from to id
             val steps = ArrayDeque(from.split('/').dropLast(1))
-            URLDecoder.decode(path.replace("+", "%2B"), "UTF-8").split('/').forEach {
+            decoded(path).split('/').forEach {
                 if (it == "..") steps.removeLastOrNull() else if (it != "." && it.isNotEmpty()) steps += it
             }
             return steps.joinToString("/") to id
+        }
+
+        /** A name with a "%" that means nothing is a name as it is. */
+        private fun decoded(path: String) = try {
+            URLDecoder.decode(path.replace("+", "%2B"), "UTF-8")
+        } catch (_: IllegalArgumentException) {
+            path
         }
     }
 }

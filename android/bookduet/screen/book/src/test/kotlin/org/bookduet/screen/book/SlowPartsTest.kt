@@ -80,7 +80,8 @@ class SlowPartsTest {
         database.sittings(),
         database.savings(),
         silent(),
-        clock
+        clock,
+        silent()
     )
     private fun syncing() = Syncing(
         SyncParts(

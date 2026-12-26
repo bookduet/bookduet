@@ -2,18 +2,26 @@
 
 package org.bookduet.app
 
+import android.content.Context
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import java.io.File
 import java.time.Duration
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.FirstStart
 import org.bookduet.app.world.Phone
 import org.bookduet.app.world.files
+import org.bookduet.app.world.work
+import org.bookduet.nav.BookRef
+import org.bookduet.nav.To
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
+import org.bookduet.store.Reading
 import org.bookduet.testing.sample
 import org.junit.After
 import org.junit.Rule
@@ -121,6 +129,35 @@ class PhoneBooksTest {
 
         fun coverOf(title: String) = runBlocking {
             world.database.books().search(title).single().cover?.let { java.io.File(it) }
+        }
+    }
+
+    @Test
+    fun `a comic can be listened to nowhere and every button says why`() {
+        val why = "It's made of pictures, with no text to read aloud."
+        World.now = World().with(listOf(World.Part {
+            val filesDir = ApplicationProvider.getApplicationContext<Context>().filesDir
+            val file = File(filesDir, "town.cbz").apply { writeBytes(sample("town.cbz")) }
+            val comic = FoundBook("c", "Batman", "DC", listOf(FoundFile("cbz", saved = file.path)), language = "en")
+            database.books().add(Phone.Id, listOf(comic), now = 1)
+            // Only a book that was opened is on Home with a button.
+            database.readings().put(Reading(work("Batman"), fraction = 0.4, openedAt = 2))
+        }))
+        open {
+            val work = now { work("Batman") }
+            fun isGrey(code: String, label: String) {
+                expect(code)
+                assertThat(soon { exists(why) }).isTrue()
+                find(code, Walker.has(label))!!.assertIsNotEnabled()
+            }
+            open(To.Read(work))
+            expect("E1")
+            open(To.ReaderMenu(work))
+            isGrey("E10", "Listen with")
+            open(To.Book(BookRef.Yours(work)))
+            isGrey("D1", "Listen")
+            open(To.Home)
+            isGrey("B1", "Listen")
         }
     }
 }

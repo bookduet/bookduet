@@ -111,7 +111,7 @@ internal class StarDict(folder: File) : Closeable {
             else -> ""
         }
 
-        private fun escaped(text: String) = org.bookduet.screen.reader.file.escaped(text)
+        private fun escaped(text: String) = org.bookduet.file.escaped(text)
     }
 
     override fun close() = texts.close()

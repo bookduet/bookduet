@@ -3,6 +3,7 @@ package org.bookduet.screen.reader.page
 import android.content.Context
 import android.view.View
 import kotlinx.coroutines.flow.Flow
+import org.bookduet.file.BookFiles
 
 /** The page a book is shown on: one web view, for one book. Everything here is for the main thread. */
 interface Page {

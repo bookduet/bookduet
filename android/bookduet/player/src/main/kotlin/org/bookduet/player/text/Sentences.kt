@@ -1,0 +1,39 @@
+package org.bookduet.player.text
+
+import java.text.BreakIterator
+import java.util.Locale
+
+/** A voice takes only so much at once, and starts sooner with less. */
+private const val Longest = 400
+private const val SoftHyphen = "\u00AD"
+private val Spaces = Regex(" +")
+
+/** Where each sentence of [text], a paragraph without line breaks, starts and ends. */
+internal fun sentencesIn(text: String, language: Locale): List<Pair<Int, Int>> {
+    if (text.none(Char::isLetterOrDigit)) return emptyList()
+    val breaks = BreakIterator.getSentenceInstance(language).apply { setText(text) }
+    return generateSequence(breaks.next().takeIf { it > 0 }) { breaks.next().takeIf { it != BreakIterator.DONE } }
+        .toList().let { listOf(0) + it }.zipWithNext()
+        .flatMap { (from, to) -> shorter(text, from, to) }
+        .map { (from, to) ->
+            val end = text.substring(from, to).trimEnd().length + from
+            (from until end).firstOrNull { text[it] != ' ' } to end
+        }
+        .mapNotNull { (from, to) -> from?.let { it to to } }
+        .filter { (from, to) -> text.substring(from, to).any(Char::isLetterOrDigit) }
+}
+
+/** As a voice is to say it. */
+internal fun spoken(text: String) = text.replace(Spaces, " ").replace(SoftHyphen, "")
+
+private fun shorter(text: String, from: Int, to: Int): List<Pair<Int, Int>> = buildList {
+    var start = from
+    while (to - start > Longest) {
+        val most = text.substring(start, start + Longest)
+        val pause = most.lastIndexOfAny(charArrayOf(',', ';', ':')).takeIf { it > Longest / 2 } ?: most.lastIndexOf(' ')
+        val end = start + (if (pause > 0) pause + 1 else Longest)
+        add(start to end)
+        start = end
+    }
+    add(start to to)
+}

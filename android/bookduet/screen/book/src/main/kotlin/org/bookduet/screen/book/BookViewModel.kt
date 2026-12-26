@@ -6,19 +6,25 @@ import dev.zacsweers.metro.Inject
 import java.time.Clock
 import java.time.LocalDate
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import org.bookduet.library.Aloud
 import org.bookduet.library.Country
+import org.bookduet.library.Hearing
 import org.bookduet.library.NextReads
 import org.bookduet.library.Opinions
 import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Undo
+import org.bookduet.library.WhySilent
 import org.bookduet.library.sync.Syncing
 import org.bookduet.server.Advice
 import org.bookduet.server.KeptScores
@@ -42,7 +48,8 @@ class BookParts(
     val sittings: Sittings,
     val savings: Savings,
     val saver: Saver,
-    val clock: Clock
+    val clock: Clock,
+    val aloud: Aloud
 )
 
 /** What is known of a book beyond its copies. */
@@ -64,6 +71,8 @@ data class BookState(
     val saving: Map<Long, Saving> = emptyMap(),
     /** Whether the reader listened to it last, and didn't read. */
     val heardLast: Boolean = false,
+    /** Why nobody can read it aloud, once that is known. */
+    val silent: WhySilent? = null,
     /** When a server last said where the other devices are. */
     val checkedAt: Long? = null,
     /** The copies the app fetched, which it can take from the phone again. */
@@ -93,13 +102,18 @@ class BookViewModel(private val parts: BookParts, private val more: BookAdvice, 
                 connected.associate { source -> source.id to source.name },
                 saving.associateBy(Saving::copy),
                 heardLast(places),
-                checkedAt,
-                it.copies.filter { copy -> copy.saved != null && copy.source in servers },
-                parts.clock.millis(),
-                LocalDate.now(parts.clock)
+                checkedAt = checkedAt,
+                fetched = it.copies.filter { copy -> copy.saved != null && copy.source in servers },
+                now = parts.clock.millis(),
+                today = LocalDate.now(parts.clock)
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
+    }.combine(silence()) { state, silent -> state?.copy(silent = silent) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
+
+    /** The page doesn't wait for it. */
+    private fun silence(): Flow<WhySilent?> =
+        parts.aloud.of(work).map { (it as? Hearing.No)?.why }.onStart { emit(null) }
 
     private fun heardLast(places: List<Place>) =
         places.filter { it.device == Place.ThisDevice }.maxByOrNull { it.seenAt }?.kind == PlaceKind.Audio

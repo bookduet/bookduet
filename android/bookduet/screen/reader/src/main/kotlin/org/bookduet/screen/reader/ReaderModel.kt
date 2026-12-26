@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.bookduet.library.Choices
+import org.bookduet.library.Hearing
 import org.bookduet.library.ListenChoices
 import org.bookduet.library.Listening
 import org.bookduet.library.Opinions
@@ -112,6 +113,8 @@ class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTool
         now.map { it.book }.distinctUntilChanged()
     ) { playing, isAway, back, forward, book -> PanelLook(playing, isAway, back, forward, fileOf(playing, book)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, PanelLook(null, false, 0, 0, null))
+
+    val hearing: StateFlow<Hearing?> = book.hearing
 
     var controls by mutableStateOf(false)
         private set

@@ -1,4 +1,4 @@
-package org.bookduet.screen.reader.file
+package org.bookduet.file
 
 import android.content.Context
 import android.net.Uri
@@ -10,13 +10,13 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.charset.Charset
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.bookduet.screen.reader.page.BookFiles
 
-/** Opens the file of a book, whatever it is, in a way the page can read. */
+/** Opens the file of a book, whatever it is, in a way the page and the voice can read. */
 @Inject
 class Opener(private val context: Context) {
 
@@ -115,19 +115,28 @@ class Opener(private val context: Context) {
     private fun made(from: File, make: (File) -> Unit) =
         made("${from.path} ${from.length()} ${from.lastModified()}", make)
 
-    /** What [make] writes for a file that [name] tells from all others, or what it wrote before. */
+    /**
+     * What [make] writes for a file that [name] tells from all others, or what it wrote before. The page and the voice
+     * may open the same book at once: then one waits for the other, and nobody for another book.
+     */
     private fun made(name: String, make: (File) -> Unit): File {
-        val folder = File(context.cacheDir, "opened").apply { mkdirs() }
         val code = MessageDigest.getInstance("SHA-256").digest(name.toByteArray()).toHexString()
-        val file = folder.resolve(code)
-        if (!file.exists()) {
-            val half = folder.resolve("$code.part")
-            make(half)
-            if (!half.renameTo(file)) throw IOException("Can't keep it")
+        return synchronized(Making.computeIfAbsent(code) { Any() }) {
+            val folder = File(context.cacheDir, "opened").apply { mkdirs() }
+            val file = folder.resolve(code)
+            if (!file.exists()) {
+                val half = folder.resolve("$code.part")
+                try {
+                    make(half)
+                    if (!half.renameTo(file)) throw IOException("Can't keep it")
+                } finally {
+                    half.delete()
+                }
+            }
+            file.setLastModified(System.currentTimeMillis())
+            clear(folder)
+            file
         }
-        file.setLastModified(System.currentTimeMillis())
-        folder.listFiles().orEmpty().sortedByDescending(File::lastModified).drop(Kept).forEach { it.delete() }
-        return file
     }
 
     private fun InputStream.copyAtMost(most: Long, to: File) = to.outputStream().use { out ->
@@ -143,11 +152,11 @@ class Opener(private val context: Context) {
     }
 
     private companion object {
+        val Making = ConcurrentHashMap<String, Any>()
         const val Mark = 1024
 
         /** What is often packed in a zip of its own, such as a `.fb2.zip`. A text may be about a comic. */
         val Zipped = setOf("fb2", "mobi", "azw3", "prc", "pdf")
-        const val Kept = 6
         const val LongestBook = 256L * 1024 * 1024
         val Declaration = Regex("""^\s*<\?xml.*?\?>""", RegexOption.DOT_MATCHES_ALL)
     }
@@ -162,4 +171,14 @@ private fun zipOf(file: File): ZipFile = try {
     } catch (problem: ZipException) {
         throw CantOpen(Why.Damaged, problem)
     }
+}
+
+private const val Kept = 12
+private const val LongAgo = 24 * 60 * 60 * 1000L
+
+/** Keeps the last files in [folder]. What is half made may still be on its way, unless it is from long ago. */
+private fun clear(folder: File) {
+    val (halves, whole) = folder.listFiles().orEmpty().partition { it.name.endsWith(".part") }
+    whole.sortedByDescending(File::lastModified).drop(Kept).forEach { it.delete() }
+    halves.filter { it.lastModified() < System.currentTimeMillis() - LongAgo }.forEach { it.delete() }
 }

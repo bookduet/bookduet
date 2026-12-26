@@ -91,7 +91,6 @@
     <string name="try_it">Try</string>
     <string name="always_offline">Always works offline</string>
     <string name="narration_note">Narration never changes the book\'s own score.</string>
-    <string name="nobody_reads">Nothing here can be listened to. A book in EPUB or FB2 can be read aloud.</string>
     <string name="open_failed">No app here can open %1$s</string>
 
     <!-- D8, AI voice -->

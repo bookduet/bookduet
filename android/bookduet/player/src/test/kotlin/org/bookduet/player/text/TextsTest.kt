@@ -9,10 +9,13 @@ import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
+import org.bookduet.file.Opener
+import org.bookduet.library.WhySilent
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Saver
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Copy
+import org.bookduet.testing.sample
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +27,7 @@ class TextsTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private var address = ""
     private val texts = Texts(
-        app,
+        Opener(app),
         object : Saver {
             override suspend fun here(copy: Copy) = Opened.Here(address)
             override suspend fun save(copies: List<Copy>) = Unit
@@ -36,6 +39,7 @@ class TextsTest {
     private fun said() = runBlocking {
         texts.of(
             Copy(work = 1, source = "phone", key = "1", format = "fb2"),
+            "Book",
             "ru"
         ).chapters.single().sentences.single().text
     }
@@ -72,6 +76,27 @@ class TextsTest {
         assertThrows(SourceProblem.NotFound::class.java) { said() }
         address = File(app.cacheDir, "gone.fb2").path
         assertThrows(SourceProblem.NotFound::class.java) { said() }
+    }
+
+    @Test
+    fun `a plain text is read as the page shows it, with its chapters`() {
+        address = File(app.cacheDir, "town.txt").apply {
+            writeBytes(sample("town.txt"))
+        }.path
+        val copy = Copy(id = 1, work = 1, source = "phone", key = "1", format = "txt")
+        val text = runBlocking { texts.of(copy, "Town", "ru") }
+        assertThat(text.chapters.map { it.title }).containsAtLeast("Глава 1", "Глава 2").inOrder()
+        assertThat(text.chapters.flatMap { it.sentences }.map { it.at }).doesNotContain(null)
+    }
+
+    @Test
+    fun `what turns out to have no words says why, and is remembered`() {
+        val pictures = zip("1.jpg" to "a picture")
+        val copy = Copy(id = 1, work = 1, source = "phone", key = "1", format = "zip", saved = pictures.path)
+        val problem = assertThrows(NoWords::class.java) { runBlocking { texts.of(copy, "Book", "ru") } }
+        assertThat(problem.why).isEqualTo(WhySilent.Pictures)
+        pictures.delete()
+        assertThat(runBlocking { texts.whySilent(copy, "Book", isHere = false) }).isEqualTo(WhySilent.Pictures)
     }
 
     private companion object {

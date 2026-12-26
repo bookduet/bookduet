@@ -6,11 +6,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.lang.reflect.Proxy
 import java.time.Clock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -20,10 +22,13 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import org.bookduet.library.Aloud
+import org.bookduet.library.Hearing
 import org.bookduet.library.NextReads
 import org.bookduet.library.Progress
 import org.bookduet.library.RoomShelf
 import org.bookduet.library.Settings
+import org.bookduet.library.WhySilent
 import org.bookduet.library.sync.SyncParts
 import org.bookduet.library.sync.Syncing
 import org.bookduet.server.KeptScores
@@ -90,13 +95,20 @@ class HomeViewModelTest {
         scope
     )
 
+    private var hears: (Long) -> Flow<Hearing> = { emptyFlow() }
+    private val aloud = object : Aloud {
+        override fun silence(work: Long) = emptyFlow<WhySilent?>()
+        override fun of(work: Long, open: Long?) = hears(work)
+    }
+
     private fun home(next: NextReads = this.next) = HomeViewModel(
         HomeParts(
             RoomShelf(database.books(), database.readings()),
             next,
             silent(),
             syncing(),
-            KeptScores(silent(), database.books(), scope)
+            KeptScores(silent(), database.books(), scope),
+            aloud
         ),
         flowOf(true)
     )
@@ -109,6 +121,21 @@ class HomeViewModelTest {
         database.books().setOpened(emma.id, 1)
         val shown = withTimeout(5_000) { home().state.first { it != null } }
         assertThat(shown?.last?.work?.title).isEqualTo("Emma")
+    }
+
+    @Test
+    fun `the book to go on with says why it can't be heard, once that is known`() = runBlocking {
+        database.books().add("s", listOf(FoundBook("1", "Emma", "Jane Austen", listOf(FoundFile("cbz")))), now = 1)
+        val emma = database.books().search("Emma").single()
+        database.readings().put(Reading(emma.id, fraction = 0.3, openedAt = 1))
+        database.books().setOpened(emma.id, 1)
+        val known = CompletableDeferred<Hearing>()
+        hears = { work -> flow { if (work == emma.id) emit(known.await()) } }
+        val state = home().state
+        assertThat(withTimeout(5_000) { state.first { it?.last != null } }?.hearing).isNull()
+        val why = Hearing.No(WhySilent.Pictures)
+        known.complete(why)
+        assertThat(withTimeout(5_000) { state.first { it?.hearing != null } }?.hearing).isEqualTo(why)
     }
 
     @Test

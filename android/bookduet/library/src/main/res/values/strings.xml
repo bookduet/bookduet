@@ -2,4 +2,14 @@
 <resources>
     <!-- A folder, beside those the reader picked on their phone -->
     <string name="brought_folder">Files you brought</string>
+
+    <!-- Why a book can't be read aloud -->
+    <string name="silent_pictures">It\'s made of pictures, with no text to read aloud.</string>
+    <string name="silent_scan">Its pages are photographs, with no text to read aloud.</string>
+    <string name="silent_locked">It\'s locked by its shop, so no voice can read it.</string>
+    <string name="silent_old_android">Reading a PDF aloud needs Android 15 or newer.</string>
+    <string name="silent_no_voice">This phone has no voice for its language. Android\'s settings can add one.</string>
+    <string name="silent_online_voice">Only an online voice can read it, which would get its text. Allow that in Privacy.</string>
+    <string name="silent_damaged">The file can\'t be read. It may be damaged.</string>
+    <string name="silent_format">The app can\'t open this kind of file.</string>
 </resources>

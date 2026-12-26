@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -22,6 +23,7 @@ import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -30,6 +32,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+
+/** What can't be used now, as Material shows it. */
+const val Faded = 0.38f
 
 /** The parts a row can start and end with, around a title and a line of text. The whole row is one thing to tap. */
 @Composable
@@ -40,17 +45,22 @@ fun PlainRow(
     @DrawableRes icon: Int? = null,
     start: (@Composable () -> Unit)? = null,
     below: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
     end: (@Composable RowScope.() -> Unit)? = null
 ) {
+    val faded = Modifier.alpha(if (enabled) 1f else Faded)
     Row(
         modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Side, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         start?.invoke()
-        if (icon != null) Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary)
+        if (icon != null) {
+            val tint = if (enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current
+            Icon(painterResource(icon), null, faded, tint)
+        }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, faded, style = MaterialTheme.typography.titleMedium)
             if (text != null) SoftText(text)
             below?.invoke()
         }
@@ -58,7 +68,9 @@ fun PlainRow(
     }
 }
 
-/** Leads to a screen, and may say what is there: "Look  Dark >". */
+/**
+ * Leads to a screen, and may say what is there: "Look  Dark >". When it can't lead there it is grey and says [whyNot].
+ */
 @Composable
 fun GoRow(
     title: String,
@@ -66,8 +78,13 @@ fun GoRow(
     modifier: Modifier = Modifier,
     text: String? = null,
     value: String? = null,
-    @DrawableRes icon: Int? = null
+    @DrawableRes icon: Int? = null,
+    whyNot: String? = null
 ) {
+    if (whyNot != null) {
+        val off = modifier.clickable(enabled = false, role = Role.Button) {}
+        return PlainRow(title, off, whyNot, icon, enabled = false)
+    }
     val below = isLargeText
     val lines = if (below) listOfNotNull(text, value).joinToString("\n").ifEmpty { null } else text
     PlainRow(title, modifier.clickable(role = Role.Button, onClick = onClick), lines, icon) {

@@ -8,11 +8,8 @@ import java.net.ServerSocket
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -22,7 +19,6 @@ import okio.Buffer
 import org.bookduet.library.Choices
 import org.bookduet.library.Here
 import org.bookduet.library.ListenChoices
-import org.bookduet.library.Playing
 import org.bookduet.library.Progress
 import org.bookduet.library.Sleep
 import org.bookduet.library.Voice
@@ -31,68 +27,13 @@ import org.bookduet.store.FoundFile
 import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 import org.bookduet.store.isAudio
-import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
-class PlayerTest {
-    private val listener = Listener()
-    private val player = listener.player
-    private val now get() = checkNotNull(listener.now)
-
-    @After
-    fun close() = listener.close()
-
-    private fun play(work: Long, voice: Voice? = null, atMillis: Long? = null) {
-        player.play(work, voice, atMillis)
-        soon("the book") { listener.now?.work == work && now.ofMillis != null }
-        soon("the sound") {
-            if (!player.deck.player.isPlaying) listener.hear(20)
-            player.deck.player.isPlaying
-        }
-    }
-
-    private fun pause(work: Long, kind: PlaceKind = PlaceKind.Audio) = player.pause().let {
-        soon("the place") { listener.place(work, kind)?.seenAt == listener.clock.millis() }
-        checkNotNull(listener.place(work, kind))
-    }
-
-    /** The reader reads on by eye, a moment later. */
-    private fun read(work: Long, fraction: Double, at: String) {
-        listener.clock.now += 1_000
-        waitFor { listener.progress.at(Here(work, PlaceKind.Text, fraction, at)) }
-    }
-
-    /** The sentence a voice starts with. With no sound to come out, it may be further a moment later. */
-    private fun startOf(work: Long) = told { play(work) }.firstNotNullOf { it?.sentence }
-
-    private fun saidOf(work: Long) = checkNotNull(listener.place(work, PlaceKind.Text)).at
-
-    /** Everything that is told of the player while [what] goes on. */
-    private fun told(what: () -> Unit): List<Playing?> {
-        val all = mutableListOf<Playing?>()
-        val watching = CoroutineScope(Dispatchers.Main.immediate).launch { player.now.collect { all += it } }
-        what()
-        watching.cancel()
-        return all
-    }
-
-    private val part get() = now.atMillis.toDouble() / now.ofMillis!!
-
-    private fun words(count: Int) = List(count) { "Word $it." }
-
-    private fun text(sentences: List<String>): FoundFile {
-        val file = File(listener.context.cacheDir, "text.fb2")
-        val half = sentences.chunked(sentences.size / 2) { part ->
-            part.joinToString("", "<section>", "</section>") { "<p>$it</p>" }
-        }
-        file.writeText("<FictionBook><body>${half.joinToString("")}</body></FictionBook>")
-        return FoundFile("fb2", saved = file.path)
-    }
-
+class PlayerTest : PlayerSteps() {
     @Test
     fun `plays a file and keeps the place, by ear and by eye`() {
         val work = listener.recording()
@@ -457,8 +398,8 @@ class PlayerTest {
         assertThat(problemWith(listener.book(FoundFile("mp3", saved = broken.path), title = "A")))
             .contains("can't be played")
         assertThat(
-            problemWith(listener.book(FoundFile("mobi", saved = broken.path), title = "B", source = "phone"))
-        ).contains("EPUB and FB2")
+            problemWith(listener.book(FoundFile("cbz", saved = broken.path), title = "B", source = "phone"))
+        ).contains("made of pictures")
         assertThat(problemWith(listener.book(FoundFile("mp3"), title = "C"))).contains("can't be reached")
         listener.speech.fails = true
         assertThat(

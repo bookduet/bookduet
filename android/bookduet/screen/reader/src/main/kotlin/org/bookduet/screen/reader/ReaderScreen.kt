@@ -52,6 +52,8 @@ import org.bookduet.ui.drawn
 internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
     val now by model.now.collectAsStateWithLifecycle()
     val habits by model.habits.collectAsStateWithLifecycle()
+    // Asked from the start, so that it is known when the controls or the menu show it.
+    model.hearing.collectAsStateWithLifecycle()
     val paper = habits.papers.now().paper()
     val stage = now.stage
     val open = stage == BookNow.Stage.Open

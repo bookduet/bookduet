@@ -8,6 +8,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
+import org.bookduet.library.Hearing
 import org.bookduet.nav.BookRef
 import org.bookduet.nav.Go
 import org.bookduet.nav.LocalOutside
@@ -35,7 +36,10 @@ class HomeScreens(private val parts: HomeParts) : Screens {
                     onSearch = { go.to(To.Search()) },
                     onCheck = model::check,
                     onOpen = { go.to(To.Book(BookRef.Yours(it))) },
-                    onListen = { go.listen(it.work.id, it.hasText) },
+                    onListen = {
+                        val book = it.work.id
+                        if (shown.hearing == Hearing.OnServer) go.to(To.AiVoice(book)) else go.listen(book, it.hasText)
+                    },
                     onRead = { go.to(To.Read(it)) },
                     onSeen = model::seen
                 )

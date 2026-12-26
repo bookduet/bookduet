@@ -64,7 +64,9 @@ internal class Spoken(
 
     override fun pieceAt(place: String): Int? {
         val wanted = Cfi.of(place) ?: return null
-        return places.indexOfLast { it != null && it <= wanted }.takeIf { it >= 0 }
+        // The place of a whole page or paragraph is that of its first sentence.
+        val first = places.indexOfFirst { it != null && it in wanted }
+        return (if (first >= 0) first else places.indexOfLast { it != null && it <= wanted }).takeIf { it >= 0 }
     }
 
     override fun close() {

@@ -1,6 +1,6 @@
 @file:Suppress("MagicNumber") // The marks at the start of a text.
 
-package org.bookduet.screen.reader.file
+package org.bookduet.file
 
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException

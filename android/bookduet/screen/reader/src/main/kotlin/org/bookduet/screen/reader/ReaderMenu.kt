@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import org.bookduet.library.WhySilent
 import org.bookduet.nav.BookRef
 import org.bookduet.nav.ContentsPart
 import org.bookduet.nav.To
@@ -20,7 +21,14 @@ import org.bookduet.ui.SheetContent
 
 /** E10 */
 @Composable
-internal fun ReaderMenuSheet(now: BookNow, work: Long, checked: Long?, onBookmark: () -> Unit, go: (To) -> Unit) {
+internal fun ReaderMenuSheet(
+    now: BookNow,
+    work: Long,
+    checked: Long?,
+    silent: WhySilent?,
+    onBookmark: () -> Unit,
+    go: (To) -> Unit
+) {
     val marked = now.spot?.bookmarks?.isNotEmpty() == true
     val audio = now.book?.copies?.any { it.isAudio } == true
     SheetContent("E10", null) {
@@ -46,7 +54,8 @@ internal fun ReaderMenuSheet(now: BookNow, work: Long, checked: Long?, onBookmar
                 stringResource(R.string.listen_with),
                 { go(To.Narrators(work)) },
                 value = stringResource(if (audio) R.string.audiobook else R.string.computer_voice),
-                icon = UiR.drawable.ic_headphones
+                icon = UiR.drawable.ic_headphones,
+                whyNot = silent?.let { stringResource(it.text) }
             )
             GoRow(stringResource(R.string.page_settings), { go(To.PageSettings) }, icon = UiR.drawable.ic_sun)
             GoRow(

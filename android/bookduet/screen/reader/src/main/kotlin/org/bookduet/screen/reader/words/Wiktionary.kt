@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.bookduet.screen.reader.file.escaped
+import org.bookduet.file.escaped
 
 /** The free dictionary that anyone can write in. It is told the word and nothing else. */
 @Inject

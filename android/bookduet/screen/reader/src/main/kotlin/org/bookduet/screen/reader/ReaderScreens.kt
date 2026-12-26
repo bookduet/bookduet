@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -23,6 +24,7 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.bookduet.library.Hearing
 import org.bookduet.library.PageColours
 import org.bookduet.library.Settings
 import org.bookduet.library.Undo
@@ -219,11 +221,12 @@ class ReaderScreens(
         val book = hold.book
         val now by book.state.collectAsStateWithLifecycle()
         val checked by book.places.checkedAt.collectAsStateWithLifecycle(null)
+        val hearing by book.hearing.collectAsStateWithLifecycle()
         val messages = LocalMessages.current
         val undo = stringResource(UiR.string.undo)
         val said = stringResource(if (now.spot?.bookmarks?.isNotEmpty() == true) R.string.unmarked else R.string.marked)
         val since = checked?.let { (book.places.today().toInstant().toEpochMilli() - it) / Minute }
-        ReaderMenuSheet(now, work, since, {
+        ReaderMenuSheet(now, work, since, (hearing as? Hearing.No)?.why, {
             hold.run {
                 messages.undoable(said, undo, book.marks.toggleBookmark())
                 go.back()

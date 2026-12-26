@@ -39,8 +39,10 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import java.text.NumberFormat
 import org.bookduet.library.CloseBooks
+import org.bookduet.library.Hearing
 import org.bookduet.library.NextPart
 import org.bookduet.library.ShelfBook
+import org.bookduet.library.WhySilent
 import org.bookduet.ui.Card
 import org.bookduet.ui.Cover
 import org.bookduet.ui.Heading
@@ -109,7 +111,7 @@ private fun OfflineNote() {
 private fun GoOn(state: HomeState, taps: HomeTaps) {
     state.last?.let {
         Heading(stringResource(R.string.go_on))
-        LastBook(it, taps)
+        LastBook(it, (state.hearing as? Hearing.No)?.why, taps)
     }
     if (state.nextParts.isNotEmpty()) {
         Heading(stringResource(R.string.next_in_series))
@@ -119,7 +121,7 @@ private fun GoOn(state: HomeState, taps: HomeTaps) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LastBook(book: ShelfBook, taps: HomeTaps) {
+private fun LastBook(book: ShelfBook, silent: WhySilent?, taps: HomeTaps) {
     val work = book.work
     Row(
         Modifier.fillMaxWidth().clickable { taps.onOpen(work.id) }.padding(horizontal = Side, vertical = 8.dp),
@@ -138,28 +140,29 @@ private fun LastBook(book: ShelfBook, taps: HomeTaps) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // What it was last is what it most likely is now: an audiobook is listened to.
-                SmallButton(stringResource(R.string.listen), book.hasAudio, UiR.drawable.ic_play) {
+                SmallButton(stringResource(R.string.listen), book.hasAudio, UiR.drawable.ic_play, silent == null) {
                     taps.onListen(book)
                 }
                 if (book.hasText) {
                     SmallButton(stringResource(R.string.read), !book.hasAudio, null) { taps.onRead(work.id) }
                 }
             }
+            if (silent != null) SoftText(stringResource(silent.text))
         }
     }
 }
 
 @Composable
-private fun SmallButton(text: String, main: Boolean, icon: Int?, onClick: () -> Unit) {
+private fun SmallButton(text: String, main: Boolean, icon: Int?, enabled: Boolean = true, onClick: () -> Unit) {
     val content: @Composable () -> Unit = {
         if (icon != null) Icon(painterResource(icon), null, Modifier.padding(end = 6.dp).size(16.dp))
         Text(text)
     }
     val space = ButtonDefaults.ContentPadding
     if (main) {
-        Button(onClick, contentPadding = space) { content() }
+        Button(onClick, enabled = enabled, contentPadding = space) { content() }
     } else {
-        OutlinedButton(onClick, contentPadding = space) { content() }
+        OutlinedButton(onClick, enabled = enabled, contentPadding = space) { content() }
     }
 }
 

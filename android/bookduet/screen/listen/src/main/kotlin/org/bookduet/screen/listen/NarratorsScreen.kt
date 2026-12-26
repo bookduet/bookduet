@@ -7,6 +7,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.bookduet.library.ReadingVoice
 import org.bookduet.library.Voice
+import org.bookduet.library.WhySilent
 import org.bookduet.ui.LinkText
 import org.bookduet.ui.Note
 import org.bookduet.ui.Page
@@ -26,6 +27,8 @@ data class NarratorsLook(
     val inShops: List<InShop>,
     val fromServer: Boolean,
     val fromPhone: Boolean,
+    /** Why the voice of the phone can't read it. Null when it can, or when that isn't known yet. */
+    val silent: WhySilent?,
     val chosen: Voice?,
     /** The voice of the phone that would read, when that is known. */
     val phoneVoice: ReadingVoice.OnPhone? = null
@@ -104,8 +107,8 @@ fun NarratorsScreen(
             }
         }
         item {
-            val nobody = look.yours.isEmpty() && !look.fromServer && !look.fromPhone
-            Note(stringResource(if (nobody) R.string.nobody_reads else R.string.narration_note))
+            val nobody = look.silent?.takeIf { look.yours.isEmpty() && !look.fromServer }
+            Note(stringResource(nobody?.text ?: R.string.narration_note))
         }
     }
 }

@@ -1,4 +1,4 @@
-package org.bookduet.screen.reader.file
+package org.bookduet.file
 
 import android.content.Context
 import androidx.core.net.toUri
@@ -7,10 +7,12 @@ import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.charset.Charset
+import java.util.concurrent.CountDownLatch
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
-import org.bookduet.screen.reader.page.BookFiles
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
@@ -171,5 +173,24 @@ class OpenerTest {
         assertThat(
             listOf("p10.jpg", "p9.jpg", "P1.jpg").sortedWith(ByNumbers)
         ).containsExactly("P1.jpg", "p9.jpg", "p10.jpg").inOrder()
+    }
+
+    @Test
+    fun `a book that takes long to copy holds up no other`() {
+        val resolver = shadowOf(ApplicationProvider.getApplicationContext<Context>().contentResolver)
+        val slow = CountDownLatch(1)
+        val asked = CountDownLatch(1)
+        resolver.registerInputStreamSupplier("content://books/slow".toUri()) {
+            asked.countDown()
+            slow.await()
+            "<FictionBook/>".byteInputStream()
+        }
+        resolver.registerInputStreamSupplier("content://books/quick".toUri()) { "<FictionBook/>".byteInputStream() }
+        val opening = thread { runBlocking { opener.open("content://books/slow", "Slow").close() } }
+        asked.await()
+        runBlocking { withTimeout(5_000) { opener.open("content://books/quick", "Quick").close() } }
+        assertThat(opening.isAlive).isTrue()
+        slow.countDown()
+        opening.join()
     }
 }

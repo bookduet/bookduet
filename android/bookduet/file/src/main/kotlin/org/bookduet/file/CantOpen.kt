@@ -1,4 +1,4 @@
-package org.bookduet.screen.reader.file
+package org.bookduet.file
 
 /** Why a book doesn't open, in the ways the reader can do something about. */
 enum class Why {

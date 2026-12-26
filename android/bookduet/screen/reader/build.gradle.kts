@@ -16,6 +16,7 @@ val lirellePage = tasks.register<LirellePage>("lirellePage") {
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(lirellePage, LirellePage::assets) }
 
 dependencies {
+    implementation(project(":bookduet:file"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.webkit)

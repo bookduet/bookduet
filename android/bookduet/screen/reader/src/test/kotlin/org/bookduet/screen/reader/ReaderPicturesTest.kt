@@ -23,6 +23,7 @@ import org.bookduet.library.PageColours
 import org.bookduet.library.Playing
 import org.bookduet.library.Settings
 import org.bookduet.library.ShelfBook
+import org.bookduet.library.WhySilent
 import org.bookduet.library.sync.Checked
 import org.bookduet.nav.ContentsPart
 import org.bookduet.nav.Go
@@ -33,7 +34,7 @@ import org.bookduet.screen.reader.book.Finding
 import org.bookduet.screen.reader.book.Length
 import org.bookduet.screen.reader.book.Spot
 import org.bookduet.screen.reader.book.TwoPages
-import org.bookduet.screen.reader.file.Why
+import org.bookduet.file.Why
 import org.bookduet.screen.reader.look.BottomLine
 import org.bookduet.screen.reader.look.Fonts
 import org.bookduet.screen.reader.look.FontsScreen
@@ -163,7 +164,13 @@ class ReaderPicturesTest {
     }
 
     @Test
-    fun menu() = checkPictures("menu") { Sheet { ReaderMenuSheet(now, 1, checked = 2, {}, {}) } }
+    fun menu() = checkPictures("menu") { Sheet { ReaderMenuSheet(now, 1, checked = 2, null, {}, {}) } }
+
+    @Test
+    fun `menu of a comic`() = checkPictures("menu_silent") {
+        val comic = now.copy(book = book.copy(copies = listOf(Copy(1, 1, "phone", "a", "cbz"))))
+        Sheet { ReaderMenuSheet(comic, 1, checked = 2, WhySilent.Pictures, {}, {}) }
+    }
 
     @Test
     fun look() = checkPictures("look") {

@@ -16,6 +16,8 @@ work = "2.12.0"
 adaptive-navigation3 = { module = "androidx.compose.material3.adaptive:adaptive-navigation3", version.ref = "adaptiveNavigation3" }
 coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "coroutines" }
 documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
+# Reads HTML as a browser does, so that places in it are the ones the page tells.
+jsoup = { module = "org.jsoup:jsoup", version = "1.24.1" }
 lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version = "2.11.1" }
 media3-extractor = { module = "androidx.media3:media3-extractor", version.ref = "media3" }
 media3-inspector = { module = "androidx.media3:media3-inspector", version.ref = "media3" }

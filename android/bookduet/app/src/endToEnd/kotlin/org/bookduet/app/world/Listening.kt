@@ -8,6 +8,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -76,11 +77,14 @@ class DrawnServer(private val world: World) : Source, HasAdvice {
 
 /** A phone with one voice for each language. It says everything as silence. */
 object DrawnSpeech : Speech {
+    val said = CopyOnWriteArrayList<String>()
+
     override suspend fun voices() = listOf("ru-RU", "en-GB").map { language ->
         PhoneVoice(language, Locale.forLanguageTag(language), offline = true, quality = 300)
     }
 
     override suspend fun say(text: String, voice: PhoneVoice, to: File) {
+        said += text
         val rate = 8_000
         val data = rate * 2
         to.writeBytes(

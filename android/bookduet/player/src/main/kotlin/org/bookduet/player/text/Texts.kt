@@ -1,84 +1,135 @@
 package org.bookduet.player.text
 
-import android.content.Context
-import android.net.Uri
-import app.tfdn.lirelle.core.reader.archive.EpubArchive
+import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
-import java.io.BufferedInputStream
-import java.io.File
-import java.io.FileNotFoundException
-import java.io.IOException
-import java.io.InputStream
+import dev.zacsweers.metro.SingleIn
 import java.util.Locale
-import java.util.zip.ZipInputStream
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okio.Path.Companion.toOkioPath
+import org.bookduet.file.BookFiles
+import org.bookduet.file.CantOpen
+import org.bookduet.file.Opener
+import org.bookduet.file.PicturePages
+import org.bookduet.file.WholeFile
+import org.bookduet.file.Why
+import org.bookduet.file.tellsWordsOfPdf
+import org.bookduet.library.WhySilent
+import org.bookduet.player.text.kindle.readKindle
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Saver
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Copy
 
-/** Reads the text of a copy, wherever it is. */
+/** The copy has nothing that a voice could read. */
+internal class NoWords(val why: WhySilent) : Exception(why.name)
+
+/** Reads the text of a copy, wherever it is, and knows which ones have none. */
 @Inject
-internal class Texts(private val context: Context, private val saver: Saver) {
+@SingleIn(AppScope::class)
+internal class Texts(private val opener: Opener, private val saver: Saver) {
+    /** What the files themselves have told, by copy, where it was and how long. */
+    private val looked = ConcurrentHashMap<Triple<Long, String?, Long?>, Told>()
 
-    suspend fun of(copy: Copy, language: String?): BookText = withContext(Dispatchers.IO) {
-        val here = saver.here(copy) as? Opened.Here ?: throw SourceProblem.Broken("no file")
-        try {
-            read(here, language?.let(::localeOf))
-        } catch (_: FileNotFoundException) {
-            throw SourceProblem.NotFound()
-        } catch (problem: IOException) {
-            throw SourceProblem.Broken("can't be read", problem)
-        } catch (_: SecurityException) {
-            // The app may no longer look into the folder.
-            throw SourceProblem.NotFound()
-        }.also { if (it.chapters.isEmpty()) throw SourceProblem.Broken("no text") }
+    private class Told(val why: WhySilent?)
+
+    /** Throws [NoWords] or a [SourceProblem]. */
+    suspend fun of(copy: Copy, title: String, language: String?): BookText = opened(copy, title) { files ->
+        val spoken = language?.let(::localeOf)
+        when (files) {
+            is PicturePages -> files.whySilent()?.let { throw NoWords(it) } ?: readPages(files, spoken)
+            is WholeFile if files.format == BookFiles.Format.Kindle -> readKindle(files.file, spoken)
+            is WholeFile -> files.file.inputStream().buffered().use { Fb2(spoken).read(it) }
+            else -> Epub(files, spoken).read()
+        }.also { if (it.chapters.isEmpty()) throw NoWords(WhySilent.Pictures) }
     }
 
-    /** What a file is, its first bytes say better than its name. */
-    private fun read(here: Opened.Here, language: Locale?): BookText {
-        if (!open(here).use { it.isZip() }) return open(here).use { Fb2(language).read(it) }
-        val inside = open(here).use { stream ->
-            fb2In(ZipInputStream(stream, Charsets.ISO_8859_1))?.let {
-                Fb2(language).read(it)
-            }
+    /** A comic may be in any format. Of all but an FB2, which isn't made for that, a few words tell. */
+    private fun BookFiles.checkWords() {
+        val some = when (this) {
+            is PicturePages -> whySilent()?.let { throw NoWords(it) } ?: return
+            is WholeFile if format == BookFiles.Format.Kindle -> readKindle(file, null, most = 1)
+            is WholeFile -> return
+            else -> Epub(this, null, most = 1).read()
         }
-        return inside
-            ?: archive(here) { EpubArchive(it.toOkioPath()).use { archive -> Epub(archive, language).read() } }
+        if (some.chapters.isEmpty()) throw NoWords(WhySilent.Pictures)
     }
-
-    private fun InputStream.isZip() = read() == 'P'.code && read() == 'K'.code
 
     /**
-     * Many FB2 are kept zipped, one in each archive. Old programs wrote the names in the letters of their own country,
-     * but the end of a name is the same in all of them. An EPUB is a zip too, and says so at its start.
+     * Why no voice can read [copy], or null when one can. For some only the file tells: it is looked into when it is on
+     * the phone, or [isHere] because it is open already.
      */
-    private fun fb2In(zip: ZipInputStream): InputStream? =
-        generateSequence { zip.nextEntry }.takeWhile { it.name != "mimetype" && !it.name.startsWith("META-INF/") }
-            .firstOrNull { it.name.endsWith(".fb2", ignoreCase = true) }?.let { zip }
-
-    private fun open(here: Opened.Here): InputStream = BufferedInputStream(
-        if (here.address.startsWith("/")) File(here.address).inputStream() else ofOtherApp(Uri.parse(here.address))
-    )
-
-    private fun ofOtherApp(file: Uri): InputStream = try {
-        context.contentResolver.openInputStream(file)
-    } catch (_: IllegalArgumentException) {
-        // So Android's own folders say that a file isn't there.
-        null
-    } ?: throw FileNotFoundException()
-
-    /** An archive is read from its end, which only a file can. */
-    private fun <T> archive(here: Opened.Here, what: (File) -> T): T {
-        if (here.address.startsWith("/")) return what(File(here.address))
-        val file = File.createTempFile("read", null, context.cacheDir)
+    suspend fun whySilent(copy: Copy, title: String, isHere: Boolean): WhySilent? {
+        byName(copy.format)?.let { return it }
+        looked[copy.file]?.let { return it.why }
+        val isWorthIt = isHere || copy.saved != null && !copy.isLargeElsewhere
+        if (copy.format !in Uncertain || !isWorthIt) return null
         return try {
-            open(here).use { from -> file.outputStream().use(from::copyTo) }
-            what(file)
-        } finally {
-            file.delete()
+            opened(copy, title) { it.checkWords() }
+            looked[copy.file] = Told(null)
+            null
+        } catch (problem: NoWords) {
+            problem.why
+        } catch (_: SourceProblem.Broken) {
+            WhySilent.Damaged
+        } catch (_: SourceProblem) {
+            // When it is played the reader hears what is wrong.
+            null
         }
+    }
+
+    private val Copy.file get() = Triple(id, saved, bytes)
+
+    /** One in another app's folder has to be copied to be opened. */
+    private val Copy.isLargeElsewhere get() = saved.orEmpty().startsWith("content:") && (bytes ?: 0) > Large
+
+    private fun byName(format: String): WhySilent? = when (format) {
+        "pdf" -> WhySilent.OldAndroid.takeUnless { tellsWordsOfPdf }
+        in Readable -> null
+        in Comics -> WhySilent.Pictures
+        else -> WhySilent.Format
+    }
+
+    /** Throws [NoWords], which is remembered, or a [SourceProblem]. */
+    private suspend fun <T> opened(copy: Copy, title: String, read: (BookFiles) -> T): T = try {
+        withContext(Dispatchers.IO) {
+            val here = saver.here(copy) as? Opened.Here ?: throw SourceProblem.Broken("no file")
+            opener.open(here.address, title).use(read)
+        }
+    } catch (problem: CancellationException) {
+        throw problem
+    } catch (@Suppress("TooGenericExceptionCaught") problem: Exception) {
+        val told = asTold(problem)
+        if (told is NoWords) looked[copy.file] = Told(told.why)
+        throw told
+    } catch (problem: OutOfMemoryError) {
+        // One book is too large for this phone. The others aren't.
+        throw SourceProblem.Broken("too large", problem)
+    }
+
+    /** What is odd in a file may come out as any exception: it is damaged, and the app isn't. */
+    private fun asTold(problem: Exception): Exception = when (problem) {
+        is NoWords, is SourceProblem -> problem
+        is CantOpen -> when (problem.why) {
+            Why.Gone -> SourceProblem.NotFound()
+            Why.Protected -> NoWords(WhySilent.Locked)
+            Why.Rar -> NoWords(WhySilent.Pictures)
+            Why.Kfx, Why.Unknown -> NoWords(WhySilent.Format)
+            else -> SourceProblem.Broken("can't be read", problem)
+        }
+        else -> SourceProblem.Broken("can't be read", problem)
+    }
+
+    private companion object {
+        const val Large = 32L * 1024 * 1024
+
+        /** A zip may hold any of the others. */
+        val Readable =
+            setOf("epub", "kepub", "fb2", "fb2.zip", "fbz", "azw3", "azw", "mobi", "prc", "txt", "pdf", "zip")
+        val Comics = setOf("cbz", "cbr", "cb7", "cbt", "cba")
+
+        /** A shop may have locked it, or it may hold nothing but pictures. */
+        val Uncertain = Readable - setOf("fb2", "fb2.zip", "fbz", "txt")
     }
 }

@@ -8,9 +8,11 @@ import kotlinx.coroutines.flow.flowOf
 import org.bookduet.library.CloseBook
 import org.bookduet.library.CloseBooks
 import org.bookduet.library.Common
+import org.bookduet.library.Hearing
 import org.bookduet.library.NextPart
 import org.bookduet.library.Score
 import org.bookduet.library.ShelfBook
+import org.bookduet.library.WhySilent
 import org.bookduet.store.Copy
 import org.bookduet.store.Reading
 import org.bookduet.store.Work
@@ -65,6 +67,12 @@ class HomePicturesTest {
                 syncs = true
             )
         )
+    }
+
+    @Test
+    fun comic() = checkPictures("comic") {
+        val batman = book(6, "Бэтмен", "Боб Кейн", null, 0.3, "cbz")
+        Home(HomeState(last = batman, hearing = Hearing.No(WhySilent.Pictures)))
     }
 
     @Test

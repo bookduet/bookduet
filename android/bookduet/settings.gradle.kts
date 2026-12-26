@@ -8,6 +8,7 @@ dependencyResolutionManagement {
 }
 
 include(":bookduet:app")
+include(":bookduet:file")
 include(":bookduet:library")
 include(":bookduet:nav")
 include(":bookduet:player")

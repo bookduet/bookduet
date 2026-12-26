@@ -412,6 +412,20 @@ class SleepTimerTest {
     }
 
     @Test
+    fun `after a seek during the fade the resume point is where playback went`() {
+        timer.start(SleepChoice.Minutes(1), book, chapterEnd)
+        tick()
+        listen(30_000L)
+        book = 2_000_000L
+        timer.moved(chapterEnd)
+        tick()
+        listen(30_000L)
+
+        assertThat(tick().pauseNow).isTrue()
+        assertThat(timer.resumePoint()).isEqualTo(1_995_000L)
+    }
+
+    @Test
     fun `the resume point never goes before the start of the book`() {
         timer.start(SleepChoice.EndOfChapter, 0, 3_000L)
         tick(3_000L, 3_000L)

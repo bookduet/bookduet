@@ -155,6 +155,8 @@ class SleepTimer(private val clock: MonotonicClock) {
             timer.moved = true
             return
         }
+        // Where the fade began was a time before the move, perhaps in another recording.
+        timer.fadeBeganAt = null
         if (timer.choice != SleepChoice.EndOfChapter) return
         if (chapterEndMs != timer.chapterEnd) {
             timer.chapterEnd = chapterEndMs

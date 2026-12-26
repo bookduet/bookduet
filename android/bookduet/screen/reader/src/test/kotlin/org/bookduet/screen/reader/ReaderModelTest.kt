@@ -2,7 +2,12 @@ package org.bookduet.screen.reader
 
 import androidx.lifecycle.ViewModelStore
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.bookduet.library.Hearing
 import org.bookduet.library.Undo
+import org.bookduet.library.WhySilent
 import org.bookduet.nav.To
 import org.bookduet.screen.reader.TestPage.Companion.cfi
 import org.bookduet.screen.reader.book.BookNow.Stage
@@ -71,6 +76,18 @@ class ReaderModelTest {
         read(To.Read(work, listen = true))
         assertThat(asked).containsExactly("play $work")
         assertThat(model.book.voice.isOn.value).isTrue()
+    }
+
+    @Test
+    fun `whether it can be listened to is asked while a screen wants to know`() {
+        val why = Hearing.No(WhySilent.Scan)
+        reader.aloud.says.value = why
+        read()
+        assertThat(reader.aloud.asked).isEmpty()
+        val watching = CoroutineScope(Dispatchers.Main.immediate).launch { model.hearing.collect {} }
+        soon("the answer") { model.hearing.value == why }
+        assertThat(reader.aloud.asked).containsExactly(reader.copies(work).single().id)
+        watching.cancel()
     }
 
     @Test

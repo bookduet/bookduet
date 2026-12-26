@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import okhttp3.OkHttpClient
+import org.bookduet.file.Opener
 import org.bookduet.library.Playing
 import org.bookduet.library.Progress
 import org.bookduet.library.Ready
@@ -108,14 +109,16 @@ internal class Listener {
         }
     }
     val narrations = ServerNarrations(shelf, voices, files, settings, database.answers(), ready, clock, scope)
+    private val texts = Texts(Opener(context), saver)
+    val aloud = HeardBooks(shelf, texts, narrations, voices)
     private val reels = Reels(
-        context, Recordings(context, http, sources, database.answers(), clock), Texts(context, saver), allowed, voices,
-        narrations, files, settings, scope
+        context, Recordings(context, http, sources, database.answers(), clock), texts, allowed, voices,
+        narrations, files, scope
     )
     val lastBook = LastBook(context)
     val progress = Progress(database.books(), database.readings(), database.places(), database.sittings(), clock)
     val player = Player(
-        context, http, shelf, database.places(), reels, settings, progress,
+        context, http, shelf, database.places(), Readers(voices, narrations, settings), reels, settings, progress,
         RoomOpinions(database.readings(), database.places(), clock) {}, lastBook, Online(context), clock, scope
     )
 
@@ -198,6 +201,9 @@ internal class TestServer : Source {
     /** Whether it takes questions and never answers. */
     var silent = false
 
+    /** Whether it can read the books it has. */
+    var reads = true
+
     /** Chapters it never finishes. */
     var slow = emptySet<Int>()
 
@@ -215,6 +221,7 @@ internal class TestServer : Source {
 
         override suspend fun chapters(key: String, voice: String): List<Narration.Chapter> {
             if (offline) throw SourceProblem.Unreachable("home", null)
+            if (!reads) throw SourceProblem.NotFound()
             return (1..3).map { Narration.Chapter(it, "Chapter $it", minutes, if (it in made) 1.0 else 0.0) }
         }
 

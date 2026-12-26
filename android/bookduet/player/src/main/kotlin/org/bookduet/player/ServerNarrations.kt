@@ -194,4 +194,14 @@ internal fun ReadingVoice.OnServer.asVoice() = Voice.Server(source, voice)
 /** What the server [source] calls the text of the book. Null when it has none. */
 internal fun ShelfBook.keyIn(source: String): String? = copies.find { it.source == source && !it.isAudio }?.key
 
+/** Throws a [SourceProblem]: [SourceProblem.NotFound] also when the server can't read this book. */
+internal suspend fun ServerNarrations.chaptersOf(
+    book: ShelfBook,
+    voice: Voice.Server
+): Pair<Narrating, List<Narration.Chapter>> {
+    val key = book.keyIn(voice.source) ?: throw SourceProblem.NotFound()
+    val narrating = Narrating(voice.source, key, voice.voice)
+    return narrating to chapters(narrating).first()
+}
+
 internal fun ShelfBook.language(): String = work.language ?: Locale.getDefault().language

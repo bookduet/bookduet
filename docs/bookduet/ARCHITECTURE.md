@@ -23,15 +23,18 @@ Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's 
 | `sources`                     | The list of sources and their contracts                          | `store`                             |
 | `library`                     | One book from many copies: matching, search, sorting. Reading histories: contract and import | `store`, `sources`                  |
 | `server`                      | Asks our server for scores, shops and suggestions                | `store`, `sources`                  |
-| `player`                      | Plays audiobooks and voices, also in the background              | `library`, `sources`, `store`       |
+| `file`                        | Opens the file of a book, whatever its format, for the page and the voice | nothing                    |
+| `player`                      | Plays audiobooks, reads any book with a text aloud, also in the background | `file`, `library`, `sources`, `store` |
 | `source/<name>`               | One place that has books                                         | `sources`, `server` (only our own)  |
 | `history/<name>`              | One reading history format                                       | `library`, `sources`, `store`       |
-| `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `library`, `server`, `sources`, `store` |
+| `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `file`, `library`, `server`, `sources`, `store` |
 | `testing`                     | Test support, never shipped                                      | `ui`, `sources`                     |
 
 A source, a history format and an area of screens join the app by being there: `settings.gradle.kts` finds the first two, and each adds itself to the app's sets with `@ContributesIntoSet`. An area's build file is one line, `plugins { id("bookduet.screens") }`.
 
 Screens name each other only as `To`, in `nav`. Each one there has the code of its drawing in [screens](screens/).
+
+A new book format is added in three places: `Opener` in `file` opens it, `Texts` in `player` reads its text aloud, and `Copies` in `library` says how good it is next to others of the same book. The places of the text must be those that the reader's page gives (EPUB CFIs, as foliate counts them), or the page can't follow the voice. A book that no voice can read says why through `Aloud` in `library`, and every "Listen" is grey then.
 
 Covers load through one image loader, made in `app` from the shared HTTP client. A cover's address may be a file, one of Android's own addresses or a web address.
 For a web address it first asks the sources (`Source.cover`), so that one that needs a login adds it, and no screen has to know.

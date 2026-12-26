@@ -7,7 +7,7 @@ import android.view.View
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
-import org.bookduet.screen.reader.page.BookFiles
+import org.bookduet.file.BookFiles
 import org.bookduet.screen.reader.page.FromPage
 import org.bookduet.screen.reader.page.Page
 import org.bookduet.screen.reader.page.ToPage

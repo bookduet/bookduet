@@ -83,7 +83,7 @@ aboutLibraries {
 }
 
 dependencies {
-    listOf("library", "nav", "player", "server", "sources", "store", "ui")
+    listOf("file", "library", "nav", "player", "server", "sources", "store", "ui")
         .forEach { implementation(project(":bookduet:$it")) }
     // Each area of screens, source and history format joins by being there.
     rootProject.subprojects.map { it.path }.filter { Joined.containsMatchIn(it) }

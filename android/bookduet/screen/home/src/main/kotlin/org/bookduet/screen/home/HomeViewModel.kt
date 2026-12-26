@@ -15,12 +15,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.bookduet.library.Aloud
 import org.bookduet.library.CloseBooks
+import org.bookduet.library.Hearing
 import org.bookduet.library.NextPart
 import org.bookduet.library.NextReads
 import org.bookduet.library.Shelf
@@ -35,6 +39,8 @@ import org.bookduet.store.Work
 data class HomeState(
     val online: Boolean = true,
     val last: ShelfBook? = null,
+    /** Whether that can be listened to. Null until it is known. */
+    val hearing: Hearing? = null,
     val nextParts: List<NextPart> = emptyList(),
     val close: CloseBooks? = null,
     /** What to begin with, while nothing the reader has read says more. */
@@ -51,7 +57,8 @@ class HomeParts(
     val next: NextReads,
     val sources: Sources,
     val devices: Syncing,
-    val scores: KeptScores
+    val scores: KeptScores,
+    val aloud: Aloud
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -78,27 +85,54 @@ class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewM
     private val busy = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = busy
 
+    private class Last(val book: ShelfBook?, val hearing: Hearing?)
+
+    /** The book to go on with. Whether it can be heard is said when that is known. */
+    private fun last(saved: Boolean): Flow<Last> {
+        val book = shelf.lastOpened(saved)
+        val heard = book.map { it?.work?.id }.distinctUntilChanged().flatMapLatest { work ->
+            val hearing = work?.let(parts.aloud::of) ?: emptyFlow()
+            hearing.map<_, Hearing?> { it }.onStart { emit(null) }.map { work to it }
+        }
+        return combine(book, heard) { last, (work, hearing) ->
+            Last(last, hearing.takeIf { last?.work?.id == work })
+        }
+    }
+
     private fun connected(): Flow<HomeState> = combine(
-        shelf.lastOpened(),
+        last(saved = false),
         parts.next.nextParts(MostParts),
         close,
         shelf.count(Shown())
     ) { last, next, close, count ->
-        val above = next.map { it.book.work.id } + listOfNotNull(last?.work?.id)
+        val above = next.map { it.book.work.id } + listOfNotNull(last.book?.work?.id)
         val others = close?.books?.run { copy(books = books.filter { it.book.work.id !in above }) }
             ?.takeIf { it.books.isNotEmpty() }
         val nothing = close != null && others == null && above.isEmpty()
-        HomeState(last = last, nextParts = next, close = others, noBooks = count == 0) to nothing
+        val state = HomeState(
+            last = last.book,
+            hearing = last.hearing,
+            nextParts = next,
+            close = others,
+            noBooks = count == 0
+        )
+        state to nothing
     }.flatMapLatest { (state, nothing) ->
         if (nothing) parts.next.bestUnreadNow(MostClose).map { state.copy(unread = it) } else flowOf(state)
     }
 
     private fun offline(): Flow<HomeState> = combine(
-        shelf.lastOpened(saved = true),
+        last(saved = true),
         parts.sources.connected,
         shelf.count(Shown())
     ) { last, connected, count ->
-        HomeState(online = false, last = last, syncs = connected.any { it.address != null }, noBooks = count == 0)
+        HomeState(
+            online = false,
+            last = last.book,
+            hearing = last.hearing,
+            syncs = connected.any { it.address != null },
+            noBooks = count == 0
+        )
     }
 
     /** Asks every source what is new, and the servers where the other devices are. */

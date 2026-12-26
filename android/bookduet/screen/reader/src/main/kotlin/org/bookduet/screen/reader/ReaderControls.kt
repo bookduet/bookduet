@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -33,13 +34,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.bookduet.library.canBeSaid
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.bookduet.library.Hearing
 import org.bookduet.nav.Go
 import org.bookduet.nav.To
 import org.bookduet.screen.reader.book.BookNow
 import org.bookduet.screen.reader.book.OpenBook
 import org.bookduet.screen.reader.book.at
 import org.bookduet.store.isAudio
+import org.bookduet.ui.Faded
 import org.bookduet.ui.IconAction
 import org.bookduet.ui.R as UiR
 import org.bookduet.ui.SoftText
@@ -101,21 +104,25 @@ private fun WhereInBook(model: ReaderModel, now: BookNow) {
 
 @Composable
 private fun Sound(model: ReaderModel, now: BookNow, work: Long, go: Go) {
-    val copies = now.book?.copies.orEmpty()
-    val audio = copies.filter { it.isAudio }
+    val audio = now.book?.copies.orEmpty().filter { it.isAudio }
     val first = audio.firstOrNull()
+    val hearing by model.hearing.collectAsStateWithLifecycle()
+    val whyNot = (hearing as? Hearing.No)?.why
     val left = first?.minutes?.let { all -> now.spot?.let { (all * (1 - it.start)).toInt() } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).clip(CircleShape).combinedClickable(
+                enabled = whyNot == null,
                 role = Role.Button,
                 onLongClickLabel = stringResource(R.string.choose_narrator),
                 onLongClick = { go.to(To.Narrators(work)) }
-            ) { if (copies.any { it.isAudio || it.canBeSaid }) model.listen() else go.to(To.AiVoice(work)) },
+            ) { if (hearing == Hearing.OnServer) go.to(To.AiVoice(work)) else model.listen() },
             Arrangement.spacedBy(12.dp),
             Alignment.CenterVertically
         ) {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+            val faded = Modifier.alpha(if (whyNot == null) 1f else Faded)
+            val colour = MaterialTheme.colorScheme.run { if (whyNot == null) primary else outline }
+            Surface(faded, CircleShape, colour) {
                 Icon(
                     painterResource(UiR.drawable.ic_play),
                     stringResource(R.string.play),
@@ -123,8 +130,9 @@ private fun Sound(model: ReaderModel, now: BookNow, work: Long, go: Go) {
                 )
             }
             Column {
-                Text(stringResource(R.string.listen), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.listen), faded, style = MaterialTheme.typography.titleSmall)
                 if (left != null) SoftText(stringResource(R.string.left, roughly(left)))
+                if (whyNot != null) SoftText(stringResource(whyNot.text))
             }
         }
         first?.takeIf { audio.all { it.saved == null } }?.bytes?.let { bytes ->

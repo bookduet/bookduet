@@ -3,9 +3,14 @@ package org.bookduet.app
 import android.app.UiAutomation
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -18,6 +23,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.first
+import org.bookduet.app.world.DrawnSpeech
 import org.bookduet.app.world.Phone
 import org.bookduet.app.world.day
 import org.bookduet.library.Settings
@@ -171,6 +177,51 @@ class BooksOnPhoneTest {
     @Test fun epubReadAloud() = readAloud("town.epub", "город затих")
 
     @Test fun fb2ReadAloud() = readAloud("town.fb2", "далеко ли до")
+
+    @Test fun azw3ReadAloud() = readAloud("town.azw3", "город затих")
+
+    @Test fun mobiReadAloud() = readAloud("town.mobi", "город затих")
+
+    @Test fun plainTextReadAloud() = readAloud("town.txt", "Старая собака")
+
+    /** The page is a picture: nothing is marked in it, but it turns with the voice. */
+    @Test
+    fun pdfReadAloud() = read(printed(Lamplighter)) {
+        fun page() = ask("document.getElementById('view').renderer.index")
+        assertThat(soon { page() == "0" }).isTrue()
+        open(To.Read(work, listen = true))
+        expect("E3")
+        assertThat(soon { page() == "1" }).isTrue()
+        shot("pdf-aloud")
+        // The one who turns the page leaves the voice behind, and can go back to it.
+        tapPage(0.9f, 0.5f)
+        assertThat(soon { exists("Back to the voice") }).isTrue()
+        tap("E3", "Back to the voice")
+        assertThat(soon { page() == "1" && !exists("Back to the voice") }).isTrue()
+        // It is said as it is printed, without the hyphens at the ends of lines.
+        assertThat(DrawnSpeech.said).containsAtLeast(
+            "Chapter 1",
+            "The lamplighter came down the long street with a ladder on his shoulder."
+        ).inOrder()
+    }
+
+    @Test
+    fun aComicCantBeHeard() =
+        cantBeHeard(sample("town.cbz"), "It's made of pictures, with no text to read aloud.")
+
+    @Test
+    fun aScanCantBeHeard() =
+        cantBeHeard(printed(List(3) { "" }), "Its pages are photographs, with no text to read aloud.")
+
+    /** The button is there, but grey, and says why. */
+    private fun cantBeHeard(book: File, why: String) = read(book) {
+        assertThat(soon { "img" in ask(Frame) }).isTrue()
+        tapPage(0.5f, 0.5f)
+        expect("E2")
+        assertThat(soon { exists(why) }).isTrue()
+        app.onNode(hasText("Listen") and hasText(why)).assertIsNotEnabled()
+        shot("${book.name}-controls")
+    }
 
     /**
      * With the voice of the phone, which says each sentence as two seconds of silence. [another] sentence comes a
@@ -455,6 +506,29 @@ internal fun sample(name: String): File {
     checkNotNull(Checks::class.java.getResourceAsStream("/samples/$name")).use { from ->
         file.outputStream().use(from::copyTo)
     }
+    return file
+}
+
+private val Lamplighter = listOf(
+    "Chapter 1\nThe lamplighter came down the long street with a lad-\nder on his shoulder.",
+    "He was late, and it was snowing already.\n" + "Nobody was there.\n".repeat(10),
+    "The old dog knew the way better than anybody did."
+)
+
+/** A PDF with a page for each of [pages]. */
+private fun printed(pages: List<String>): File {
+    val document = PdfDocument()
+    pages.forEachIndexed { index, words ->
+        val page = document.startPage(PdfDocument.PageInfo.Builder(400, 600, index + 1).create())
+        page.canvas.drawRect(20f, 300f, 380f, 580f, Paint().apply { color = Color.LTGRAY })
+        words.lines().forEachIndexed { line, text ->
+            page.canvas.drawText(text, 20f, 40f + line * 24, Paint().apply { textSize = 14f })
+        }
+        document.finishPage(page)
+    }
+    val file = ApplicationProvider.getApplicationContext<Context>().cacheDir.resolve("printed.pdf")
+    file.outputStream().use(document::writeTo)
+    document.close()
     return file
 }
 

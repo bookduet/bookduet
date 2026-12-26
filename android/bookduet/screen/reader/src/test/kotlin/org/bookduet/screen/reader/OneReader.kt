@@ -23,8 +23,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import okhttp3.OkHttpClient
+import org.bookduet.library.Aloud
+import org.bookduet.library.Hearing
 import org.bookduet.library.Listening
 import org.bookduet.library.Playing
 import org.bookduet.library.Progress
@@ -40,9 +43,9 @@ import org.bookduet.screen.reader.book.Desk
 import org.bookduet.screen.reader.book.Frame
 import org.bookduet.screen.reader.book.OpenBook
 import org.bookduet.screen.reader.book.Parts
-import org.bookduet.screen.reader.file.Opener
+import org.bookduet.file.Opener
 import org.bookduet.screen.reader.look.Fonts
-import org.bookduet.screen.reader.page.BookFiles
+import org.bookduet.file.BookFiles
 import org.bookduet.screen.reader.page.FromPage
 import org.bookduet.screen.reader.page.Page
 import org.bookduet.screen.reader.page.PageGone
@@ -80,6 +83,7 @@ internal class OneReader {
     private val shelf = RoomShelf(database.books(), database.readings())
     val saver = TestSaver()
     val voice = TestVoice()
+    val aloud = TestAloud()
 
     /** Every page that was made, the last one last. */
     val pages = CopyOnWriteArrayList<TestPage>()
@@ -121,6 +125,7 @@ internal class OneReader {
             database.readings(),
             database.marks(),
             voice,
+            aloud,
             clock,
             scope
         )
@@ -325,7 +330,7 @@ internal class TestVoice : Listening {
         asked += "play $work ${voice ?: ""} ${atMillis ?: ""}".trim().replace("  ", " ")
     }
 
-    override fun playFrom(work: Long, place: String, fraction: Double) {
+    override fun playFrom(work: Long, place: String, fraction: Double, copy: Long?) {
         asked += "from $place $fraction"
     }
 
@@ -374,6 +379,16 @@ internal class TestClock : Clock() {
     override fun withZone(zone: ZoneId) = this
 
     override fun instant(): Instant = Instant.ofEpochMilli(now)
+}
+
+/** Everything can be heard but for what a test [says]. */
+internal class TestAloud : Aloud {
+    val asked = CopyOnWriteArrayList<Long?>()
+    val says = MutableStateFlow<Hearing>(Hearing.Yes)
+
+    override fun silence(work: Long) = says.map { (it as? Hearing.No)?.why }
+
+    override fun of(work: Long, open: Long?) = says.also { asked += open }
 }
 
 /** One of the small books of `test-resources/samples`, as a file of the phone. */

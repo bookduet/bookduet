@@ -1,4 +1,4 @@
-package org.bookduet.screen.reader.file
+package org.bookduet.file
 
 import com.google.common.truth.Truth.assertThat
 import java.nio.charset.Charset

@@ -102,7 +102,7 @@ internal class Fb2(private val language: Locale?) {
         val title = shown.special == Special.Title
         if (title) chapters.headingStarts()
         val note = xml.name == "a" && xml.getAttributeValue(null, "type") == "note"
-        telling.open(silent = note, block = shown.block)
+        telling.open(silent = note, block = shown.block, isLink = xml.name == "a")
         when (shown.special) {
             Special.Picture -> pass()
             Special.Stanza -> stanza(shown, telling)

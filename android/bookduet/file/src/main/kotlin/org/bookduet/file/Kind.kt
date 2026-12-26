@@ -1,4 +1,4 @@
-package org.bookduet.screen.reader.file
+package org.bookduet.file
 
 import java.io.File
 import java.io.RandomAccessFile

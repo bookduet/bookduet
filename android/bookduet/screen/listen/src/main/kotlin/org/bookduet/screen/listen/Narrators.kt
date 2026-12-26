@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import org.bookduet.library.Aloud
 import org.bookduet.library.Country
 import org.bookduet.library.ListenChoices
 import org.bookduet.library.Narrated
@@ -21,7 +22,7 @@ import org.bookduet.library.ShelfBook
 import org.bookduet.library.Voice
 import org.bookduet.library.Voices
 import org.bookduet.library.VoicesFor
-import org.bookduet.library.canBeSaid
+import org.bookduet.library.WhySilent
 import org.bookduet.server.Advice
 import org.bookduet.server.BookName
 import org.bookduet.server.Offers
@@ -39,7 +40,8 @@ internal class Narrators(
     private val settings: Settings,
     private val voices: Voices,
     private val advice: Advice,
-    private val country: Country
+    private val country: Country,
+    private val aloud: Aloud
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun of(work: Long): Flow<NarratorsLook> = shelf.book(work).filterNotNull().flatMapLatest { book ->
@@ -49,10 +51,22 @@ internal class Narrators(
             country.now.flatMapLatest { advice.offers(OffersAsked(name, it)) }.map<_, Offers?> { it.what }
                 .onStart { emit(null) },
             narrations.of(work).catch { if (it !is SourceProblem) throw it }.onStart { emit(null) },
-            combine(settings.of(ListenChoices.voiceOf(work)), machines(book)) { last, machines -> last to machines }
-        ) { score, offers, narrated, (last, machines) ->
-            book.look(score?.narrations.orEmpty(), offers, narrated, last, machines)
+            combine(
+                settings.of(ListenChoices.voiceOf(work)),
+                machines(book),
+                // It may take a while to look into the file.
+                aloud.silence(work).map { it to true }.onStart { emit(null to false) }
+            ) { last, voices, (silent, isKnown) ->
+                Machines(last, voices, silent ?: voices?.phoneSilence, isKnown)
+            }
+        ) { score, offers, narrated, machines ->
+            book.look(score?.narrations.orEmpty(), offers, narrated, machines)
         }
+    }
+
+    /** Whom the reader chose [last], the voices of the language, and why the phone is [silent], once that [isKnown]. */
+    private class Machines(val last: Voice?, val voices: VoicesFor?, val silent: WhySilent?, val isKnown: Boolean) {
+        val phoneReads get() = isKnown && silent == null
     }
 
     /** The machines that can read [book]. Null as long as that isn't known. */
@@ -72,8 +86,7 @@ internal class Narrators(
         told: List<ScoreDetails.Narration>,
         offers: Offers?,
         narrated: Narrated?,
-        last: Voice?,
-        machines: VoicesFor?
+        machines: Machines
     ): NarratorsLook {
         val own = copies.filter { it.isAudio }.sortedBy { it.saved == null }.map { it.asYours(told) }
         val names = own.map { it.narrator }
@@ -82,17 +95,21 @@ internal class Narrators(
             val offer = offers?.audiobooks?.find { it.name.equals(shop, ignoreCase = true) } ?: return@mapNotNull null
             NarratorsLook.InShop(one.narrator, one.minutes, shop, offer.address, one.score())
         }
-        val fromPhone = copies.any { it.canBeSaid }
-        val machine = machines?.usual?.takeIf { if (it is Voice.Server) narrated != null else fromPhone }
-        val still = last.takeIf { it !is Voice.Narrator || own.any { one -> one.voice == it } }
+        val usual = machines.voices?.usual?.takeIf {
+            if (it is Voice.Server) narrated != null else machines.phoneReads
+        }
+        val still = machines.last.takeIf { it !is Voice.Narrator || own.any { one -> one.voice == it } }
         return NarratorsLook(
             work.title,
             own,
             others,
             narrated != null,
-            fromPhone,
-            still ?: own.firstOrNull()?.voice ?: machine,
-            machines?.run { chosenIn(ListenChoices.Reader.Phone) as? ReadingVoice.OnPhone ?: onPhone.firstOrNull() }
+            machines.phoneReads,
+            machines.silent,
+            still ?: own.firstOrNull()?.voice ?: usual,
+            machines.voices?.run {
+                chosenIn(ListenChoices.Reader.Phone) as? ReadingVoice.OnPhone ?: onPhone.firstOrNull()
+            }
         )
     }
 

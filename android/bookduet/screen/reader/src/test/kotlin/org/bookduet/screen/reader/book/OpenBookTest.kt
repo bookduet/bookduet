@@ -9,7 +9,7 @@ import org.bookduet.screen.reader.OneReader
 import org.bookduet.screen.reader.TestPage
 import org.bookduet.screen.reader.TestPage.Companion.cfi
 import org.bookduet.screen.reader.book.BookNow.Stage
-import org.bookduet.screen.reader.file.Why
+import org.bookduet.file.Why
 import org.bookduet.screen.reader.look.PageChoices
 import org.bookduet.screen.reader.page.Bounds
 import org.bookduet.screen.reader.page.FromPage

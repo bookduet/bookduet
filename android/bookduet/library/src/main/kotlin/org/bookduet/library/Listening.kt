@@ -71,9 +71,9 @@ interface Listening {
 
     /**
      * Plays [work] from [place], as the reader's page writes places. [fraction] is where that is in the whole text, for
-     * a voice that doesn't know the text.
+     * a voice that doesn't know the text. [copy] is the one with that place, when it is known.
      */
-    fun playFrom(work: Long, place: String, fraction: Double)
+    fun playFrom(work: Long, place: String, fraction: Double, copy: Long? = null)
 
     fun pause()
 

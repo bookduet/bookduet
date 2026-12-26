@@ -96,7 +96,7 @@ class BookVoice internal constructor(
     suspend fun readFrom(cfi: String) {
         val fraction = book.where(listOf(cfi))[cfi] ?: book.state.value.spot?.start ?: 0.0
         start()
-        listening.playFrom(work, cfi, fraction)
+        listening.playFrom(work, cfi, fraction, book.state.value.copy?.id)
     }
 
     // ---- The page

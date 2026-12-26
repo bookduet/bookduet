@@ -1,7 +1,7 @@
 package org.bookduet.screen.reader.book
 
 import org.bookduet.library.ShelfBook
-import org.bookduet.screen.reader.file.Why
+import org.bookduet.file.Why
 import org.bookduet.store.Copy
 import org.bookduet.store.Place
 
@@ -26,6 +26,9 @@ data class BookNow(
     val cameFrom: CameFrom? = null
 ) {
     val chapter: Chapter? get() = spot?.let(chapters::current)?.let(chapters::get)
+
+    /** The copy whose file is here, whether it is kept or not. */
+    val openCopy: Long? get() = copy?.id.takeIf { stage == Stage.Open }
     val page: Int? get() = spot?.let { length?.page(it.start) }
 
     /** Where the reader can go back to after a leap, unless that led to the same page. */

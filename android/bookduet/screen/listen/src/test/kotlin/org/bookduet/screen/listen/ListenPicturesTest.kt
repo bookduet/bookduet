@@ -7,6 +7,7 @@ import org.bookduet.library.Playing
 import org.bookduet.library.ReadingVoice
 import org.bookduet.library.Voice
 import org.bookduet.library.VoicesFor
+import org.bookduet.library.WhySilent
 import org.bookduet.testing.checkPictures
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,8 +132,21 @@ class ListenPicturesTest {
                 listOf(NarratorsLook.InShop("Второй чтец", 665, "Litres", "", NarrationScore(3.1, 90))),
                 fromServer = true,
                 fromPhone = true,
+                silent = null,
                 chosen = Voice.Narrator(1)
             ),
+            {},
+            {},
+            {},
+            {}
+        )
+    }
+
+    @Test
+    fun `narrators of a comic`() = checkPictures("narrators_silent") {
+        val shop = NarratorsLook.InShop("Второй чтец", 665, "Litres", "", NarrationScore(3.1, 90))
+        NarratorsScreen(
+            NarratorsLook("Бэтмен", emptyList(), listOf(shop), false, false, WhySilent.Pictures, null),
             {},
             {},
             {},
@@ -144,7 +158,7 @@ class ListenPicturesTest {
     fun `narrators with an online voice`() = checkPictures("narrators_online") {
         val phone = ReadingVoice.OnPhone("ru-net", offline = false)
         NarratorsScreen(
-            NarratorsLook("Черный маг", emptyList(), emptyList(), true, true, Voice.Phone, phone),
+            NarratorsLook("Черный маг", emptyList(), emptyList(), true, true, null, Voice.Phone, phone),
             {},
             {},
             {},

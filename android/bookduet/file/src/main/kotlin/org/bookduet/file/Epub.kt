@@ -1,11 +1,9 @@
-package org.bookduet.screen.reader.file
+package org.bookduet.file
 
 import android.util.Xml
 import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipFile
-import org.bookduet.screen.reader.page.BookFiles
-import org.bookduet.screen.reader.page.isPlain
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 

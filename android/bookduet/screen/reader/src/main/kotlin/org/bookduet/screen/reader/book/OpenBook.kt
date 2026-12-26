@@ -6,6 +6,7 @@ import android.view.View
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
@@ -13,23 +14,28 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.bookduet.library.Hearing
 import org.bookduet.library.ShelfBook
+import org.bookduet.library.toRead
 import org.bookduet.screen.reader.book.BookNow.Stage
-import org.bookduet.screen.reader.file.CantOpen
-import org.bookduet.screen.reader.file.Why
+import org.bookduet.file.CantOpen
+import org.bookduet.file.Why
 import org.bookduet.screen.reader.look.asWritten
-import org.bookduet.screen.reader.page.BookFiles
+import org.bookduet.file.BookFiles
 import org.bookduet.screen.reader.page.FromPage
 import org.bookduet.screen.reader.page.Page
 import org.bookduet.screen.reader.page.PageGone
@@ -78,6 +84,15 @@ class OpenBook internal constructor(
     /** What the page says about the reader's finger. */
     val touches: SharedFlow<FromPage> = heard
     val view: Flow<View?> = shownPage.map { it?.view }
+
+    /**
+     * Whether it can be listened to. Null until that is known, and asked again once the file is open, or when the
+     * reader is back from Android's settings.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val hearing: StateFlow<Hearing?> = now.map { it.openCopy }.distinctUntilChanged()
+        .flatMapLatest { parts.aloud.of(work, open = it) }
+        .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 
     val marks = BookMarks(work, parts.marks, parts.clock, scope, parts.scope, this)
     val search = BookSearch(scope, this)
@@ -133,7 +148,7 @@ class OpenBook internal constructor(
     private suspend fun show(wanted: Wanted) {
         val book = parts.shelf.book(work).first() ?: throw CantOpen(Why.Gone)
         val mine = places.mine()
-        val copy = copyToRead(book.copies, wanted.copy ?: mine?.copy) ?: throw CantOpen(Why.OnlyAudio)
+        val copy = book.copies.toRead(last = wanted.copy ?: mine?.copy).firstOrNull() ?: throw CantOpen(Why.OnlyAudio)
         close(files)
         val opened = parts.opener.open(here(copy), book.work.title).also { files = it }
         now.update {

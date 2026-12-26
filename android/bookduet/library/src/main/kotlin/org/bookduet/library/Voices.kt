@@ -2,7 +2,6 @@ package org.bookduet.library
 
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
-import org.bookduet.store.Copy
 
 /** A voice made by a machine. */
 sealed interface ReadingVoice {
@@ -42,6 +41,13 @@ data class VoicesFor(
     val chosen: ReadingVoice?,
     val all: Boolean
 ) {
+    /** Why the phone can't read this language. Null when it can, and as long as that isn't known. */
+    val phoneSilence: WhySilent? get() = when {
+        !all || onPhone.any { it.allowed } -> null
+        onPhone.isEmpty() -> WhySilent.NoVoice
+        else -> WhySilent.OnlineVoice
+    }
+
     fun chosenIn(reader: ListenChoices.Reader): ReadingVoice? = when (reader) {
         ListenChoices.Reader.Server -> chosen as? ReadingVoice.OnServer ?: onServer.firstOrNull()
         ListenChoices.Reader.Phone -> chosen as? ReadingVoice.OnPhone ?: onPhone.find { it.allowed }
@@ -109,9 +115,6 @@ interface Narrations {
     /** Takes what was saved of [work] from the phone. */
     suspend fun remove(work: Long)
 }
-
-/** Whether the phone's own voice can read it. */
-val Copy.canBeSaid: Boolean get() = format in setOf("epub", "fb2", "fb2.zip", "fbz")
 
 /** "ru" for "ru-RU" and for "rus": sources write languages in their own ways. */
 fun shortLanguage(language: String): String {

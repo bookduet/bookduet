@@ -8,6 +8,8 @@ import androidx.media3.datasource.HttpDataSource
 import java.io.FileNotFoundException
 import java.net.HttpURLConnection
 import java.util.Locale
+import org.bookduet.library.WhySilent
+import org.bookduet.player.text.NoWords
 import org.bookduet.sources.SourceProblem
 
 /** Why nothing is heard, as far as it makes a difference to the reader. */
@@ -17,19 +19,16 @@ internal sealed interface Trouble {
     data object Gone : Trouble
     data object Damaged : Trouble
     data object VoiceFails : Trouble
-    data object VoiceFormat : Trouble
+    data class Silent(val why: WhySilent) : Trouble
     data class NoVoice(val language: Locale, val online: Boolean) : Trouble
 }
-
-/** The book has no copy the phone's voice can read. */
-internal class NoText : Exception("no text")
 
 @OptIn(UnstableApi::class)
 internal fun troubleOf(problem: Throwable): Trouble =
     generateSequence(problem) { it.cause }.firstNotNullOfOrNull { cause ->
         when (cause) {
             is NoVoice -> Trouble.NoVoice(cause.language, cause.online)
-            is NoText -> Trouble.VoiceFormat
+            is NoWords -> Trouble.Silent(cause.why)
             is CantSay -> Trouble.VoiceFails
             is SourceProblem.WrongLogin -> Trouble.Login
             is SourceProblem.Unreachable, is SourceProblem.OtherServer -> Trouble.Connection
@@ -53,7 +52,7 @@ internal fun Context.say(trouble: Trouble): String = when (trouble) {
     Trouble.Gone -> getString(R.string.file_gone)
     Trouble.Damaged -> getString(R.string.file_damaged)
     Trouble.VoiceFails -> getString(R.string.voice_fails)
-    Trouble.VoiceFormat -> getString(R.string.voice_format)
+    is Trouble.Silent -> getString(trouble.why.text)
     is Trouble.NoVoice ->
         getString(
             if (trouble.online) R.string.only_online_voice else R.string.no_voice,

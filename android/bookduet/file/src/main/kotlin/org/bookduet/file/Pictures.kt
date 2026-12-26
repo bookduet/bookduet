@@ -1,20 +1,21 @@
-package org.bookduet.screen.reader.file
+package org.bookduet.file
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.util.zip.ZipFile
-import org.bookduet.screen.reader.page.BookFiles
-import org.bookduet.screen.reader.page.isPlain
 
 /** A book of pictures, shown to the page as an EPUB with a picture on each of its pages. */
-internal abstract class Pictures(private val count: Int, private val rightToLeft: Boolean = false) : BookFiles {
+internal abstract class Pictures(private val count: Int, private val rightToLeft: Boolean = false) : PicturePages {
+    override val pageCount get() = count
     override val format = BookFiles.Format.Epub
 
     // All of a size: what counts is how many of them there are.
@@ -115,6 +116,8 @@ internal class Comic(private val zip: ZipFile, private val names: List<String>) 
 
     override fun draw(index: Int): InputStream? = zip.getEntry(names[index])?.let(zip::getInputStream)
 
+    override fun wordsOn(page: Int): String? = null
+
     override fun close() = zip.close()
 
     private companion object {
@@ -126,6 +129,10 @@ internal class Comic(private val zip: ZipFile, private val names: List<String>) 
         const val LongestInfo = 256 * 1024
     }
 }
+
+/** Android 14 draws a PDF, but doesn't tell what it says. */
+@get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+val tellsWordsOfPdf: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
 
 /** Each page is drawn when the page asks for it, larger than the screen so that small print can be enlarged. */
 internal class Pdf private constructor(private val pages: PdfRenderer) : Pictures(pages.pageCount) {
@@ -147,6 +154,18 @@ internal class Pdf private constructor(private val pages: PdfRenderer) : Picture
             picture.compress(Bitmap.CompressFormat.JPEG, Quality, bytes)
             picture.recycle()
             bytes.toByteArray().inputStream()
+        }
+    }
+
+    override fun wordsOn(page: Int): String? = when {
+        !tellsWordsOfPdf -> null
+        else -> synchronized(pages) {
+            try {
+                pages.openPage(page).use { one -> one.textContents.joinToString("\n") { it.text } }
+            } catch (_: IllegalStateException) {
+                // A damaged page is an empty one: the others can still be read.
+                ""
+            }
         }
     }
 

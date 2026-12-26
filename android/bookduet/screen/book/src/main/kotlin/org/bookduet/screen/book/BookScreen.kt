@@ -70,7 +70,8 @@ fun BookScreen(state: BookState, taps: BookTaps) {
                     stringResource(R.string.listen),
                     taps.onNarrators,
                     text = stringResource(R.string.listen_text),
-                    icon = UiR.drawable.ic_voice
+                    icon = UiR.drawable.ic_voice,
+                    whyNot = state.silent?.let { stringResource(it.text) }
                 )
             }
             book.reading?.finishedOn?.let { on ->

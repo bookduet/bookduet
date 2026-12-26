@@ -7,6 +7,10 @@ internal class Cfi private constructor(private val steps: List<Int>) : Comparabl
         steps.zip(other.steps).map { (one, another) -> one.compareTo(another) }.find { it != 0 }
             ?: steps.size.compareTo(other.steps.size)
 
+    /** Whether [other] is this place, or in this element. */
+    operator fun contains(other: Cfi): Boolean =
+        other.steps.size >= steps.size && other.steps.subList(0, steps.size) == steps
+
     companion object {
         /** The start of [text] when it is a stretch. Null when it isn't a place in a book. */
         fun of(text: String): Cfi? {

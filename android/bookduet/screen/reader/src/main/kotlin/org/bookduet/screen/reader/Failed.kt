@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import org.bookduet.nav.Go
 import org.bookduet.nav.To
 import org.bookduet.screen.reader.book.BookNow
-import org.bookduet.screen.reader.file.Why
+import org.bookduet.file.Why
 import org.bookduet.store.isAudio
 import org.bookduet.ui.EmptyScreen
 import org.bookduet.ui.MainButton

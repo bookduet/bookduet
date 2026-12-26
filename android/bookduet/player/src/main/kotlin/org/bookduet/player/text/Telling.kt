@@ -1,19 +1,23 @@
 package org.bookduet.player.text
 
-import java.text.BreakIterator
 import java.util.Locale
+
+private val NoteMark = Regex("""\s*(?:[\[({]?\d{1,3}[])}]?|[*†‡]+)\s*""")
+
+/** What a number behind it goes on with. */
+private const val Opening = "({:/§-\u2010\u2011\u2012\u2013"
 
 /**
  * Hears a document element by element and says its sentences, each with its place as an EPUB CFI: the way through the
  * elements and how many letters into the text, counted just as the reader's page does (foliate's epubcfi.js).
  */
 internal class Telling(
-    /** The way to the document in the book, as in "/6/4". Null when places in it can't be told. */
-    private val document: String?,
+    /** The way to the document in the book, as in "/6/4". */
+    private val document: String,
     private val language: Locale,
     private val say: (Sentence) -> Unit
 ) {
-    private class Element(val step: Int, val silent: Boolean, val block: Boolean) {
+    private class Element(val step: Int, val silent: Boolean, val block: Boolean, val link: Int? = null) {
         var elements = 0
 
         /** Letters since the last element in it. */
@@ -27,17 +31,30 @@ internal class Telling(
     private val heard = StringBuilder()
     private val stretches = mutableListOf<Stretch>()
 
-    fun open(silent: Boolean = false, block: Boolean = true) {
+    fun open(silent: Boolean = false, block: Boolean = true, isLink: Boolean = false) {
         if (block) flush()
         val inside = open.last()
         inside.elements++
         inside.letters = 0
-        open += Element(inside.elements * 2, silent || inside.silent, block)
+        open += Element(inside.elements * 2, silent || inside.silent, block, heard.length.takeIf { isLink })
     }
 
     fun close() {
-        if (open.last().block) flush()
-        open.removeLast()
+        val closed = open.removeLast()
+        if (closed.block) flush()
+        closed.link?.let(::skipNoteMark)
+    }
+
+    /**
+     * A number right behind a word, that leads elsewhere, is for the eye: few books say which links are notes. In
+     * "(12)" or "3:16" it belongs to the text, and in "[12]" it is a note as well.
+     */
+    private fun skipNoteMark(from: Int) {
+        val before = heard.getOrNull(from - 1) ?: return
+        if (from > heard.length || before.isWhitespace() || before in Opening) return
+        if (!NoteMark.matches(heard.substring(from))) return
+        heard.setLength(from)
+        stretches.removeAll { it.from >= from }
     }
 
     fun text(text: String) {
@@ -53,48 +70,19 @@ internal class Telling(
     fun flush() {
         // A line that ends in the file doesn't end the sentence.
         val text = heard.map { if (it.isWhitespace()) ' ' else it }.joinToString("")
-        sentencesIn(text).forEach { (from, to) ->
-            say(
-                Sentence(
-                    text.substring(from, to).replace(Spaces, " ").replace(SoftHyphen, ""),
-                    at(from),
-                    range(from, to)
-                )
-            )
+        sentencesIn(text, language).forEach { (from, to) ->
+            say(Sentence(spoken(text.substring(from, to)), at(from), range(from, to)))
         }
         heard.clear()
         stretches.clear()
     }
 
-    private fun sentencesIn(text: String): List<Pair<Int, Int>> {
-        if (text.none(Char::isLetterOrDigit)) return emptyList()
-        val breaks = BreakIterator.getSentenceInstance(language).apply { setText(text) }
-        return generateSequence(breaks.next().takeIf { it > 0 }) { breaks.next().takeIf { it != BreakIterator.DONE } }
-            .toList().let { listOf(0) + it }.zipWithNext()
-            .flatMap { (from, to) -> shorter(text, from, to) }
-            .map { (from, to) ->
-                val end = text.substring(from, to).trimEnd().length + from
-                (from until end).firstOrNull { text[it] != ' ' } to end
-            }
-            .mapNotNull { (from, to) -> from?.let { it to to } }
-            .filter { (from, to) -> text.substring(from, to).any(Char::isLetterOrDigit) }
-    }
+    private fun at(index: Int) = "epubcfi($document!${stepsAt(index).toPath()})"
 
-    /** A voice takes only so much at once, and starts sooner with less. */
-    private fun shorter(text: String, from: Int, to: Int): List<Pair<Int, Int>> {
-        if (to - from <= Longest) return listOf(from to to)
-        val most = text.substring(from, from + Longest)
-        val pause = most.lastIndexOfAny(charArrayOf(',', ';', ':')).takeIf { it > Longest / 2 } ?: most.lastIndexOf(' ')
-        val end = from + (if (pause > 0) pause + 1 else Longest)
-        return listOf(from to end) + shorter(text, end, to)
-    }
-
-    private fun at(index: Int) = document?.let { "epubcfi($it!${stepsAt(index).toPath()})" }
-
-    private fun range(from: Int, to: Int): String? {
+    private fun range(from: Int, to: Int): String {
         val start = stepsAt(from)
         val end = stepsAt(to - 1, after = 1)
-        return document?.let { "epubcfi($it!/${start.first.first()},${start.toPath(1)},${end.toPath(1)})" }
+        return "epubcfi($document!/${start.first.first()},${start.toPath(1)},${end.toPath(1)})"
     }
 
     private fun stepsAt(index: Int, after: Int = 0): Pair<List<Int>, Int> {
@@ -103,10 +91,4 @@ internal class Telling(
     }
 
     private fun Pair<List<Int>, Int>.toPath(from: Int = 0) = first.drop(from).joinToString("") { "/$it" } + ":$second"
-
-    private companion object {
-        const val Longest = 400
-        const val SoftHyphen = "\u00AD"
-        val Spaces = Regex(" +")
-    }
 }

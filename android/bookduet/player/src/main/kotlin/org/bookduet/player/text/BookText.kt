@@ -14,16 +14,19 @@ internal data class BookText(val language: Locale?, val chapters: List<TextChapt
 /** Of a language as a source or a file writes it. */
 internal fun localeOf(language: String): Locale = Locale.forLanguageTag(shortLanguage(language))
 
-/** Puts sentences into chapters as they come. */
-internal class ChapterMaker {
+/** Puts sentences into chapters as they come. [most] of them are enough. */
+internal class ChapterMaker(private val most: Int = Int.MAX_VALUE) {
     private class Chapter(var title: String?, val sentences: MutableList<Sentence> = mutableListOf()) {
         var saysMore = false
     }
 
     private val chapters = mutableListOf(Chapter(null))
     private var heading: MutableList<String>? = null
+    private var said = 0
+    val isFull get() = said >= most
 
     fun say(sentence: Sentence) {
+        said++
         chapters.last().sentences += sentence
         heading?.add(sentence.text) ?: run { chapters.last().saysMore = true }
     }

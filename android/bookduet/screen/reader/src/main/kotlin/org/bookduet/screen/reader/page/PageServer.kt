@@ -12,6 +12,8 @@ import java.util.Base64
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import org.bookduet.file.BookFiles
+import org.bookduet.file.isPlain
 
 /** Belongs to nobody on the network: Android keeps it for what an app shows by itself. */
 internal const val PageHost = "appassets.androidplatform.net"
@@ -110,10 +112,6 @@ internal class PageServer(private val assets: AssetManager, private val fonts: O
 /** Whether [address] is ours, and nothing that only looks like it. */
 internal fun isOurs(address: Uri): Boolean =
     address.scheme == "https" && address.host == PageHost && address.port == -1 && address.userInfo == null
-
-/** Whether [path] is a plain way down, that leads nowhere else. */
-internal fun isPlain(path: String): Boolean = path.isNotEmpty() && '\\' !in path && '\u0000' !in path &&
-    path.split('/').none { it.isEmpty() || it == "." || it == ".." }
 
 private fun answer(type: String, data: InputStream) = WebResourceResponse(
     type,

@@ -237,7 +237,8 @@ const paint = (rects, { color }) => {
 const contentOf = index => view.renderer?.getContents().find(one => one.index === index)
 
 const draw = () => {
-    const content = said && contentOf(said.index)
+    // A page that is a picture has no words to mark.
+    const content = said && !view.isFixedLayout && contentOf(said.index)
     const range = content?.doc && said.anchor?.(content.doc)
     said && (said.range = range?.startContainer ? range : null)
     if (said?.range && said.color) content.overlayer?.add(Voice, said.range, paint, said)
@@ -254,8 +255,11 @@ const isBeforeEnd = (range, other) => range.compareBoundaryPoints(Range.START_TO
 
 // Whether the page has any of the sentence: a long one goes over two of them.
 const isShown = () => {
+    if (view.isFixedLayout) {
+        const spreadOf = index => view.renderer.getSpreadOf(view.book.sections[index])?.index
+        return spreadOf(said.index) === spreadOf(view.renderer.index)
+    }
     if (!contentOf(said.index)) return false
-    if (view.isFixedLayout) return true
     const page = view.lastLocation?.range
     const { range } = said
     if (!range || page?.startContainer.ownerDocument !== range.startContainer.ownerDocument) return false
@@ -275,6 +279,8 @@ const voice = async ({ cfi, color, follow }) => {
     if (!cfi) return
     draw()
     const shown = !!said && isShown()
+    // Of two pages that belong together a narrow window has only one.
+    if (shown && follow && view.isFixedLayout) view.renderer.goTo({ index: said.index })
     if (said && !shown && follow) tellPage({ type: 'goTo', cfi })
     else post({ type: 'voiceShown', shown })
 }

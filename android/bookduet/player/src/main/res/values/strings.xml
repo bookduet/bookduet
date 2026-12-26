@@ -17,6 +17,5 @@
     <string name="no_voice">This phone has no voice for %1$s. Add one in Android\'s settings, or choose another voice.</string>
     <string name="only_online_voice">This phone\'s voice for %1$s is online and would get the text it reads. Allow that in Privacy, or choose another voice.</string>
     <string name="voice_fails">This phone\'s voice can\'t read this. Choose another voice.</string>
-    <string name="voice_format">This phone\'s voice reads EPUB and FB2 books. Choose another voice for this one.</string>
     <string name="chapter_being_made">Your server is making this chapter, %1$d%%</string>
 </resources>

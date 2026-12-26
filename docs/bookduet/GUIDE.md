@@ -19,7 +19,7 @@ One book that is in several places is shown once, with its text and its recordin
 ## Read and listen
 
 - Tap the middle of the page for the controls. Play is at the bottom: hold it to choose who reads.
-- A book with a recording goes on from the page you are on, and the page follows the voice. Without a recording the phone reads EPUB and FB2 aloud, or your server makes an AI voice, if it is set up for that.
+- A book with a recording goes on from the page you are on, and the page follows the voice. Without a recording the phone reads the book aloud, or your server makes an AI voice, if it is set up for that. Comics, scanned pages and books locked by a shop have no text to read: "Listen" is grey and says why. PDFs need Android 15.
 - Turning a page while the voice reads leaves the voice where it is. "Back to the voice" returns to it.
 - Look, font and page width are under Aa. On an unfolded phone there are two pages. Change that for one evening, for one book, or for all in Settings, Page.
 

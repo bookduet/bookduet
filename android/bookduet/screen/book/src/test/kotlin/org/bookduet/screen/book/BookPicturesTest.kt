@@ -5,6 +5,7 @@ import org.bookduet.library.Common
 import org.bookduet.library.ReadNext
 import org.bookduet.library.Score
 import org.bookduet.library.ShelfBook
+import org.bookduet.library.WhySilent
 import org.bookduet.server.Offer
 import org.bookduet.server.Rights
 import org.bookduet.store.Copy
@@ -32,6 +33,12 @@ class BookPicturesTest {
 
     @Test
     fun book() = checkPictures("book") { BookScreen(state, taps) }
+
+    @Test
+    fun scan() = checkPictures("book_scan") {
+        val scan = guard.copy(copies = listOf(text.copy(format = "pdf")))
+        BookScreen(state.copy(book = scan, silent = WhySilent.Scan), taps)
+    }
 
     @Test
     fun finishedAndSaving() = checkPictures("book_finished") {
