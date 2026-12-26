@@ -84,7 +84,8 @@ class BookMarks internal constructor(
     /** Marks the page that is shown, or takes its bookmark away. */
     suspend fun toggleBookmark(): Undo {
         val spot = book.state.value.spot ?: return Undo {}
-        val there = all.first().filter { it.id in spot.bookmarks }
+        // Not from `all`, which may be a moment behind.
+        val there = marks.of(work).first().filter { it.id in spot.bookmarks }
         if (there.isNotEmpty()) {
             val back = there.map { delete(it) }
             return Undo { back.forEach { it.undo() } }
