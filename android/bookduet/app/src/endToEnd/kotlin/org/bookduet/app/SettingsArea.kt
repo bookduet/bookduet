@@ -27,7 +27,11 @@ object SettingsArea : Area('H') {
         tapping("H10", "Try it here", "say what a tap does there") { sees("H10", "A tap there: Menu") }
         words()
         from("H4", "H13", "Skip back")
-        from("H4", "H11", "Choose voices")
+        walkFrom("H4", "H11") {
+            tap("H4", "Choose voices")
+            // They come a moment later, and move what is under them.
+            listOf("Дмитрий", "Phone voice 1").forEach { check(sees("H11", it)) { "No voice \"$it\"" } }
+        }
         tapping("H11", "English", "show the voices for it") { isOn("H11", "English") == true }
     }
 

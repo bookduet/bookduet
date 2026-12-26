@@ -78,8 +78,8 @@ class GettingTest {
             parts += part
             launch {
                 val copy = database.books().copiesNamed("one", "1").single().id
-                database.savings().delete(copy)
                 database.books().setSaved(copy, "/alice.epub")
+                database.savings().delete(copy)
             }
         }
         assertThat(work).isEqualTo(database.books().search("Alice").single().id)

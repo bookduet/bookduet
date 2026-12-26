@@ -66,6 +66,9 @@ class PlayerTest {
         waitFor { listener.progress.at(Here(work, PlaceKind.Text, fraction, at)) }
     }
 
+    /** The sentence a voice starts with. With no sound to come out, it may be further a moment later. */
+    private fun startOf(work: Long) = told { play(work) }.firstNotNullOf { it?.sentence }
+
     private fun saidOf(work: Long) = checkNotNull(listener.place(work, PlaceKind.Text)).at
 
     /** Everything that is told of the player while [what] goes on. */
@@ -273,16 +276,18 @@ class PlayerTest {
     @Test
     fun `the phone reads a book without a narrator, sentence by sentence`() {
         val work = listener.book(text(words(40)), source = "phone")
-        play(work)
+        assertThat(startOf(work)).isEqualTo("epubcfi(/6/2!/4,/2/2/1:0,/2/2/1:7)")
         assertThat(now.voice).isEqualTo(Voice.Phone)
-        assertThat(now.sentence).isEqualTo("epubcfi(/6/2!/4,/2/2/1:0,/2/2/1:7)")
         // No sound comes out here, so how long each sentence takes says nothing.
         soon("another sentence") {
             listener.hear(20)
             now.sentence != "epubcfi(/6/2!/4,/2/2/1:0,/2/2/1:7)"
         }
-        val said = listener.speech.said.toList()
-        assertThat(said).containsAtLeast("Word 0.", "Word 1.", "Word 2.").inOrder()
+        soon("the sentences after it") {
+            listener.hear(20)
+            listener.speech.said.size > 2
+        }
+        assertThat(listener.speech.said.toList()).containsAtLeast("Word 0.", "Word 1.", "Word 2.").inOrder()
         player.pause()
         val start = checkNotNull(now.sentence).replace("/4,/", "/4/").substringBefore(',')
         soon("the place in the text") { listener.place(work, PlaceKind.Text)?.at?.dropLast(1) == start }
@@ -315,8 +320,7 @@ class PlayerTest {
             val here = Here(work, PlaceKind.Text, 0.55, "epubcfi(/6/4!/4/2/6/1:0)")
             with(listener.database) { Progress(books(), readings(), places(), sittings(), listener.clock).at(here) }
         }
-        play(work)
-        assertThat(now.sentence).isEqualTo("epubcfi(/6/4!/4,/2/6/1:0,/2/6/1:8)")
+        assertThat(startOf(work)).isEqualTo("epubcfi(/6/4!/4,/2/6/1:0,/2/6/1:8)")
     }
 
     @Test

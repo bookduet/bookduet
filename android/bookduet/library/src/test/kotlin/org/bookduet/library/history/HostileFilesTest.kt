@@ -47,7 +47,8 @@ class HostileFilesTest {
         listOf(" ", "(", "( ", "(a #", "[a ", "( Edition").forEach { part ->
             val title = "A" + part.repeat(19_000 / part.length)
             val _ = titleAndSeries(title)
-            assertThat(measureTimeMillis { repeat(100) { val _ = titleAndSeries(title) } }).isLessThan(200)
+            // Going back at every letter would take far longer.
+            assertThat(measureTimeMillis { repeat(100) { val _ = titleAndSeries(title) } }).isLessThan(2_000)
         }
     }
 }

@@ -163,7 +163,8 @@ class Walker(val app: ComposeTestRule, val world: World) {
             it.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("drawn:")
         }
 
-        private const val Patience = 3_000L
+        /** GitHub's machines are several times slower than ours, and say so. */
+        private val Patience = if (System.getenv("CI") == null) 3_000L else 15_000L
 
         /** What a screen reader says for the icons of the drawings. */
         private val Icons = mapOf(

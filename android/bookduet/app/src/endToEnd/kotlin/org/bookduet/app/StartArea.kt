@@ -15,7 +15,8 @@ object StartArea : Area('A') {
                 world.phone.folder = world.files.picked(it)
                 tap("A2", "Add a folder")
             }
-            soon { exists("214 books found") }
+            // While it still looks, a tap on a folder doesn't make it look again.
+            soon { exists("214 books found") && !exists("Looking for books…") }
             world.phone.asked.clear()
         }
         listOf("Books", "Download").forEach { folder ->
