@@ -2,6 +2,7 @@ import { count, eq, inArray } from 'drizzle-orm';
 
 import type { About, KnownBook, ScoreDetails } from '../../src/bookduet/advice/messages';
 import { facts, works } from '../../src/bookduet/db/schema';
+import { InfoService } from '../../src/bookduet/info/info.service';
 import { WorksService, type Asked } from '../../src/bookduet/works/works.service';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
 import { createWorld, type World } from './world';
@@ -13,6 +14,22 @@ describe('Which book is which', () => {
   const ids = async (...books: Asked[]) => (await service.of(books)).map((work) => work?.id);
   const someone = async () => (await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext)).accessToken;
   const score = (title: string, author: string, token?: string) => world.ask('POST', 'score', { title, author }, token);
+
+  const backgroundDone = () => vi.waitFor(() => expect((world.app.get(InfoService, { strict: false }) as unknown as { busy: number }).busy).toBe(0));
+  /** FantLab with one book under several numbers, each with its own count of ratings. */
+  const severalEntries =
+    (names: { rusname: string; all_autor_rusname: string }, marks: Record<string, number>, shown = () => Object.keys(marks)) =>
+    ({ pathname }: URL) => {
+      if (pathname === '/search-works')
+        return shown().map((id) => ({ work_id: id, ...names, name_eng: 'novel', midmark_by_weight: [8], markcount: marks[id] }));
+      const id = pathname.split('/')[2];
+      return {
+        work_id: id,
+        work_name: names.rusname,
+        authors: [{ type: 'autor', name: names.all_autor_rusname }],
+        rating: { rating: 8, voters: marks[id] },
+      };
+    };
 
   beforeAll(async () => {
     world = await createWorld();
@@ -43,10 +60,11 @@ describe('Which book is which', () => {
     expect(work).toMatchObject({ id: mine, known: true, genres: ['fantasy'], year: 1967, pages: 480, cover: 'https://covers.test/1.jpg', number: 1 });
     expect(work).toMatchObject({ series: { en: 'Moscow' }, seriesKeys: ['moscov'], alike: [known] });
     expect(work!.languages.sort()).toEqual(['en', 'fr', 'ru']);
-    const about = (await world.ask('POST', 'about', { title: 'Мастер и Маргарита', author: 'Михаил Булгаков' })).body as About;
-    expect(about.genres).toEqual(['Фэнтези']);
     const kept = await world.db.select().from(facts).where(eq(facts.workId, mine!));
     expect(kept.find((fact) => fact.source === 'openlibrary')).toMatchObject({ value: expect.closeTo(4.2, 3) as number, ratings: 3000 });
+    // From here on the sites are asked too, and may add what they know.
+    const about = (await world.ask('POST', 'about', { title: 'Мастер и Маргарита', author: 'Михаил Булгаков' })).body as About;
+    expect(about.genres).toContain('Фэнтези');
   });
 
   it('finds a book by its whole title, by its title and author, and in any order', async () => {
@@ -149,17 +167,7 @@ describe('Which book is which', () => {
     const { 'api.fantlab.ru': usual } = world.sites;
     let shown = Object.keys(marks);
     world.asked.length = 0;
-    world.sites['api.fantlab.ru'] = ({ pathname }) => {
-      if (pathname === '/search-works')
-        return shown.map((id) => ({ work_id: id, ...names, name_eng: 'novel', midmark_by_weight: [8], markcount: marks[id] }));
-      const id = pathname.split('/')[2];
-      return {
-        work_id: id,
-        work_name: names.rusname,
-        authors: [{ type: 'autor', name: names.all_autor_rusname }],
-        rating: { rating: 8, voters: marks[id] },
-      };
-    };
+    world.sites['api.fantlab.ru'] = severalEntries(names, marks, () => shown);
     const ratings = async (text: string) => {
       const { books } = (await world.ask('GET', encodeURI(`search?text=${text}&country=GB`))).body as { books: KnownBook[] };
       return books.filter((book) => book.title === names.rusname).map((book) => book.ratings);
@@ -173,6 +181,56 @@ describe('Which book is which', () => {
     expect(opened.sources.map((source) => source.ratings)).toEqual([11_900]);
     expect(world.asked.filter((address) => address.includes('api.fantlab.ru/work/'))).toEqual(['https://api.fantlab.ru/work/9005/extended']);
     world.sites['api.fantlab.ru'] = usual;
+  });
+
+  it('asks a site once about a book that is opened while the background is still at it', async () => {
+    const { 'openlibrary.org': usual } = world.sites;
+    await world.ask('GET', 'sources');
+    await world.fileRead('openlibrary');
+    const book = { title: 'Собачье сердце', author: 'Михаил Булгаков' };
+    let answer = () => {};
+    const slow = new Promise<object>((go) => (answer = () => go({ docs: [] })));
+    world.sites['openlibrary.org'] = () => slow;
+    const askedOf = (host: string) => world.asked.filter((address) => new URL(address).host === host).length;
+    world.asked.length = 0;
+    await world.ask('POST', 'scores', { books: [book] });
+    // The background asks one site after the other, and the first one is slow.
+    await vi.waitFor(() => expect(askedOf('openlibrary.org')).toBe(1));
+    expect(askedOf('api.fantlab.ru')).toBe(0);
+    const opened = score(book.title, book.author);
+    await vi.waitFor(async () => {
+      const told = await world.db.select().from(facts).where(eq(facts.source, 'fantlab'));
+      const [work] = await service.of([book]);
+      expect(told.map((fact) => fact.workId)).toContain(work!.id);
+    });
+    const once = askedOf('api.fantlab.ru');
+    answer();
+    await opened;
+    await backgroundDone();
+    expect(askedOf('api.fantlab.ru')).toBe(once);
+    world.sites['openlibrary.org'] = usual;
+  });
+
+  it('goes on with the right entry when the site before shows that the book is one we had', async () => {
+    const { 'openlibrary.org': library, 'api.fantlab.ru': usual } = world.sites;
+    await world.ask('GET', 'sources');
+    await world.fileRead('openlibrary');
+    const names = { rusname: 'Роковые яйца', all_autor_rusname: 'Михаил Булгаков' };
+    const had = await service.take('openlibrary', { id: 'OL77W', names: [{ title: 'The Fatal Eggs', author: 'Mikhail Bulgakov', language: 'en' }] });
+    const same = { key: '/works/OL77W', title: names.rusname, author_name: [names.all_autor_rusname] };
+    // Not in a search, only when asked for the book itself.
+    world.sites['openlibrary.org'] = ({ searchParams }) => ({ docs: searchParams.has('title') ? [same] : [] });
+    world.sites['api.fantlab.ru'] = severalEntries(names, { 9101: 1, 9105: 11_900 });
+    world.asked.length = 0;
+    await world.ask('GET', encodeURI(`search?text=${names.rusname}&country=GB`));
+    await vi.waitFor(async () => expect(await ids({ title: names.rusname, author: names.all_autor_rusname })).toEqual([had]));
+    await backgroundDone();
+    expect(world.asked.filter((address) => address.includes('api.fantlab.ru/work/'))).toEqual(['https://api.fantlab.ru/work/9105/extended']);
+    const { sources } = (await score(names.rusname, names.all_autor_rusname)).body as ScoreDetails;
+    expect(sources.map((source) => source.ratings)).toContain(11_900);
+    // It doesn't have the book, which is known of the work we had too.
+    expect(world.asked.filter((address) => new URL(address).host === 'librivox.org')).toHaveLength(1);
+    Object.assign(world.sites, { 'openlibrary.org': library, 'api.fantlab.ru': usual });
   });
 
   it('waits for a slow site when the others have nothing', async () => {

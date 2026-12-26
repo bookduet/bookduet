@@ -72,7 +72,7 @@ export class InfoService {
   /** For a book the reader has open: asks every site that is due, and waits a little for them. */
   async open(work: Work, used: readonly Used[]): Promise<void> {
     const known = await this.repository.facts([work.id]);
-    const asking = used.filter((each) => due(each, known, true)).map((each) => this.look(work, each, { known, opened: true }));
+    const asking = used.filter((each) => due(each, known, true)).map((each) => this.look(work, each, true));
     await patiently(asking);
   }
 
@@ -170,13 +170,17 @@ export class InfoService {
     await this.repository.forgetAsked(90);
   }
 
-  /** Whether a site has said anything new about a book since. */
-  private async look(work: Work, used: Used, how: { known: readonly Fact[]; opened: boolean }): Promise<void> {
+  /** Asks one site about a book, unless it answered somebody else in the meantime. */
+  private async look(work: Work, used: Used, opened: boolean): Promise<void> {
     const { source } = used;
+    // Another site may have shown it to be a work we had, which has the facts now.
+    const now = async () => (await this.works.get([work.id])).get(work.id)?.id ?? work.id;
     await this.once(`find|${source.id}|${countryOf(used)}|${work.id}`, used, async () => {
-      const found = await source.find!(wantedOf(work, source, how.known), this.ask(used, { opened: how.opened, urgent: how.opened }));
-      const id = found ? await this.works.told(work.id, source.id, found) : work.id;
-      await this.repository.tell(id, source.id, countryOf(used), found, how.opened ? 2 : 1);
+      const known = await this.repository.facts([await now()]);
+      if (!due(used, known, opened)) return;
+      const found = await source.find!(wantedOf(work, source, known), this.ask(used, { opened, urgent: opened }));
+      const id = found ? await this.works.told(work.id, source.id, found) : await now();
+      await this.repository.tell(id, source.id, countryOf(used), found, opened ? 2 : 1);
     });
   }
 
@@ -190,7 +194,7 @@ export class InfoService {
         if (!work) continue;
         const known = await this.repository.facts([work.id]);
         // One after the other: what the first site tells, such as an ISBN or another title, helps the next to find it.
-        for (const each of used) if (due(each, known, false)) await this.look(work, each, { known, opened: false });
+        for (const each of used) if (due(each, known, false)) await this.look(work, each, false);
       }
     } catch (error) {
       // Not its message: one from the database has the titles in it.
