@@ -3,12 +3,14 @@ package org.bookduet.library
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.bookduet.store.Connections
 
 /** How the reader last sorted and filtered their library. It is kept, except the text they looked for. */
@@ -25,8 +27,12 @@ class ShownBooks(private val settings: Settings, connections: Connections) {
     /** What the reader looks for now. It goes when they leave the library. */
     val text = MutableStateFlow("")
 
-    /** Each change starts from the one before it, also when two are asked for at once. */
-    suspend fun change(how: (Shown) -> Shown) = one.withLock { settings.set(Chosen, how(shown.first())) }
+    /**
+     * Each change starts from the one before it, also when two are asked for at once. It counts also when the sheet
+     * is closed right after it.
+     */
+    suspend fun change(how: (Shown) -> Shown) =
+        withContext(NonCancellable) { one.withLock { settings.set(Chosen, how(shown.first())) } }
 
     internal companion object {
         private const val From = "from "

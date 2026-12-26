@@ -3,10 +3,14 @@ package org.bookduet.screen.discover
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -38,6 +42,8 @@ data class BestFilter(
 @SingleIn(AppScope::class)
 @Inject
 class KeptFilter(private val settings: Settings, ways: ReadersWays) {
+    private val one = Mutex()
+
     /** The languages are the reader's own until they choose others. */
     val now: Flow<BestFilter> = combine(settings.of(Chosen), ways.languages) { chosen, languages ->
         chosen ?: BestFilter(languages = languages)
@@ -46,7 +52,12 @@ class KeptFilter(private val settings: Settings, ways: ReadersWays) {
     /** That of the list that was opened last: what the filter counts is in the same order. */
     val order = MutableStateFlow(BestAsked.Order.Loved)
 
-    suspend fun change(how: (BestFilter) -> BestFilter) = settings.set(Chosen, how(now.first()))
+    /**
+     * Each change starts from the one before it, also when two are asked for at once. It counts also when the sheet
+     * is closed right after it.
+     */
+    suspend fun change(how: (BestFilter) -> BestFilter) =
+        withContext(NonCancellable) { one.withLock { settings.set(Chosen, how(now.first())) } }
 
     private companion object {
         val Chosen = Choice<BestFilter?>("discover.filter", null, Json::encodeToString) {

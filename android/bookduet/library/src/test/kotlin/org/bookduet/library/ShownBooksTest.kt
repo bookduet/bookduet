@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -54,6 +56,17 @@ class ShownBooksTest {
             launch { shown.change { it.copy(audio = true) } }
         ).joinAll()
         assertThat(shown.shown.first()).isEqualTo(Shown(unread = true, audio = true))
+    }
+
+    @Test
+    fun `what is chosen just before a screen closes counts`() = runTest {
+        val shown = ShownBooks(Settings(rows), database.connections())
+        listOf(
+            launch(start = CoroutineStart.UNDISPATCHED) { shown.change { it.copy(unread = true) } },
+            launch(start = CoroutineStart.UNDISPATCHED) { Settings(rows).set(Goals.RemindAt, 480) }
+        ).forEach { it.cancelAndJoin() }
+        assertThat(shown.shown.first()).isEqualTo(Shown(unread = true))
+        assertThat(Settings(rows).of(Goals.RemindAt).first()).isEqualTo(480)
     }
 
     @Test

@@ -69,6 +69,7 @@ internal class TestPhone {
     private val next = NextReads(database.nexts(), database.tastes())
     private val shelf = RoomShelf(database.books(), database.readings())
     val ways = ReadersWays(database.books(), database.nexts(), database.tastes(), Country(settings, context))
+    val filter = KeptFilter(settings, ways)
     val said = SaidOfOthers(database.imports(), database.pastBooks(), clock)
     private val hand = BooksAtHand(next, database.others(), said)
     val free = FreeShelf(FreeBooks(library, database.books(), clock), server, hand, database.answers(), clock)

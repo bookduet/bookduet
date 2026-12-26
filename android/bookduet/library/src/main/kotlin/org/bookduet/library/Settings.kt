@@ -3,9 +3,11 @@ package org.bookduet.library
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import org.bookduet.store.Setting
 import org.bookduet.store.SettingRows
 
@@ -35,5 +37,7 @@ class Settings(private val rows: SettingRows) {
     fun <T> of(choice: Choice<T>): Flow<T> =
         all.map { it[choice.name]?.let(choice.read) ?: choice.atFirst }.distinctUntilChanged()
 
-    suspend fun <T> set(choice: Choice<T>, value: T) = rows.put(Setting(choice.name, choice.write(value)))
+    /** The screen may be left right after a tap, which counts all the same. */
+    suspend fun <T> set(choice: Choice<T>, value: T) =
+        withContext(NonCancellable) { rows.put(Setting(choice.name, choice.write(value))) }
 }
