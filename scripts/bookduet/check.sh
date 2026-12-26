@@ -31,7 +31,8 @@ part_app-static() {
 
 part_app-lint() {
   cd "$root/android"
-  ./gradlew lintDebug
+  # The tests for a phone run nowhere here, but must stay buildable.
+  ./gradlew lintDebug :bookduet:app:compileDebugAndroidTestKotlin
 }
 
 part_app-test() {

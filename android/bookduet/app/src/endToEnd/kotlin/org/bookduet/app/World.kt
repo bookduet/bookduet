@@ -2,18 +2,23 @@ package org.bookduet.app
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.core.graphics.createBitmap
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.Configuration
 import dev.zacsweers.metro.createGraphFactory
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import java.util.concurrent.ThreadPoolExecutor
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,12 +49,21 @@ import org.bookduet.store.Setting
  * Everything outside the app, as one test wants it: what is in the phone's database, what servers answer, what time it
  * is and what the reader picks in Android's own screens. The app itself is the real one, whole.
  */
-class World(
-    val database: DuetDatabase = Room.inMemoryDatabaseBuilder(
-        ApplicationProvider.getApplicationContext<Context>(),
-        DuetDatabase::class.java
-    ).build()
-) {
+class World private constructor(private val queries: ThreadPoolExecutor, val database: DuetDatabase) {
+    /** [queries] are of this world's database alone, so that they can be waited for. */
+    private constructor(queries: ThreadPoolExecutor) : this(
+        queries,
+        Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext<Context>(),
+            DuetDatabase::class.java
+        ).setQueryExecutor(queries).build()
+    )
+
+    constructor() : this(Executors.newFixedThreadPool(QueriesAtOnce) as ThreadPoolExecutor)
+
+    /** Another world with the database of [before], as after a restart of the app. */
+    constructor(before: World) : this(before.queries, before.database)
+
     val clock = TestClock()
     val phone = TestPhone()
     val secrets = TestSecrets()
@@ -108,9 +122,21 @@ class World(
 
     fun close() {
         ApplicationProvider.getApplicationContext<TestDuet>().leave(this)
+        // What was stopped may still ask the database something. Closed under it, that would fail a later test.
+        val until = System.nanoTime() + LongestQuery.inWholeNanoseconds
+        do {
+            check(System.nanoTime() < until) { "The database is still asked something" }
+            Thread.sleep(1)
+            val before = queries.completedTaskCount
+            // An answer comes to the main thread, which may ask the next thing.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        } while (isAsked() || queries.completedTaskCount != before)
         database.close()
+        queries.shutdown()
         server.close()
     }
+
+    private fun isAsked() = queries.activeCount > 0 || queries.queue.isNotEmpty()
 
     fun interface Part {
         suspend fun World.add()
@@ -118,6 +144,8 @@ class World(
 
     companion object {
         private const val NotFound = 404
+        private const val QueriesAtOnce = 4
+        private val LongestQuery = 10.seconds
 
         /** The world of the test that runs now. */
         lateinit var now: World
@@ -221,7 +249,11 @@ class TestDuet : DuetApplication(), Configuration.Provider {
 
     override val holdsFirstFrame get() = false
 
-    override fun begin() = Unit
+    /**
+     * Robolectric makes a mistake when two threads are the first to give its native code a buffer at the same time, and
+     * the whole run ends. Here nobody else does yet.
+     */
+    override fun begin() = createBitmap(1, 1).copyPixelsToBuffer(ByteBuffer.allocate(Int.SIZE_BYTES))
 
     override fun outside(activity: ComponentActivity): Outside = World.now.phone
 

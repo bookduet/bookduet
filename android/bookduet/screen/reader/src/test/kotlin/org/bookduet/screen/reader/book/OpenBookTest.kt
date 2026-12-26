@@ -351,7 +351,7 @@ class OpenBookTest {
         reader.clock.now += 1_000
         reader.page.turn(0.51)
         soon("a turn") { reader.place(work)?.at == cfi(0.51) }
-        assertThat(reader.pagesTurned(work)).isEqualTo(1)
+        soon("the page to count") { reader.pagesTurned(work) == 1 }
     }
 
     private fun speed() = waitFor { reader.settings.of(PageChoices.Speed).first() }

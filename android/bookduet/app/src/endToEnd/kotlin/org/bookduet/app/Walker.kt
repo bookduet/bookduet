@@ -1,5 +1,6 @@
 package org.bookduet.app
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -56,7 +57,14 @@ class Walker(val app: ComposeTestRule, val world: World) {
         // "Save" is the button of that name before it is a row that says "Saved".
         val target = (listOf(named) + alike).find { findNow(code, it) != null }
             ?: return fail("$code: \"$label\" isn't there, or can't be tapped")
-        checkNotNull(inSight(code, target)).performClick()
+        // It may go just before it is touched. Then nothing was, and it is looked for again.
+        var gone: Throwable? = null
+        val touched = soon {
+            gone = runCatching { checkNotNull(atRest(code, target)).performClick() }.exceptionOrNull()
+            gone !is AssertionError
+        }
+        gone?.let { throw it }
+        if (!touched) fail("$code: \"$label\" can't be tapped")
         app.waitForIdle()
     }
 
@@ -107,8 +115,13 @@ class Walker(val app: ComposeTestRule, val world: World) {
 
     /** Finds a node on [code]. What a list hasn't laid out yet is scrolled to. */
     fun find(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
+        var found: SemanticsNodeInteraction? = null
         // What comes late may come further down a list.
-        return if (soon { findNow(code, matcher) != null }) inSight(code, matcher) else null
+        val _ = soon {
+            found = inSight(code, matcher)
+            found != null
+        }
+        return found
     }
 
     private fun findNow(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
@@ -131,6 +144,22 @@ class Walker(val app: ComposeTestRule, val world: World) {
         val _ = runCatching { now(code, matcher)?.performScrollTo() }
         app.waitForIdle()
         return findNow(code, matcher)
+    }
+
+    /** What comes late may push it away just when it is tapped, or take its place: it is found anew each time. */
+    private fun atRest(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
+        var found: SemanticsNodeInteraction? = null
+        var before: Rect? = null
+        val _ = soon {
+            found = inSight(code, matcher)
+            // It may just have gone, to come back elsewhere.
+            val now = runCatching { found?.fetchSemanticsNode()?.boundsInRoot }.getOrNull()
+            (now != null && now == before).also {
+                before = now
+                if (!it) Thread.sleep(StillMillis)
+            }
+        }
+        return found
     }
 
     private fun now(code: String, matcher: SemanticsMatcher): SemanticsNodeInteraction? {
@@ -165,6 +194,8 @@ class Walker(val app: ComposeTestRule, val world: World) {
 
         /** GitHub's machines are several times slower than ours, and say so. */
         private val Patience = if (System.getenv("CI") == null) 3_000L else 15_000L
+
+        private const val StillMillis = 50L
 
         /** What a screen reader says for the icons of the drawings. */
         private val Icons = mapOf(

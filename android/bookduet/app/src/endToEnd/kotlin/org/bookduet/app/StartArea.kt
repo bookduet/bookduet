@@ -11,12 +11,12 @@ object StartArea : Area('A') {
         at("A1", FirstStart) {}
         walkFrom("A1", "A2", DrawnFiles) {
             tap("A1", "Books on this phone")
-            listOf("Books", "Download").forEach {
-                world.phone.folder = world.files.picked(it)
+            listOf("Books" to "191", "Download" to "214").forEach { (folder, books) ->
+                world.phone.folder = world.files.picked(folder)
                 tap("A2", "Add a folder")
+                // The button moves down when the folder comes, and a folder isn't looked through twice at once.
+                soon { exists("$books books found") && !exists("Looking for books…") }
             }
-            // While it still looks, a tap on a folder doesn't make it look again.
-            soon { exists("214 books found") && !exists("Looking for books…") }
             world.phone.asked.clear()
         }
         listOf("Books", "Download").forEach { folder ->

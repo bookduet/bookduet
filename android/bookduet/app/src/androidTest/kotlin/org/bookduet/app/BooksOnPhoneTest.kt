@@ -366,7 +366,7 @@ class BooksOnPhoneTest {
 
     /** As after Android has ended the app: nothing is left but the database. */
     private fun again(then: Walker.() -> Unit) {
-        World.now = World(World.now.database)
+        World.now = World(World.now)
         walker = Walker(app, World.now)
         ActivityScenario.launch(MainActivity::class.java).use {
             walker.open(To.Read(work))
