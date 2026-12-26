@@ -4,7 +4,12 @@ Read and listen to your own library in one place: a self-hosted server and an An
 
 The app reads and plays books from folders on the phone, from your own server (BookDuet, BookOrbit, Calibre, Audiobookshelf, Komga, Kavita, OPDS) and from free libraries. Text and recording of one book go together, and your place goes along to your other devices. It works offline and needs no account.
 
-**Status:** every part is built and tested, but few people have used it yet. There is no release: build it with the steps in [FORK.md](../FORK.md).
+**Status:** every part is built and tested, but few people have used it yet.
+
+## Install
+
+- **App**, on Android 14 or later: in [Obtainium](https://github.com/ImranR98/Obtainium), add `https://github.com/bookduet/bookduet`. It installs the app and tells you about updates. Or install the APK of the [latest release](https://github.com/bookduet/bookduet/releases/latest) yourself.
+- **Server**, if you want one: build it with `docker build -t bookduet .` and run it as BookOrbit's [README.md](../README.md) says, with this image in place of BookOrbit's. There is no ready image yet.
 
 ## Based on
 

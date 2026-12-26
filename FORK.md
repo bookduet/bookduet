@@ -70,6 +70,14 @@ The app is then in `build/outputs/apk/debug/` of `android/bookduet/app/`.
 
 `scripts/bookduet/check.sh` runs the checks, `scripts/bookduet/check.sh app-test` one of them. [TESTING.md](docs/bookduet/TESTING.md) explains them and the review every change gets.
 
-## Before publishing
+## Releasing the app
+
+1. Raise `versionName` in `android/bookduet/app/build.gradle.kts`, push it to `main` and wait for its checks.
+2. Write what changed for readers in a file outside the repository.
+3. Run `scripts/bookduet/release.sh <that file>`. It builds, signs and publishes, or says what is in the way.
+
+The key is in `~/.config/bookduet`, on the maintainer's machine and in their backup only. Without it no update installs over an app that is out.
+
+## Before publishing the server
 
 - The website still says BookOrbit. Replace the name and add the notices required by ADDITIONAL_TERMS.md.
