@@ -64,6 +64,11 @@ class BroughtFiles(
         } catch (_: SourceProblem) {
             null
         } ?: return null
+        // A check that ran already may have passed our folder before the file was there.
+        return found(file, source) ?: found(file, source)
+    }
+
+    private suspend fun found(file: File, source: String): Brought? {
         val check = scope.async { sources.check(source) }
         // The rest of the reader's folders may take a while longer.
         val copy = merge(
