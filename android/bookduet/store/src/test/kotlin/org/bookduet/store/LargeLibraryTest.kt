@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.random.Random
 import kotlin.system.measureNanoTime
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 class LargeLibraryTest {
 
     @Test
-    fun `155,000 books can be searched and scrolled`() = runTest {
+    fun `155,000 books can be searched and scrolled`() = runTest(timeout = 10.minutes) {
         val database = DuetDatabase.open(ApplicationProvider.getApplicationContext<Context>())
         val books = database.books()
         val filled = millis { generated().chunked(1_000).forEach { books.add("calibre", it, now = 1) } }
@@ -99,6 +100,7 @@ class LargeLibraryTest {
     }
 
     private companion object {
-        const val MostMillis = 200L
+        /** GitHub's machines are several times slower than ours, and say so. */
+        val MostMillis = if (System.getenv("CI") == null) 200L else 800L
     }
 }

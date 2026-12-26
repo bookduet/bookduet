@@ -38,7 +38,8 @@ part_app-test() {
   cd "$root/android"
   # The app's own modules are tested by the first task, the shared ones by the second.
   # verifyRoborazziDebug compares the pictures of our screens with the approved ones.
-  ./gradlew testDebugUnitTest testAndroidHostTest verifyRoborazziDebug
+  # One module that fails doesn't hide what the others would say.
+  ./gradlew testDebugUnitTest testAndroidHostTest verifyRoborazziDebug --continue
 }
 
 part_reader-page() {
