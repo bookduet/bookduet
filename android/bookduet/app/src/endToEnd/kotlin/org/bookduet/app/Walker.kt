@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
@@ -59,12 +60,14 @@ class Walker(val app: ComposeTestRule, val world: World) {
             ?: return fail("$code: \"$label\" isn't there, or can't be tapped")
         // It may go just before it is touched. Then nothing was, and it is looked for again.
         var gone: Throwable? = null
-        val touched = soon {
-            gone = runCatching { checkNotNull(atRest(code, target)).performClick() }.exceptionOrNull()
+        val _ = soon {
+            gone = runCatching {
+                (atRest(code, target) ?: throw AssertionError("$code: \"$label\" went before it was tapped"))
+                    .performClick()
+            }.exceptionOrNull()
             gone !is AssertionError
         }
         gone?.let { throw it }
-        if (!touched) fail("$code: \"$label\" can't be tapped")
         app.waitForIdle()
     }
 
@@ -173,13 +176,19 @@ class Walker(val app: ComposeTestRule, val world: World) {
     /** Whether [label] is anywhere, on a drawing or not. */
     fun exists(label: String): Boolean = exists(has(label))
 
-    /** The app goes on meanwhile: a [what] that doesn't look at the screen gives it no time of its own. */
-    fun soon(what: () -> Boolean): Boolean = runCatching {
+    /**
+     * The app goes on meanwhile: a [what] that doesn't look at the screen gives it no time of its own. When the app
+     * itself fails meanwhile, so does the test.
+     */
+    fun soon(what: () -> Boolean): Boolean = try {
         app.waitUntil(Patience) {
             app.waitForIdle()
             what()
         }
-    }.isSuccess
+        true
+    } catch (_: ComposeTimeoutException) {
+        false
+    }
 
     private fun exists(matcher: SemanticsMatcher) =
         app.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes(false).any(::isShown)

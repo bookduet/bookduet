@@ -183,8 +183,8 @@ class SavedFilesTest {
         database.settings().put(Setting(SavingRules.RemoveFinished, "true"))
         while (testScheduler.currentTime < 29_000) delay(1_000)
         assertThat(saved.exists()).isTrue()
-        while (saved.exists()) delay(1_000)
-        assertThat(copy().saved).isNull()
+        while (copy().saved != null) delay(1_000)
+        assertThat(saved.exists()).isFalse()
         following.cancel()
     }
 

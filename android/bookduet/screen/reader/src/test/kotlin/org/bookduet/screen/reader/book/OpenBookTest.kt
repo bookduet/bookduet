@@ -345,6 +345,7 @@ class OpenBookTest {
         reader.clock.now += 1_000
         reader.page.turn(0.002, userMove = false)
         soon("another layout") { reader.place(work)?.at == cfi(0.002) }
+        reader.clock.now += 1_000
         reader.page.turn(0.5, byHost = true)
         soon("a leap") { reader.place(work)?.at == cfi(0.5) }
         assertThat(reader.pagesTurned(work)).isEqualTo(0)
