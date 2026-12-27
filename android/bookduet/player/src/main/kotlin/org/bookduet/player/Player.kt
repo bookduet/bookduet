@@ -118,7 +118,10 @@ class Player internal constructor(
     private var isForNow = false
     private var pausedAt: Long? = null
     private var savedAt = 0L
-    private var saving: Job? = null
+
+    /** Writes the place down, last of all that of the page. */
+    internal var saving: Job? = null
+        private set
 
     /** Whether the voice was heard or moved since its place was written down. */
     private var moved = false

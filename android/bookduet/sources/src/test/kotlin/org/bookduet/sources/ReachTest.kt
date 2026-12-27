@@ -6,13 +6,23 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
+import java.io.FilterOutputStream
+import java.io.OutputStream
 import java.net.InetAddress
+import java.net.Socket
 import java.security.KeyStore
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import mockwebserver3.Dispatcher
@@ -107,6 +117,74 @@ class ReachTest {
         assertThrows(
             SourceProblem.Unreachable::class.java
         ) { ask(server.url("/"), details.copy(clientCertificate = null)) }
+    }
+
+    /** Of a thread that Android doesn't let near the network, as that of the screens is. */
+    private fun touchedBy(what: suspend (Reach) -> Unit): Set<String> {
+        val threads = ConcurrentHashMap.newKeySet<String>()
+        val watched = bare.newBuilder().socketFactory(Watched { threads += Thread.currentThread().name }).build()
+        val reach = Reach(watched, database.connections(), NoSecrets, lazy { error("Nothing to sign") })
+        val screens = Executors.newSingleThreadExecutor { Thread(it, "screens") }.asCoroutineDispatcher()
+        screens.use { runBlocking(it) { what(reach) } }
+        assertThat(threads).isNotEmpty()
+        return threads.filter { it.startsWith("screens") }.toSet()
+    }
+
+    private fun touchedBy(answer: MockResponse, ask: suspend Web.() -> Unit): Set<String> {
+        secure()
+        server.enqueue(answer)
+        val details = ConnectionDetails(certificate = Certificates.text(own.certificate))
+        return touchedBy { reach ->
+            reach.trying(server.url("/"), details) { Web(reach.http, server.url("/")).ask() }
+            reach.changed()
+        }
+    }
+
+    @Test
+    fun `the thread of the screens never touches a connection`() =
+        assertThat(touchedBy(MockResponse(body = "there")) { ask("GET", "a") }).isEmpty()
+
+    @Test
+    fun `nor when the server refuses with more to say than anybody reads`() {
+        val refused = MockResponse(500, body = "much".repeat(100_000))
+        assertThat(touchedBy(refused) { runCatching { bytes("a", "{}") } }).isEmpty()
+    }
+
+    @Test
+    fun `what comes after a change is done, though the screen was left meanwhile`() = runBlocking {
+        val left = Job()
+        var goesOn = false
+        withContext(Dispatchers.Default) {
+            launch(left, CoroutineStart.UNDISPATCHED) {
+                left.cancel()
+                reach.changed()
+                goesOn = true
+            }.join()
+        }
+        assertThat(goesOn).isTrue()
+    }
+
+    /** Says when anything is read from its sockets or written to them, and when they are closed. */
+    private class Watched(private val touched: () -> Unit) : SocketFactory() {
+        private inner class Seen : Socket() {
+            override fun close() {
+                if (!isClosed) touched()
+                super.close()
+            }
+
+            override fun getOutputStream(): OutputStream = object : FilterOutputStream(super.getOutputStream()) {
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    touched()
+                    out.write(b, off, len)
+                }
+            }
+        }
+
+        override fun createSocket(): Socket = Seen()
+        override fun createSocket(host: String?, port: Int) = error("Not asked for")
+        override fun createSocket(host: String?, port: Int, from: InetAddress?, its: Int) = error("Not asked for")
+        override fun createSocket(host: InetAddress?, port: Int) = error("Not asked for")
+        override fun createSocket(host: InetAddress?, port: Int, from: InetAddress?, its: Int) = error("Not asked for")
     }
 
     /** Says what it is at "/who", and [name] everywhere else. */

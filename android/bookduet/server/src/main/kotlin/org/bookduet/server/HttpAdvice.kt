@@ -7,14 +7,12 @@ import dev.zacsweers.metro.SingleIn
 import java.io.IOException
 import java.time.Clock
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -149,9 +147,7 @@ class HttpAdvice(
         val request = Request.Builder().url(address).headers(headers)
             .method(method, body?.toRequestBody("application/json".toMediaType())).build()
         return try {
-            http.newCall(request).answer().use {
-                withContext(Dispatchers.IO) { if (it.isSuccessful) it.body.string() else null }
-            }
+            http.newCall(request).answer { if (it.isSuccessful) it.body.string() else null }
         } catch (_: IOException) {
             null
         }

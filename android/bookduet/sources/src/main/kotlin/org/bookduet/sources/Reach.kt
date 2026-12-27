@@ -11,8 +11,11 @@ import dev.zacsweers.metro.SingleIn
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
@@ -78,9 +81,17 @@ class Reach(
         .build()
 
     /** Something was connected, changed or removed. */
-    fun changed() {
+    suspend fun changed() {
         known = null
-        http.connectionPool.evictAll()
+        hangUp()
+    }
+
+    /**
+     * To close a connection may write to it, which Android doesn't let the thread of the screens do. Whoever calls this
+     * goes on after it, also when the screen was left: one context in the other, as a change of thread ends it.
+     */
+    private suspend fun hangUp() = withContext(NonCancellable) {
+        withContext(Dispatchers.IO) { http.connectionPool.evictAll() }
     }
 
     fun follow(networks: ConnectivityManager) = homes.follow(networks)
@@ -120,7 +131,7 @@ class Reach(
     } finally {
         tried = null
         // The next try may come with other certificates, which only a new connection shows.
-        http.connectionPool.evictAll()
+        hangUp()
     }
 
     private fun servers(): List<Server> = listOfNotNull(tried) + (known ?: load().also { known = it })

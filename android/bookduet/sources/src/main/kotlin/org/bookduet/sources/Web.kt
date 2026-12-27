@@ -61,9 +61,7 @@ class Web(private val http: OkHttpClient, val base: HttpUrl, val login: Login? =
         val request = Request.Builder().url(address).header("Accept", "application/json, */*;q=0.5").apply(build)
         request.tag(Login::class.java, login?.takeIf { address.isWith(base) } ?: NoLogin)
         try {
-            return http.newCall(request.build()).answer().use {
-                withContext(Dispatchers.IO) { read(it) }
-            }
+            return http.newCall(request.build()).answer(read)
         } catch (problem: IOException) {
             throw problem.asProblem(address)
         }
@@ -119,8 +117,14 @@ internal object InRequest : CoroutineContext.Element, CoroutineContext.Key<InReq
     override val key get() = this
 }
 
+/**
+ * What [read] makes of the answer. Whoever asks is kept away from the connection: Android ends an app whose screens
+ * touch one, and even to close it may write to it.
+ */
+suspend fun <T> Call.answer(read: (Response) -> T): T = withContext(Dispatchers.IO) { answer().use(read) }
+
 /** The answer, without a thread waiting for it. Leaving the screen ends the call. */
-suspend fun Call.answer(): Response = if (currentCoroutineContext()[InRequest] != null) {
+private suspend fun Call.answer(): Response = if (currentCoroutineContext()[InRequest] != null) {
     execute()
 } else {
     suspendCancellableCoroutine { waiting ->

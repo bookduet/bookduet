@@ -20,7 +20,7 @@ android {
         applicationId = "org.bookduet"
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = changes.get()
-        versionName = "0.1.1"
+        versionName = "0.1.2"
         testInstrumentationRunner = "org.bookduet.app.EndToEndRunner"
     }
     buildTypes {
@@ -107,5 +107,6 @@ dependencies {
         add(it, libs.androidx.test.junit)
         add(it, duet.work.runtime)
     }
+    androidTestImplementation(duet.okhttp.tls)
     androidTestImplementation(duet.test.runner)
 }
