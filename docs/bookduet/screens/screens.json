@@ -40,7 +40,7 @@
    "Books on this phone",
    "Pick a folder",
    "My server",
-   "BookOrbit, Calibre and others",
+   "BookDuet, Calibre and others",
    "Free books",
    "LibriVox, Gutenberg",
    "Look around first",
@@ -6932,7 +6932,7 @@
    "This phone",
    "2 folders, 214 books",
    "Home server",
-   "BookOrbit, 189 books",
+   "BookDuet, 189 books",
    "Places to get books",
    "Shops and free books",
    "8 on, United Kingdom",
@@ -6956,7 +6956,7 @@
   "way": null,
   "taps": [
    {
-    "label": "BookOrbit",
+    "label": "BookDuet",
     "leads": "screen",
     "to": [
      "I3"
@@ -7008,8 +7008,8 @@
   "texts": [
    "Add a source",
    "My server",
-   "BookOrbit",
-   "Books, audiobooks, reading aloud",
+   "BookDuet",
+   "Books and audiobooks. Also BookOrbit",
    "Calibre",
    "Content server",
    "Audiobookshelf",
@@ -7034,7 +7034,7 @@
  },
  {
   "code": "I3",
-  "title": "BookOrbit",
+  "title": "BookDuet",
   "about": "Port and path are shown as understood.",
   "way": null,
   "taps": [
@@ -7062,7 +7062,7 @@
    }
   ],
   "texts": [
-   "BookOrbit",
+   "BookDuet",
    "Server address",
    "Server",
    "home.example",
@@ -7214,9 +7214,9 @@
    }
   ],
   "texts": [
-   "BookOrbit",
+   "BookDuet",
    "This is a Calibre server",
-   "The address works, but it isn't BookOrbit.",
+   "The address works, but it isn't BookDuet.",
    "Add it as Calibre",
    "Can't reach this server",
    "home.example didn't answer on port 8444. Is Tailscale or your VPN on?",

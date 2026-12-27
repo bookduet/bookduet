@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bookorbit">BookOrbit</string>
-    <string name="bookorbit_about">Books, audiobooks, reading aloud</string>
+    <!-- Our server is a fork of BookOrbit and speaks its language, so both are one kind. -->
+    <string name="bookorbit">BookDuet</string>
+    <string name="bookorbit_about">Books and audiobooks. Also BookOrbit</string>
 </resources>

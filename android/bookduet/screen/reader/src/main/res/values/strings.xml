@@ -65,7 +65,7 @@
     <string name="check_again">Check again</string>
     <string name="devices_no_answer">Your server didn\'t answer.</string>
     <string name="devices_before">What it said before is below.</string>
-    <string name="no_place_keeper">No server keeps your place in this book. Connect one that has it, such as BookOrbit, in Sources.</string>
+    <string name="no_place_keeper">No server keeps your place in this book. Connect one that has it, such as BookDuet, in Sources.</string>
     <string name="this_phone">This phone</string>
     <string name="some_device">Another device</string>
     <string name="audiobook_on">Audiobook, %1$s</string>

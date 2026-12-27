@@ -120,7 +120,7 @@ val CalibreAnswers = World.Part {
     }
 }
 
-/** Calibre where the reader expects BookOrbit. */
+/** Calibre where the reader expects BookDuet. */
 val AnotherServer = World.Part {
     with(CalibreAnswers) { add() }
     answer("GET $Books/server-identity", "", 404)

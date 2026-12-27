@@ -62,7 +62,7 @@ class SourcesWalksTest : Checks() {
     }
 
     @Test
-    fun `Calibre typed as BookOrbit is added with the address that was typed`() = walk("I6") {
+    fun `Calibre typed as BookDuet is added with the address that was typed`() = walk("I6") {
         tap("I6", "Add it as Calibre")
         see("I4", "home.example:8444/books")
         tap("I4", "Connect")

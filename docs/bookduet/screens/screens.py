@@ -44,7 +44,7 @@ def addr(server, port, path):
 
 # A. First start -----------------------------------------------------------------
 a1 = f'''{P}<div class="hero" style="margin-top:36px">{ic("bo")}<div class="t">BookDuet</div><div class="s" style="margin-top:4px">Read and listen in one place.</div></div>
-<div style="height:22px"></div>{li("ph","Books on this phone","Pick a folder",CH)}{li("li","My server","BookOrbit, Calibre and others",CH)}{li("co","Free books","LibriVox, Gutenberg",CH,True)}</div>
+<div style="height:22px"></div>{li("ph","Books on this phone","Pick a folder",CH)}{li("li","My server","BookDuet, Calibre and others",CH)}{li("co","Free books","LibriVox, Gutenberg",CH,True)}</div>
 <div class="ab">{btn("Look around first",True)}<div class="s ce">No account needed.</div></div>'''
 a2 = f'''{P}{head("Books on this phone")}{h("Folders")}{li("fo","Books","",'<span class="lk">Remove</span>')}{li("fo","Download","",'<span class="lk">Remove</span>')}{li("pp","Add a folder","","",True)}
 <div class="card" style="margin-top:8px"><b style="font-weight:600">214 books found</b><div class="s">120 FB2, 71 EPUB, 9 AZW3, 14 audiobooks</div></div>
@@ -240,10 +240,10 @@ listen = f'''{P}{head("Listening")}{row2("Speed","1.0×")}{row2("Skip back","15 
 {h("No audiobook? Read aloud with")}<div class="li">{radio(1)}<div><b>AI voice on my server</b><span class="s">Best quality, can be saved</span></div>{ic("pl","fill go")}</div><div class="li">{radio(0)}<div><b>This phone's voice</b><span class="s">Works offline</span></div>{ic("pl","fill go")}</div>{li("sp","Choose voices","Русский, English",CH,True)}</div>'''
 
 # I. Sources and signing in ------------------------------------------------------------
-sources = f'''{P}{head("Sources")}{h("Your books")}{li("ph","This phone","2 folders, 214 books",CH)}{li("li","Home server","BookOrbit, 189 books",CH,True)}
+sources = f'''{P}{head("Sources")}{h("Your books")}{li("ph","This phone","2 folders, 214 books",CH)}{li("li","Home server","BookDuet, 189 books",CH,True)}
 {h("Places to get books")}{li("ba","Shops and free books","8 on, United Kingdom",CH,True)}
 {h("Ratings")}{li("st","3 sources on","",CH,True)}</div><div class="ab">{btn("Add a source",True,"pp")}</div>'''
-add = f'''{P}{head("Add a source")}{h("My server")}{li("li","BookOrbit","Books, audiobooks, reading aloud",CH)}{li("li","Calibre","Content server",CH)}{li("hp","Audiobookshelf","Audiobooks and podcasts",CH)}{li("bo","Komga or Kavita","Books and comics",CH)}{li("gl","Another catalogue","Any OPDS address",CH,True)}
+add = f'''{P}{head("Add a source")}{h("My server")}{li("li","BookDuet","Books and audiobooks. Also BookOrbit",CH)}{li("li","Calibre","Content server",CH)}{li("hp","Audiobookshelf","Audiobooks and podcasts",CH)}{li("bo","Komga or Kavita","Books and comics",CH)}{li("gl","Another catalogue","Any OPDS address",CH,True)}
 {h("Without a server")}{li("fo","Folder on this phone","",CH)}{li("ba","Shops and free books","Litres, Kobo, LibriVox…",CH,True)}</div>'''
 
 
@@ -251,7 +251,7 @@ def signin(kind, icon, address, parts, extra, note=""):
     return f'''{P}{head(kind)}{fld("Server address", address, True)}{addr(*parts)}{extra}{note}</div>'''
 
 
-bo = signin("BookOrbit", "li", "home.example:8444/books", ("home.example", "8444", "/books"),
+bo = signin("BookDuet", "li", "home.example:8444/books", ("home.example", "8444", "/books"),
             fld("Username or email", "reader") + fld("Password", pw(), icon="ey", hint="The last letter shows briefly."),
             f'<div style="height:12px"></div>{btn("Sign in")}{btn("Use the browser",True,"gl")}<div class="ce lk">Connection details</div>')
 calb = signin("Calibre", "li", "http://192.168.1.20:8080", ("192.168.1.20", "8080", "none"),
@@ -260,7 +260,7 @@ calb = signin("Calibre", "li", "http://192.168.1.20:8080", ("192.168.1.20", "808
 abs_ = f'''{P}{head("Audiobookshelf")}{fld("Server address","home.example/audio",True)}{addr("home.example","443, the usual","/audio")}
 <div class="seg" style="margin-top:14px"><span class="on">Password</span><span>Browser</span><span>API key</span></div>{fld("Username","reader")}{fld("Password",'<span class="pw plain">correct-horse-battery-42k</span>',icon="eo")}
 <div style="height:14px"></div>{btn("Sign in")}</div>'''
-err = f'''{P}{head("BookOrbit")}<div class="bad">{ic("al")}<div><b>This is a Calibre server</b><span class="s">The address works, but it isn't BookOrbit.</span><div class="lk" style="margin-top:5px;color:var(--bad)">Add it as Calibre</div></div></div>
+err = f'''{P}{head("BookDuet")}<div class="bad">{ic("al")}<div><b>This is a Calibre server</b><span class="s">The address works, but it isn't BookDuet.</span><div class="lk" style="margin-top:5px;color:var(--bad)">Add it as Calibre</div></div></div>
 <div class="bad" style="margin-top:9px">{ic("al")}<div><b>Can't reach this server</b><span class="s">home.example didn't answer on port 8444. Is Tailscale or your VPN on?</span></div></div>
 <div class="bad" style="margin-top:9px">{ic("al")}<div><b>Wrong username or password</b><span class="s">The server is fine. Tap the eye to check what you typed.</span></div></div>
 <div class="note">One of these at a time, above the form. What you typed stays.</div></div>'''

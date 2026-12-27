@@ -36,7 +36,7 @@ object SourcesArea : Area('I') {
 
     private fun forms() {
         walkFrom("I2", "I3", HomeServerBrowser, browserComesBack("bookorbit://oauth2-callback")) {
-            tap("I2", "BookOrbit")
+            tap("I2", "BookDuet")
             type("I3", Address, "home.example:8444/books")
             type("I3", "Username or email", "reader")
             type("I3", "Password", "secret")
@@ -61,7 +61,7 @@ object SourcesArea : Area('I') {
             type("I13", "Catalogue address", "https://home.example/opds")
         }
         walkFrom("I2", "I6", AnotherServer) {
-            tap("I2", "BookOrbit")
+            tap("I2", "BookDuet")
             type("I3", Address, "home.example:8444/books")
             tap("I3", "Sign in")
         }

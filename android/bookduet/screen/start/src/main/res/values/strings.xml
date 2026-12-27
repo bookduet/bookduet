@@ -4,7 +4,7 @@
     <string name="start_phone">Books on this phone</string>
     <string name="start_phone_text">Pick a folder</string>
     <string name="start_server">My server</string>
-    <string name="start_server_text">BookOrbit, Calibre and others</string>
+    <string name="start_server_text">BookDuet, Calibre and others</string>
     <string name="start_free">Free books</string>
     <string name="start_free_text">LibriVox, Gutenberg</string>
     <string name="start_look">Look around first</string>
