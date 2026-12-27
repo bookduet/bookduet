@@ -24,4 +24,12 @@ class CopiesTest {
         assertThat(copies.toRead(last = null).map { it.format })
             .containsExactly("fb2.zip", "azw3", "mobi", "pdf", "lit").inOrder()
     }
+
+    @Test
+    fun `the largest copy is heard, one on the phone before it, and one of unknown size last`() {
+        val copies = listOf(copy(1, "m4b"), copy(2, "mp3").copy(bytes = 5), copy(3, "m4b").copy(bytes = 9))
+        assertThat(copies.toHear?.id).isEqualTo(3)
+        assertThat(copies.reversed().toHear?.id).isEqualTo(3)
+        assertThat((copies + copy(4, "mp3", "/a")).toHear?.id).isEqualTo(4)
+    }
 }

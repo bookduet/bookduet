@@ -42,6 +42,10 @@ CLIENT = re.compile(
     r"|OkHttpNetworkFetcherFactory\s*\(\s*\)|DefaultHttpDataSource|DefaultDataSourceFactory"
     r"|DefaultDataSource\.Factory\([^,()]*\)|\.openConnection\(|\.openStream\("
 )
+# These take any type, so that in { it.at ?: 0 } the 0 is an Int, also next to a Long: the app ends when it compares the
+# two. Null needs no number, it counts as less than any. sortedBy is safe.
+COMPARES = re.compile(r"\b(?:compareBy|compareByDescending|thenBy|thenByDescending|compareValuesBy)\b[^({\n]*(?=[({])")
+INT_FOR_NULL = re.compile(r"\?:\s*-?\d[\d_]*\s*\}")
 # Android runs tests whose names have only letters, digits, spaces and these.
 PHONE_NAME = re.compile(r"fun `([^`\n]*[^\w $`\n-][^`\n]*)`")
 IMPORT = re.compile(r"""(?:from|import|require\(|import\()\s*['"]([^'"]+)['"]""")
@@ -57,6 +61,16 @@ def uncommented(file: Path) -> str:
     # Neither "https://x" nor "image/*" starts a comment: only what follows a space or starts a line does.
     text = file.read_text(encoding="utf-8")
     return re.sub(r"(^|\s)//.*", r"\1", re.sub(r"(^|\s)/\*.*?\*/", r"\1", text, flags=re.S | re.M), flags=re.M)
+
+
+def bracketed(code: str, start: int) -> str:
+    """From the bracket at start to the one that closes it, and a lambda right after it."""
+    depth = 0
+    for at in range(start, len(code)):
+        depth += (code[at] in "({") - (code[at] in ")}")
+        if depth == 0 and not re.match(r"\s*\{", code[at + 1 :]):
+            return code[start : at + 1]
+    return code[start:]
 
 
 def build_problems(build: Path, ours: Path) -> list[str]:
@@ -92,6 +106,8 @@ def code_problems(file: Path, ours: Path, names: set[tuple[str, str]]) -> list[s
     found = []
     if TEXT.search(code):
         found.append(f"{inside}: text on screen belongs in strings.xml")
+    if any(INT_FOR_NULL.search(bracketed(code, match.end())) for match in COMPARES.finditer(code)):
+        found.append(f"{inside}: sort by the value itself, without a number for null")
     # The shared client is made in one place.
     if CLIENT.search(code) and file.name != "DuetApplication.kt":
         found.append(f"{inside}: use the shared HTTP client")

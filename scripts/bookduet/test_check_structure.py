@@ -47,6 +47,21 @@ class StructureTest(unittest.TestCase):
         self.write("android/bookduet/app/src/test/kotlin/B.kt", "@Test fun `it's here`() = 1")
         self.assertEqual(len(app_problems(self.root)), 1)
 
+    def test_a_number_for_null_in_a_comparison_is_seen(self):
+        file = "android/bookduet/ui/src/main/kotlin/A.kt"
+        for wrong in (
+            "compareBy<Copy> { it.saved == null }.thenByDescending { it.bytes ?: 0 }",
+            "compareBy({ it.name }, { it.at ?: 1_000 })",
+            "compareBy(Naturally) { it.at ?: -1 }",
+            "compareBy<Copy> {\n    it.at\n        ?: 0\n}",
+            "compareValuesBy(a, b, { it.at ?: 0 })",
+        ):
+            self.write(file, wrong)
+            self.assertEqual(app_problems(self.root), ["ui/src/main/kotlin/A.kt: sort by the value itself, without a number for null"], wrong)
+        for right in ("compareBy<Copy> { it.at }.thenBy { it.score ?: 0.0 }\nval all = sumOf { it.size ?: 0 }", "sortedBy { it.at ?: 0 }"):
+            self.write(file, right)
+            self.assertEqual(app_problems(self.root), [], right)
+
     def test_test_support_and_comments_pass(self):
         self.module("ui", "testing", how="androidTestImplementation")
         self.write("android/bookduet/store/build.gradle.kts", '// implementation(project(":bookduet:ui"))')

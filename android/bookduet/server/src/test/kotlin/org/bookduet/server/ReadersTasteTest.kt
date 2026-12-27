@@ -88,6 +88,19 @@ class ReadersTasteTest {
     }
 
     @Test
+    fun `books of no known day come after those that have one`() = runTest {
+        // Rated without being opened here.
+        database.readings().put(Reading(own("Emma", "Jane Austen"), stars = 4))
+        database.readings().put(Reading(own("Dune", "Frank Herbert"), 1.0, finishedAt = 5, stars = 4))
+        brought(
+            Past(import = 0, title = "Nemesis", author = "Agatha Christie", finished = true),
+            Past(import = 0, title = "Zog", author = "Julia Donaldson", finished = true, finishedAt = 6)
+        )
+        assertThat(past().map { it.book.title to it.at })
+            .containsExactly("Dune" to 5L, "Emma" to null, "Zog" to 6L, "Nemesis" to null).inOrder()
+    }
+
+    @Test
     fun `what is kept out or not decided yet shapes nothing`() = runTest {
         val gruffalo = own("The Gruffalo", "Julia Donaldson")
         database.readings().put(Reading(gruffalo, 1.0, finishedAt = 5, notMyTaste = true))

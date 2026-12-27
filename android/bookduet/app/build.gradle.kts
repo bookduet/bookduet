@@ -20,7 +20,7 @@ android {
         applicationId = "org.bookduet"
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = changes.get()
-        versionName = "0.1.2"
+        versionName = "0.1.3"
         testInstrumentationRunner = "org.bookduet.app.EndToEndRunner"
     }
     buildTypes {

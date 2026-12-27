@@ -25,7 +25,7 @@ val List<Copy>.toRead: Copy? get() = toRead(last = null).firstOrNull()
 
 /** The copy to listen to: one that is on the phone before one that isn't, then the largest, which sounds best. */
 val List<Copy>.toHear: Copy? get() = filter { it.isAudio }.minWithOrNull(
-    compareBy<Copy> { it.saved == null }.thenByDescending { it.bytes ?: 0 }
+    compareBy<Copy> { it.saved == null }.thenByDescending { it.bytes }
 )
 
 /** What to fetch to have a work on the phone: one text and one audiobook, unless they are there. */

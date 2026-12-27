@@ -42,7 +42,7 @@ class ReadersTaste(private val tastes: Tastes, private val books: PastBooks, pri
     /** Each book once, what the reader said of it here before what a history says. The strongest signs first. */
     private suspend fun past(): List<PastSent> =
         (books.ownSignals() + books.pastSignals()).groupBy { it.same }.values.map(::together)
-            .sortedWith(compareByDescending<PastSent> { it.stars != null }.thenByDescending { it.at ?: 0 })
+            .sortedWith(compareByDescending<PastSent> { it.stars != null }.thenByDescending { it.at })
             .take(MostSent)
 
     private fun together(same: List<PastSignal>): PastSent {
