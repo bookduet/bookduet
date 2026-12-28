@@ -33,10 +33,14 @@ const candidateOf = ({ author, spellings, ...row }: Omit<Candidate, 'authors'> &
 export type NewWork = typeof works.$inferInsert;
 
 const escaped = (word: string) => word.replace(/[\\%_]/g, '\\$&');
-/** Whether a name has this word. [key] is that name's key. What was typed can't be compared with other letters or accents, so there the key decides. */
+/** Whether a name has this word. [key] is that name's key. */
 const has = ({ key: sought, typed }: SoughtWord, key: SQLWrapper, name: SQLWrapper) => {
   const alike = sql`${key} like ${`%${escaped(sought)}%`}`;
-  return typed === undefined ? alike : sql`(${alike} and (${name} ilike ${`%${escaped(typed)}%`} or ${name} ~ '[^[:ascii:]]'))`;
+  if (typed === undefined) return alike;
+  // What was typed can't be compared with other letters or accents: there it has to be a whole word of the key.
+  const comparable = /^[a-z\d]+$/.test(typed) ? sql`${name} !~ '[^[:ascii:]]'` : sql`false`;
+  const whole = sql`(not ${comparable} and ${sought} = any (string_to_array(${key}, ' ')))`;
+  return sql`(${alike} and (${name} ~* ${`\\m${typed}`} or ${whole}))`;
 };
 
 /** How many read or rated a work, on the site where most did. */
@@ -300,7 +304,11 @@ export class WorksRepository {
   authorsWith(words: readonly SoughtWord[], most: number): Promise<Author[]> {
     return words.length === 0
       ? Promise.resolve([])
-      : this.authorsWhere(and(...words.map((word) => has(word, authorNames.key, authorNames.name)))!, most);
+      : this.authorsWhere(
+          and(...words.map((word) => has(word, authorNames.key, authorNames.name)))!,
+          most,
+          words.map((word) => word.key),
+        );
   }
 
   authorsSounding(sound: string, most: number): Promise<Author[]> {
@@ -308,14 +316,15 @@ export class WorksRepository {
     return sound.length < 2 ? Promise.resolve([]) : this.authorsWhere(eq(authorNames.sound, sound), most);
   }
 
-  private authorsWhere(which: SQL, most: number): Promise<Author[]> {
+  /** Those with the most books, but first those whose name has these [words] as they are. */
+  private authorsWhere(which: SQL, most: number, words: readonly string[] = []): Promise<Author[]> {
     return this.db
       .select({ id: authorNames.authorId, name: authorNames.name, books: count() })
       .from(authorNames)
       .innerJoin(works, and(eq(works.authorId, authorNames.authorId), works.known))
       .where(which)
       .groupBy(authorNames.key)
-      .orderBy(desc(count()), sql`length(${authorNames.name})`)
+      .orderBy(desc(sql`string_to_array(${authorNames.key}, ' ') @> ${sql.param(words)}::text[]`), desc(count()), sql`length(${authorNames.name})`)
       .limit(most);
   }
 }

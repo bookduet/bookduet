@@ -24,11 +24,17 @@ const rules = JSON.parse(readFileSync(join(__dirname, '../../../../docs/bookduet
 const book = (title: string, author: string, more: Partial<Recognisable> = {}): Recognisable => ({ names: [{ title, author }], ...more });
 
 describe('names', () => {
-  it('looks for a word as it was typed only when nothing else tells books apart', () => {
+  it('looks for a word as it was typed only when no other word tells books apart', () => {
     expect(soughtWords('The Wool')).toEqual([{ key: 'vol', typed: 'wool' }]);
-    expect(soughtWords('Wool 2')).toEqual([{ key: 'vol', typed: 'wool' }, { key: '2' }]);
+    expect(soughtWords('Wool 2')).toEqual([
+      { key: 'vol', typed: 'wool' },
+      { key: '2', typed: '2' },
+    ]);
     expect(soughtWords('Dune')).toEqual([{ key: 'dune' }]);
     expect(soughtWords('Lew Tolstoi')).toEqual([{ key: 'lev' }, { key: 'tolstoi' }]);
+    expect(soughtWords('Рой')).toEqual([{ key: 'roi', typed: 'рои' }]);
+    // These are written without spaces.
+    expect(soughtWords('森林')).toEqual([{ key: '森林' }]);
     expect(soughtWords(' ?! ')).toEqual([]);
   });
 

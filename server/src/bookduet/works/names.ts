@@ -51,16 +51,15 @@ const SPELLINGS: [RegExp, string][] = [
   [/(.)\1+/g, '$1'],
 ];
 
-const latinWords = (text: string) =>
-  normalizeTitleText(text)
-    .replace(/\p{Script=Cyrillic}/gu, (letter) => LATIN[letter] ?? letter)
-    .split(' ')
-    .filter(Boolean);
-const speltOneWay = (word: string) => SPELLINGS.reduce((spelt, [from, to]) => spelt.replace(from, to), word);
+const speltOneWay = (word: string) =>
+  SPELLINGS.reduce(
+    (spelt, [from, to]) => spelt.replace(from, to),
+    word.replace(/\p{Script=Cyrillic}/gu, (letter) => LATIN[letter] ?? letter),
+  );
 
 /** The words of a text in plain Latin letters, spelt one way. */
 export function plainWords(text: string): string[] {
-  return latinWords(text).map(speltOneWay).filter(Boolean);
+  return normalizeTitleText(text).split(' ').map(speltOneWay).filter(Boolean);
 }
 
 const ARTICLES = new Set(['the', 'a', 'an']);
@@ -83,17 +82,21 @@ export interface SoughtWord {
   typed?: string;
 }
 
-/** With fewer letters, a word spelt one way is like too many others: "Wool" would be "Vol. 1" and "Wolf". */
+/** Fewer letters, spelt one way or inside a word, are in too many names: "Wool" would be "Vol. 1" and "Wolf", and "War" "Howard". */
 const TELLS_ENOUGH = 4;
+
+/** Other scripts may have no spaces between words. */
+const OF_WORDS = /^[\p{Script=Latin}\p{Script=Cyrillic}\d]+$/u;
 
 /** The words of [titleWords], as they are looked for. One long word among them is enough to go by the keys alone. */
 export function soughtWords(text: string): SoughtWord[] {
-  const all = latinWords(text)
+  const all = normalizeTitleText(text)
+    .split(' ')
     .map((typed) => ({ key: speltOneWay(typed), typed }))
     .filter(({ key }) => key);
   const sought = all.length > 1 && ARTICLES.has(all[0].key) ? all.slice(1) : all;
   const tellsEnough = sought.some(({ key }) => key.length >= TELLS_ENOUGH);
-  return sought.map(({ key, typed }) => (tellsEnough || key === typed ? { key } : { key, typed }));
+  return sought.map(({ key, typed }) => (tellsEnough || !OF_WORDS.test(typed) ? { key } : { key, typed }));
 }
 
 /** The words that keys of titles and of authors both keep wherever they stand: no articles, no initials. */

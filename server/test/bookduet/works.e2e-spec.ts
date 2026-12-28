@@ -80,7 +80,7 @@ describe('Which book is which', () => {
       expect([text, await found(text)]).toEqual([text, [worlds]]);
     expect(await found('guns')).toHaveLength(2);
     // One letter is a word like any other when there is nothing else.
-    expect(await found('V')).toContain(worlds);
+    expect(await found('W')).toContain(worlds);
     expect(await found('the a')).toEqual(await found('a'));
     expect(await found('guns lem')).toEqual([]);
   });
@@ -93,10 +93,15 @@ describe('Which book is which', () => {
     await book('OL84W', 'Bleach, Vol. 1', 'Tite Kubo');
     await book('OL85W', 'The Structure of Scientific Revolutions', 'Thomas Kuhn');
     await book('OL86W', 'Lone Wolf', 'Voltaire Dupont');
+    await book('OL89W', 'Волшебный камень', 'Вольфганг Мюллер');
+    await book('OL90W', 'The Reward', 'Howard Pyle');
     const { works, authors } = await service.search('Wool', []);
     expect(works.map((work) => work.id).sort()).toEqual([wool, second, essays].sort());
     expect(authors.map((author) => [author.name, author.books])).toEqual([['Virginia Woolf', 1]]);
     expect((await service.search('Howey', [])).authors).toMatchObject([{ name: 'Hugh Howey', books: 2 }]);
+
+    expect((await service.search('war', [])).authors).toEqual([]);
+    expect((await service.search('war', [])).works.map((work) => work.title)).not.toContain('The Reward');
 
     const ill = await book('OL87W', "I'll Be There", 'Holly Goldberg');
     expect((await service.search('i’ll be there', [])).works.map((work) => work.id)).toEqual([ill]);
@@ -121,6 +126,11 @@ describe('Which book is which', () => {
       expect(await service.authorCalled(text)).toMatchObject({ name: 'Heinrich Böll', books: 1 });
     }
     expect((await service.search('Jan Martel', [])).authors).toMatchObject([{ name: 'Yann Martel' }]);
+
+    const things = await book('OL97W', 'The God of Small Things', 'Arundhati Roy');
+    expect(await found('Рой')).toEqual([things]);
+    for (const at of [1, 2]) await book(`OL96${at}W`, `Kidnapped ${at}`, 'Royce Buckingham');
+    expect((await service.search('Roy', [])).authors.map((author) => author.name)).toEqual(['Arundhati Roy', 'Royce Buckingham']);
   });
 
   it('keeps the volumes of a set apart', async () => {
