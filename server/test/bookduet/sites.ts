@@ -11,6 +11,8 @@ export interface SiteBook {
   author: string;
   /** The Russian names of a foreign book. */
   russian?: { title: string; author: string };
+  /** Another title it was printed under. */
+  also?: string;
   language: 'en' | 'ru';
   year: number;
   genres: string[];
@@ -68,7 +70,11 @@ export const BOOKS: SiteBook[] = [
   amber(7, 5, 'The Courts of Chaos', 'Владения Хаоса', { apple: true, audible: [{ narrator: 'A voice', story: [4.4, 90], voice: [4.6, 80] }] }),
   pelevin(4, 'Ампир «В»', 2006, [7.6, 4100], { audible: [{ narrator: 'Чтец', story: [4.2, 40], voice: [4.4, 40] }] }),
   pelevin(5, 'Ананасная вода', 2010, [7.4, 1200]),
-  pelevin(11, 'Омон Ра', 1992, [8.1, 5200], { apple: true, audible: [{ narrator: 'Чтец', story: [4.6, 70], voice: [4.4, 40] }] }),
+  pelevin(11, 'Омон Ра', 1992, [8.1, 5200], {
+    also: 'Омон Ра. Повесть о космонавте',
+    apple: true,
+    audible: [{ narrator: 'Чтец', story: [4.6, 70], voice: [4.4, 40] }],
+  }),
   pelevin(12, 'Generation «П»', 1999, [7.9, 6000], { apple: true }),
   { id: 6, title: 'Черный маг', author: 'Михаил Булгаков', language: 'ru', year: 1928, genres: ['Фэнтези'], fantlab: [8.3, 210] },
   {
@@ -146,6 +152,7 @@ const fantlab: Answer = ({ pathname, searchParams }) => {
       work_id: book.id,
       work_name: russian(book).title,
       work_name_orig: book.russian ? book.title : '',
+      work_name_alts: book.also ? [book.also] : [],
       lang_code: book.language,
       work_year: book.year,
     },
