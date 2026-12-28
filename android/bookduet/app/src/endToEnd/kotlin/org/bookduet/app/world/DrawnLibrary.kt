@@ -46,7 +46,7 @@ val DrawnLibrary = World.Part {
     books.add(Phone.Id, OnPhone, day(1))
     books.add(HomeServer.Id, OnServer, day(2))
     saveOnPhone("Жизнь Пи", "/files/pi.m4b")
-    Scores.forEach { (title, score) -> books.setScore(work(title), score.first, score.second) }
+    DrawnScores.forEach { (title, score) -> books.setScore(work(title), score.first, score.second) }
     reading("Белая гвардия") { it.copy(fraction = 0.02, startedAt = day(23), openedAt = day(24, 20)) }
     database.places().put(
         Place(
@@ -130,7 +130,8 @@ private val OnServer = listOf(
     book("4", "Черный маг", Bulgakov, listOf(FoundFile("fb2", MB, pages = 180))).copy(pages = 180, year = 1929)
 )
 
-private val Scores = mapOf(
+/** By title: what readers think, and how many. */
+internal val DrawnScores = mapOf(
     "Белая гвардия" to (4.3 to 48_000),
     "Жизнь Пи" to (4.2 to 1_600_000),
     "The Guns of Avalon" to (4.3 to 62_000),

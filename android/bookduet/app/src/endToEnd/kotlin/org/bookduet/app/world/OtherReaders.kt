@@ -43,7 +43,7 @@ val OtherReaders = World.Part {
     network.add(0) { request ->
         if (request.target != "$Ours/scores") return@add null
         val asked = Json.decodeFromString<ScoresAsked>(request.body!!.utf8())
-        val scores = asked.books.map { Known[it.title] }
+        val scores = asked.books.map { Known[it.title] ?: drawn(it.title) }
         MockResponse(body = Json.encodeToString(Scores(scores, settled = scores.indices.toList())))
     }
 }
@@ -61,6 +61,9 @@ val LongBestList = World.Part {
 
 /** Downloads don't wait for Wi-Fi. */
 val AnyNetwork = World.Part { database.settings().put(Setting(SavingRules.WifiOnly, "false")) }
+
+/** The books of the drawn library have their scores from it: it must not say later that nobody rated them. */
+private fun drawn(title: String) = DrawnScores[title]?.let { (score, ratings) -> ScoreOf(title, score, ratings) }
 
 private val Known = mapOf(
     "Alice in Wonderland" to ScoreOf("w20", 4.1, 420_000),
