@@ -188,7 +188,8 @@ internal class TestRatings(private val server: TestServer) : Ratings {
         if (server.silent || by.value == AskedBy.Nobody) return null
         if (look) asked += books.map { it.title }
         val known = answers.removeFirstOrNull() ?: server.scores
-        return Scores(books.map { known[it.title] }, looking = if (answers.isEmpty()) emptyList() else listOf(0))
+        return if (answers.isEmpty()) Scores(books.map { known[it.title] }, settled = books.indices.toList())
+        else Scores(books.map { known[it.title] }, looking = listOf(0))
     }
 
     override fun of(book: BookName): Flow<Rating> = emptyFlow()

@@ -5,7 +5,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.bookduet.server.ScoreOf
-import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -13,12 +12,10 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class LibraryScoresTest {
 
+    /** Its database stays open: what still runs when a test ends would break the next one. */
     private val phone = TestPhone()
     private val sites = phone.ratings
     private val size = LibraryScores.PartSize + 20
-
-    @After
-    fun close() = phone.database.close()
 
     private fun CoroutineScope.scores() = LibraryScores(sites, phone.books, phone.settings, phone.clock, this)
 

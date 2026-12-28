@@ -18,9 +18,10 @@ class SiteQueueTest {
     private val kept = mutableListOf<String>()
 
     private val clock = TestClock()
+    private var isOnline = true
     private var whenKept: () -> Unit = {}
 
-    private fun TestScope.queue() = SiteQueue(site, clock, backgroundScope, { true }) { book, _ ->
+    private fun TestScope.queue() = SiteQueue(site, clock, backgroundScope, { true }, { isOnline }) { book, _ ->
         whenKept()
         kept += book.title
     }
@@ -105,18 +106,29 @@ class SiteQueueTest {
     @Test
     fun `it asks as soon as there is a connection again, but a silent site keeps its rest`() = runTest {
         site.isOffline = true
+        isOnline = false
         val queue = queue()
         queue.want(books("Book", 2))
         advanceTimeBy(1_000.seconds)
         assertThat(queue.isAway).isTrue()
         site.isOffline = false
+        isOnline = true
         queue.connected()
         assertThat(queue.isAway).isFalse()
         queue.want(books("Book", 2))
         advanceTimeBy(5.seconds)
         assertThat(kept).containsExactly("Book 0", "Book 1")
+        // The site itself gives no answer, in either way.
+        queue.connected()
         site.isDown = true
-        queue.want(books("Other", 5))
+        queue.want(books("Refused", 2))
+        runCurrent()
+        val asked = site.asked.size
+        queue.connected()
+        advanceTimeBy(20.seconds)
+        assertThat(site.asked).hasSize(asked)
+        site.isDown = false
+        site.isOffline = true
         advanceTimeBy(1_000.seconds)
         assertThat(queue.isAway).isTrue()
         queue.connected()
@@ -126,6 +138,7 @@ class SiteQueueTest {
     @Test
     fun `a rest that has just begun ends with the connection`() = runTest {
         site.isOffline = true
+        isOnline = false
         val queue = queue()
         queue.want(books("Book", 1))
         runCurrent()

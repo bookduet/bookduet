@@ -66,9 +66,12 @@ class KeptScoresTest {
         val (war, emma) = two()
         sites.looking += "Emma"
         val scores = phone.keptScores(backgroundScope)
+        val seen = mutableListOf<Rating>()
+        backgroundScope.launch { scores.of(emma.id).collect { seen += it } }
         scores.wanted(listOf(war, emma))
         assertThat(scores.of(war.id).first { it != Rating.Looking }).isEqualTo(Rating.None)
-        assertThat(scores.of(emma.id).first()).isEqualTo(Rating.Looking)
+        assertThat(seen.first()).isEqualTo(Rating.Looking)
+        assertThat(seen).doesNotContain(Rating.None)
     }
 
     @Test

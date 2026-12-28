@@ -99,7 +99,9 @@ class ListPicturesTest {
         val state = SearchState(
             "пелевин",
             other = listOf(
-                Suggestion(known("Омон Ра") { copy(shops = listOf("A shop"), audio = true, score = 4.2, ratings = 52_000) }),
+                Suggestion(
+                    known("Омон Ра") { copy(shops = listOf("A shop"), audio = true, score = 4.2, ratings = 52_000) }
+                ),
                 Suggestion(known("Generation «П»") { copy(shops = listOf("A shop", "Another shop")) })
             ),
             authors = listOf(AuthorAtHand(KnownAuthor("Виктор Пелевин", 42), 2)),

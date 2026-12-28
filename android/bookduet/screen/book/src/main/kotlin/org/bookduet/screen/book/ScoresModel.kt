@@ -99,6 +99,8 @@ class ScoresModel(
             rating(name).distinctUntilChanged().flatMapLatest { rating -> why(name, rating).map { rating to it } }
         ) { asked, (rating, why) -> Scores(asked, rating, why) }.collect { now ->
             val found = (now.rating as? Rating.Known)?.score
+            // One that was there before has been asked about.
+            if (now.asked.busy) sought = found
             if (now.asked.isNothing && found != null && found != sought) {
                 // There was no rating yet when the server was asked what is behind it.
                 sought = found

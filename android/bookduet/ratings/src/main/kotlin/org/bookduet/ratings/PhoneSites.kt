@@ -46,7 +46,7 @@ class PhoneSites(
     private val answers = SiteAnswers(answers, clock)
     private val all = sites.sortedBy { it.place }
     private val queues = all.associate { site ->
-        site.id to SiteQueue(site, clock, scope, { mayAsk(site) }) { book, rated ->
+        site.id to SiteQueue(site, clock, scope, { mayAsk(site) }, ::isOnline) { book, rated ->
             this.answers.keep(site, book, rated)
         }
     }

@@ -5,7 +5,7 @@ import { otherNames, type Work } from './work';
 const author = 'J. R. R. Tolkien';
 const shown = { title: 'The Hobbit or There and Back Again', author, language: 'en' };
 
-const workWith = (...names: Work['names']): Work => ({ language: 'en', names }) as Work;
+const workWith = (...names: Work['names']): Work => ({ language: 'en', series: {}, names }) as unknown as Work;
 
 describe('otherNames', () => {
   it('gives what else a book is called in the same language', () => {
@@ -27,6 +27,25 @@ describe('otherNames', () => {
       { title: 'Хоббит, или Туда и обратно', author: 'Джон Толкин', language: null },
     );
     expect(otherNames(work, shown)).toEqual([]);
+  });
+
+  it('leaves out translations when nobody says which language the book is in', () => {
+    const work = {
+      ...workWith({ title: 'Der kleine Hobbit', author, language: 'de' }, { title: 'The Hobbit', author, language: null }),
+      language: null,
+    };
+    expect(otherNames(work, { ...shown, language: null })).toEqual([{ title: 'The Hobbit', author }]);
+  });
+
+  it('leaves out the name of its series, which is the book with all volumes', () => {
+    const volume = { title: 'The Fellowship of the Ring', author, language: 'en' };
+    const work = { ...workWith(volume, { title: 'The Lord of the Rings', author, language: 'en' }), series: { en: 'The Lord of the Rings' } };
+    expect(otherNames(work, volume)).toEqual([]);
+  });
+
+  it('gives the author in the letters of the title that is shown', () => {
+    const work = workWith({ title: 'The Hobbit', author: 'Джон Толкин', language: 'en' });
+    expect(otherNames(work, shown)).toEqual([{ title: 'The Hobbit', author }]);
   });
 
   it('gives no more than a few', () => {

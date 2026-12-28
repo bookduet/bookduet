@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.bookduet.server.BookName
-import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,13 +14,11 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class PhoneSweepTest {
 
+    /** Its database stays open: what still runs when a test ends would break the next one. */
     private val phone = TestPhone()
     private val stars = TestSite("stars", place = 1)
     private val moons = TestSite("moons", place = 2)
     private val isOpen = MutableStateFlow(true)
-
-    @After
-    fun close() = phone.database.close()
 
     private inner class Sweeping(scope: CoroutineScope) {
         val sites = phone.sites(scope, stars, moons)

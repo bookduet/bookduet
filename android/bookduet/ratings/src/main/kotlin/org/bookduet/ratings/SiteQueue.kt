@@ -25,6 +25,7 @@ internal class SiteQueue(
     scope: CoroutineScope,
     /** Whether the reader still wants the site asked. Looked at before every question. */
     private val isWanted: suspend () -> Boolean,
+    private val isOnline: suspend () -> Boolean,
     private val keep: suspend (BookName, Rated?) -> Unit
 ) {
     private val waiting = LinkedHashSet<BookName>()
@@ -78,8 +79,9 @@ internal class SiteQueue(
 
     /** There is a connection again. */
     fun connected() {
-        if (isCutOff) rest = Duration.ZERO
+        if (!isCutOff) return
         isCutOff = false
+        rest = Duration.ZERO
         back.trySend(Unit)
     }
 
@@ -99,7 +101,7 @@ internal class SiteQueue(
         isCutOff = false
     } catch (_: SourceProblem.Unreachable) {
         // Without a connection every site is silent, and is back as soon as there is one.
-        isCutOff = true
+        isCutOff = !isOnline()
         restFor(ShortestRest, LongRest)
         // Below the others: it may be this one the site has no answer about in time.
         synchronized(waiting) {
@@ -122,6 +124,8 @@ internal class SiteQueue(
     private fun restFor(least: Duration, most: Duration) {
         rest = (rest * 2).coerceIn(least, most)
         restsUntil = clock.millis() + rest.inWholeMilliseconds
+        // One that came before this rest doesn't end it.
+        val _ = back.tryReceive()
     }
 
     private fun isAside(book: BookName): Boolean {

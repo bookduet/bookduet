@@ -75,21 +75,25 @@ export function shownName(work: Work, languages: readonly string[]): Name {
 }
 
 const MOST_OTHER_NAMES = 10;
-const isCyrillic = (title: string) => /\p{Script=Cyrillic}/u.test(title);
+const isCyrillic = (name: string) => /\p{Script=Cyrillic}/u.test(name);
 
 /**
  * What else a book with this name is called in the same language: "The Hobbit" beside "The Hobbit or There and Back
- * Again". A translation isn't among them, as a reader may have only the one or want the other too.
+ * Again". A translation isn't among them, as a reader may have only the one or want the other too. Nor is the name of
+ * its series, which can be another book: all volumes in one.
  */
 export function otherNames(work: Work, shown: Name): Pick<Name, 'title' | 'author'>[] {
-  const language = shown.language ?? work.language;
-  const seen = new Set([titleKey(shown.title)]);
+  const own = titleKey(shown.title);
+  const language = shown.language ?? work.language ?? work.names.find((name) => name.language && titleKey(name.title) === own)?.language;
+  const seen = new Set([own, ...Object.values(work.series).map(titleKey)]);
   const others = work.names.filter((name) => {
     const key = titleKey(name.title);
-    const isSame = (!name.language || !language || name.language === language) && isCyrillic(name.title) === isCyrillic(shown.title);
+    const isSame = (!name.language || name.language === language) && isCyrillic(name.title) === isCyrillic(shown.title);
     if (!key || !isSame || seen.has(key)) return false;
     seen.add(key);
     return true;
   });
-  return others.slice(0, MOST_OTHER_NAMES).map(({ title, author }) => ({ title, author: author || shown.author }));
+  // Some sites give the author in their own letters with every title.
+  const authorOf = ({ author }: Name) => (author && isCyrillic(author) === isCyrillic(shown.author) ? author : shown.author);
+  return others.slice(0, MOST_OTHER_NAMES).map((name) => ({ title: name.title, author: authorOf(name) }));
 }

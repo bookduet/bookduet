@@ -28,7 +28,6 @@ import org.bookduet.server.Advice
 import org.bookduet.server.Asked
 import org.bookduet.server.BookName
 import org.bookduet.server.ScoreDetails
-import org.bookduet.server.ScoreOf
 import org.bookduet.server.Scores
 import org.bookduet.server.Sites
 import org.bookduet.server.asked
@@ -67,11 +66,11 @@ interface Ratings {
     suspend fun scores(books: List<BookName>, look: Boolean = true): Scores?
 
     /** The scores of [books] in their order, once more whenever a site has said something new. Ends when all have. */
-    fun scoresAsTheyCome(books: List<BookName>): Flow<List<ScoreOf?>> = flow {
+    fun scoresAsTheyCome(books: List<BookName>): Flow<Scores> = flow {
         for (wait in by.first().waits) {
             delay(wait)
             val told = scores(books)
-            if (told != null) emit(told.scores)
+            if (told != null) emit(told)
             if (told?.looking.isNullOrEmpty()) break
         }
     }.distinctUntilChanged()

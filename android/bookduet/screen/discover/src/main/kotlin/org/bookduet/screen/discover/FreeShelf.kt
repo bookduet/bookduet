@@ -19,7 +19,7 @@ import org.bookduet.ratings.AskedBy
 import org.bookduet.ratings.Ratings
 import org.bookduet.server.BookName
 import org.bookduet.server.KnownBook
-import org.bookduet.server.ScoreOf
+import org.bookduet.server.Scores
 import org.bookduet.sources.Genre
 import org.bookduet.store.Answer
 import org.bookduet.store.Answers
@@ -61,9 +61,9 @@ class FreeShelf(
             if (ask.text.isBlank()) return@flatMapLatest flowOf(FreeFound(busy = false))
             find(ask.text.trim(), listOfNotNull(ask.language), ask.audio, ask.limit)
                 .map { found ->
-                    // The place of before, with the rating of now.
-                    val now = found.books.associateBy { it.same }
-                    found.copy(books = (had + found.books).distinctBy { it.same }.map { now[it.same] ?: it })
+                    // The place of before, with the rating of now as soon as there is one.
+                    val rated = found.books.filter { it.book.score != null }.associateBy { it.same }
+                    found.copy(books = (had + found.books).distinctBy { it.same }.map { rated[it.same] ?: it })
                 }
         }.onEach { last = it }
     }
@@ -88,8 +88,8 @@ class FreeShelf(
         if (last.books.isEmpty() || last.since != null) return@flow
         // The phone asks its sites one book after the other. A server has most scores, and may be asked about all.
         val asked = if (ratings.by.first() == AskedBy.Phone) last.books.take(limit) else last.books
-        ratings.scoresAsTheyCome(asked.names()).collect { scores ->
-            last = last.with(scores)
+        ratings.scoresAsTheyCome(asked.names()).collect { told ->
+            last = last.with(told)
             emit(last)
             keep(question, last)
         }
@@ -101,7 +101,7 @@ class FreeShelf(
         val found = catalogued(question).last()
         val scores = ratings.scores(found.books.names(), look = ratings.by.first() == AskedBy.Server)
             ?: return found
-        return found.with(scores.scores).also { if (it.since == null) keep(question, it) }
+        return found.with(scores).also { if (it.since == null) keep(question, it) }
     }
 
     /** Whether a free library has a book that is called [text]. Null when one of them didn't answer. */
@@ -152,14 +152,17 @@ class FreeShelf(
         kept.put(Answer(ask.key, json.encodeToString(found.books.map { it.book }), clock.millis()))
     }
 
-    /** [scores] are those of the first books. One that nobody gives any more goes. */
-    private fun FreeFound.with(scores: List<ScoreOf?>) = copy(
-        books = books.mapIndexed { index, one ->
-            if (index !in scores.indices) return@mapIndexed one
-            val score = scores[index]
-            one.copy(book = one.book.copy(score = score?.score, ratings = score?.ratings ?: 0))
-        }
-    )
+    /** What was [told] is of the first books. A rating goes only when all sites have answered, and none gives one. */
+    private fun FreeFound.with(told: Scores): FreeFound {
+        val settled = told.settled.toSet()
+        return copy(
+            books = books.mapIndexed { index, one ->
+                val score = told.scores.getOrNull(index)
+                if (score == null && index !in settled) one
+                else one.copy(book = one.book.copy(score = score?.score, ratings = score?.ratings ?: 0))
+            }
+        )
+    }
 
     /** Who wants no ratings any more sees none from before either. */
     private suspend fun read(kept: String): List<KnownBook> = try {
