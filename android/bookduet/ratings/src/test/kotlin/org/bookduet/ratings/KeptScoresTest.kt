@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import org.bookduet.library.Score
 import org.bookduet.server.ScoreOf
 import org.bookduet.store.Work
 import org.junit.After
@@ -58,6 +59,45 @@ class KeptScoresTest {
         assertThat(meanwhile.map { it.score to it.scoredAt }).containsExactly(4.0 to null, null to null).inOrder()
         assertThat(war.now().score).isEqualTo(4.3)
         assertThat(sites.questions).hasSize(2)
+    }
+
+    @Test
+    fun `what is known of one book shows while sites are still asked about another`() = runTest {
+        val (war, emma) = two()
+        sites.looking += "Emma"
+        val scores = phone.keptScores(backgroundScope)
+        scores.wanted(listOf(war, emma))
+        assertThat(scores.of(war.id).first { it != Rating.Looking }).isEqualTo(Rating.None)
+        assertThat(scores.of(emma.id).first()).isEqualTo(Rating.Looking)
+    }
+
+    @Test
+    fun `when there is a network again, the books on the screen are asked about that nobody could answer`() = runTest {
+        val war = two().first()
+        sites.reachable = false
+        val scores = phone.keptScores(backgroundScope)
+        assertThat(scores.of(war.id).first { it != Rating.Looking }).isEqualTo(Rating.Silent)
+        sites.reachable = true
+        eventually { sites.back.subscriptionCount.value > 0 }
+        sites.back.emit(Unit)
+        eventually { war.now().scoredAt != null }
+        val asked = sites.questions.size
+        sites.back.emit(Unit)
+        never { sites.questions.size > asked }
+    }
+
+    @Test
+    fun `a rating that only the page of a book was told of shows in the lists too`() = runTest {
+        val war = two().first()
+        val scores = phone.keptScores(backgroundScope)
+        scores.wanted(listOf(war))
+        eventually { war.now().scoredAt != null }
+        scores.told(war.id, Score(4.1, 90))
+        assertThat(war.now().run { score to ratings }).isEqualTo(4.1 to 90)
+        sites.by.value = AskedBy.Nobody
+        eventually { war.now().score == null }
+        scores.told(war.id, Score(4.1, 90))
+        assertThat(war.now().score).isNull()
     }
 
     @Test

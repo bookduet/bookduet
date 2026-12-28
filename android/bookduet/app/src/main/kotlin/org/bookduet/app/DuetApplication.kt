@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import okhttp3.OkHttpClient
 import org.bookduet.library.sync.HasSyncing
 import org.bookduet.nav.Outside
@@ -60,6 +61,9 @@ open class DuetApplication :
 
     /** The end-to-end tests have no app yet when Android starts this. */
     protected open fun begin() = chores.begin()
+
+    /** Whether the phone has a network. */
+    internal open val online: Flow<Boolean> by lazy { networkOf(this) }
 
     /** Tests answer for the browser, the file picker and the rest of the phone. */
     internal open fun outside(activity: ComponentActivity): Outside = AndroidOutside(activity)

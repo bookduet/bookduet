@@ -28,13 +28,14 @@ import org.bookduet.store.Answers
 /** What a phone without a server finds out by itself: it asks each [RatingSite] about a book once a month. */
 @SingleIn(AppScope::class)
 @Inject
-@Suppress("TooManyFunctions") // One for each question.
+@Suppress("TooManyFunctions", "LongParameterList") // One for each question, and what it needs for them.
 class PhoneSites(
     sites: Set<RatingSite>,
     answers: Answers,
     private val settings: Settings,
     clock: Clock,
     private val advice: Advice,
+    internal val connection: Connection,
     scope: CoroutineScope
 ) {
     data class Turned(val site: RatingSite, val isOn: Boolean, val isReady: Boolean) {
@@ -62,7 +63,9 @@ class PhoneSites(
         settings.of(RatingChoices.Shown).first() != RatingChoices.Show.No
 
     /** Whether nobody would answer now. */
-    internal suspend fun areAway() = working().all { queues.getValue(it.id).isAway }
+    internal suspend fun areAway() = !isOnline() || working().all { queues.getValue(it.id).isAway }
+
+    private suspend fun isOnline() = connection.online.first()
 
     /** Comes back when no site has anything to do. */
     internal suspend fun quiet() {
@@ -86,12 +89,13 @@ class PhoneSites(
                 book.canBeFound && about[site, book]?.isOld != false
             }
         }
-        if (look) due.forEach { (site, books) -> queues.getValue(site).want(books) }
+        val asks = look && isOnline()
+        if (asks) due.forEach { (site, books) -> queues.getValue(site).want(books) }
         val open = due.values.flatten().toSet()
         val looking = due.flatMap { (site, books) -> books.filter(queues.getValue(site)::mayAnswer) }.toSet()
         return Scores(
             scores = books.map { book -> about.marks(asked, book).score() },
-            looking = if (look) books.indices.filter { books[it] in looking } else emptyList(),
+            looking = if (asks) books.indices.filter { books[it] in looking } else emptyList(),
             settled = if (asked.isEmpty()) emptyList() else books.indices.filter { books[it] !in open }
         )
     }
@@ -105,8 +109,9 @@ class PhoneSites(
     /** What each site said of [book]. With [again] those that had no rating are asked anew, and waited for a while. */
     internal suspend fun said(book: BookName, again: Boolean): Sites {
         val now = sites.first().filter { it.isReady || it.site.canBeReady }
+        val isOnline = isOnline()
         val asked = now.filter { it.works }.map { it.site }
-        if (again && book.canBeFound) askAgain(asked, book)
+        if (again && isOnline && book.canBeFound) askAgain(asked, book)
         val about = answers.about(listOf(book), asked)
         return Sites(
             now.map { (site, isOn, isReady) ->
@@ -114,7 +119,7 @@ class PhoneSites(
                 val reply = when {
                     !isOn -> Sites.Reply.Off
                     !isReady -> Sites.Reply.SignIn
-                    answer == null -> whyNot(site, book)
+                    answer == null -> if (isOnline) whyNot(site, book) else Sites.Reply.Silent
                     answer.rated == null -> Sites.Reply.Missing
                     else -> if (answer.isRated) Sites.Reply.Rated else Sites.Reply.Unrated
                 }

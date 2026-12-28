@@ -117,7 +117,7 @@ class AccountModelTest {
     }
 
     private val formats = setOf(Service)
-    private val sites = PhoneSites(emptySet(), database.answers(), settings, clock, server, scope)
+    private val sites = PhoneSites(emptySet(), database.answers(), settings, clock, server, AlwaysOnline, scope)
     private val login = AccountLogin(secrets, clock)
     private val sources = ServerSources(server, scope)
     private val sending = SendsRatings.wanted(Service)

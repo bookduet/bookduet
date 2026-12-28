@@ -43,10 +43,13 @@ internal fun ScoresScreen(state: ScoresState?, taps: ScoresTaps) {
             state == null -> return@Page item { Busy() }
             details != null -> behind(details, taps)
             state.isUnrated -> whyUnrated(state.why, taps)
-            state.rating is Rating.Known || state.rating == Rating.Looking -> if (!state.failed) item { Busy() }
+            state.isComing -> item { Busy() }
+            state.rating is Rating.Known -> Unit
             else -> item { Box(Modifier.padding(horizontal = Side)) { RatingDoor(state.rating, taps.ways) } }
         }
-        if (state.failed && (details != null || state.rating is Rating.Known)) item { ServerSilent(taps.onAgain) }
+        if (state.isOld) item {
+            ServerSilent(taps.onAgain, state.why.byPhone)
+        }
         item {
             Heading(stringResource(R.string.yours))
             StarRow(state.stars, taps.onRate, Modifier.padding(horizontal = 12.dp))
@@ -64,8 +67,8 @@ private fun LazyListScope.behind(details: ScoreDetails, taps: ScoresTaps) {
 }
 
 @Composable
-internal fun ServerSilent(onAgain: () -> Unit) {
-    Note(stringResource(R.string.server_silent))
+internal fun ServerSilent(onAgain: () -> Unit, byPhone: Boolean = false) {
+    Note(stringResource(if (byPhone) R.string.no_answer_about_ratings else R.string.server_silent))
     LinkText(stringResource(R.string.try_again), onAgain, Modifier.padding(start = 8.dp))
 }
 

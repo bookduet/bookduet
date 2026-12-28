@@ -74,10 +74,14 @@ class WhyUnratedTest : Checks() {
     }
 
     @Test
-    fun `without a connection ratings come later`() =
-        walk("B5", UnratedAcademy, neverAsked) {
+    fun `without a connection ratings come later and they do`() =
+        walk("B5", UnratedAcademy, NoServerOfOurs, RatingSites, neverAsked) {
             openAcademy()
             see("D1", "Ratings come when you are online")
+            assertThat(world.asksForRatings).isEmpty()
+            world.offline = false
+            world.phone.online.value = true
+            assertThat(later { exists("No ratings yet") }).isTrue()
         }
 
     @Test

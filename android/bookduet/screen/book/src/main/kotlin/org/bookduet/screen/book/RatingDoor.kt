@@ -56,10 +56,11 @@ internal fun RatingDoor(rating: Rating?, ways: RatingWays) {
     when (rating) {
         null -> Unit
         is Rating.Known -> {
-            val ratings = rating.since?.let {
-                stringResource(R.string.count_from, countText(rating.score.ratings), dayText(it, ways.today))
-            } ?: ratingsText(rating.score.ratings)
-            Door(ways.onBehind, scoreText(rating.score.stars) + " " + ratings) {
+            val all = ratingsText(rating.score.ratings)
+            val from = rating.since?.let { dayText(it, ways.today) }
+            val ratings = from?.let { stringResource(R.string.count_from, countText(rating.score.ratings), it) } ?: all
+            val said = from?.let { stringResource(R.string.count_from, all, it) } ?: all
+            Door(ways.onBehind, scoreText(rating.score.stars) + " " + said) {
                 ScoreBadge(rating.score.stars, ratings = ratings)
             }
         }

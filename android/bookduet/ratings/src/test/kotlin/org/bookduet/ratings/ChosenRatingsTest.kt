@@ -1,10 +1,13 @@
 package org.bookduet.ratings
 
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.bookduet.server.BookName
+import org.bookduet.server.Sites
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,5 +52,21 @@ class ChosenRatingsTest {
         // With no site left there are no ratings.
         stars.isReady.value = false
         assertThat(ratings.by.first()).isEqualTo(AskedBy.Nobody)
+    }
+
+    @Test
+    fun `without a network nobody is said to be looking, and once there is one it looks`() = runTest {
+        phone.settings.set(RatingChoices.Shown, RatingChoices.Show.Yes)
+        phone.online.value = false
+        stars.says["Emma"] = Rated(4.3, 100)
+        val ratings = backgroundScope.ratings()
+        val seen = CopyOnWriteArrayList<Rating>()
+        backgroundScope.launch { ratings.of(book.single()).collect { seen += it } }
+        eventually { seen.isNotEmpty() }
+        assertThat(seen).containsExactly(Rating.Silent)
+        assertThat(stars.asked).isEmpty()
+        assertThat(ratings.sites(book.single(), again = true)!!.sites.single().reply).isEqualTo(Sites.Reply.Silent)
+        phone.online.value = true
+        eventually { seen.last() is Rating.Known }
     }
 }

@@ -100,7 +100,7 @@ private fun rightsText(offer: Offer): String = when (offer.rights) {
 private fun AboutPrices(shops: ShopsWith, today: LocalDate, taps: ElsewhereTaps) {
     if (!shops.there) {
         Note(stringResource(R.string.prices_need_server))
-        LinkText(stringResource(R.string.add_server), taps.onServer, Modifier.padding(start = 8.dp))
+        LinkText(stringResource(R.string.server_adds), taps.onServer, Modifier.padding(start = 8.dp))
     } else if (shops.failed) {
         val old = shops.since?.let { stringResource(R.string.prices_from, dayText(it, today)) }
         Note(listOfNotNull(stringResource(R.string.server_silent), old).joinToString(" "))

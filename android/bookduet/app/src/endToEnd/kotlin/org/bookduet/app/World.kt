@@ -260,6 +260,8 @@ class TestDuet : DuetApplication(), Configuration.Provider {
 
     override val holdsFirstFrame get() = false
 
+    override val online get() = World.now.phone.online
+
     /**
      * Robolectric makes a mistake when two threads are the first to give its native code a buffer at the same time, and
      * the whole run ends. Here nobody else does yet.

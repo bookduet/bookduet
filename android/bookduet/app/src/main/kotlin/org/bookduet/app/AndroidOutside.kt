@@ -4,8 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.Network
 import android.os.StatFs
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -21,10 +19,7 @@ import java.io.OutputStream
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.bookduet.nav.Outside
@@ -39,21 +34,8 @@ internal class AndroidOutside(private val activity: ComponentActivity) : Outside
     override fun phoneSettings(action: String) = 
         start(Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
 
-    override val online: Flow<Boolean> = callbackFlow {
-        val network = activity.getSystemService(ConnectivityManager::class.java)
-        trySend(network.activeNetwork != null)
-        val watch = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                trySend(true)
-            }
+    override val online: Flow<Boolean> = networkOf(activity)
 
-            override fun onLost(network: Network) {
-                trySend(false)
-            }
-        }
-        network.registerDefaultNetworkCallback(watch)
-        awaitClose { network.unregisterNetworkCallback(watch) }
-    }.distinctUntilChanged()
     override fun share(text: String) {
         start(Intent.createChooser(plain(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text), null))
     }

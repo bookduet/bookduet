@@ -76,7 +76,8 @@ class KeepsServerSignedInTest {
         runTest {
             if (signedIn) login.keep(account, Tokens("key", "renew", seconds = 1), toRate = false)
             val settings = Settings(database.settings())
-            val phone = PhoneSites(emptySet(), database.answers(), settings, clock, advice, backgroundScope)
+            val phone =
+                PhoneSites(emptySet(), database.answers(), settings, clock, advice, AlwaysOnline, backgroundScope)
             phone.turn("a", wanted)
             val sources = ServerSources(advice, backgroundScope)
             KeepsServerSignedIn(setOf(format), login, sources, phone, backgroundScope).start()

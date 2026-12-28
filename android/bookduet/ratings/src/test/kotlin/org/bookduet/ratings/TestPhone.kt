@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.drop
@@ -49,9 +50,13 @@ internal class TestPhone {
     val clock = TestClock()
     val ratings = TestRatings()
     val advice = TestAdvice()
+    val online = MutableStateFlow(true)
+    val connection = object : Connection {
+        override val online = this@TestPhone.online
+    }
 
     fun sites(scope: CoroutineScope, vararg sites: RatingSite) =
-        PhoneSites(sites.toSet(), database.answers(), settings, clock, advice, scope)
+        PhoneSites(sites.toSet(), database.answers(), settings, clock, advice, connection, scope)
 
     fun keptScores(scope: CoroutineScope) = KeptScores(ratings, books, clock, scope)
 
@@ -64,6 +69,7 @@ internal class TestPhone {
 internal class TestRatings : Ratings {
     override val by = MutableStateFlow(AskedBy.Phone)
     override val changes = by.drop(1).map {}
+    override val back = MutableSharedFlow<Unit>()
     val scores = mutableMapOf<String, ScoreOf>()
 
     /** The titles sites are still being asked about. */

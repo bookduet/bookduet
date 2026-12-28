@@ -99,7 +99,7 @@ class ElsewhereScreens(
                     }
                 },
                 onAbout = { go.to(To.AboutBook(book)) },
-                onServer = { go.to(To.AddSource) },
+                onServer = { go.to(To.WhatServerAdds) },
                 onAgain = model::again,
                 onBack = go::back
             )

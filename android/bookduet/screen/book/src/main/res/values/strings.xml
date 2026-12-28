@@ -93,9 +93,9 @@
     <string name="rights_unprotected">Opens here if not protected</string>
     <!-- "Kindle app only" -->
     <string name="rights_app">%1$s app only</string>
-    <string name="prices_need_server">Prices, scores and more shops need your own BookDuet server.</string>
+    <string name="prices_need_server">Prices and more shops need your own BookDuet server.</string>
     <string name="prices_from">The prices are from %1$s.</string>
-    <string name="add_server">Add a server</string>
+    <string name="server_adds">What a server adds</string>
     <string name="server_silent">Your server doesn\'t answer now.</string>
     <string name="try_again">Try again</string>
     <string name="add_to_my_list">Add to my list</string>
@@ -157,6 +157,8 @@
     </plurals>
     <!-- "asked 2 sites today", "asked 2 sites on 12 December" -->
     <string name="today">today</string>
+    <string name="said_on">%1$s, %2$s</string>
+    <string name="turned_off">Turned off</string>
     <string name="on_day">on %1$s</string>
     <string name="nobody_asked_yet">No site was asked yet.</string>
     <string name="no_author_to_ask">This book doesn\'t say who wrote it, so no site can tell which one it is.</string>

@@ -37,6 +37,7 @@ import org.bookduet.store.Work
  */
 @SingleIn(AppScope::class)
 @Inject
+@Suppress("TooManyFunctions") // They share what is being asked.
 class KeptScores(
     private val ratings: Ratings,
     private val books: Books,
@@ -63,16 +64,22 @@ class KeptScores(
                 delay(Pause)
                 val works = mutableListOf(first)
                 while (works.size < AtOnce) works += waiting.tryReceive().getOrNull() ?: break
-                launch {
-                    lookUp(works)
-                    asking -= works.map { it.id }.toSet()
-                    turns.update { it + 1 }
-                }
+                launch { lookUp(works, ::isDone) }
             }
         }
         scope.launch {
             ratings.changes.collect { if (ratings.by.first().asks) askAnew() else books.forgetScores() }
         }
+        scope.launch {
+            ratings.back.collect { wanted(onScreen().mapNotNull { books.work(it.id).first() }) }
+        }
+    }
+
+    private fun onScreen() = synchronized(lately) { lately.values.toList() }
+
+    private fun isDone(works: List<Work>) {
+        asking -= works.map { it.id }.toSet()
+        turns.update { it + 1 }
     }
 
     fun wanted(works: List<Work>) = works.forEach { work ->
@@ -113,19 +120,36 @@ class KeptScores(
 
     private suspend fun askAnew() {
         books.forgetWhenScored()
-        wanted(synchronized(lately) { lately.values.toList() }.map { it.copy(scoredAt = null) })
+        wanted(onScreen().map { it.copy(scoredAt = null) })
     }
 
-    /** Comes back when all sites have answered, or have had time enough. False when there was nobody to ask. */
-    internal suspend fun lookUp(works: List<Work>): Boolean {
+    /**
+     * The page of a book had [now] from its server or sites. That can be more than a list was told: a server asks some
+     * sites only about a book that is opened.
+     */
+    suspend fun told(work: Long, now: Score) {
+        val before = books.work(work).first() ?: return
+        val isNews = before.score != now.stars || before.ratings != now.ratings
+        if (isNews && ratings.by.first().asks) books.setScore(work, now.stars, now.ratings, clock.millis())
+    }
+
+    /**
+     * Comes back when all sites have answered, or have had time enough. False when there was nobody to ask. [onDone]
+     * is told of each book as soon as nobody is asked about it any more.
+     */
+    internal suspend fun lookUp(works: List<Work>, onDone: (List<Work>) -> Unit = {}): Boolean {
         var rest = works
         var isAsked = false
         for (wait in ratings.by.first().waits) {
             delay(wait)
+            val before = rest
             rest = stillLookedUp(rest)
+            val left = rest.map { it.id }.toSet()
+            onDone(before.filter { it.id !in left })
             if (rest.isEmpty()) break
             isAsked = true
         }
+        onDone(rest)
         return isAsked
     }
 

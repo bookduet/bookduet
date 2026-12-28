@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import org.bookduet.library.Score
 import org.bookduet.library.Settings
 import org.bookduet.library.choice
@@ -26,6 +27,7 @@ import org.bookduet.server.Advice
 import org.bookduet.server.Asked
 import org.bookduet.server.BookName
 import org.bookduet.server.ScoreDetails
+import org.bookduet.server.ScoreOf
 import org.bookduet.server.Scores
 import org.bookduet.server.Sites
 import org.bookduet.server.asked
@@ -54,11 +56,24 @@ interface Ratings {
     /** Comes when others are asked from now on, who may know what those before didn't. */
     val changes: Flow<Unit>
 
+    /** Comes when there is a network again after there was none, so that those who couldn't be asked can be. */
+    val back: Flow<Unit>
+
     /**
      * The scores that are known now, in the order of [books], or null when nobody answers. With [look] the sites are
      * asked about the rest, and asking again later gives what they said.
      */
     suspend fun scores(books: List<BookName>, look: Boolean = true): Scores?
+
+    /** The scores of [books] in their order, once more whenever a site has said something new. Ends when all have. */
+    fun scoresAsTheyCome(books: List<BookName>): Flow<List<ScoreOf?>> = flow {
+        for (wait in by.first().waits) {
+            delay(wait)
+            val told = scores(books)
+            if (told != null) emit(told.scores)
+            if (told?.looking.isNullOrEmpty()) break
+        }
+    }.distinctUntilChanged()
 
     /** Our server, while it wants the reader to sign in again. */
     val shut: Flow<Connected?>
@@ -109,6 +124,8 @@ class ChosenRatings(private val advice: Advice, private val phone: PhoneSites, s
             }
         }.distinctUntilChanged()
 
+    override val back: Flow<Unit> = phone.connection.back
+
     override val changes: Flow<Unit> =
         combine(by, working) { by, sites -> by to sites.takeIf { by == AskedBy.Phone } }
             .distinctUntilChanged().drop(1).map {}
@@ -122,8 +139,12 @@ class ChosenRatings(private val advice: Advice, private val phone: PhoneSites, s
     override val shut: Flow<Connected?> =
         combine(by, advice.shut) { by, server -> server.takeIf { by == AskedBy.Server } }
 
+    /** Who is asked now, once more whenever there is a network again. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun of(book: BookName): Flow<Rating> = by.flatMapLatest { by ->
+    private val turns = back.onStart { emit(Unit) }.flatMapLatest { by }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun of(book: BookName): Flow<Rating> = turns.flatMapLatest { by ->
         when (by) {
             AskedBy.Nobody, AskedBy.Undecided -> flowOf(Rating.Off)
             AskedBy.Phone -> looked(book, by.waits)

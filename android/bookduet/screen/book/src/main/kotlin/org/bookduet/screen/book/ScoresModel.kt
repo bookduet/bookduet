@@ -17,9 +17,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.bookduet.library.Score
 import org.bookduet.nav.BookRef
 import org.bookduet.ratings.AskedBy
 import org.bookduet.ratings.Rating
@@ -40,6 +42,12 @@ data class ScoresState(
 ) {
     /** Whether there is only to say why. */
     val isUnrated get() = details == null && (rating == Rating.None || rating == Rating.Silent)
+
+    /** Of a book that nobody rated yet a server has no details, which looks as if it had failed. */
+    val isComing get() = details == null && (rating == Rating.Looking || rating is Rating.Known && !failed)
+
+    /** Whether nobody answers, and what there is is from before. */
+    val isOld get() = failed && (details != null || rating is Rating.Known)
 }
 
 /** Why a book has no score: what each of the sites said. */
@@ -84,9 +92,15 @@ class ScoresModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
     private fun scores(name: BookName) = combine(
-        more.ratings.behind(name),
+        more.ratings.behind(name).onEach(::keep),
         rating(name).distinctUntilChanged().flatMapLatest { rating -> why(name, rating).map { rating to it } }
     ) { asked, (rating, why) -> Scores(asked, rating, why) }
+
+    /** The lists show what this page does. */
+    private suspend fun keep(asked: Asked<ScoreDetails>) {
+        val now = asked.told?.takeIf { !it.old }?.what ?: return
+        if (book is BookRef.Yours) more.scores.told(book.work, Score(now.score, now.ratings))
+    }
 
     private data class Scores(val asked: Asked<ScoreDetails>, val rating: Rating, val why: WhyUnrated)
 
