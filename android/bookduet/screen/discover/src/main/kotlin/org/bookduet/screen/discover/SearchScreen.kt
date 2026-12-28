@@ -221,7 +221,7 @@ private fun Nothing(state: SearchState, taps: SearchTaps) = Rows {
     item { Heading(stringResource(R.string.nothing_for, state.text)) }
     item { Note(stringResource(R.string.nothing_for_text)) }
     if (!state.there || state.failed) {
-        item { Note(stringResource(if (state.there) R.string.server_silent else R.string.no_server)) }
+        item { Note(stringResource(if (state.there) R.string.server_silent else R.string.search_needs_server)) }
     }
     if (state.meant.isNotEmpty()) item { Heading(stringResource(R.string.did_you_mean)) }
     items(state.meant) { author ->

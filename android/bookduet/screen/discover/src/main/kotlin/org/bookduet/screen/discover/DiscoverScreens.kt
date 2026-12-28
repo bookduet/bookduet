@@ -2,6 +2,7 @@ package org.bookduet.screen.discover
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
@@ -54,7 +55,16 @@ class DiscoverScreens(
             val model =
                 viewModel { BestsellersModel(search.advice, parts.ways, parts.hand, best.filter, parts.clock) }
             val state by model.state.collectAsStateWithLifecycle()
-            BestsellersScreen(state, model.today, model::open, opener(go), go::to, model::again, go::back)
+            BestsellersScreen(
+                state,
+                model.today,
+                model::open,
+                model::sort,
+                opener(go),
+                go::to,
+                model::again,
+                go::back
+            )
         }
         entry<To.BestAuthors> {
             val model = viewModel { BestAuthorsModel(search.advice, parts.shelf, parts.ways, parts.clock) }
@@ -81,13 +91,15 @@ class DiscoverScreens(
         )
         val free by model.free.collectAsStateWithLifecycle()
         val all by model.all.collectAsStateWithLifecycle()
-        DiscoverFrame(part, free.ask.text, { text -> model.ask { FreeAsk(text, it.audio, it.language) } }, go::to) {
+        val type = { text: String -> model.ask { FreeAsk(text, it.audio, it.language) } }
+        DiscoverFrame(part, free.ask.text, type, go::to, all.there) {
             when (part) {
                 DiscoverPart.Mine -> {
                     val board by model.mine.collectAsStateWithLifecycle()
                     val arrived by model.arrived.collectAsStateWithLifecycle()
                     val likedBy by model.likedBy.collectAsStateWithLifecycle()
                     val hasBooks by model.hasBooks.collectAsStateWithLifecycle()
+                    LaunchedEffect(board.rows) { model.seen(board.rows) }
                     MinePart(MineState(board, arrived, likedBy, hasBooks != false), model.today, taps, model::again) {
                         val book = it.yours ?: return@MinePart
                         if (book.hasText) go.to(To.Read(book.work.id)) else go.listen(book.work.id, hasText = false)

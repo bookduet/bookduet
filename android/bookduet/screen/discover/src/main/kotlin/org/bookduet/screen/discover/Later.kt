@@ -10,7 +10,6 @@ import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -61,10 +60,10 @@ class Later(
 
     /** Null when nobody could be asked. */
     private suspend fun isThere(text: String): Boolean? {
-        val here = free.find(text, emptyList(), null).last()
-        if (here.books.isNotEmpty()) return true
+        val here = free.has(text)
+        if (here == true) return true
         val told = advice.search(text, ways.country.first(), ways.languages.first()).lastOrNull()?.takeIf { !it.old }
-        return if (told == null && here.failed) null else told?.what?.books.orEmpty().isNotEmpty()
+        return if (told == null && here == null) null else told?.what?.books.orEmpty().isNotEmpty()
     }
 
     private suspend fun change(how: (List<Wish>) -> List<Wish>) = settings.set(Wishes, how(wishes.first()))

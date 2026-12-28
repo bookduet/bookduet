@@ -8,16 +8,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.bookduet.library.FreeBook
 import org.bookduet.library.FreeBooks
-import org.bookduet.server.Advice
+import org.bookduet.ratings.AskedBy
+import org.bookduet.ratings.Ratings
 import org.bookduet.server.BookName
 import org.bookduet.server.KnownBook
+import org.bookduet.server.ScoreOf
 import org.bookduet.sources.Genre
 import org.bookduet.store.Answer
 import org.bookduet.store.Answers
@@ -34,11 +36,11 @@ data class FreeFound(
     val since: Long? = null
 )
 
-/** The books of all free libraries as one shelf, with our scores where the server knows them. */
+/** The books of all free libraries as one shelf, with the ratings that sites give them. */
 @Inject
 class FreeShelf(
     private val free: FreeBooks,
-    private val advice: Advice,
+    private val ratings: Ratings,
     private val hand: BooksAtHand,
     private val kept: Answers,
     private val clock: Clock
@@ -64,7 +66,7 @@ class FreeShelf(
 
     /**
      * [text] empty asks for what others love, of one [genre] or of all. Then what was found the last time is there
-     * until somebody answers.
+     * until somebody answers. The ratings come later, as sites answer.
      */
     fun find(
         text: String,
@@ -73,48 +75,91 @@ class FreeShelf(
         limit: Int = Some,
         genre: Genre? = null
     ): Flow<FreeFound> = flow {
-        val question = listOfNotNull("free", languages.joinToString(","), audio, genre, limit).joinToString(" ")
-        val old = if (text.isEmpty()) kept.to(question).first() else null
+        val question = Question(text, languages, audio, limit, genre)
+        var last = FreeFound()
+        catalogued(question).collect {
+            last = it
+            emit(it)
+        }
+        if (last.books.isEmpty() || last.since != null) return@flow
+        // The phone asks its sites one book after the other. A server has most scores, and may be asked about all.
+        val asked = if (ratings.by.first() == AskedBy.Phone) last.books.take(Some) else last.books
+        ratings.scoresAsTheyCome(asked.names()).collect { scores ->
+            last = last.with(scores)
+            emit(last)
+            keep(question, last)
+        }
+    }
+
+    /** The same at once, for a list in which the best come first: with the scores that are known now. */
+    suspend fun all(languages: List<String>, audio: Boolean?, genre: Genre?): FreeFound {
+        val question = Question("", languages, audio, ForAList, genre)
+        val found = catalogued(question).last()
+        val scores = ratings.scores(found.books.names(), look = ratings.by.first() == AskedBy.Server)
+            ?: return found
+        return found.with(scores.scores).also { if (it.since == null) keep(question, it) }
+    }
+
+    /** Whether a free library has a book that is called [text]. Null when one of them didn't answer. */
+    suspend fun has(text: String): Boolean? {
+        val found = catalogued(Question(text)).last()
+        return if (found.books.isEmpty() && found.failed) null else found.books.isNotEmpty()
+    }
+
+    private data class Question(
+        val text: String,
+        val languages: List<String> = emptyList(),
+        val audio: Boolean? = null,
+        val limit: Int = Some,
+        val genre: Genre? = null
+    ) {
+        val key get() = listOfNotNull("free", languages.joinToString(","), audio, genre, limit).joinToString(" ")
+    }
+
+    /** What the libraries say, with the scores that were known the last time. */
+    private fun catalogued(ask: Question): Flow<FreeFound> = flow {
+        val old = if (ask.text.isEmpty()) kept.to(ask.key).first() else null
         val before = old?.let { read(it.body) }.orEmpty()
         if (before.isNotEmpty()) emit(FreeFound(hand.eachOnce(before), since = old?.at))
+        val rated = before.associateBy { it.key }
         var last = FreeFound()
-        val language = languages.singleOrNull()
-        val answers = if (genre == null) free.find(text, language, audio, limit)
-        else free.ofGenre(genre, language, audio, limit)
-        answers.collect { found ->
-            val books = found.books.filter { languages.isEmpty() || it.found.language in languages + null }
+        answers(ask).collect { found ->
+            val books = found.books.filter { ask.languages.isEmpty() || it.found.language in ask.languages + null }
                 .map { it.toKnown() }
-            val more = found.books.groupingBy { it.library.id }.eachCount().any { it.value >= limit }
+                .map { book -> rated[book.key]?.let { book.copy(score = it.score, ratings = it.ratings) } ?: book }
+            val more = found.books.groupingBy { it.library.id }.eachCount().any { it.value >= ask.limit }
             last = FreeFound(hand.eachOnce(books), found.waiting > 0, found.failed > 0, more)
             // Nothing is no reason to take away what was there.
             if (books.isNotEmpty() || before.isEmpty()) emit(last)
         }
-        if (last.books.isEmpty()) {
-            if (before.isNotEmpty()) emit(FreeFound(hand.eachOnce(before), false, last.failed, since = old?.at))
-            return@flow
-        }
-        val scored = scored(last.books)
-        emit(last.copy(books = scored))
-        if (text.isEmpty()) {
-            kept.put(Answer(question, json.encodeToString(scored.map { it.book }), clock.millis()))
+        when {
+            last.books.isNotEmpty() -> keep(ask, last)
+            before.isNotEmpty() -> emit(FreeFound(hand.eachOnce(before), false, last.failed, since = old?.at))
         }
     }
 
-    private suspend fun scored(books: List<Suggestion>): List<Suggestion> {
-        val names = books.map { BookName(it.book.title, it.book.author, language = it.book.language) }
-        val scores = advice.scores(names).lastOrNull()?.what?.scores ?: return books
-        return books.zip(scores) { one, score ->
-            if (score == null) one else one.copy(book = one.book.copy(score = score.score, ratings = score.ratings))
-        }
+    private fun answers(ask: Question) = with(ask) {
+        val language = languages.singleOrNull()
+        if (genre == null) free.find(text, language, audio, limit) else free.ofGenre(genre, language, audio, limit)
     }
 
-    private fun FreeBook.toKnown() = KnownBook(
-        key, found.title, found.author, found.series, found.seriesNumber,
-        found.language, found.year, found.cover, audio = audio, minutes = found.minutes
+    private suspend fun keep(ask: Question, found: FreeFound) {
+        if (ask.text.isNotEmpty()) return
+        kept.put(Answer(ask.key, json.encodeToString(found.books.map { it.book }), clock.millis()))
+    }
+
+    /** [scores] are those of the first books. */
+    private fun FreeFound.with(scores: List<ScoreOf?>) = copy(
+        books = books.mapIndexed { index, one ->
+            val score = scores.getOrNull(index) ?: return@mapIndexed one
+            one.copy(book = one.book.copy(score = score.score, ratings = score.ratings))
+        }
     )
 
-    private fun read(kept: String): List<KnownBook> = try {
-        json.decodeFromString(kept)
+    /** Who wants no ratings any more sees none from before either. */
+    private suspend fun read(kept: String): List<KnownBook> = try {
+        val books = json.decodeFromString<List<KnownBook>>(kept)
+        if (ratings.by.first() == AskedBy.Nobody) books.map { it.copy(score = null, ratings = 0) } else books
     } catch (_: SerializationException) {
         emptyList()
     }
@@ -126,3 +171,10 @@ class FreeShelf(
         const val ForAList = 300
     }
 }
+
+private fun FreeBook.toKnown() = KnownBook(
+    key, found.title, found.author, found.series, found.seriesNumber,
+    found.language, found.year, found.cover, audio = audio, minutes = found.minutes
+)
+
+private fun List<Suggestion>.names() = map { BookName(it.book.title, it.book.author, language = it.book.language) }

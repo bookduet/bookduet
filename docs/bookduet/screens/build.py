@@ -28,6 +28,7 @@ T = {
     "C7": ("Free books", "One search over all the free libraries you keep on.", m.c7), "C8": ("Shops", "For your country only.", m.c8),
     "C9": ("Options for a row", "", m.c9), "C10": ("Bestsellers", "Per shop and country.", m.c10), "C11": ("Best authors", "", m.c11),
     "C12": ("Undo", "The same short message after every hide, finish or remove.", m.c12), "C13": ("Nothing found", "", m.c13),
+    "C14": ("Everything, without a server", "What needs one is grey, and leads to what it adds.", m.c14),
     "D1": ("Yours", "Tap the score for details.", s.own), "D2": ("Not yours yet", "Prices for your country. Says what you can really keep.", s.notown),
     "D3": ("Behind the score", "Every source, its own number and ours.", s.ratings), "D4": ("Choose a narrator", "Narration has its own score.", s.narr),
     "D5": ("Finished", "Book and narrator rated separately.", s.done), "D6": ("Book menu", "Checking other devices comes first.", m.d6),
@@ -94,7 +95,8 @@ GO = {
     "C5": {"пелевин": "C13"}, "C6": {"More like this": "C3", "Already read": "D5", "Not for me": UNDO},
     "C7": {**here("Search free books", "Books", "Audiobooks", "Русский"), "From 4 free libraries": "I11"}, "C8": {"Search shops": "C5", "See": "D2", "Shops in the United Kingdom": "I11"},
     "C9": {"See all": "C3", "Change my genres": "G1", "Hide this row": UNDO},
-    "C10": {**here("Audible UK", "Litres"), "Change country": "H6"}, "C11": here("Fantasy", "Классика"),
+    "C14": {"All": "C14", **dict.fromkeys(("What a server adds", "Bestsellers", "Fantasy", "By author"), "I19")},
+    "C10": {**here("Audible UK", "Litres", "Most sold", "Best rated"), "Change country": "H6"}, "C11": here("Fantasy", "Классика"),
     "C12": {"[more menu]": "C9", "Bestsellers": "C10", "Fantasy": "C3", "By author": "C11", "By service": "C4", "See": "D4", "Hidden from suggestions": HERE, "Undo": HERE},
     "C13": {"пилевен": HERE, "Remember it for later": UNDO, "Search other shops": WEB},
     "D1": {"4.3 48K ratings": "D3", "Continue at 2%": "E1", "Book": "D11", "Audiobook": "D4", "310 MB": "F7", "About this book": "D7"},
@@ -155,7 +157,7 @@ GO["E11"] = {n: ("E1" if n != "звезда" else HERE) for n in taps(m.e11)}
 GO["D8"].update({n: HERE for n in ("Глава 1", "Глава 2", "Глава 3")})
 # Ways in that aren't a tap on a listed element.
 WAYS = {"A1": "first start", "B1": "the Home tab", "B2": "the Library tab", "C1": "the Discover tab", "F1": "the More tab", "B4": "long-press a book in B2", "B14": "the Library tab without a server", "B5": "Home without a connection", "D12": "a book in B2 that nobody rated",
-        "C6": "long-press a suggestion in C1 or C2", "C12": "after any action with undo", "C13": "a search with no result", "E2": "tap the middle of E1", "E6": "long-press a word in E1", "E8": "opening a book that is further along elsewhere",
+        "C6": "long-press a suggestion in C1 or C2", "C12": "after any action with undo", "C13": "a search with no result", "C14": "C2 without a server", "E2": "tap the middle of E1", "E6": "long-press a word in E1", "E8": "opening a book that is further along elsewhere",
         "D9": "a free cover in C7", "B13": "leaving a book that is playing", "I9": "a switch in the lower group of I8", "A3": "Home without books", "D10": "coming back from a shop", "I18": "Ratings in I1 without a server", "H13": "any setting with a few values"}
 
 LEADS = {HERE: "here", WEB: "browser", PHONE: "android", UNDO: "undo"}

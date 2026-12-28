@@ -22,8 +22,8 @@ import org.bookduet.ui.R as UiR
 @Composable
 internal fun ShopsPart(state: ShopsState, today: LocalDate, taps: RowTaps, onAgain: () -> Unit) = Rows {
     val board = state.board
-    if (state.new == null && board.busy) item(key = "waiting") { RowToCome(lines = 0) }
-    state.new?.let { row -> item(key = row.id) { CoverRow(row, scored = false, taps) } }
+    if (state.new == null && board.busy) item(key = "waiting") { RowToCome(lines = 1) }
+    state.new?.let { row -> item(key = row.id) { CoverRow(row, standing = false, taps) } }
     if (state.listed.isNotEmpty()) item(key = "listed") { Heading(stringResource(R.string.row_listed)) }
     state.listed.forEach { one ->
         item(key = one.book.id) {
@@ -39,7 +39,9 @@ internal fun ShopsPart(state: ShopsState, today: LocalDate, taps: RowTaps, onAga
     if (state.isEmpty) {
         item(key = "empty") { Note(stringResource(R.string.shops_empty)) }
     }
-    item(key = "server") { ServerNote(board.there, board.failed, board.since, today, taps.go, onAgain) }
+    item(key = "server") {
+        ServerNote(board.there, board.failed, board.since, today, taps.go, onAgain, R.string.shops_need_server)
+    }
     if (state.country.isNotEmpty()) {
         item(key = "country") {
             GoRow(

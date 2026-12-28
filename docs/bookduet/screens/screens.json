@@ -2333,6 +2333,11 @@
     "to": []
    },
    {
+    "label": "Best rated",
+    "leads": "here",
+    "to": []
+   },
+   {
     "label": "Change country",
     "leads": "screen",
     "to": [
@@ -2370,7 +2375,7 @@
   ],
   "texts": [
    "Bestsellers",
-   "Updated today.",
+   "Most sold first, as Amazon UK counts it. Updated today.",
    "Change country",
    "1",
    "Bestseller one",
@@ -2400,6 +2405,14 @@
    },
    {
     "label": "Litres",
+    "on": false
+   },
+   {
+    "label": "Most sold",
+    "on": true
+   },
+   {
+    "label": "Best rated",
     "on": false
    }
   ],
@@ -2706,6 +2719,121 @@
   "choices": [],
   "fields": [],
   "covers": [],
+  "tab": "Discover",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "C14",
+  "title": "Everything, without a server",
+  "about": "What needs one is grey, and leads to what it adds.",
+  "way": "C2 without a server",
+  "taps": [
+   {
+    "label": "Title, author, or a mood",
+    "leads": "screen",
+    "to": [
+     "C5"
+    ]
+   },
+   {
+    "label": "Mine",
+    "leads": "screen",
+    "to": [
+     "C1"
+    ]
+   },
+   {
+    "label": "Free",
+    "leads": "screen",
+    "to": [
+     "C7"
+    ]
+   },
+   {
+    "label": "Shops",
+    "leads": "screen",
+    "to": [
+     "C8"
+    ]
+   },
+   {
+    "label": "What a server adds",
+    "leads": "screen",
+    "to": [
+     "I19"
+    ]
+   },
+   {
+    "label": "Bestsellers",
+    "leads": "screen",
+    "to": [
+     "I19"
+    ]
+   },
+   {
+    "label": "Fantasy",
+    "leads": "screen",
+    "to": [
+     "I19"
+    ]
+   },
+   {
+    "label": "By author",
+    "leads": "screen",
+    "to": [
+     "I19"
+    ]
+   }
+  ],
+  "texts": [
+   "Title, author, or a mood",
+   "More with your own server",
+   "Bestsellers, best books of a genre and suggestions from other readers need one. Ratings work without it.",
+   "What a server adds",
+   "Best rated",
+   "Free books others love",
+   "4.1",
+   "2K"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Mine",
+    "on": false
+   },
+   {
+    "label": "Free",
+    "on": false
+   },
+   {
+    "label": "Shops",
+    "on": false
+   },
+   {
+    "label": "All",
+    "on": true
+   },
+   {
+    "label": "Bestsellers",
+    "on": false
+   },
+   {
+    "label": "Fantasy",
+    "on": false
+   },
+   {
+    "label": "By author",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Alice in Wonderland",
+   "Белые ночи",
+   "Dracula"
+  ],
   "tab": "Discover",
   "back": false,
   "page": false,

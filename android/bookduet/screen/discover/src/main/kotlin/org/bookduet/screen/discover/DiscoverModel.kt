@@ -27,6 +27,7 @@ import org.bookduet.library.FreeBooks
 import org.bookduet.library.Shelf
 import org.bookduet.library.Shown
 import org.bookduet.nav.BookRef
+import org.bookduet.ratings.KeptScores
 import org.bookduet.server.Suggestions.Kind
 import org.bookduet.store.Other
 
@@ -45,6 +46,7 @@ class DiscoverParts(
     val later: Later,
     val says: SuggestionSays,
     val shelf: Shelf,
+    val scores: KeptScores,
     val clock: Clock,
     /** For what goes on when the screen it was asked on is gone. */
     val scope: CoroutineScope
@@ -141,6 +143,11 @@ class DiscoverModel(private val parts: DiscoverParts) : ViewModel() {
 
     suspend fun open(one: Suggestion): BookRef = parts.hand.open(one)
 
+    /** Looks up the ratings of the reader's own books in [rows], those that come first. */
+    fun seen(rows: List<SuggestionRow>) = parts.scores.wanted(
+        rows.flatMap { it.books.take(AtFirst) }.mapNotNull { it.yours?.work }.distinctBy { it.id }
+    )
+
     /** Those of the first page stay while other ones are typed for. */
     private fun loved(audio: Boolean): Flow<FreeFound> = asked.map { it.language }.distinctUntilChanged()
         .flatMapLatest { language -> parts.free.find("", listOfNotNull(language), audio) }
@@ -156,6 +163,9 @@ class DiscoverModel(private val parts: DiscoverParts) : ViewModel() {
 }
 
 internal const val TypingMillis = 300L
+
+/** How many books of a row one sees without much scrolling. */
+private const val AtFirst = 8
 
 /** A book on the reader's list that a shop has. */
 data class InShop(val book: Other, val shop: String, val price: String?)

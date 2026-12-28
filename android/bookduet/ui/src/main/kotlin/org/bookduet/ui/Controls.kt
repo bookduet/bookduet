@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -97,6 +98,21 @@ fun <T> Chips(
             modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Side),
             Arrangement.spacedBy(8.dp)
         ) { chips() }
+    }
+}
+
+/** What one could choose from if something wasn't missing: grey, each with a lock that [says] so. All lead to why. */
+@Composable
+fun LockedChips(all: List<String>, says: String, onTap: () -> Unit, modifier: Modifier = Modifier) = Row(
+    modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Side),
+    Arrangement.spacedBy(8.dp)
+) {
+    val grey = MaterialTheme.colorScheme.onSurface.copy(alpha = Faded)
+    val colors = FilterChipDefaults.filterChipColors(labelColor = grey, iconColor = grey)
+    all.forEach { name ->
+        FilterChip(false, onTap, { Text(name) }, colors = colors, leadingIcon = {
+            Icon(painterResource(R.drawable.ic_lock), says, Modifier.size(FilterChipDefaults.IconSize))
+        })
     }
 }
 

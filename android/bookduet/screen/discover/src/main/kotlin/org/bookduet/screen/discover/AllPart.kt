@@ -16,6 +16,7 @@ import org.bookduet.ui.Chips
 import org.bookduet.ui.Cover
 import org.bookduet.ui.Heading
 import org.bookduet.ui.LinkText
+import org.bookduet.ui.LockedChips
 import org.bookduet.ui.PlainRow
 import org.bookduet.ui.numberText
 
@@ -27,7 +28,7 @@ private sealed interface BestList {
     data object Services : BestList
 }
 
-/** C2: what other readers love, whether or not it is here. */
+/** C2, or C14 without a server: what other readers love, whether or not it is here. */
 @Composable
 internal fun AllPart(
     board: Board,
@@ -39,53 +40,55 @@ internal fun AllPart(
     onAgain: () -> Unit
 ) = Rows {
     val (first, rest) = board.rows.filter { it.kind != Kind.NewByAuthors }.partition { it.kind == Kind.LovedInGenres }
+    val server = @Composable { ServerNote(board.there, board.failed, board.since, today, taps.go, onAgain) }
+    if (!board.there) item(key = "server") { server() }
     if (board.rows.isEmpty() && board.busy) item(key = "waiting") { RowToCome(lines = 2) }
-    first.forEach { row -> item(key = row.id) { CoverRow(row, scored = true, taps) } }
-    item(key = "best") { BestRated(genres, taps.go) }
+    first.forEach { row -> item(key = row.id) { CoverRow(row, standing = true, taps) } }
+    item(key = "best") { BestRated(genres, isLocked = !board.there, taps.go) }
     rest.forEach { row ->
         if (row.kind == Kind.NowAsAudio) {
             nowAsAudio(row, taps, onNarrators)
         } else {
-            item(key = row.id) { CoverRow(row, scored = true, taps) }
+            item(key = row.id) { CoverRow(row, standing = true, taps) }
         }
     }
     if (free.isNotEmpty() && board.rows.isEmpty()) {
         item(key = "free") {
             Column {
                 Heading(stringResource(R.string.free_loved))
-                Covers(free, taps.onOpen)
+                Covers(free, taps.onOpen) { Rating(it) }
             }
         }
     }
-    item(key = "server") { ServerNote(board.there, board.failed, board.since, today, taps.go, onAgain) }
+    if (board.there) item(key = "server") { server() }
+}
+
+/** Only a server knows them. Without one they are grey, and lead to what it is good for. */
+@Composable
+private fun BestRated(genres: List<String>, isLocked: Boolean, go: (To) -> Unit) = Column {
+    Heading(stringResource(R.string.best_rated))
+    val lists = listOf(BestList.Bestsellers) + genres.take(MostGenres).map(BestList::OfGenre) + BestList.Authors +
+        BestList.Services
+    if (isLocked) {
+        LockedChips(lists.map { it.name() }, stringResource(R.string.only_with_server), { go(To.WhatServerAdds) })
+    } else {
+        Chips(lists, emptySet(), { it.name() }, { go(it.place) })
+    }
 }
 
 @Composable
-private fun BestRated(genres: List<String>, go: (To) -> Unit) = Column {
-    Heading(stringResource(R.string.best_rated))
-    Chips(
-        listOf(BestList.Bestsellers) + genres.take(MostGenres).map(BestList::OfGenre) + BestList.Authors +
-            BestList.Services,
-        emptySet(),
-        { list ->
-            when (list) {
-                BestList.Bestsellers -> stringResource(R.string.bestsellers)
-                is BestList.OfGenre -> list.name
-                BestList.Authors -> stringResource(R.string.by_authors)
-                BestList.Services -> stringResource(R.string.by_service)
-            }
-        },
-        { list ->
-            go(
-                when (list) {
-                    BestList.Bestsellers -> To.Bestsellers
-                    is BestList.OfGenre -> To.BestOf(list.name)
-                    BestList.Authors -> To.BestAuthors
-                    BestList.Services -> To.Filter()
-                }
-            )
-        }
-    )
+private fun BestList.name() = when (this) {
+    BestList.Bestsellers -> stringResource(R.string.bestsellers)
+    is BestList.OfGenre -> name
+    BestList.Authors -> stringResource(R.string.by_authors)
+    BestList.Services -> stringResource(R.string.by_service)
+}
+
+private val BestList.place get() = when (this) {
+    BestList.Bestsellers -> To.Bestsellers
+    is BestList.OfGenre -> To.BestOf(name)
+    BestList.Authors -> To.BestAuthors
+    BestList.Services -> To.Filter()
 }
 
 private fun LazyListScope.nowAsAudio(row: SuggestionRow, taps: RowTaps, onNarrators: (Suggestion) -> Unit) {

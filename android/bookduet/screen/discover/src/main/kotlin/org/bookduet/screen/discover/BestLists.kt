@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import org.bookduet.library.Order
@@ -117,7 +116,7 @@ class BestLists(
         override suspend fun after(had: Int): LoadResult<Int, Suggestion> {
             val genre = ask.genre?.let { Genre.of(it) ?: return LoadResult.Page(emptyList(), null, null) }
             val audio = true.takeIf { ask.filter.audio }
-            val found = free.find("", ask.filter.languages, audio, FreeShelf.ForAList, genre).last()
+            val found = free.all(ask.filter.languages, audio, genre)
             if (found.books.isEmpty() && found.failed) return LoadResult.Error(NoAnswer())
             return LoadResult.Page(found.books.inOrder(ask.order), null, null)
         }

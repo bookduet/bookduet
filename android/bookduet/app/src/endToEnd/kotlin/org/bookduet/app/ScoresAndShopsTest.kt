@@ -119,12 +119,12 @@ class ScoresAndShopsTest : Checks() {
     @Test
     fun `without our server the free libraries are there and the rest says what it needs`() = walk("I11") {
         runBlocking { world.database.connections().delete(HomeServer.Id) }
-        see("I11", "Your server knows the shops", "Add a source")
+        see("I11", "need a server of your own", "What a server adds")
         assertThat(isOn("I11", "LibriVox")).isTrue()
         tap("I11", "LibriVox")
         assertThat(soon { isOn("I11", "LibriVox") == false }).isTrue()
-        tap("I11", "Add a source")
-        expect("I2")
+        tap("I11", "What a server adds")
+        expect("I19")
     }
 
     @Test

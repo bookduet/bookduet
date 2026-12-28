@@ -12,17 +12,17 @@ import org.bookduet.ui.R as UiR
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftButton
 
-/** In place of what only our server knows: [why] it is needed, and the way to add it. Nothing while it is asked. */
+/** In place of what only our server knows: [why] it is needed, and what else it is for. Nothing while it is asked. */
 @Composable
 internal fun ServerNeeded(view: ServerSources.View, @StringRes why: Int, onAgain: () -> Unit, go: (To) -> Unit) =
     when (view) {
         ServerSources.View.NoServer -> Column {
             Note(stringResource(why))
             SoftButton(
-                stringResource(R.string.add_source),
-                { go(To.AddSource) },
+                stringResource(R.string.server_adds),
+                { go(To.WhatServerAdds) },
                 Modifier.padding(horizontal = Side),
-                icon = UiR.drawable.ic_add
+                icon = UiR.drawable.ic_info
             )
         }
         ServerSources.View.NoAnswer -> NoAnswer(onAgain)

@@ -4,6 +4,7 @@ import androidx.paging.LoadState
 import androidx.paging.LoadStates
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.google.common.truth.Truth.assertThat
 import java.time.LocalDate
 import kotlinx.coroutines.flow.flowOf
 import org.bookduet.library.ShelfBook
@@ -62,7 +63,18 @@ class ListPicturesTest {
         val lists = listOf("Amazon UK", "Audible UK", "A shop").map {
             ShopsBest(it, it, 1_798_099_200_000, books.withIndex().toList())
         }
-        BestsellersScreen(BestsellersState(lists, busy = false), today, {}, {}, {}, {}, {})
+        BestsellersScreen(BestsellersState(lists, busy = false), today, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun `bestsellers by rating start with the best, and end with those nobody rated`() {
+        val sold = listOf(null to 0, 3.9 to 13, 4.3 to 200, 4.3 to 9_000).mapIndexed { index, (score, ratings) ->
+            Suggestion(known("Book ${index + 1}", score = score, ratings = ratings))
+        }
+        val byRating = ShopsBest("a", "A shop", null, sold.withIndex().toList()).byRating().books
+        assertThat(byRating.map { it.index }).containsExactly(0, 1, 2, 3).inOrder()
+        assertThat(byRating.map { it.value.book.title })
+            .containsExactly("Book 4", "Book 3", "Book 2", "Book 1").inOrder()
     }
 
     @Test

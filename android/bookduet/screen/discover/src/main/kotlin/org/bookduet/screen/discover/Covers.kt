@@ -36,12 +36,14 @@ import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.countText
 
-/** A row of covers under what it is called. [scored] says below each what readers think and whether it is here. */
+/**
+ * A row of covers under what it is called. Below each is what readers think, and with [standing] whether it is here.
+ */
 @Composable
-internal fun CoverRow(row: SuggestionRow, scored: Boolean, taps: RowTaps) {
+internal fun CoverRow(row: SuggestionRow, standing: Boolean, taps: RowTaps) {
     Column {
         RowHeading(row, taps.go)
-        Covers(row.books, taps.onOpen, onWhy = { taps.onWhy(row, it) }) { if (scored) Standing(it) }
+        Covers(row.books, taps.onOpen, onWhy = { taps.onWhy(row, it) }) { if (standing) Standing(it) else Rating(it) }
     }
 }
 

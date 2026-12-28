@@ -55,6 +55,7 @@ class DiscoverDrawingsTest : Checks() {
     @Test fun C11() = drawing("C11")
     @Test fun C12() = drawing("C12")
     @Test fun C13() = drawing("C13")
+    @Test fun C14() = drawing("C14")
 }
 
 /** D */

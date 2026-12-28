@@ -109,5 +109,5 @@ class DiscoverPicturesTest {
 
     @Composable
     private fun Frame(part: DiscoverPart, text: String = "", content: @Composable () -> Unit) =
-        DiscoverFrame(part, text, {}, {}, content)
+        DiscoverFrame(part, text, {}, {}, content = content)
 }

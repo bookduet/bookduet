@@ -5,12 +5,15 @@ import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.FourAuthors
 import org.bookduet.app.world.FreeLibraries
+import org.bookduet.app.world.NoServerOfOurs
 import org.bookduet.app.world.NothingRead
 import org.bookduet.app.world.OtherReaders
+import org.bookduet.app.world.RatingSites
 import org.bookduet.app.world.ReadLately
 import org.bookduet.app.world.ReadsBulgakov
 import org.bookduet.app.world.ThreeSeries
 import org.bookduet.app.world.WantsCourts
+import org.bookduet.nav.DiscoverPart
 import org.bookduet.nav.To
 import org.bookduet.store.Hidden
 
@@ -54,7 +57,14 @@ object DiscoverArea : Area('C') {
         listOf("FantLab", "LiveLib", "Hardcover", "Has audiobook", "Free", "Yours", "100", "1K", "10K").forEach { one ->
             tapping("C4", one, "keep to it") { isOn("C4", one) == true }
         }
+        at("C14", DrawnLibrary, FourAuthors, ReadsBulgakov, NoServerOfOurs, RatingSites, FreeLibraries) {
+            open(To.Discover(DiscoverPart.All))
+        }
         from("C2", "C10", "Bestsellers")
+        tapping("C10", "Most sold", "be what is chosen") { isOn("C10", "Most sold") == true }
+        tapping("C10", "Best rated", "put the best rated first") {
+            sees("C10", "The same books, the best rated first.")
+        }
         tapping("C10", "Audible UK", "show what sells there") { !exists("Bestseller one") }
         tapping("C10", "Litres", "show what sells there") { sees("C10", "Омон Ра") }
         walkFrom("C2", "C11", ThreeSeries) { tap("C2", "By author") }

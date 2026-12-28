@@ -6,8 +6,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import org.bookduet.ratings.AskedBy
 import org.bookduet.server.ScoreOf
 import org.junit.After
 import org.junit.Test
@@ -34,6 +36,38 @@ class FreeShelfTest {
         assertThat(loved().books.map { it.score }).containsExactly(null, 4.2).inOrder()
         phone.server.silent = true
         assertThat(phone.free.find("Emma", emptyList(), null).last().books).hasSize(1)
+    }
+
+    @Test
+    fun `ratings show as sites answer, and are there at once the next time`() = runTest {
+        phone.ratings.by.value = AskedBy.Phone
+        val emma = ScoreOf("", 4.2, 900)
+        phone.ratings.answers += listOf(emptyMap(), mapOf("Emma" to emma), mapOf("Emma" to emma, "Alice" to emma))
+        val seen = phone.free.find("", emptyList(), null).toList().map { found -> found.books.map { it.score } }
+        assertThat(seen.distinct().drop(1))
+            .containsExactly(listOf(null, null), listOf(null, 4.2), listOf(4.2, 4.2)).inOrder()
+        assertThat(phone.free.find("", emptyList(), null).first().books.map { it.score }).containsExactly(4.2, 4.2)
+    }
+
+    @Test
+    fun `a phone asks about the first books only, a server about all`() = runTest {
+        phone.library.books = List(100) { found("Sea $it", "Author $it") }
+        phone.ratings.by.value = AskedBy.Phone
+        val _ = phone.free.all(emptyList(), null, null)
+        assertThat(phone.ratings.asked).isEmpty()
+        val _ = phone.free.find("Sea", emptyList(), null, limit = 60).last()
+        assertThat(phone.ratings.asked.single()).hasSize(FreeShelf.Some)
+        phone.ratings.by.value = AskedBy.Server
+        val _ = phone.free.all(emptyList(), null, null)
+        assertThat(phone.ratings.asked.last()).hasSize(100)
+    }
+
+    @Test
+    fun `who wants no ratings any more sees none from before`() = runTest {
+        phone.server.scores = mapOf("Emma" to ScoreOf("k", 4.2, 900))
+        val _ = loved()
+        phone.ratings.by.value = AskedBy.Nobody
+        assertThat(loved().books.map { it.score }).containsExactly(null, null)
     }
 
     @Test

@@ -57,7 +57,7 @@ internal fun MinePart(
             item(key = row.id) {
                 if (row.kind ==
                     Kind.Pick
-                ) Pick(row, state.likedBy, taps, onRead) else CoverRow(row, scored = false, taps)
+                ) Pick(row, state.likedBy, taps, onRead) else CoverRow(row, standing = false, taps)
             }
         }
         if (board.rows.isEmpty()) {

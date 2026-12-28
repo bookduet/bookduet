@@ -9,13 +9,16 @@ import org.bookduet.app.World
 import org.bookduet.ratings.RatingChoices
 import org.bookduet.store.Setting
 
-/** The two sites a phone may ask, with what their readers think of two of the books. */
+/** The two sites a phone may ask, with what their readers think of three of the books. */
 val RatingSites = World.Part {
     network.add(0) { request ->
         val asked = URLDecoder.decode(request.target, "UTF-8")
         when {
             asked.startsWith("/search.json?q=Жизнь Пи") -> """{"docs":[{"key":"/works/OL1W","title":"Жизнь Пи",
                 "author_name":["Янн Мартел"],"ratings_average":4.4,"ratings_count":240}]}"""
+            asked.startsWith("/search.json?q=Alice in Wonderland") -> """{"docs":[{"key":"/works/OL2W",
+                "title":"Alice in Wonderland","author_name":["Lewis Carroll"],"ratings_average":4.1,
+                "ratings_count":2000}]}"""
             asked.startsWith("/search.json") -> """{"docs":[]}"""
             asked.startsWith("/search-works?q=Белая гвардия") -> """[{"work_id":2,"rusname":"Белая гвардия",
                 "all_autor_rusname":"Михаил Булгаков","name_eng":"novel","midmark_by_weight":8.6,"markcount":4100}]"""

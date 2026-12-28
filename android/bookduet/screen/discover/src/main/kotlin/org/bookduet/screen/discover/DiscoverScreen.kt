@@ -24,9 +24,9 @@ import org.bookduet.ui.Side
 import org.bookduet.ui.drawn
 import org.bookduet.ui.listFromTop
 
-private val DiscoverPart.drawing get() = when (this) {
+private fun DiscoverPart.drawing(hasServer: Boolean) = when (this) {
     DiscoverPart.Mine -> "C1"
-    DiscoverPart.All -> "C2"
+    DiscoverPart.All -> if (hasServer) "C2" else "C14"
     DiscoverPart.Free -> "C7"
     DiscoverPart.Shops -> "C8"
 }
@@ -38,10 +38,11 @@ internal fun DiscoverFrame(
     text: String,
     onText: (String) -> Unit,
     go: (To) -> Unit,
+    hasServer: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val inside = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-    Column(Modifier.fillMaxSize().drawn(part.drawing).windowInsetsPadding(inside)) {
+    Column(Modifier.fillMaxSize().drawn(part.drawing(hasServer)).windowInsetsPadding(inside)) {
         val at = Modifier.padding(start = Side, end = Side, top = 12.dp, bottom = 4.dp)
         when (part) {
             DiscoverPart.Free -> SearchField(text, stringResource(R.string.search_free), onText, at)

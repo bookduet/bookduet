@@ -1,11 +1,9 @@
 package org.bookduet.screen.discover
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,18 +34,30 @@ import org.bookduet.ui.SoftText
 import org.bookduet.ui.dayText
 
 /** What one shop sells most, with the places it gave them: a book that is left out leaves a gap. */
-data class ShopsBest(val id: String, val name: String, val at: Long?, val books: List<IndexedValue<Suggestion>>)
+data class ShopsBest(val id: String, val name: String, val at: Long?, val books: List<IndexedValue<Suggestion>>) {
+    /** The best rated first, and those that nobody has rated yet last. */
+    fun byRating() = copy(
+        books = books.map { it.value }
+            .sortedWith(compareByDescending(nullsFirst(), Suggestion::score).thenByDescending(Suggestion::ratings))
+            .withIndex().toList()
+    )
+}
+
+/** What comes first in a list of bestsellers. */
+enum class BestsellerOrder { Sold, Rated }
 
 data class BestsellersState(
     val lists: List<ShopsBest> = emptyList(),
     val open: String? = null,
+    val order: BestsellerOrder = BestsellerOrder.Sold,
     val there: Boolean = true,
     val busy: Boolean = true,
     val failed: Boolean = false,
     /** When the server said it, if that wasn't now. */
     val since: Long? = null
 ) {
-    val shown: ShopsBest? get() = lists.find { it.id == open } ?: lists.firstOrNull()
+    val shown: ShopsBest? get() = (lists.find { it.id == open } ?: lists.firstOrNull())
+        ?.let { if (order == BestsellerOrder.Rated) it.byRating() else it }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,6 +69,7 @@ class BestsellersModel(
     private val clock: Clock
 ) : ViewModel() {
     private val open = MutableStateFlow<String?>(null)
+    private val order = MutableStateFlow(BestsellerOrder.Sold)
     private val tries = MutableStateFlow(0)
     val today: LocalDate get() = LocalDate.now(clock)
 
@@ -78,10 +89,11 @@ class BestsellersModel(
         }
 
     val state: StateFlow<BestsellersState> =
-        combine(answer, filter.now, hand.known, open) { state, now, known, open ->
+        combine(answer, filter.now, hand.known, open, order) { state, now, known, open, order ->
             state.copy(
                 lists = state.lists.map { list -> list.copy(books = list.books.filter { now.keeps(it.value, known) }) },
-                open = open
+                open = open,
+                order = order
             )
         }.stateIn(viewModelScope, whileShown, BestsellersState())
 
@@ -89,15 +101,21 @@ class BestsellersModel(
         open.value = list
     }
 
+    fun sort(by: BestsellerOrder) {
+        order.value = by
+    }
+
     fun again() = tries.update { it + 1 }
 }
 
 /** C10 */
 @Composable
+@Suppress("LongParameterList") // One for each thing one can do there.
 internal fun BestsellersScreen(
     state: BestsellersState,
     today: LocalDate,
     onList: (String) -> Unit,
+    onOrder: (BestsellerOrder) -> Unit,
     onOpen: (Suggestion) -> Unit,
     go: (To) -> Unit,
     onAgain: () -> Unit,
@@ -114,7 +132,10 @@ internal fun BestsellersScreen(
             )
         }
     }
-    item(key = "country") { When(shown?.at, today) { go(To.Country) } }
+    if (shown != null) {
+        item(key = "order") { Chips(BestsellerOrder.entries, setOf(state.order), { nameOf(it) }, onOrder) }
+    }
+    item(key = "country") { HowSorted(shown, state.order, today) { go(To.Country) } }
     itemsIndexed(shown?.books.orEmpty(), key = { index, _ -> "${shown?.id} $index" }) { _, (place, one) ->
         BestRow(place + 1, one, onOpen)
     }
@@ -128,17 +149,27 @@ internal fun BestsellersScreen(
 }
 
 @Composable
-private fun When(at: Long?, today: LocalDate, onCountry: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = Side, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SoftText(
-            when {
-                at == null -> ""
-                Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate() == today ->
-                    stringResource(R.string.updated_today)
-                else -> stringResource(R.string.updated_on, dayText(at, today))
-            },
-            Modifier.weight(1f)
-        )
+private fun nameOf(order: BestsellerOrder) = stringResource(
+    when (order) {
+        BestsellerOrder.Sold -> R.string.most_sold
+        BestsellerOrder.Rated -> R.string.best_rated
+    }
+)
+
+/** Whose count it is, as a book that sells well may have no rating yet. */
+@Composable
+private fun HowSorted(list: ShopsBest?, order: BestsellerOrder, today: LocalDate, onCountry: () -> Unit) {
+    Column(Modifier.padding(horizontal = 8.dp)) {
+        val sorted = when (order) {
+            BestsellerOrder.Sold -> list?.let { stringResource(R.string.sold_as_counted, it.name) }
+            BestsellerOrder.Rated -> stringResource(R.string.sold_best_rated)
+        }
+        val updated = list?.at?.let {
+            if (Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() == today)
+                stringResource(R.string.updated_today)
+            else stringResource(R.string.updated_on, dayText(it, today))
+        }
+        SoftText(listOfNotNull(sorted, updated).joinToString(" "), Modifier.padding(horizontal = Side - 8.dp))
         LinkText(stringResource(R.string.change_country), onCountry)
     }
 }

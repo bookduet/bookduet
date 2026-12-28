@@ -81,8 +81,12 @@
     <string name="now_there_text">You asked to remember it</string>
 
     <!-- With and without our server -->
-    <string name="no_server">Scores, shops and suggestions from other readers\' ratings need your own BookDuet server.</string>
-    <string name="add_server">Add a server</string>
+    <string name="more_with_server">More with your own server</string>
+    <string name="needs_server">Bestsellers, best books of a genre and suggestions from other readers need one. Ratings work without it.</string>
+    <string name="shops_need_server">What shops near you have, and what it costs there, needs one.</string>
+    <string name="search_needs_server">Your own server would also look in the shops near you.</string>
+    <string name="only_with_server">Needs your own server</string>
+    <string name="server_adds">What a server adds</string>
     <string name="server_silent">Your server doesn\'t answer now.</string>
     <string name="from_day">This is from %1$s.</string>
 
@@ -146,6 +150,9 @@
     </plurals>
 
     <!-- Bestsellers and authors -->
+    <string name="most_sold">Most sold</string>
+    <string name="sold_as_counted">Most sold first, as %1$s counts it.</string>
+    <string name="sold_best_rated">The same books, the best rated first.</string>
     <string name="updated_today">Updated today.</string>
     <string name="updated_on">Updated %1$s.</string>
     <string name="change_country">Change country</string>

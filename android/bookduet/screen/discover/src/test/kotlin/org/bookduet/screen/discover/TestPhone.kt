@@ -13,14 +13,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import org.bookduet.library.Country
 import org.bookduet.library.FreeBooks
 import org.bookduet.library.NextReads
 import org.bookduet.library.RoomShelf
 import org.bookduet.library.Settings
 import org.bookduet.library.history.SaidOfOthers
+import org.bookduet.ratings.AskedBy
+import org.bookduet.ratings.Rating
+import org.bookduet.ratings.Ratings
 import org.bookduet.server.About
 import org.bookduet.server.Advice
+import org.bookduet.server.Asked
 import org.bookduet.server.AuthorBooks
 import org.bookduet.server.Authors
 import org.bookduet.server.BestAsked
@@ -38,6 +43,7 @@ import org.bookduet.server.ScoreDetails
 import org.bookduet.server.ScoreOf
 import org.bookduet.server.Scores
 import org.bookduet.server.SeriesBooks
+import org.bookduet.server.Sites
 import org.bookduet.server.SourceChange
 import org.bookduet.server.Suggestions
 import org.bookduet.server.SuggestionsAsked
@@ -64,6 +70,7 @@ internal class TestPhone {
     val clock = TestClock()
     val server = TestServer(clock)
     val library = TestLibrary()
+    val ratings = TestRatings(server)
 
     private val settings = Settings(database.settings())
     private val next = NextReads(database.nexts(), database.tastes())
@@ -72,7 +79,7 @@ internal class TestPhone {
     val filter = KeptFilter(settings, ways)
     val said = SaidOfOthers(database.imports(), database.pastBooks(), clock)
     val hand = BooksAtHand(next, database.others(), said)
-    val free = FreeShelf(FreeBooks(library, database.books(), clock), server, hand, database.answers(), clock)
+    val free = FreeShelf(FreeBooks(library, database.books(), clock), ratings, hand, database.answers(), clock)
     val lists = BestLists(server, shelf, free, hand)
 
     fun discoveries(scope: CoroutineScope) = Discoveries(
@@ -150,6 +157,7 @@ internal class TestServer(private val clock: Clock) : Advice {
 
     override fun score(book: BookName): Flow<Told<ScoreDetails>> = emptyFlow()
     override suspend fun scoresNow(books: List<BookName>, look: Boolean): Scores? = null
+    override suspend fun sites(book: BookName, again: Boolean): Sites? = null
     override fun about(book: BookName): Flow<Told<About>> = emptyFlow()
     override fun authors(genre: String?): Flow<Told<Authors>> = emptyFlow()
     override fun author(name: String): Flow<Told<AuthorBooks>> = emptyFlow()
@@ -163,6 +171,29 @@ internal class TestServer(private val clock: Clock) : Advice {
     private companion object {
         const val ServersPage = 50
     }
+}
+
+/** Our server's scores, or those the phone's own sites have given so far. */
+internal class TestRatings(private val server: TestServer) : Ratings {
+    override val by = MutableStateFlow(AskedBy.Server)
+    override val changes = emptyFlow<Unit>()
+    override val back = emptyFlow<Unit>()
+    override val shut = flowOf(null)
+
+    /** What sites say the next times they are asked, by title. When it is empty they have all answered. */
+    val answers = ArrayDeque<Map<String, ScoreOf>>()
+    val asked = mutableListOf<List<String>>()
+
+    override suspend fun scores(books: List<BookName>, look: Boolean): Scores? {
+        if (server.silent || by.value == AskedBy.Nobody) return null
+        if (look) asked += books.map { it.title }
+        val known = answers.removeFirstOrNull() ?: server.scores
+        return Scores(books.map { known[it.title] }, looking = if (answers.isEmpty()) emptyList() else listOf(0))
+    }
+
+    override fun of(book: BookName): Flow<Rating> = emptyFlow()
+    override fun behind(book: BookName): Flow<Asked<ScoreDetails>> = emptyFlow()
+    override suspend fun sites(book: BookName, again: Boolean): Sites? = null
 }
 
 /** One free library. */

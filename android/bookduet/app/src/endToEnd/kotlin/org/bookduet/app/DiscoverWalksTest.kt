@@ -109,15 +109,13 @@ class DiscoverWalksTest : Checks() {
     fun `without a server the phone suggests by itself and says what a server adds`() = walk("C1", noServer) {
         see("C1", "Because you are reading", "Pick one for me")
         tap("C1", "All")
-        see("C2", "need your own BookDuet server", "Free books others love", "Alice in Wonderland")
-        tap("C2", "Fantasy")
+        see("C14", "More with your own server", "Free books others love", "Alice in Wonderland")
+        open(To.BestOf("Fantasy"))
         see("C3", "These are your own books.")
-        tap("C3", "Back")
-        tap("C2", "Bestsellers")
-        see("C10", "need your own BookDuet server")
-        tap("C10", "Back")
-        tap("C2", "Add a server")
-        expect("I2")
+        open(To.Bestsellers)
+        see("C10", "More with your own server")
+        tap("C10", "What a server adds")
+        expect("I19")
     }
 
     @Test
@@ -315,7 +313,7 @@ class DiscoverWalksTest : Checks() {
         runBlocking { world.database.connections().delete(HomeServer.Id) }
         see(
             "D2",
-            "Prices, scores and more shops need your own BookDuet server.",
+            "Prices and more shops need your own BookDuet server.",
             "Amazon",
             "Kindle app only",
             "Audible"

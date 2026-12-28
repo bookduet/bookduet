@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.bookduet.ratings.AskedBy
 import org.bookduet.server.BestAsked.Order
 import org.bookduet.server.ScoreOf
 import org.junit.After
@@ -112,7 +113,7 @@ class BestListsTest {
         assertThat(free(Order.Highest)).containsExactly("Gem", "Loved", "Liked", "Poor", "Unknown").inOrder()
         assertThat(free(Order.Gems)).containsExactly("Gem")
         // Without scores there is no order but the libraries' own.
-        phone.server.there.value = false
+        phone.ratings.by.value = AskedBy.Nobody
         Order.entries.forEach {
             assertThat(free(it)).containsExactly("Unknown", "Poor", "Gem", "Loved", "Liked").inOrder()
         }
