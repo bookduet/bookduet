@@ -366,9 +366,9 @@ abstract class Books {
     )
     abstract suspend fun forgetScores()
 
-    /** Books nobody was asked about yet, the newest first. */
-    @Query("SELECT * FROM works WHERE gone = 0 AND scoredAt IS NULL ORDER BY addedAt DESC, id DESC LIMIT :limit")
-    abstract suspend fun unscored(limit: Int): List<Work>
+    /** The newest book nobody was asked about yet, of those that came before the one with the number [before]. */
+    @Query("SELECT * FROM works WHERE gone = 0 AND scoredAt IS NULL AND id < :before ORDER BY id DESC LIMIT 1")
+    abstract suspend fun unscored(before: Long): Work?
 
     /** The names of the books after [after], for asking about all of them, a part at a time. */
     @Query(

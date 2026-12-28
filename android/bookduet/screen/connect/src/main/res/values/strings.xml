@@ -206,7 +206,9 @@
     <string name="open_and_type">Open %1$s and type</string>
     <string name="afterwards">Afterwards</string>
     <string name="use_scores">Use its scores</string>
-    <string name="use_scores_no_server">Your own server does this. Add it first.</string>
+    <string name="ratings_are_off">Ratings are off</string>
+    <string name="server_silent">Your server doesn\'t answer now.</string>
+    <string name="server_cant_score">Your server can\'t ask %1$s yet.</string>
     <string name="bring_shelves">Bring my shelves</string>
     <string name="you_choose">You choose which</string>
     <string name="bringing_shelves">Reading your shelves…</string>

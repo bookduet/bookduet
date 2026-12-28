@@ -30,6 +30,7 @@ import org.bookduet.nav.LibraryPart
 import org.bookduet.nav.Screens
 import org.bookduet.nav.To
 import org.bookduet.nav.listen
+import org.bookduet.ratings.RatingSite
 import org.bookduet.server.KnownBook
 import org.bookduet.server.toOther
 import org.bookduet.store.Connections
@@ -132,7 +133,7 @@ class LibraryScreens(
             when (part) {
                 LibraryPart.Books -> shown?.let {
                     val sites by model.sitesToAsk.collectAsStateWithLifecycle()
-                    val ask = if (sites.isEmpty()) null else AskForRatings(sites, model::showRatings)
+                    val ask = sites.asked(model::showRatings)
                     BooksPart(it, books, grid, taps, ask) { how -> scope.launch { model.change(how) } }
                 }
                 LibraryPart.Series -> SeriesPart(
@@ -225,3 +226,6 @@ class LibraryScreens(
         }
     }
 }
+
+private fun List<RatingSite>.asked(answer: (Boolean) -> Unit): AskForRatings? =
+    if (isEmpty()) null else AskForRatings(map { it.name }, filter { it.knowsReader }.map { it.name }, answer)

@@ -45,7 +45,7 @@ object LibraryArea : Area('B') {
                 sees("B2", "4.3")
         }
         tapping("B14", "Not now", "close, and ask nobody") {
-            soon { "B14" !in shown() } && sees("B2", "Белая гвардия") && world.asksForRatings.isEmpty()
+            soon { "B14" !in shown() } && sees("B2", "Белая гвардия") && !soon { world.asksForRatings.isNotEmpty() }
         }
         from("B2", "B7", "[sort icon]", parts = listOf(FourHundredBooks, RatedBooks))
         from("B2", "B8", "Series", parts = listOf(ThreeSeries))

@@ -24,18 +24,21 @@ import org.bookduet.library.history.HistoryProblem
 import org.bookduet.library.history.SendsRatings
 import org.bookduet.library.history.SignIn
 import org.bookduet.ratings.PhoneSites
+import org.bookduet.screen.connect.AccountView.Use
 import org.bookduet.server.SourceChange
 import org.bookduet.sources.SourceProblem
 
 internal data class AccountView(
     @StringRes val name: Int,
     val step: Step = Step.Asking,
-    /** Whether somebody is there to use its scores: our server, or without one the phone. */
-    val canScore: Boolean = false,
+    val use: Use = Use.Unknown,
     val scores: Boolean = true,
     val shelves: Boolean = true,
     val rate: Boolean = false
 ) {
+    /** Whether somebody can use its scores: our server, or without one the phone. */
+    enum class Use { Possible, RatingsOff, ServerSilent, ServerCant, Unknown }
+
     sealed interface Step {
         data object Asking : Step
 
@@ -70,6 +73,7 @@ class AccountModel(
     private val history: AccountHistory,
     private val settings: Settings,
     private val sources: ServerSources,
+    private val ratings: RatingSources,
     private val phone: PhoneSites,
     private val sends: SendsRatings,
     /** The app's: what is on its way, such as shelves or signing out, is brought to the end. */
@@ -86,19 +90,28 @@ class AccountModel(
     private val wanted = MutableStateFlow(Wanted())
     private var signingIn: Job? = null
 
-    /** Whether the scores are used, by who uses them now. Null when nobody can. */
-    private val scored = combine(sources.now, phone.sites) { server, phone ->
-        when (server) {
+    /** Whether the scores can be used, and are, by who uses them now. */
+    private val scored = combine(ratings.now, phone.sites) { ratings, phone ->
+        val isUsed = when (val server = ratings.server) {
             is ServerSources.View.Known -> server.all.find { it.id == format.id }?.works
             ServerSources.View.NoServer -> phone.find { it.site.id == format.id }?.isOn
             else -> null
         }
+        val use = when {
+            !ratings.shown -> Use.RatingsOff
+            isUsed != null -> Use.Possible
+            ratings.server is ServerSources.View.Known -> Use.ServerCant
+            ratings.server == ServerSources.View.NoAnswer -> Use.ServerSilent
+            else -> Use.Unknown
+        }
+        use to (isUsed == true)
     }
 
     internal val view = combine(step, wanted, scored, settings.of(sending)) { step, wanted, scored, sends ->
         val signedIn = step is AccountView.Step.SignedIn
-        val scores = if (signedIn) scored == true else wanted.scores
-        AccountView(format.name, step, scored != null, scores, wanted.shelves, if (signedIn) sends else wanted.rate)
+        val (use, isUsed) = scored
+        val scores = if (signedIn) isUsed else wanted.scores
+        AccountView(format.name, step, use, scores, wanted.shelves, if (signedIn) sends else wanted.rate)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StopAfter), AccountView(format.name))
 
     private val imports = Channel<Long>(Channel.CONFLATED)
@@ -113,7 +126,8 @@ class AccountModel(
 
     init {
         viewModelScope.launch {
-            wanted.value = Wanted(rate = settings.of(sending).first())
+            // Whoever signs in again has said before what they want.
+            wanted.value = Wanted(scores = phone.isOn(format.id), rate = settings.of(sending).first())
             if (login.of(account) != null) step.value = AccountView.Step.SignedIn() else begin()
         }
     }

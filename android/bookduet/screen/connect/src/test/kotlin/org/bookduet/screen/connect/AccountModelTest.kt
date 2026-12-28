@@ -33,7 +33,9 @@ import org.bookduet.library.history.SendsRatings
 import org.bookduet.library.history.SignIn
 import org.bookduet.library.history.Tokens
 import org.bookduet.ratings.PhoneSites
+import org.bookduet.ratings.RatingChoices
 import org.bookduet.screen.connect.AccountView.Step
+import org.bookduet.screen.connect.AccountView.Use
 import org.bookduet.server.Advice
 import org.bookduet.server.InfoSource
 import org.bookduet.server.InfoSources
@@ -115,8 +117,9 @@ class AccountModelTest {
     }
 
     private val formats = setOf(Service)
-    private val sites = PhoneSites(emptySet(), database.answers(), settings, clock, scope)
+    private val sites = PhoneSites(emptySet(), database.answers(), settings, clock, server, scope)
     private val login = AccountLogin(secrets, clock)
+    private val sources = ServerSources(server, scope)
     private val sending = SendsRatings.wanted(Service)
 
     @Before
@@ -131,7 +134,8 @@ class AccountModelTest {
         login,
         AccountHistory(Histories(formats, database.imports(), database.pastBooks(), context, clock), login),
         settings,
-        ServerSources(server, scope),
+        sources,
+        RatingSources(settings, sources, sites),
         sites,
         SendsRatings(formats, login, settings, database.books(), database.readings(), scope),
         scope
@@ -175,7 +179,7 @@ class AccountModelTest {
             signedIn(toRate = true)
             settings.set(sending, true)
             val model = model()
-            model.shows { it.step is Step.SignedIn && it.canScore }
+            model.shows { it.step is Step.SignedIn && it.use == Use.Possible }
             model.leave()
             page.clear()
             soon { server.told.toList() == listOf(SourceChange(token = "")) }
@@ -193,6 +197,29 @@ class AccountModelTest {
         Service.revoked.complete(Unit)
         model.shows { it.step is Step.Waiting && !it.rate }
         soon { login.of(Service) == null }
+    }
+
+    @Test
+    fun `who wanted no scores isn't taken to want them for signing in again`() = runBlocking<Unit> {
+        sites.turn("a", false)
+        val model = model()
+        model.shows { it.step is Step.Waiting && !it.scores }
+        model.rate(true)
+        Service.letIn.complete(Tokens("new", "renew", WeekSeconds))
+        model.shows { it.step is Step.SignedIn }
+        soon { server.told.isNotEmpty() }
+        assertThat(server.told.toList()).containsExactly(SourceChange(on = false, token = ""))
+        assertThat(sites.isOn("a")).isFalse()
+    }
+
+    @Test
+    fun `it says why the scores can't be used`() = runBlocking<Unit> {
+        signedIn(toRate = false)
+        server.isThere = false
+        val model = model()
+        model.shows { it.use == Use.ServerSilent }
+        settings.set(RatingChoices.Shown, RatingChoices.Show.No)
+        model.shows { it.use == Use.RatingsOff }
     }
 
     private companion object {

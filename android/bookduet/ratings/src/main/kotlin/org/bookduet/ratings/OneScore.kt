@@ -1,6 +1,6 @@
 package org.bookduet.ratings
 
-import kotlin.math.round
+import kotlin.math.floor
 
 // One score out of 5 from sites with different scales. Our server does the same sum in score/score.ts, and both must
 // answer the cases in docs/bookduet/rules/score.json.
@@ -32,7 +32,8 @@ fun scoreOf(marks: List<Mark>): Double? {
 /** One site's own rating on our scale, as it is: for showing beside the others. */
 fun onOurScale(mark: Mark): Double = onOurScale(mark.above())
 
-private fun onOurScale(above: Double) = round((Typical + Step * above).coerceIn(1.0, Best) * Hundred) / Hundred
+/** A half goes up, as on our server. */
+private fun onOurScale(above: Double) = floor((Typical + Step * above).coerceIn(1.0, Best) * Hundred + Half) / Hundred
 
 /** How far above that site's usual book, in steps between books. */
 private fun Mark.above() = (value - scale.usual) / scale.apart
@@ -45,3 +46,4 @@ const val Typical = 4.0
 private const val Step = 0.3
 private const val Best = 5.0
 private const val Hundred = 100
+private const val Half = 0.5

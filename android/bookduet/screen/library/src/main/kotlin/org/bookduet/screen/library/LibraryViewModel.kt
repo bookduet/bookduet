@@ -44,6 +44,7 @@ import org.bookduet.ratings.AskedBy
 import org.bookduet.ratings.KeptScores
 import org.bookduet.ratings.PhoneSites
 import org.bookduet.ratings.RatingChoices
+import org.bookduet.ratings.RatingSite
 import org.bookduet.ratings.Ratings
 import org.bookduet.server.Advice
 import org.bookduet.sources.Saver
@@ -139,8 +140,8 @@ class LibraryViewModel(private val parts: LibraryParts) : ViewModel() {
     }
 
     /** The sites the phone could ask for ratings, as long as the reader hasn't said whether it may. */
-    val sitesToAsk: StateFlow<List<String>> = combine(parts.ratings.by, parts.sites.sites) { by, sites ->
-        sites.filter { by == AskedBy.Undecided && it.works }.map { it.site.name }
+    val sitesToAsk: StateFlow<List<RatingSite>> = combine(parts.ratings.by, parts.sites.sites) { by, sites ->
+        sites.filter { by == AskedBy.Undecided && it.works }.map { it.site }
     }.stateIn(viewModelScope, whileShown, emptyList())
 
     fun showRatings(show: Boolean) {

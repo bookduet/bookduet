@@ -39,6 +39,13 @@ class OpenLibraryTest : RatingSiteTest() {
     }
 
     @Test
+    fun `the number of a whole set isn't believed about another volume`() {
+        answers(wager(""""ratings_average":4.9,"ratings_count":900""", "The Wager, Volume 1"))
+        answers(to = "The+Wager")
+        assertThat(find("The Wager, Volume 2", "David Green", "9780000000033")).isNull()
+    }
+
+    @Test
     fun `a translation is found by the title of its edition`() {
         val doc = """{"key":"/works/OL1W","title":"The White Tower","author_name":["Ann Black"],""" +
             """"author_alternative_name":["Анна Чёрная"],"editions":{"docs":[{"title":"Белая башня"}]},""" +

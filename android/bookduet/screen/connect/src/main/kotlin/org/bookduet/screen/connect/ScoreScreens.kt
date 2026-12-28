@@ -34,7 +34,7 @@ class ScoreScreens(
             val model = viewModel { ratings() }
             val view by model.view.collectAsStateWithLifecycle()
             Refusals(model.refused)
-            RatingsScreen(view, model.accounts, model, go::to, go::back)
+            RatingsScreen(view ?: return@entry, model.accounts, model, go::to, go::back)
         }
         entry<To.WhatServerAdds> {
             val outside = LocalOutside.current

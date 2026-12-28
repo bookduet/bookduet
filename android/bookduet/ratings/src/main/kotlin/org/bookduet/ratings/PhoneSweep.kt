@@ -7,11 +7,12 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import java.time.Clock
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.bookduet.library.AtStart
@@ -27,6 +28,7 @@ import org.bookduet.store.Books
 @ContributesIntoSet(AppScope::class, binding = binding<AtStart>())
 @SingleIn(AppScope::class)
 @Inject
+@Suppress("LongParameterList") // It joins what each of them does.
 class PhoneSweep(
     private val ratings: Ratings,
     private val kept: KeptScores,
@@ -34,44 +36,58 @@ class PhoneSweep(
     private val books: Books,
     private val settings: Settings,
     private val clock: Clock,
+    private val isOpen: AppIsOpen,
     private val scope: CoroutineScope
 ) : AtStart {
     override fun start() {
         scope.launch {
             sites.tidy()
-            ratings.by.collectLatest { by ->
-                // What is on the screen goes first.
-                delay(Quiet)
-                while (by == AskedBy.Phone) {
-                    sweep()
-                    delay(LookEvery)
+            combine(ratings.by, isOpen.now) { by, isOpen -> isOpen && by == AskedBy.Phone }.distinctUntilChanged()
+                .collectLatest { isWanted ->
+                    // What the reader opens the app for goes first.
+                    delay(Quiet)
+                    while (isWanted) {
+                        sweep()
+                        delay(LookEvery)
+                    }
                 }
-            }
         }
     }
 
+    /** Goes on where it was, also on another day: else the same few would be tried for ever while one site is down. */
     internal suspend fun sweep() {
-        val tried = mutableSetOf<Long>()
         val day = clock.millis() / 1.days.inWholeMilliseconds
-        var asked = settings.of(Today).first().takeIf { it.day == day }?.books ?: 0
-        while (asked < PerDay) {
-            val next = books.unscored(tried.size + 1).firstOrNull { it.id !in tried } ?: return
-            tried += next.id
-            kept.lookUp(listOf(next))
-            settings.set(Today, Count(day, ++asked))
+        var now = settings.of(Today).first().let { if (it.day == day) it else Count(day, 0, it.before) }
+        while (now.books < PerDay && !sites.areAway()) {
+            // What is on the screen goes first.
+            sites.quiet()
+            val next = books.unscored(now.before)
+            if (next == null) {
+                // Those that are left had no answer today, and wait for tomorrow.
+                val isAnyLeft = books.unscored(Top) != null
+                return settings.set(Today, Count(day, if (isAnyLeft) PerDay else now.books, Top))
+            }
+            val isAsked = kept.lookUp(listOf(next))
+            now = Count(day, if (isAsked) now.books + 1 else now.books, next.id)
+            if (isAsked) settings.set(Today, now)
         }
     }
 
-    /** How many books were asked about on a day, counted from 1970. */
-    internal data class Count(val day: Long, val books: Int)
+    /** How many books were asked about on a day, counted from 1970, and the last of them. */
+    internal data class Count(val day: Long, val books: Int, val before: Long)
 
     internal companion object {
         const val PerDay = 500
+        private const val Top = Long.MAX_VALUE
         private val Quiet = 1.minutes
-        private val LookEvery = 1.hours
-        val Today = Choice("${Choices.OnThisPhone}ratings.today", Count(0, 0), { "${it.day} ${it.books}" }) { text ->
-            val (day, books) = text.split(' ').map { it.toLongOrNull() }.takeIf { it.size == 2 } ?: return@Choice null
-            if (day == null || books == null) null else Count(day, books.toInt())
+        private val LookEvery = 10.minutes
+        val Today = Choice(
+            "${Choices.OnThisPhone}ratings.swept",
+            Count(0, 0, Top),
+            { "${it.day} ${it.books} ${it.before}" }
+        ) { text ->
+            text.split(' ').mapNotNull { it.toLongOrNull() }.takeIf { it.size == 3 }
+                ?.let { (day, books, before) -> Count(day, books.toInt(), before) }
         }
     }
 }

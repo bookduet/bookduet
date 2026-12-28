@@ -8,6 +8,7 @@ import java.io.IOException
 import java.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -27,6 +28,7 @@ import org.bookduet.sources.Sources
 import org.bookduet.sources.answer
 import org.bookduet.store.Answer
 import org.bookduet.store.Answers
+import org.bookduet.store.Connected
 
 /** A source that is also our server says where its other half is. Every source without one leaves it null. */
 interface HasAdvice {
@@ -50,6 +52,9 @@ class HttpAdvice(
     override val there: Flow<Boolean> =
         sources.connected.map { all -> all.any { sources.source(it.id) is HasAdvice } }.distinctUntilChanged()
 
+    private val shutOut = MutableStateFlow<Connected?>(null)
+    override val shut: Flow<Connected?> = shutOut
+
     override fun scores(books: List<BookName>): Flow<Told<Scores>> =
         combine(books.chunked(MostBooks).map { post<_, Scores>("scores", ScoresAsked(it.short())) }) { told ->
             Told(told.map { it.what }.together(), told.minOf { it.at }, told.any { it.old })
@@ -65,6 +70,9 @@ class HttpAdvice(
     )
 
     override fun score(book: BookName): Flow<Told<ScoreDetails>> = post("score", book.short())
+
+    override suspend fun sites(book: BookName, again: Boolean): Sites? =
+        fetched<_, Sites>("sites", SitesAsked(book.short(), again))
 
     override fun about(book: BookName): Flow<Told<About>> = post("about", book.short())
 
@@ -150,14 +158,18 @@ class HttpAdvice(
         asked: List<Pair<String, String?>>,
         body: String?
     ): String? {
-        val ours = sources.connected.first().firstNotNullOfOrNull { sources.source(it.id) as? HasAdvice } ?: return null
+        val (connection, ours) = sources.connected.first()
+            .firstNotNullOfOrNull { one -> (sources.source(one.id) as? HasAdvice)?.let { one to it } } ?: return null
         val (base, headers) = ours.advice()
         val address = base.newBuilder().addPathSegments(path)
             .apply { asked.forEach { (name, value) -> addQueryParameter(name, value) } }.build()
         val request = Request.Builder().url(address).headers(headers)
             .method(method, body?.toRequestBody("application/json".toMediaType())).build()
         return try {
-            http.newCall(request).answer { if (it.isSuccessful) it.body.string() else null }
+            http.newCall(request).answer {
+                shutOut.value = connection.takeIf { _ -> it.code == Unauthorized }
+                if (it.isSuccessful) it.body.string() else null
+            }
         } catch (_: IOException) {
             null
         }
@@ -173,6 +185,7 @@ class HttpAdvice(
     private companion object {
         /** Our server takes no more in one question. */
         const val MostBooks = 2_000
+        const val Unauthorized = 401
         const val LongestText = 200
         const val LongestGenre = 100
 

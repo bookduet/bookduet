@@ -75,6 +75,27 @@ class HttpAdviceTest {
         assertThat(asked.headers["Authorization"]).isEqualTo("Bearer x")
     }
 
+    @Test
+    fun `what each site said is asked for, and once more when the reader wants it`() = runTest {
+        server.enqueue(MockResponse(body = sample("sites")))
+        val said = advice.sites(BookName("The Academy", "Nathan Hystad"), again = true)!!
+        assertThat(said.sites.first().reply).isEqualTo(Sites.Reply.Unrated)
+        val asked = Json.decodeFromString<SitesAsked>(server.takeRequest().body!!.utf8())
+        assertThat(asked).isEqualTo(Json.decodeFromString<SitesAsked>(sample("sites.request")))
+    }
+
+    @Test
+    fun `it tells when the reader has to sign in again`() = runTest {
+        val advice = advice
+        assertThat(advice.shut.first()).isNull()
+        server.enqueue(MockResponse(code = 401))
+        assertThat(advice.scoresNow(listOf(BookName("Emma", "Jane Austen")), look = true)).isNull()
+        assertThat(advice.shut.first()?.id).isEqualTo("1")
+        server.enqueue(MockResponse(body = """{"scores":[null]}"""))
+        assertThat(advice.scoresNow(listOf(BookName("Emma", "Jane Austen")), look = true)).isNotNull()
+        assertThat(advice.shut.first()).isNull()
+    }
+
     /** The server refuses a whole question for one name that is longer than any real one. */
     @Test
     fun `an odd book is asked about without what is odd in it`() = runTest {

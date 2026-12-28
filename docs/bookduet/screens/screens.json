@@ -1413,7 +1413,7 @@
   "texts": [
    "Search my books",
    "See what readers think?",
-   "BookDuet can ask Open Library and FantLab for ratings. They get the titles and authors of your books, and nothing about you.",
+   "BookDuet can ask Open Library and FantLab for ratings. They get the titles, authors and ISBNs of your books, and nothing about you.",
    "Not now",
    "Show ratings"
   ],

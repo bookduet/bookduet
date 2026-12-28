@@ -17,8 +17,13 @@ class SiteQueueTest {
     private val site = TestSite("stars", place = 1)
     private val kept = mutableListOf<String>()
 
-    private fun TestScope.queue() =
-        SiteQueue(site, TestClock(), backgroundScope) { book, _ -> kept += book.title }
+    private val clock = TestClock()
+    private var whenKept: () -> Unit = {}
+
+    private fun TestScope.queue() = SiteQueue(site, clock, backgroundScope, { true }) { book, _ ->
+        whenKept()
+        kept += book.title
+    }
 
     private fun books(name: String, many: Int) = List(many) { BookName("$name $it", "Ann") }
 
@@ -51,5 +56,76 @@ class SiteQueueTest {
         advanceTimeBy(400.seconds)
         assertThat(kept).hasSize(200)
         assertThat(kept.last()).isEqualTo("Old 49")
+    }
+
+    @Test
+    fun `one book the site chokes on doesn't keep the others waiting`() = runTest {
+        site.chokesOn += "Book 0"
+        val queue = queue()
+        val all = books("Book", 20)
+        queue.want(all)
+        advanceTimeBy(60.seconds)
+        assertThat(kept).containsExactlyElementsIn(all.drop(1).map { it.title }).inOrder()
+        assertThat(queue.mayAnswer(all.first()) to queue.mayAnswer(all.last())).isEqualTo(false to true)
+        queue.want(all.take(1))
+        advanceTimeBy(60.seconds)
+        assertThat(site.asked.count { it.title == "Book 0" }).isEqualTo(1)
+        // Later it may have an answer.
+        site.chokesOn.clear()
+        clock.pass(days = 1)
+        queue.want(all.take(1))
+        advanceTimeBy(60.seconds)
+        assertThat(kept).contains("Book 0")
+    }
+
+    @Test
+    fun `whatever goes wrong with one book, the next is asked about`() = runTest {
+        whenKept = {
+            whenKept = {}
+            error("the disk is full")
+        }
+        queue().want(books("Book", 2))
+        advanceTimeBy(60.seconds)
+        assertThat(kept).containsExactly("Book 1")
+    }
+
+    @Test
+    fun `a book that is being asked about isn't asked about twice`() = runTest {
+        site.takes = 5.seconds
+        val queue = queue()
+        queue.want(books("Book", 2))
+        repeat(20) {
+            advanceTimeBy(2.seconds)
+            queue.want(books("Book", 2).filter { it.title !in kept })
+        }
+        assertThat(site.asked).hasSize(2)
+        assertThat(queue.isIdle).isTrue()
+    }
+
+    @Test
+    fun `without a connection it tries again before long, however long that was`() = runTest {
+        site.isOffline = true
+        val queue = queue()
+        queue.want(books("Book", 2))
+        advanceTimeBy(1_000.seconds)
+        assertThat(queue.isAway).isTrue()
+        assertThat(site.asked.map { it.title }.distinct()).hasSize(2)
+        site.isOffline = false
+        clock.pass(minutes = 2)
+        queue.want(books("Book", 2))
+        advanceTimeBy(10.seconds)
+        assertThat(kept).containsExactly("Book 0", "Book 1")
+    }
+
+    @Test
+    fun `a clock that is set back doesn't stop it`() = runTest {
+        site.chokesOn += "Book 0"
+        val queue = queue()
+        queue.want(books("Book", 1))
+        runCurrent()
+        clock.pass(days = -1)
+        queue.want(books("New", 1))
+        advanceTimeBy(60.seconds)
+        assertThat(kept).containsExactly("New 0")
     }
 }

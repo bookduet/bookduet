@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 class ChosenRatingsTest {
 
     private val phone = TestPhone()
-    private val server = TestAdvice()
+    private val server = phone.advice
     private val stars = TestSite("stars", 1)
     private val book = listOf(BookName("Emma", "Jane Austen"))
 

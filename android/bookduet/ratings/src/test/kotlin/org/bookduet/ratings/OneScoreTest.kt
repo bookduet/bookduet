@@ -1,5 +1,6 @@
 package org.bookduet.ratings
 
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.json.JSONArray
 import org.json.JSONObject
@@ -25,5 +26,10 @@ class OneScoreTest {
             .map { Mark(scaleOf(it.getString("source")), it.getDouble("value"), it.getInt("ratings")) }
         val expected = if (case.isNull("score")) null else case.getDouble("score")
         assertWithMessage(case.getString("what")).that(scoreOf(marks)).isEqualTo(expected)
+    }
+
+    @Test
+    fun `a half goes up, as it does in the language of our server`() {
+        assertThat(onOurScale(Mark(scaleOf("openlibrary"), 4.125, 1))).isEqualTo(4.13)
     }
 }

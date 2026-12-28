@@ -18,11 +18,13 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.ThreadPoolExecutor
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -226,7 +228,11 @@ class TestPhone : Outside {
 class TestSecrets : Secrets {
     val kept = ConcurrentHashMap<String, Map<String, String>>()
 
-    override suspend fun of(source: String) = kept[source].orEmpty()
+    /** On a phone they are in a file, so whoever needs them has them later than what the database knows. */
+    override suspend fun of(source: String): Map<String, String> {
+        delay(50.milliseconds)
+        return kept[source].orEmpty()
+    }
 
     override suspend fun keep(source: String, secrets: Map<String, String>) = kept.set(source, secrets)
 

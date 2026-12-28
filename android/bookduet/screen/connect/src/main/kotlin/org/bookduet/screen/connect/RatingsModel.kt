@@ -35,8 +35,8 @@ class RatingsModel(
     internal val accounts: Map<String, Boolean> =
         formats.mapNotNull { format -> format.account?.let { format.id to it.signIn.possible } }.toMap()
 
-    internal val view =
-        ratings.now.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StopAfter), RatingSources.View())
+    /** Null until it is known what the reader wants. */
+    internal val view = ratings.now.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StopAfter), null)
 
     private val refusals = Channel<Unit>(Channel.CONFLATED)
     internal val refused: Flow<Unit> = refusals.receiveAsFlow()

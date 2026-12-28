@@ -35,6 +35,12 @@ interface RatingSite {
     /** False while the reader has to sign in to it first. */
     val isReady: Flow<Boolean> get() = flowOf(true)
 
+    /** Whether the reader can make it ready with this copy of the app. */
+    val canBeReady: Boolean get() = true
+
+    /** Whether it is told who asks, as the reader is signed in there. */
+    val knowsReader: Boolean get() = false
+
     /** What its readers say of [book], in its own numbers. Null when it hasn't got it. Throws a [SourceProblem]. */
     suspend fun find(book: BookName): Rated?
 }

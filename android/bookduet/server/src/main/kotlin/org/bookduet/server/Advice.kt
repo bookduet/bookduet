@@ -1,6 +1,8 @@
 package org.bookduet.server
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import org.bookduet.store.Connected
 
 /** An answer from the server, or the last one it gave when it can't be reached. */
 data class Told<T>(val what: T, val at: Long, val old: Boolean = false)
@@ -14,6 +16,9 @@ interface Advice {
     /** Whether the reader has connected a server that can answer. */
     val there: Flow<Boolean>
 
+    /** Our server, while it wants the reader to sign in again before it answers anything. */
+    val shut: Flow<Connected?> get() = flowOf(null)
+
     fun scores(books: List<BookName>): Flow<Told<Scores>>
 
     /**
@@ -23,6 +28,12 @@ interface Advice {
     suspend fun scoresNow(books: List<BookName>, look: Boolean): Scores?
 
     fun score(book: BookName): Flow<Told<ScoreDetails>>
+
+    /**
+     * What each site said about [book], or null when our server can't be reached. With [again] those that had no
+     * rating are asked once more first, which takes a while.
+     */
+    suspend fun sites(book: BookName, again: Boolean = false): Sites?
 
     fun about(book: BookName): Flow<Told<About>>
 

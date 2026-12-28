@@ -82,6 +82,7 @@ class KeptScoresTest {
         val seen = mutableListOf<Work?>()
         backgroundScope.launch { books.work(war.id).collect { seen += it } }
         eventually { seen.isNotEmpty() }
+        sites.by.value = AskedBy.Server
         phone.keptScores(backgroundScope).wanted(listOf(war))
         eventually { sites.questions.size == 5 }
         assertThat(seen.map { it?.score }).containsExactly(null, 4.3).inOrder()
@@ -136,6 +137,28 @@ class KeptScoresTest {
         eventually { war.now().run { score == null && ratings == 0 && scoredAt == null } }
         assertThat(emma.now().score).isNull()
         assertThat(sites.questions).isEmpty()
+    }
+
+    @Test
+    fun `after the server is gone, what it said isn't shown to a reader who is asked whether to show ratings`() =
+        runTest {
+            val war = two().first()
+            sites.by.value = AskedBy.Server
+            books.setScore(war.id, 4.0, 5, at = 1)
+            phone.keptScores(backgroundScope)
+            never { war.now().score == null }
+            sites.by.value = AskedBy.Undecided
+            eventually { war.now().score == null }
+        }
+
+    @Test
+    fun `an answer that comes after the reader wanted no ratings any more is dropped`() = runTest {
+        val war = two().first()
+        sites.scores["War"] = ScoreOf("k", 4.3, 100)
+        sites.beforeAnswer = { sites.by.value = AskedBy.Nobody }
+        phone.keptScores(backgroundScope).wanted(listOf(war))
+        eventually { sites.questions.size == 1 }
+        never { war.now().score != null }
     }
 
     @Test

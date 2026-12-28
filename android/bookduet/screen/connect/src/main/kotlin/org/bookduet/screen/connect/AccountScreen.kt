@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import org.bookduet.library.history.HistoryProblem
 import org.bookduet.nav.To
 import org.bookduet.screen.connect.AccountView.Step
+import org.bookduet.screen.connect.AccountView.Use
 import org.bookduet.sources.SourceProblem
 import org.bookduet.ui.Card
 import org.bookduet.ui.GoRow
@@ -125,12 +126,20 @@ private fun LazyListScope.signedIn(view: AccountView, step: Step.SignedIn, actio
 
 @Composable
 private fun Scores(view: AccountView, actions: AccountActions, go: (To) -> Unit) =
-    if (view.canScore) SwitchRow(stringResource(R.string.use_scores), view.scores, actions::scores)
-    else GoRow(
-        stringResource(R.string.use_scores),
-        { go(To.AddSource) },
-        text = stringResource(R.string.use_scores_no_server)
-    )
+    when (view.use) {
+        Use.Possible -> SwitchRow(stringResource(R.string.use_scores), view.scores, actions::scores)
+        Use.RatingsOff -> GoRow(
+            stringResource(R.string.use_scores),
+            { go(To.RatingSources) },
+            text = stringResource(R.string.ratings_are_off)
+        )
+        Use.ServerSilent -> NoScores(stringResource(R.string.server_silent))
+        Use.ServerCant -> NoScores(stringResource(R.string.server_cant_score, stringResource(view.name)))
+        Use.Unknown -> NoScores(null)
+    }
+
+@Composable
+private fun NoScores(why: String?) = PlainRow(stringResource(R.string.use_scores), text = why, enabled = false)
 
 /** [problem] is null for a code that got too old. */
 @Composable

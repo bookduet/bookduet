@@ -6,19 +6,27 @@ import dev.zacsweers.metro.SingleIn
 import java.time.Clock
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.bookduet.library.Score
 import org.bookduet.server.ScoreOf
+import org.bookduet.server.Sites
 import org.bookduet.server.bookName
 import org.bookduet.store.Books
+import org.bookduet.store.Connected
 import org.bookduet.store.Scored
 import org.bookduet.store.Work
 
@@ -36,6 +44,9 @@ class KeptScores(
     private val scope: CoroutineScope
 ) {
     private val asking = ConcurrentHashMap.newKeySet<Long>()
+
+    /** Goes up whenever [asking] is another. */
+    private val turns = MutableStateFlow(0)
     private val waiting = Channel<Work>(Channel.UNLIMITED)
 
     /** Those on the screen are among the last that were wanted. */
@@ -55,40 +66,75 @@ class KeptScores(
                 launch {
                     lookUp(works)
                     asking -= works.map { it.id }.toSet()
+                    turns.update { it + 1 }
                 }
             }
         }
         scope.launch {
-            ratings.changes.collect { if (ratings.by.first() == AskedBy.Nobody) books.forgetScores() else askAnew() }
+            ratings.changes.collect { if (ratings.by.first().asks) askAnew() else books.forgetScores() }
         }
     }
 
     fun wanted(works: List<Work>) = works.forEach { work ->
         val _ = lately.put(work.id, work)
-        val isDue = work.scoredAt.let { it == null || clock.millis() - it > FreshFor }
-        if (isDue && asking.add(work.id)) waiting.trySend(work)
+        if (work.isOld() && asking.add(work.id)) {
+            turns.update { it + 1 }
+            waiting.trySend(work)
+        }
     }
+
+    /** The rating of one of the reader's own books, which is looked up when it is due. */
+    fun of(work: Long): Flow<Rating> = flow {
+        books.work(work).first()?.let { wanted(listOf(it)) }
+        val known = books.work(work).filterNotNull().distinctUntilChanged()
+        emitAll(combine(known, ratings.by, ratings.shut, turns) { now, by, shut, _ -> now.rating(by, shut) })
+    }.distinctUntilChanged()
+
+    /** Asks the sites that had no rating of it once more, and gives what each has said. */
+    suspend fun askAgain(work: Long): Sites? {
+        val now = books.work(work).first() ?: return null
+        val said = ratings.sites(now.bookName(), again = true)
+        wanted(listOf(now.copy(scoredAt = null)))
+        return said
+    }
+
+    private fun Work.rating(by: AskedBy, shut: Connected?): Rating {
+        val stars = score
+        return when {
+            !by.asks -> Rating.Off
+            stars != null -> Rating.Known(Score(stars, ratings), scoredAt?.takeIf { isOld() && id !in asking })
+            id in asking -> Rating.Looking
+            scoredAt != null -> Rating.None
+            else -> shut?.let(Rating::SignIn) ?: Rating.Silent
+        }
+    }
+
+    private fun Work.isOld() = scoredAt.let { it == null || clock.millis() - it > FreshFor }
 
     private suspend fun askAnew() {
         books.forgetWhenScored()
         wanted(synchronized(lately) { lately.values.toList() }.map { it.copy(scoredAt = null) })
     }
 
-    /** Comes back when all sites have answered, or have had time enough. */
-    internal suspend fun lookUp(works: List<Work>) {
+    /** Comes back when all sites have answered, or have had time enough. False when there was nobody to ask. */
+    internal suspend fun lookUp(works: List<Work>): Boolean {
         var rest = works
-        // A question to the phone's own sites costs nothing but a look at what they said.
-        for (wait in if (ratings.by.first() == AskedBy.Phone) PhoneWaits else ServerWaits) {
+        var isAsked = false
+        for (wait in ratings.by.first().waits) {
             delay(wait)
             rest = stillLookedUp(rest)
             if (rest.isEmpty()) break
+            isAsked = true
         }
+        return isAsked
     }
 
     /** Keeps what is new of [works], and gives those that sites are still asked about. */
     private suspend fun stillLookedUp(works: List<Work>): List<Work> {
         val told = ratings.scores(works.map { it.bookName() })?.takeIf { it.scores.size == works.size }
             ?: return emptyList()
+        // The answer may be to a question from before the reader wanted no ratings any more.
+        if (!ratings.by.first().asks) return emptyList()
         val settled = told.settled.toSet()
         val now = works.mapIndexed { at, work -> work.with(told.scores[at], isSettled = at in settled) }
         // Every write makes the lists on the screen read their books again.
@@ -110,7 +156,5 @@ class KeptScores(
         const val OnScreen = 40
         const val FillsAt = 0.75f
         val FreshFor = 1.days.inWholeMilliseconds
-        val ServerWaits = listOf(Duration.ZERO, 10.seconds, 30.seconds, 2.minutes, 10.minutes)
-        val PhoneWaits = listOf(Duration.ZERO) + List(30) { 2.seconds } + List(30) { 10.seconds }
     }
 }

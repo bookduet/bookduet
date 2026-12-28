@@ -30,6 +30,8 @@ class HardcoverStars(http: OkHttpClient, private val account: Hardcover, private
     override val scale = Scale(usual = 3.95, apart = 0.27, voters = 0.95, floor = 0.15, trust = 0.7)
     override val pause = 1_100.milliseconds
     override val isReady = login.isIn(account)
+    override val knowsReader = true
+    override val canBeReady get() = account.signIn.possible
     private val api = HardcoverApi(http)
 
     override suspend fun find(book: BookName): Rated? =

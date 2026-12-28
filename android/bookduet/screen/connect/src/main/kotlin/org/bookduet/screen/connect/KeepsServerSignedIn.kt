@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import org.bookduet.library.AtStart
 import org.bookduet.library.history.AccountLogin
 import org.bookduet.library.history.HistoryFormat
+import org.bookduet.ratings.PhoneSites
 import org.bookduet.server.SourceChange
 import org.bookduet.sources.SourceProblem
 
@@ -20,12 +21,13 @@ class KeepsServerSignedIn(
     private val formats: Set<HistoryFormat>,
     private val login: AccountLogin,
     private val sources: ServerSources,
+    private val phone: PhoneSites,
     private val scope: CoroutineScope
 ) : AtStart {
     override fun start() {
         scope.launch {
             formats.forEach { format ->
-                val account = format.account?.takeIf { login.of(it) != null } ?: return@forEach
+                val account = format.account?.takeIf { login.of(it) != null && phone.isOn(format.id) } ?: return@forEach
                 try {
                     tell(format.id, login.token(account))
                 } catch (_: SourceProblem) {

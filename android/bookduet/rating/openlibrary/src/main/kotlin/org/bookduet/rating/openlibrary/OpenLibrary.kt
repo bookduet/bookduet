@@ -5,6 +5,7 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -36,8 +37,15 @@ class OpenLibrary(http: OkHttpClient) : RatingSite {
     override val pause = 1_100.milliseconds
     private val web = Web(http, "https://openlibrary.org".toHttpUrl(), FreeLibrary.Asker)
 
-    override suspend fun find(book: BookName): Rated? =
-        book.isbn?.let { book.numbered(search("isbn:$it", 1)) } ?: book.among(search(book.searched, MostFound))
+    override suspend fun find(book: BookName): Rated? = byNumber(book) ?: book.among(search(book.searched, MostFound))
+
+    private suspend fun byNumber(book: BookName): Rated? {
+        val isbn = book.isbn ?: return null
+        val rated = book.numbered(search("isbn:$isbn", 1))
+        // The next question is to the same site.
+        if (rated == null) delay(pause)
+        return rated
+    }
 
     private suspend fun search(words: String, most: Int): List<SitesBook> =
         web.get<Answer>("search.json", "q" to words, "limit" to most, "fields" to Fields).docs.map { it.toBook() }

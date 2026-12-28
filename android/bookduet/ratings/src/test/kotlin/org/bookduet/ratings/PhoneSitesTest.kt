@@ -103,4 +103,42 @@ class PhoneSitesTest {
         phone.clock.pass(days = 1)
         settled(sites, emma)
     }
+
+    @Test
+    fun `who changes their mind isn't asked for any more, though books were waiting`() = runTest {
+        val sites = backgroundScope.sites()
+        val many = List(50) { BookName("Book $it", "Ann") }
+        sites.scores(many, look = true)
+        eventually { stars.asked.isNotEmpty() && moons.asked.isNotEmpty() }
+        sites.turn("stars", false)
+        val asked = stars.asked.size
+        never { stars.asked.size > asked + 1 }
+        assertThat(moons.asked.size).isGreaterThan(asked + 1)
+        phone.settings.set(RatingChoices.Shown, RatingChoices.Show.No)
+        val last = moons.asked.size
+        never { moons.asked.size > last + 1 }
+        phone.settings.set(RatingChoices.Shown, RatingChoices.Show.Yes)
+        phone.advice.there.value = true
+        sites.scores(many, look = true)
+        never { moons.asked.size > last + 1 }
+    }
+
+    @Test
+    fun `a book without an author can't be told from another, so its title is nobody's business`() = runTest {
+        val file = BookName("Medical report 2024", "")
+        val sites = backgroundScope.sites()
+        val told = sites.scores(listOf(file), look = true)
+        assertThat(told.settled to told.looking).isEqualTo(listOf(0) to emptyList<Int>())
+        val _ = sites.said(file, again = true)
+        never { stars.asked.isNotEmpty() }
+    }
+
+    @Test
+    fun `votes without an average are no rating`() = runTest {
+        stars.says["Emma"] = Rated(0.0, 40)
+        moons.says["Emma"] = Rated(Double.NaN, 3)
+        val sites = backgroundScope.sites()
+        settled(sites, emma)
+        assertThat(sites.scores(listOf(emma), look = true).scores).containsExactly(null)
+    }
 }

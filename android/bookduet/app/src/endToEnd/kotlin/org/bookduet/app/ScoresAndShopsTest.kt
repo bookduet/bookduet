@@ -99,7 +99,7 @@ class ScoresAndShopsTest : Checks() {
         open(To.Library())
         assertThat(sees("B2", "Черный маг")).isTrue()
         assertThat(soon { !exists("4.3") }).isTrue()
-        assertThat(world.asksForRatings).isEmpty()
+        assertThat(soon { world.asksForRatings.isNotEmpty() }).isFalse()
         open(To.Sources)
         see("I1", "Off")
     }

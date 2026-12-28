@@ -36,7 +36,13 @@ class LibraryPicturesTest {
 
     @Test
     fun askForRatings() = checkPictures("ask_ratings") {
-        val ask = AskForRatings(listOf("Open Library", "FantLab")) {}
+        val ask = AskForRatings(listOf("Open Library", "FantLab"), emptyList()) {}
+        Frame(LibraryPart.Books) { BooksPart(Shown(), paged(someBooks), rememberLazyGridState(), taps, ask) {} }
+    }
+
+    @Test
+    fun askWhereSignedIn() = checkPictures("ask_ratings_signed_in") {
+        val ask = AskForRatings(listOf("Open Library", "FantLab", "Hardcover"), listOf("Hardcover")) {}
         Frame(LibraryPart.Books) { BooksPart(Shown(), paged(someBooks), rememberLazyGridState(), taps, ask) {} }
     }
 

@@ -9,6 +9,7 @@ import org.bookduet.library.history.SignIn
 import org.bookduet.ratings.PhoneSites
 import org.bookduet.ratings.RatingSite
 import org.bookduet.screen.connect.AccountView.Step
+import org.bookduet.screen.connect.AccountView.Use
 import org.bookduet.screen.connect.ServerSources.View
 import org.bookduet.server.InfoSource
 import org.bookduet.server.InfoSource.Kind
@@ -32,18 +33,21 @@ class ScorePicturesTest {
     private fun Account(view: AccountView) = AccountScreen(view, nothing(), {}, {}, {})
 
     @Test
-    fun account() = checkPictures("account") { Account(AccountView(R.string.browser, signIn, canScore = true)) }
+    fun account() = checkPictures("account") { Account(AccountView(R.string.browser, signIn, Use.Possible)) }
 
     @Test
     fun accountIn() = checkPictures("account-in") {
-        Account(AccountView(R.string.browser, Step.SignedIn(problem = HistoryProblem.Empty()), rate = true))
+        val empty = Step.SignedIn(problem = HistoryProblem.Empty())
+        Account(AccountView(R.string.browser, empty, Use.RatingsOff, rate = true))
     }
 
     @Test
     fun accountUnknown() = checkPictures("account-unknown") { Account(AccountView(R.string.browser, Step.Unknown)) }
 
     @Test
-    fun accountFailed() = checkPictures("account-failed") { Account(AccountView(R.string.browser, Step.Failed(null))) }
+    fun accountFailed() = checkPictures("account-failed") {
+        Account(AccountView(R.string.browser, Step.Failed(null), Use.ServerSilent))
+    }
 
     @Test
     fun ratings() = checkPictures("ratings") {

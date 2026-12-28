@@ -19,7 +19,9 @@
     <string name="no_series_text">Books that say which series they belong to are gathered here.</string>
 
     <string name="ask_ratings">See what readers think?</string>
-    <string name="ask_ratings_text">BookDuet can ask %1$s for ratings. They get the titles and authors of your books, and nothing about you.</string>
+    <string name="ask_ratings_text">BookDuet can ask %1$s for ratings. They get the titles, authors and ISBNs of your books, and nothing about you.</string>
+    <!-- "BookDuet can ask FantLab and Hardcover for ratings. … Hardcover also gets who you are …" -->
+    <string name="ask_ratings_knowing">BookDuet can ask %1$s for ratings. They get the titles, authors and ISBNs of your books. As you are signed in to %2$s, it also knows that it is you.</string>
     <string name="not_now">Not now</string>
     <string name="show_ratings">Show ratings</string>
 
