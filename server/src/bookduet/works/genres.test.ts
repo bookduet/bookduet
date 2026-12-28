@@ -29,10 +29,20 @@ describe('genres', () => {
   });
 
   it('tells books for children from those that others read too', () => {
-    expect(forChildren(['fantasy', 'children'])).toBe(true);
-    expect(forChildren(['children', 'classics'])).toBe(false);
-    expect(forChildren(['fantasy'])).toBe(false);
+    expect(forChildren({ genres: ['fantasy', 'children'], pages: null })).toBe(true);
+    expect(forChildren({ genres: ['children', 'classics'], pages: 96 })).toBe(false);
+    expect(forChildren({ genres: ['fantasy'], pages: 96 })).toBe(false);
   });
+
+  // As Open Library has them, where one school that lent a book is enough for the word.
+  it.each<[string, number, string[], boolean]>([
+    ['Matilda', 240, ['children', 'fiction', 'fantasy'], true],
+    ["Alice's Adventures in Wonderland", 134, ['fantasy', 'children', 'plays', 'adventure', 'fiction'], true],
+    ['The Two Towers', 435, ['fantasy', 'fiction', 'adventure', 'science-fiction', 'children'], false],
+    ['Pet Sematary', 423, ['fiction', 'history', 'children', 'horror', 'thriller'], false],
+    ['Of Mice and Men', 119, ['fiction', 'history', 'romance', 'psychology', 'children'], false],
+    ['David Copperfield', 745, ['plays', 'children', 'fiction', 'romance', 'history'], false],
+  ])('%s, with %i pages', (_, pages, genres, are) => expect(forChildren({ genres, pages })).toBe(are));
 
   it('keeps each once, the weightiest first', () =>
     expect(genresOf(['Фэнтези', 'Эпическое фэнтези', 'Приключенческое', 'Что-то ещё'])).toEqual(['fantasy', 'adventure']));

@@ -285,7 +285,7 @@ export class AdviceService {
       return said<KnownBook>({
         ...{ key: keyOf(work.id), title, author, series: seriesOf(work, language), number, language: language ?? work.language, year, cover },
         ...{ score: score?.score, ratings: score?.ratings, audio: work.audio || undefined, minutes, shops: sold.length > 0 ? sold : undefined },
-        ...{ names: names.length > 0 ? names : undefined, children: forChildren(work.genres) || undefined },
+        ...{ names: names.length > 0 ? names : undefined, children: forChildren(work) || undefined },
       });
     });
   }

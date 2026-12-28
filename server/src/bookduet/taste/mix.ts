@@ -13,6 +13,7 @@ export interface Choice {
   number: number | null;
   /** The weightiest first. */
   genres: string[];
+  pages: number | null;
   /** What readers of a site find like it, the nearest first. */
   alike: number[];
   /** Themes the reader named that are in it. */
@@ -167,13 +168,12 @@ export function popularEnough<T extends Choice>(from: readonly Suggested<T>[], p
 /** Books for children are for who reads them or asks for them, however many love them. */
 export function forTheirAge<T extends Choice>({ past, genres, authors }: Taste<T>, choices: readonly T[]): T[] {
   const liked = past.flatMap(({ book, weight }) => (weight > 0 ? [book] : []));
-  if (genres.has(CHILDREN) || liked.filter(isForChildren).length > liked.length * SOME) return [...choices];
+  if (genres.has(CHILDREN) || liked.filter(forChildren).length > liked.length * SOME) return [...choices];
   const known = new Set([...authors, ...liked.map(({ author }) => author)]);
-  return choices.filter((book) => !isForChildren(book) || (book.author && known.has(book.author)));
+  return choices.filter((book) => !forChildren(book) || (book.author && known.has(book.author)));
 }
 
 const SOME = 0.1;
-const isForChildren = ({ genres }: Choice) => forChildren(genres);
 
 /** Of a series only the volume that comes next: the first one after what was read. [volumes] are all there are. */
 export function onlyNext<T extends Choice>(choices: readonly T[], volumes: readonly Choice[], read: readonly Choice[]): T[] {

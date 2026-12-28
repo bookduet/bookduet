@@ -1,7 +1,8 @@
 import { forTheirAge, onlyNext, popularEnough, suggest, varied, type Choice, type Taste } from './mix';
 
 const book = (id: number, more: Partial<Choice> = {}): Choice => ({
-  ...{ id, author: `author ${id}`, series: null, number: null, genres: [], alike: [], themes: [], readers: 0, safe: 0, rated: null, ...more },
+  ...{ id, author: `author ${id}`, series: null, number: null, genres: [], pages: null, alike: [], themes: [] },
+  ...{ readers: 0, safe: 0, rated: null, ...more },
 });
 const taste = (more: Partial<Taste> = {}): Taste => ({ past: [], genres: new Map(), authors: new Set(), themes: new Set(), popular: 2, ...more });
 const usual = new Map([

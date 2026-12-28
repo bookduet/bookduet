@@ -102,7 +102,13 @@ export const CHILDREN = 'children';
 /** Of the books for children, grown-ups read these too. */
 const FOR_ALL = ['young-adult', 'classics'];
 
-/** Whether only children, and who reads to them, look for a book of these genres. */
-export function forChildren(genres: readonly string[]): boolean {
-  return genres.includes(CHILDREN) && !genres.some((genre) => FOR_ALL.includes(genre));
+/** A thicker one that children read, others read too. */
+const THICK = 250;
+
+/**
+ * Whether only children, and who reads to them, look for this book. Sites say "children" of much that children only can
+ * read, but then it is among the last things they say.
+ */
+export function forChildren({ genres, pages }: { genres: readonly string[]; pages: number | null }): boolean {
+  return genres.slice(0, 2).includes(CHILDREN) && (pages ?? 0) < THICK && !genres.some((genre) => FOR_ALL.includes(genre));
 }

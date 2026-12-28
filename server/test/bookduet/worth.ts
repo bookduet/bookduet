@@ -71,7 +71,7 @@ export function madeUp(): Shelves {
   const books = Array.from({ length: 1500 }, (_, id): Choice => {
     const author = id % 250;
     return {
-      ...{ id, author: `author ${author}`, genres: [...new Set([genres[author % 8], pick(genres)])], themes: [], alike: [] },
+      ...{ id, author: `author ${author}`, genres: [...new Set([genres[author % 8], pick(genres)])], pages: null, themes: [], alike: [] },
       ...(author % 3 === 0 ? { series: `series ${author}`, number: 1 + Math.floor(id / 250) } : { series: null, number: null }),
       ...{ readers: next() + next() + next() + next() - 2, safe: next() - 1, rated: null },
     };
@@ -132,7 +132,7 @@ export function goodbooks(folder: string, oneIn = 200): Shelves | null {
         .filter(([, count]) => count > genres[0][1] / 20)
         .slice(0, 5)
         .map(([genre]) => genre),
-      ...{ alike: [], themes: [], readers: stepsOf({ readers: ratings, usual, apart }) },
+      ...{ pages: null, alike: [], themes: [], readers: stepsOf({ readers: ratings, usual, apart }) },
       ...{ safe: score.safe, rated: score },
     };
   });

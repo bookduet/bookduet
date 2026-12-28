@@ -201,6 +201,7 @@ export class TasteService {
             author,
             number: work.number,
             genres: work.genres,
+            pages: work.pages,
             alike: (knowsAlike && work.alike) || [],
           },
           series: work.seriesKeys.length > 0 ? `${series.get(work.seriesKeys[0])}|${author}` : null,
