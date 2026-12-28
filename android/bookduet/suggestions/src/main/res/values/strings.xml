@@ -4,6 +4,7 @@
     <string name="row_finished">Because you finished %1$s</string>
     <string name="row_reading">Because you are reading %1$s</string>
     <string name="row_loved">Loved in your genres</string>
+    <string name="row_many">Loved by many</string>
     <string name="row_genre">Loved in %1$s</string>
     <string name="row_short">Short, for one evening</string>
     <string name="row_pick">Pick one for me</string>

@@ -41,7 +41,7 @@ class UpgradeTest {
     }
 
     @Test
-    fun `books of the second version are among the best, with neither files for authors nor codes for genres`() = runBlocking<Unit> {
+    fun `books of the second version have their place, their authors and readable genres`() = runBlocking<Unit> {
         val file = context.getDatabasePath("bookduet.db").also { it.parentFile!!.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
             tablesOf(version = 2).forEach(old::execSQL)

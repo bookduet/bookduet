@@ -96,7 +96,7 @@ open class TestPhone {
             ReadersTaste(database.tastes(), database.pastBooks(), database.settings()),
             ways,
             hand,
-            PhoneRows(next, shelf),
+            PhoneRows(next, shelf, ways),
             database.answers(),
             database.tastes()
         ),

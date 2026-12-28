@@ -22,7 +22,7 @@ private val Authors = setOf(
 ).map(::plainText).toSet()
 
 /** Whether a book looks like one for children. It is only a guess, which the reader sees and can change. */
-internal fun looksForChildren(author: String, kinds: List<String>): Boolean =
+fun looksForChildren(author: String, kinds: List<String>): Boolean =
     plainText(author) in Authors || kinds.map(::plainText).any { kind ->
         Kinds.any { " $kind".contains(" $it") } && NotKinds.none { " $kind".contains(" $it") }
     }

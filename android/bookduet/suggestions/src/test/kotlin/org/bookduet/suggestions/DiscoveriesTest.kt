@@ -61,7 +61,7 @@ class DiscoveriesTest {
         val two = known("Two", "Two's author")
         phone.server.rows = listOf(says(Kind.BecauseOf, "Read", listOf(courts, two)))
         val board = start().mine.answered { it.rows.isNotEmpty() }
-        assertThat(board.rows.map { it.kind }).containsExactly(Kind.Pick, Kind.BecauseOf).inOrder()
+        assertThat(board.rows.map { it.kind }).containsExactly(Kind.Pick, Kind.LovedInGenres, Kind.BecauseOf).inOrder()
         assertThat(board.titles("BecauseOf Read")).containsExactly("Two")
     }
 
@@ -141,6 +141,24 @@ class DiscoveriesTest {
         phone.database.books().add("s", books, 1)
         val row = start().mine.answered { it.row("Short") != null }.row("Short")!!
         assertThat(row.books.map { it.key }.toSet()).hasSize(2)
+    }
+
+    @Test
+    fun `without a server the phone names the loved books itself, for children only when they read those`() = runTest {
+        phone.server.there.value = false
+        phone.own("One", "Two", "Three", "Four", "Read", genre = "det_classic")
+        phone.own("Alice", genre = "child_tale")
+        val kind = Kind.LovedInGenres.name
+        val all = start().mine.answered { it.row(kind) != null }.row(kind)!!
+        assertThat(all.about).isNull()
+        assertThat(all.books.map { it.book.title }).containsExactly("One", "Two", "Three", "Four", "Read")
+        phone.finish("Read")
+        val theirs = start().mine.answered { it.row(kind)?.about != null }.row(kind)!!
+        assertThat(theirs.about).isEqualTo("Crime, Classics")
+        assertThat(theirs.books.map { it.book.title }).containsExactly("One", "Two", "Three", "Four")
+        phone.database.tastes().put(Taste(kind = TasteKind.Genre, name = "Fairy tales", liked = true))
+        val mine = start().mine.answered { board -> board.row(kind)!!.books.any { it.book.title == "Alice" } }
+        assertThat(mine.row(kind)!!.books).hasSize(5)
     }
 
     @Test

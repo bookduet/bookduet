@@ -12,7 +12,7 @@ import org.bookduet.ui.numberText
 fun titleOf(row: SuggestionRow): String = when (row.kind) {
     Kind.BecauseOf ->
         stringResource(if (row.reading) R.string.row_reading else R.string.row_finished, row.about.orEmpty())
-    Kind.LovedInGenres -> stringResource(R.string.row_loved)
+    Kind.LovedInGenres -> stringResource(if (row.about == null) R.string.row_many else R.string.row_loved)
     Kind.Genre -> stringResource(R.string.row_genre, row.about.orEmpty())
     Kind.Short -> stringResource(R.string.row_short)
     Kind.Pick -> stringResource(R.string.row_pick)
