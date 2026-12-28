@@ -7,7 +7,9 @@ import dev.zacsweers.metro.SingleIn
 import java.io.IOException
 import java.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -119,7 +121,17 @@ class HttpAdvice(
     override fun sources(): Flow<Told<InfoSources>> = get("sources")
 
     override suspend fun change(source: String, change: SourceChange): Boolean =
-        fetch("PUT", "sources/$source", emptyList(), json.encodeToString(change)) != null
+        (fetch("PUT", "sources/$source", emptyList(), json.encodeToString(change)) != null)
+            .also { isTaken -> if (isTaken) taken.tryEmit(Unit) }
+
+    private val taken = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override val changed: Flow<Unit> = taken
+
+    override suspend fun library(): Library? =
+        fetch("GET", "library", emptyList(), null)?.let { read(serializer(), it) }
+
+    override suspend fun rateLibrary(on: Boolean): Boolean =
+        fetch("PUT", "library", emptyList(), json.encodeToString(LibraryChange(on))) != null
 
     private fun List<BookName>.short() = map { it.short() }
 

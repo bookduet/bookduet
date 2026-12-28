@@ -64,6 +64,36 @@ class HttpAdviceTest {
     private fun sample(name: String) = javaClass.getResource("/$name.json")!!.readText()
 
     @Test
+    fun `tells how far the server is with its library, and whether to go on`() = runTest {
+        server.enqueue(MockResponse(body = sample("library")))
+        assertThat(advice.library()).isEqualTo(Library(on = true, done = 40_000, all = 155_212, daysLeft = 6))
+        assertThat(server.takeRequest().run { "$method ${url.encodedPath}" }).isEqualTo("GET /api/v1/bookduet/library")
+        server.enqueue(MockResponse(code = 204))
+        assertThat(advice.rateLibrary(false)).isTrue()
+        val sent = server.takeRequest()
+        assertThat("${sent.method} ${sent.url.encodedPath}").isEqualTo("PUT /api/v1/bookduet/library")
+        assertThat(sent.body!!.utf8()).isEqualTo("""{"on":false}""")
+        // Somebody else's server.
+        repeat(2) { server.enqueue(MockResponse(code = 403)) }
+        assertThat(advice.library()).isNull()
+        assertThat(advice.rateLibrary(true)).isFalse()
+    }
+
+    @Test
+    fun `says when the server took a change of the sites it asks, and only then`() = runTest {
+        val advice = advice
+        var times = 0
+        val counting = launch(Dispatchers.Unconfined) { advice.changed.collect { times++ } }
+        server.enqueue(MockResponse(code = 500))
+        assertThat(advice.change("goodreads", SourceChange(on = true))).isFalse()
+        assertThat(times).isEqualTo(0)
+        server.enqueue(MockResponse(code = 204))
+        assertThat(advice.change("goodreads", SourceChange(on = true, lists = true))).isTrue()
+        assertThat(times).isEqualTo(1)
+        counting.cancelAndJoin()
+    }
+
+    @Test
     fun `asks our server and gives the answer`() = runTest {
         server.enqueue(MockResponse(body = sample("search")))
         val told = advice.search("пелевин", "GB", listOf("ru", "en")).toList().single()

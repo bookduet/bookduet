@@ -56,7 +56,9 @@ class SourcesWalksTest : Checks() {
         }
         val duet = ApplicationProvider.getApplicationContext<DuetApplication>()
         val cover = "https://home.example:8444/books/api/v1/books/1/cover"
-        runBlocking { duet.newImageLoader(duet).execute(ImageRequest.Builder(duet).data(cover).build()) }
+        // Not waited for here: the loader needs this thread too.
+        duet.newImageLoader(duet).enqueue(ImageRequest.Builder(duet).data(cover).build())
+        assertThat(soon { seen.isNotEmpty() }).isTrue()
         assertThat(seen).containsExactly("Bearer access")
     }
 

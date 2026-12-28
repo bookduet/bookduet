@@ -12,6 +12,8 @@ import org.bookduet.app.DuetApplication
 import org.bookduet.app.Walker
 import org.bookduet.app.World
 import org.bookduet.server.InfoSources
+import org.bookduet.server.Library
+import org.bookduet.server.LibraryChange
 import org.bookduet.server.SourceChange
 import org.bookduet.store.Connected
 import org.bookduet.store.FoundBook
@@ -22,6 +24,7 @@ import org.bookduet.store.SavingState
 private const val MB = 1_000_000L
 private const val Books = "/books/api/v1"
 private const val Shop = "/api/v1/bookduet/sources"
+private const val Whole = "/api/v1/bookduet/library"
 
 /** Answers [body] to what starts with "METHOD /path". What was said last goes first. */
 fun World.answer(start: String, body: String, code: Int = 200, vararg headers: String) = network.add(0) { request ->
@@ -38,12 +41,21 @@ val HomeServerAnswers = World.Part {
     answer("GET $Books/libraries", libraries("Books" to 187, "Read and listen" to 2))
     answer("POST $Books/libraries/", """{"items":[],"total":0}""")
     scores(World::class.java.getResource("/sources.json")!!.readText())
+    wholeLibrary()
     network.add(0) { request ->
-        if (request.method != "PUT" || !request.target.startsWith("/books$Shop/")) null
+        if (request.method != "PUT" || listOf("$Shop/", Whole).none { request.target.startsWith("/books$it") }) null
         else MockResponse(code = 204).also {
             serverTold += request.target.substringAfterLast('/') to request.body?.utf8().orEmpty()
         }
     }
+}
+
+/** Our server is on its way through all its books, or not, as the reader said last. */
+private fun World.wholeLibrary() = network.add(0) { request ->
+    if (request.method != "GET" || request.target != "/books$Whole") return@add null
+    val said = Json.decodeFromString<Library>(sample("library"))
+    val told = serverTold.lastOrNull { it.first == "library" }?.let { Json.decodeFromString<LibraryChange>(it.second) }
+    MockResponse(body = Json.encodeToString(said.copy(on = told?.on ?: said.on)))
 }
 
 /** Our server gets scores and shops from [sources], as the reader has changed them since. */
@@ -54,7 +66,8 @@ fun World.scores(sources: String) = network.add(0) { request ->
         val told = changes[source.id].orEmpty()
         source.copy(
             on = told.mapNotNull { it.on }.lastOrNull() ?: source.on,
-            signedIn = told.mapNotNull { it.token }.lastOrNull()?.isNotEmpty() ?: source.signedIn
+            signedIn = told.mapNotNull { it.token }.lastOrNull()?.isNotEmpty() ?: source.signedIn,
+            lists = told.mapNotNull { it.lists }.lastOrNull() ?: source.lists
         )
     }
     MockResponse(body = Json.encodeToString(InfoSources(all)))

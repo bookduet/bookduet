@@ -13,6 +13,7 @@ import org.bookduet.screen.connect.AccountView.Use
 import org.bookduet.screen.connect.ServerSources.View
 import org.bookduet.server.InfoSource
 import org.bookduet.server.InfoSource.Kind
+import org.bookduet.server.Library as Whole
 import org.bookduet.sources.FreeLibraries.Library
 import org.bookduet.sources.SourceKind.Group
 import org.bookduet.testing.checkPictures
@@ -59,7 +60,18 @@ class ScorePicturesTest {
             InfoSource("audible", "Audible", Kind.Ratings, on = true, unofficial = true, narration = true),
             InfoSource("yandex", "Яндекс Книги", Kind.Ratings, on = false, unofficial = true, reactionsOnly = true)
         )
-        RatingsScreen(RatingSources.View(true, View.Known(all)), emptyMap(), nothing(), {}, {})
+        val view = RatingSources.View(true, View.Known(all), library = Whole(true, 40_000, 155_212, 6))
+        RatingsScreen(view, emptyMap(), nothing(), {}, {})
+    }
+
+    @Test
+    fun wholeLibrary() = checkPictures("whole-library") {
+        val states = listOf(
+            Whole(on = false, done = 40_000, all = 155_212, daysLeft = 6),
+            Whole(on = true, done = 150_000, all = 155_212, daysLeft = 1),
+            Whole(on = true, done = 155_212, all = 155_212, daysLeft = 0)
+        )
+        Column { states.forEach { RateLibrary(it) {} } }
     }
 
     private fun site(name: String, about: Int, isReady: Boolean = true) = PhoneSites.Turned(

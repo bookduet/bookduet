@@ -40,6 +40,16 @@ class ChosenRatingsTest {
     }
 
     @Test
+    fun `others are asked once the server took a change of its sites`() = runTest {
+        server.there.value = true
+        var times = 0
+        backgroundScope.launch { backgroundScope.ratings().changes.collect { times++ } }
+        eventually { server.changed.subscriptionCount.value == 1 }
+        server.changed.emit(Unit)
+        eventually { times == 1 }
+    }
+
+    @Test
     fun `without a server the phone asks, but not before the reader said yes`() = runTest {
         val ratings = backgroundScope.ratings()
         assertThat(ratings.by.first()).isEqualTo(AskedBy.Undecided)

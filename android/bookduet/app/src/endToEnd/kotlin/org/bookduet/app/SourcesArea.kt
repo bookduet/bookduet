@@ -105,7 +105,14 @@ object SourcesArea : Area('I') {
         from("I1", "I8", "3 sources on")
         differs("I8", "Litres", null, "Litres lets apps in only once they are published")
         from("I8", "I9", "Goodreads")
-        tapping("I9", "Turn on", "have it on") { isOn("I8", "Goodreads") == true && told("goodreads", """"on":true""") }
+        tapping("I8", "Rate every book", "stop looking them up") {
+            isOn("I8", "Rate every book") == false && told("library", """"on":false""")
+        }
+        tapping("I9", "Turn on", "have it on") {
+            isOn("I8", "Goodreads") == true && told("goodreads", """"on":true,"lists":false""")
+        }
+        tapping("I9", "Books in my lists too", "choose it") { isOn("I9", "Books in my lists too") == true }
+        tapping("I9", "Books I open", "keep it") { isOn("I9", "Books I open") == true }
         tapping("I9", "Leave off", "leave it off") { isOn("I8", "Goodreads") == false && !told("goodreads", "on") }
         tapping("I8", "Sign in", "open its page") { shows(listOf("I7")) }
         arriving("I18", To.RatingSources, DrawnLibrary, NoServerOfOurs, RatingSites, HardcoverSite)

@@ -87,11 +87,19 @@ class ServerSources(private val advice: Advice, private val scope: CoroutineScop
         changes.update { it + (source to change(it[source] ?: Changes())) }
 
     private fun InfoSource.with(change: SourceChange?) =
-        copy(on = change?.on ?: on, signedIn = change?.token?.isNotEmpty() ?: signedIn)
+        copy(
+            on = change?.on ?: on,
+            signedIn = change?.token?.isNotEmpty() ?: signedIn,
+            lists = change?.lists ?: lists
+        )
 }
 
-private fun SourceChange?.and(new: SourceChange) =
-    SourceChange(new.on ?: this?.on, new.country ?: this?.country, new.token ?: this?.token)
+private fun SourceChange?.and(new: SourceChange) = SourceChange(
+    new.on ?: this?.on,
+    new.country ?: this?.country,
+    new.token ?: this?.token,
+    new.lists ?: this?.lists
+)
 
 /** Whether it is asked: one that needs a key of the reader's is only on once it has it. */
 internal val InfoSource.works get() = on && (!needsLogin || signedIn)

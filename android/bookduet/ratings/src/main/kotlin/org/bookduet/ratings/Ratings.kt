@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import org.bookduet.library.Score
 import org.bookduet.library.Settings
@@ -126,9 +127,11 @@ class ChosenRatings(private val advice: Advice, private val phone: PhoneSites, s
 
     override val back: Flow<Unit> = phone.connection.back
 
-    override val changes: Flow<Unit> =
+    override val changes: Flow<Unit> = merge(
         combine(by, working) { by, sites -> by to sites.takeIf { by == AskedBy.Phone } }
-            .distinctUntilChanged().drop(1).map {}
+            .distinctUntilChanged().drop(1).map {},
+        advice.changed
+    )
 
     override suspend fun scores(books: List<BookName>, look: Boolean): Scores? = when (by.first()) {
         AskedBy.Nobody, AskedBy.Undecided -> null

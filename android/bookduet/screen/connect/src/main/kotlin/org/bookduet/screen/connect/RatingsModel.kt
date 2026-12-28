@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -15,12 +16,15 @@ import org.bookduet.server.SourceChange
 
 /** What can be changed about the sites with ratings. */
 internal interface RatingsActions {
-    /** [key] is the reader's own, for a site that needs one. */
-    fun turn(source: String, on: Boolean, key: String? = null)
+    /** [change] has a key of the reader's own for a site that needs one. */
+    fun turn(source: String, change: SourceChange)
 
     /** The same for a site that the phone asks itself. */
     fun turnHere(site: String, on: Boolean)
     fun show(on: Boolean)
+
+    /** Whether the server looks up all its books ahead. */
+    fun rateLibrary(on: Boolean)
     fun again()
 }
 
@@ -29,6 +33,7 @@ class RatingsModel(
     private val sources: ServerSources,
     private val ratings: RatingSources,
     private val phone: PhoneSites,
+    private val library: WholeLibrary,
     formats: Set<HistoryFormat>
 ) : ViewModel(), RatingsActions {
     /** The services with a page of their own to sign in on, and whether one can. */
@@ -36,15 +41,18 @@ class RatingsModel(
         formats.mapNotNull { format -> format.account?.let { format.id to it.signIn.possible } }.toMap()
 
     /** Null until it is known what the reader wants. */
-    internal val view = ratings.now.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StopAfter), null)
+    internal val view = combine(ratings.now, library.now) { view, library -> view.copy(library = library) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(StopAfter), null)
 
     private val refusals = Channel<Unit>(Channel.CONFLATED)
     internal val refused: Flow<Unit> = refusals.receiveAsFlow()
 
-    override fun turn(source: String, on: Boolean, key: String?) {
-        viewModelScope.launch {
-            if (!sources.change(source, SourceChange(on = on, token = key))) refusals.send(Unit)
-        }
+    override fun turn(source: String, change: SourceChange) {
+        viewModelScope.launch { if (!sources.change(source, change)) refusals.send(Unit) }
+    }
+
+    override fun rateLibrary(on: Boolean) {
+        viewModelScope.launch { if (!library.rate(on)) refusals.send(Unit) }
     }
 
     override fun turnHere(site: String, on: Boolean) {

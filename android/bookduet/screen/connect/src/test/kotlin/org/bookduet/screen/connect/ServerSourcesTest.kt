@@ -101,6 +101,19 @@ class ServerSourcesTest {
     }
 
     @Test
+    fun `a site asked about lists too stays so when its key changes`() = runTest {
+        val sources = sources()
+        val seen = mutableListOf<View>()
+        backgroundScope.launch { sources.now.collect { seen += it } }
+        runCurrent()
+        sources.change("a", SourceChange(on = true, lists = true))
+        sources.change("a", SourceChange(token = "x"))
+        runCurrent()
+        val shown = (seen.last() as View.Known).all.single()
+        assertThat(shown).isEqualTo(source(true).copy(signedIn = true, lists = true))
+    }
+
+    @Test
     fun `two quick changes that aren't taken leave it as it was`() = runTest {
         val sources = sources()
         server.on = true

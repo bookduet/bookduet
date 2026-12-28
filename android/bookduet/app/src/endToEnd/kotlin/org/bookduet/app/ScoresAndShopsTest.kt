@@ -42,6 +42,35 @@ class ScoresAndShopsTest : Checks() {
     }
 
     @Test
+    fun `a site can be asked about the books in lists too`() = walk("I9") {
+        assertThat(isOn("I9", "Books I open")).isTrue()
+        tap("I9", "Books in my lists too")
+        assertThat(soon { isOn("I9", "Books I open") == false }).isTrue()
+        tap("I9", "Turn on")
+        assertThat(soon { told("goodreads", """"on":true,"lists":true""") }).isTrue()
+        see("I8", "Books in my lists too")
+    }
+
+    @Test
+    fun `the server stops looking up all its books and goes on`() = walk("I8") {
+        see("I8", "40,000 of 155,212, about 6 days left")
+        tap("I8", "Rate every book")
+        assertThat(soon { told("library", """"on":false""") && !exists("about 6 days left") }).isTrue()
+        tap("I8", "Rate every book")
+        see("I8", "about 6 days left")
+        assertThat(world.serverTold.last()).isEqualTo("library" to """{"on":true}""")
+    }
+
+    @Test
+    fun `who isn't the server's owner sees nothing about its library`() = walk("I8") {
+        world.answer("GET /books/api/v1/bookduet/library", "", 403)
+        open(To.Sources)
+        open(To.RatingSources)
+        see("I8", "Goodreads")
+        assertThat(soon { exists("Rate every book") }).isFalse()
+    }
+
+    @Test
     fun `a switch goes back when the server refuses it`() = walk("I8") {
         world.answer("PUT /books/api/v1/bookduet/sources", "", 500)
         tap("I8", "FantLab")

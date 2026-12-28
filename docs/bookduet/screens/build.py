@@ -146,7 +146,7 @@ GO = {
     "I2": {"BookDuet": "I3", "Calibre": "I4", "Audiobookshelf": "I5", "Komga or Kavita": "I14", "Another catalogue": "I13", "Folder on this phone": "A2", "Shops and free books": "I11"},
     "I3": {"Sign in": "I10, or I6 if it fails", "Use the browser": "browser, then I10", "Connection details": "I15"}, "I4": {"Connect": "I10, or I6 if it fails"},
     "I5": {"Browser": "browser, then I10", "API key": HERE, "Sign in": "I10, or I6 if it fails"}, "I6": {"Add it as Calibre": "I4"}, "I7": {"Sign in with the browser": "browser, then G3"},
-    "I9": {"Turn on": "I8", "Leave off": "I8"},
+    "I9": {**here("Books I open", "Books in my lists too"), "Turn on": "I8", "Leave off": "I8"},
     "I10": {"Signed in as": "I3", "Updated 2 min ago": HERE, "Check now": HERE, "Libraries": "I16", "Change address or password": "I3", "Remove this source": "I17"},
     "I11": {"Change": "H6", **dict.fromkeys(("Kobo", "Libro.fm", "Amazon and Audible", "Litres"), "I12")}, "I12": {"Amazon": "H13", "Audible": "H13", "Bring my history": "G7", "Use their ratings": "I8"},
     "I13": {"Connect": "I10, or I6 if it fails"}, "I14": {"Kavita": HERE, "Sign in": "I10, or I6 if it fails", "Use an API key": HERE},

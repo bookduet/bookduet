@@ -131,6 +131,7 @@ internal class TestSite(override val id: String, override val place: Int) : Rati
 internal class TestAdvice : Advice by AsksNothing {
     override val there = MutableStateFlow(false)
     override val shut = MutableStateFlow<Connected?>(null)
+    override val changed = MutableSharedFlow<Unit>()
     var asked = 0
 
     /** What it says when it is asked for no more than that. */

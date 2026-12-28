@@ -177,7 +177,19 @@
     <string name="rates_narration">Also rates narration</string>
     <string name="reactions_only">Reactions, no scores</string>
     <string name="turn_on_which">Turn on %1$s?</string>
-    <string name="unofficial">%1$s has no official way for apps to read its ratings, and its terms don\'t allow automated reading. Your server would read a page when you open a book. It may stop working at any time.</string>
+    <string name="unofficial">%1$s has no official way for apps to read its ratings, and its terms don\'t allow automated reading. It may block your server or stop working at any time.</string>
+    <string name="books_i_open">Books I open</string>
+    <string name="books_i_open_text">One small request each</string>
+    <string name="books_in_lists">Books in my lists too</string>
+    <string name="books_in_lists_text">At most 500 a day, so it takes a while</string>
+    <string name="your_library">Your library</string>
+    <string name="rate_every_book">Rate every book</string>
+    <string name="library_part">%1$s of %2$s</string>
+    <string name="library_done">All %1$s books are looked up</string>
+    <plurals name="library_left">
+        <item quantity="one">%1$s, about %2$s day left</item>
+        <item quantity="other">%1$s, about %2$s days left</item>
+    </plurals>
     <string name="key_needed">%1$s answers only those with a key of their own, which you get on its site. Your server keeps it, and uses it for nothing else.</string>
     <string name="turn_on">Turn on</string>
     <string name="leave_off">Leave off</string>

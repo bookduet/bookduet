@@ -8,6 +8,7 @@ import org.bookduet.ratings.PhoneSites
 import org.bookduet.ratings.RatingChoices
 import org.bookduet.ratings.RatingChoices.Show
 import org.bookduet.server.InfoSource
+import org.bookduet.server.Library
 
 /** Who is asked for ratings: the sites our server asks, or without one those that the phone asks itself. */
 @Inject
@@ -17,7 +18,9 @@ class RatingSources(private val settings: Settings, private val ours: ServerSour
         /** Whether the reader wants to see any. */
         val shown: Boolean = true,
         val server: ServerSources.View = ServerSources.View.Asking,
-        val phone: List<PhoneSites.Turned> = emptyList()
+        val phone: List<PhoneSites.Turned> = emptyList(),
+        /** How far our server is with its books. Null for who isn't its owner. */
+        val library: Library? = null
     ) {
         /** How many are asked. Null while nobody can say. */
         val works: Int? get() = when {

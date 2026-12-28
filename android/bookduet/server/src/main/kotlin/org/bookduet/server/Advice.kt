@@ -1,6 +1,7 @@
 package org.bookduet.server
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import org.bookduet.store.Connected
 
@@ -58,6 +59,18 @@ interface Advice {
     fun sources(): Flow<Told<InfoSources>>
 
     suspend fun change(source: String, change: SourceChange): Boolean
+
+    /** Comes when it took a [change]: it may know scores now that it didn't before. */
+    val changed: Flow<Unit> get() = emptyFlow()
+
+    /**
+     * How far our server is with looking up the ratings of all its books. Null for who isn't its owner, and when it
+     * can't be reached.
+     */
+    suspend fun library(): Library? = null
+
+    /** Whether it looks them up from now on. False when it didn't take it. */
+    suspend fun rateLibrary(on: Boolean): Boolean = false
 }
 
 data class BestAsked(
