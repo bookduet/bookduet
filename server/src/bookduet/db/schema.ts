@@ -211,6 +211,8 @@ export const choices = bookduet.table(
     userId: integer('user_id').notNull(),
     source: text('source').notNull(),
     on: boolean('on'),
+    /** Whether a site that needs consent may be asked about books in lists too, not only opened ones. */
+    lists: boolean('lists'),
     country: text('country'),
     /** Encrypted with the server's key. */
     token: text('token'),
@@ -273,4 +275,16 @@ export const openLibraryCounts = bookduet.table('open_library_counts', {
 export const liveLibPages = bookduet.table('live_lib_pages', {
   key: bigint('key', { mode: 'bigint' }).primaryKey(),
   id: bigint('id', { mode: 'number' }).notNull(),
+});
+
+/** The books of BookOrbit's libraries that were looked up before anyone asked. No reference: its tables aren't ours to migrate. */
+export const libraryBooks = bookduet.table('library_books', {
+  bookId: integer('book_id').primaryKey(),
+  at: at('at').notNull().defaultNow(),
+});
+
+/** What the owner of the server turned on or off for all. Without a row it is as it comes. */
+export const switches = bookduet.table('switches', {
+  name: text('name').primaryKey(),
+  on: boolean('on').notNull(),
 });

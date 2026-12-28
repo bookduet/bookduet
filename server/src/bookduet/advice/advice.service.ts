@@ -23,6 +23,7 @@ import {
   type Offer,
   type ScoreDetails,
   type Scores,
+  type Sites,
 } from './messages';
 
 const MOST_BEST = 100;
@@ -52,13 +53,14 @@ export class AdviceService {
     private readonly repository: AdviceRepository,
   ) {}
 
-  /** From what is known now. The rest is looked up after the answer. */
-  async scores(userId: number, books: readonly Asked[]): Promise<Scores> {
+  /** From what is known now. With [look] the rest is looked up after the answer. */
+  async scores(userId: number, books: readonly Asked[], look = true): Promise<Scores> {
     const [works, used] = await Promise.all([this.works.of(books), this.info.usedBy(userId)]);
     const there = works.flatMap((work) => work ?? []);
     const facts = await this.info.facts(there, used);
-    this.later(there, used);
+    const busy = look ? await this.later(there, used) : new Set<number>();
     return {
+      looking: works.flatMap((work, at) => (work && busy.has(work.id) ? at : [])),
       scores: works.map((work) => {
         const score = work && scoreOf(marksOf(facts.get(work.id)));
         return score && { key: keyOf(work.id), score: score.score, ratings: score.ratings };
@@ -104,6 +106,19 @@ export class AdviceService {
     };
   }
 
+  /** What each site says of a book, and why one doesn't. With [again] those without a rating are asked once more. */
+  async sites(userId: number, book: Asked, again: boolean): Promise<Sites> {
+    const used = await this.info.usedBy(userId);
+    let [work] = await this.works.of([book]);
+    if (!work) throw new NotFoundException('No book is called that');
+    if (again) {
+      await this.info.open(withIsbn(work, book), used, true);
+      work = (await this.works.get([work.id])).get(work.id)!;
+    }
+    const told = await this.info.told(work, used);
+    return { sites: told.map(({ source, reply, fact }) => said({ id: source.id, name: source.name, reply, at: fact?.at.getTime() })) };
+  }
+
   async about(userId: number, book: Asked): Promise<About> {
     const used = await this.info.usedBy(userId);
     const work = await this.opened(book, used);
@@ -131,7 +146,7 @@ export class AdviceService {
       found = await this.works.search(text, languages);
     }
     const { works, authors } = found;
-    this.later(works, used);
+    void this.later(works, used);
     return {
       books: await this.known(works, used, languages),
       authors: await this.knownAuthors(authors, used),
@@ -167,7 +182,7 @@ export class AdviceService {
     const used = await this.info.usedBy(userId);
     await this.info.search({ author: name }, used);
     const works = await this.works.byAuthor(name);
-    this.later(works, used);
+    void this.later(works, used);
     return { name, books: await this.known(works, used, languagesOf(name)) };
   }
 
@@ -175,7 +190,7 @@ export class AdviceService {
     const used = await this.info.usedBy(userId);
     await this.info.search({ text: `${name} ${author}` }, used);
     // Few sites tell a series before they are asked for the book itself.
-    this.later(await this.works.byAuthor(author), used);
+    void this.later(await this.works.byAuthor(author), used);
     const works = await this.works.inSeries(name, author);
     return { name, author, books: await this.known(works, used, languagesOf(name)) };
   }
@@ -184,7 +199,7 @@ export class AdviceService {
     const used = await this.info.usedBy(userId, country);
     const lists = await this.info.lists(used);
     const works = await this.works.get(lists.flatMap((list) => list.works));
-    this.later([...new Set(works.values())], used);
+    void this.later([...new Set(works.values())], used);
     return {
       lists: await Promise.all(
         lists.map(async ({ source, id, name, at, works: ids }) => {
@@ -213,7 +228,7 @@ export class AdviceService {
     const unknown = books.filter((_, at) => found[at].length === 0);
     if (unknown.length > 0) {
       await Promise.all(unknown.slice(0, LOOKED_UP_AT_ONCE).map(({ title, author }) => this.info.search({ text: `${title} ${author}` }, used)));
-      this.later(
+      void this.later(
         (await this.works.of(unknown.slice(LOOKED_UP_AT_ONCE))).flatMap((work) => work ?? []),
         used,
       );
@@ -228,13 +243,13 @@ export class AdviceService {
   async sources(userId: number): Promise<{ sources: InfoSourceShown[] }> {
     const used = await this.info.usedBy(userId);
     return {
-      sources: used.flatMap(({ source, on, signedIn }) => {
+      sources: used.flatMap(({ source, on, signedIn, lists }) => {
         const { id, name, kind, askFirst, narration, reactionsOnly, needsLogin, countries } = source;
         if (kind === 'Facts') return [];
         const yes = (is: unknown) => (is ? true : undefined);
         return said<InfoSourceShown>({
           ...{ id, name, kind, on, unofficial: yes(askFirst), narration: yes(narration), reactionsOnly: yes(reactionsOnly) },
-          ...{ needsLogin: yes(needsLogin), signedIn: yes(signedIn), countries: countries && [...countries] },
+          ...{ needsLogin: yes(needsLogin), signedIn: yes(signedIn), lists: yes(askFirst && lists), countries: countries && [...countries] },
         });
       }),
     };
@@ -277,10 +292,11 @@ export class AdviceService {
     return authors.map(({ id, name, books }) => said<KnownAuthor>({ name, books, score: scores.get(id) }));
   }
 
-  /** Asks the sites that allow it, once the answer is given. */
-  later(works: readonly Work[], used: readonly Used[]): void {
-    this.info.later(works, used).catch((error: unknown) => {
+  /** Asks the sites that allow it, without waiting for them. Gives the works they are still asked about. */
+  later(works: readonly Work[], used: readonly Used[]): Promise<Set<number>> {
+    return this.info.later(works, used).catch((error: unknown) => {
       this.logger.warn(`[bookduet.background] [fail] errorClass=${error instanceof Error ? error.name : 'UnknownError'} - not started`);
+      return new Set<number>();
     });
   }
 }

@@ -22,6 +22,9 @@ const MOST_WAITING = 5000;
 /** Each site has its own pace, so several books at a time keep them all busy. */
 const AT_ONCE = 6;
 
+/** What a site said of a book: nobody rated it there, it doesn't have it, it wasn't asked yet, or it can't be asked. */
+export type Reply = 'Rated' | 'Unrated' | 'Missing' | 'NotYet' | 'Silent' | 'Off' | 'SignIn';
+
 /** Asks the sites a reader uses, and remembers what they say. */
 @Injectable()
 export class InfoService {
@@ -29,6 +32,7 @@ export class InfoService {
   private readonly running = new Map<string, Promise<void>>();
   private readonly failed = new Map<string, number>();
   private readonly waiting = new Map<number, Used[]>();
+  private readonly working = new Set<number>();
   private busy = 0;
   private filesCheckedAt = 0;
 
@@ -44,6 +48,11 @@ export class InfoService {
   async usedBy(userId: number, country?: string | null): Promise<Used[]> {
     this.readFiles();
     return this.choices.of(userId, country);
+  }
+
+  /** The sources as they come, for what is looked up for the whole server. */
+  usedByNobody(): Used[] {
+    return this.sources.all().map((source) => ({ source, on: !source.askFirst, lists: !source.askFirst, signedIn: false, country: '', token: null }));
   }
 
   /** False when there is no such source. */
@@ -69,26 +78,58 @@ export class InfoService {
     return (await this.repository.narrations(work)).filter((each) => counted.has(`${each.source}|${each.country}`));
   }
 
-  /** For a book the reader has open: asks every site that is due, and waits a little for them. */
-  async open(work: Work, used: readonly Used[]): Promise<void> {
-    const known = await this.repository.facts([work.id]);
-    const asking = used.filter((each) => due(each, known, true)).map((each) => this.look(work, each, true));
-    await patiently(asking);
+  /** For a book the reader has open: asks every site that is due, and waits a little for them. With [again] also those that had no rating. */
+  async open(work: Work, used: readonly Used[], again = false): Promise<void> {
+    const known = (await this.repository.facts([work.id])).filter((fact) => !again || fact.ratings > 0);
+    if (again) for (const each of used) this.failed.delete(findOf(work, each));
+    await patiently(used.filter((each) => due(each, known, true)).map((each) => this.look(work, each, true, again)));
   }
 
-  /** For many books at once: asks the sites that allow it in the background, book by book. */
-  async later(works: readonly Work[], used: readonly Used[]): Promise<void> {
-    const allowed = used.filter((each) => !each.source.askFirst);
+  /** What each site that rates books said of this one, whether or not it is asked. */
+  async told(work: Work, used: readonly Used[]): Promise<{ source: InfoSource; reply: Reply; fact?: Fact }[]> {
+    const facts = await this.repository.facts([work.id]);
+    return used
+      .filter(({ source }) => source.kind === 'Ratings' && !!source.find && !source.reactionsOnly)
+      .map((each) => {
+        const { source } = each;
+        const fact = facts.find((one) => one.source === source.id && one.country === countryOf(each));
+        if (!each.on) return { source, reply: 'Off' };
+        if (!answers(each)) return { source, reply: 'SignIn' };
+        if (fact)
+          return { source, fact, reply: fact.ratings > 0 ? 'Rated' : work.ids.some((one) => one.source === source.id) ? 'Unrated' : 'Missing' };
+        const silent = !this.sites.open(source, each.token) || Date.now() < (this.failed.get(findOf(work, each)) ?? 0);
+        return { source, reply: silent ? 'Silent' : 'NotYet' };
+      });
+  }
+
+  /** For a book of the library nobody has looked at. False when a site has had enough for today. */
+  async ahead(work: Work, used: readonly Used[]): Promise<boolean> {
+    // What a site gives in a file is known already.
+    const able = used.filter(({ source }) => source.kind === 'Ratings' && !source.askFirst && !source.needsLogin && !source.file);
+    const known = await this.repository.facts([work.id]);
+    for (const each of able.filter((one) => due(one, known, false))) {
+      const isOpen = () => this.sites.open(each.source, each.token, false);
+      if (isOpen()) await this.look(work, each, false);
+      if (!isOpen()) return false;
+    }
+    return true;
+  }
+
+  /** For many books at once: asks the sites that allow it in the background, book by book. Gives the ones it is still busy with. */
+  async later(works: readonly Work[], used: readonly Used[]): Promise<Set<number>> {
+    const allowed = used.filter((each) => each.lists);
     const known = await this.repository.facts(works.map((work) => work.id));
     const facts = new Map(works.map((work): [number, Fact[]] => [work.id, []]));
     for (const fact of known) facts.get(fact.workId)?.push(fact);
     for (const work of works) {
-      if (this.waiting.has(work.id) || !allowed.some((each) => due(each, facts.get(work.id) ?? [], false))) continue;
+      const isDue = (each: Used) => due(each, facts.get(work.id) ?? [], false) && this.sites.open(each.source, each.token, false);
+      if (this.waiting.has(work.id) || this.working.has(work.id) || !allowed.some(isDue)) continue;
       const [oldest] = this.waiting.keys();
       if (this.waiting.size >= MOST_WAITING) this.waiting.delete(oldest);
       this.waiting.set(work.id, allowed);
     }
     while (this.busy < AT_ONCE && this.waiting.size > 0) void this.work();
+    return new Set(works.map((work) => work.id).filter((id) => this.waiting.has(id) || this.working.has(id)));
   }
 
   /** Lets the sites search, once a week for the same words, and takes in what they find. False when some are still at it. */
@@ -171,17 +212,18 @@ export class InfoService {
   }
 
   /** Asks one site about a book, unless it answered somebody else in the meantime. */
-  private async look(work: Work, used: Used, opened: boolean): Promise<void> {
+  private async look(work: Work, used: Used, opened: boolean, again = false): Promise<void> {
     const { source } = used;
     // Another site may have shown it to be a work we had, which has the facts now.
     const now = async () => (await this.works.get([work.id])).get(work.id)?.id ?? work.id;
-    await this.once(`find|${source.id}|${countryOf(used)}|${work.id}`, used, async () => {
+    const ask = async () => {
       const known = await this.repository.facts([await now()]);
-      if (!due(used, known, opened)) return;
+      if (!again && !due(used, known, opened)) return;
       const found = await source.find!(wantedOf(work, source, known), this.ask(used, { opened, urgent: opened }));
       const id = found ? await this.works.told(work.id, source.id, found) : await now();
       await this.repository.tell(id, source.id, countryOf(used), found, opened ? 2 : 1);
-    });
+    };
+    await this.once(findOf(work, used), used, ask, opened);
   }
 
   private async work(): Promise<void> {
@@ -190,11 +232,16 @@ export class InfoService {
       for (let next = this.waiting.entries().next(); !next.done; next = this.waiting.entries().next()) {
         const [id, used] = next.value;
         this.waiting.delete(id);
-        const work = (await this.works.get([id])).get(id);
-        if (!work) continue;
-        const known = await this.repository.facts([work.id]);
-        // One after the other: what the first site tells, such as an ISBN or another title, helps the next to find it.
-        for (const each of used) if (due(each, known, false)) await this.look(work, each, false);
+        this.working.add(id);
+        try {
+          const work = (await this.works.get([id])).get(id);
+          if (!work) continue;
+          const known = await this.repository.facts([work.id]);
+          // One after the other: what the first site tells, such as an ISBN or another title, helps the next to find it.
+          for (const each of used) if (due(each, known, false)) await this.look(work, each, false);
+        } finally {
+          this.working.delete(id);
+        }
       }
     } catch (error) {
       // Not its message: one from the database has the titles in it.
@@ -220,13 +267,13 @@ export class InfoService {
   }
 
   /** Runs the same question once at a time, and not again for a while after it failed. */
-  private once(asked: string, used: Pick<Used, 'source' | 'token'>, run: () => Promise<void>): Promise<void> {
+  private once(asked: string, used: Pick<Used, 'source' | 'token'>, run: () => Promise<void>, urgent = true): Promise<void> {
     const { source, token } = used;
     // What goes wrong with one reader's key says nothing about another's.
-    const question = source.needsLogin ? `${asked}|${keyed(source, token)}` : asked;
+    const question = source.needsLogin && !asked.startsWith('find|') ? `${asked}|${keyed(source, token)}` : asked;
     const already = this.running.get(question);
     if (already) return already;
-    if (Date.now() < (this.failed.get(question) ?? 0) || !this.sites.open(source, token)) return Promise.resolve();
+    if (Date.now() < (this.failed.get(question) ?? 0) || !this.sites.open(source, token, urgent)) return Promise.resolve();
     const running = this.quietly(used, question.split('|')[0], run)
       .then((well) => {
         if (well) return;
@@ -269,7 +316,7 @@ export class InfoService {
     if (Date.now() - (await this.repository.askedAt(source.id, 'file')) < file.everyDays * DAY) return;
     const startedAt = Date.now();
     this.logger.log(`[bookduet.file] [start] source=${source.id} - reading the site's file`);
-    const used: Used = { source, on: true, signedIn: false, country: '', token: null };
+    const used: Used = { source, on: true, lists: true, signedIn: false, country: '', token: null };
     let books = 0;
     for await (const some of file.read(this.ask(used, {}))) books += (await this.take(used, some)).length;
     await this.repository.setAsked(source.id, 'file');
@@ -287,6 +334,12 @@ export function answers(used: Used): boolean {
 export function countryOf(used: Used): string {
   return used.source.perCountry ? used.country : '';
 }
+
+/** The question about one book to one site. */
+const findOf = (work: Work, used: Used) => {
+  const question = `find|${used.source.id}|${countryOf(used)}|${work.id}`;
+  return used.source.needsLogin ? `${question}|${keyed(used.source, used.token)}` : question;
+};
 
 function due(used: Used, known: readonly Fact[], opened: boolean): boolean {
   if (!answers(used) || !used.source.find) return false;

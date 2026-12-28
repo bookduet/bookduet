@@ -37,6 +37,7 @@ export function ranked(counted: readonly Counted[], which: SQL = sql`true`): SQL
       from ${facts} f
       join scales s on s.source = f.source and s.country = f.country
       join ${works} on ${works.id} = f.work_id and ${works.known} and ${which}
+      where coalesce(f.readers, f.ratings) > 0
     ),
     crowds as (
       select source, language, avg(ln(readers)) as usual, stddev_pop(ln(readers)) as apart from marks where readers > 0 group by source, language

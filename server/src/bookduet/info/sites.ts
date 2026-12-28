@@ -20,6 +20,8 @@ const MOST_BYTES = 4 * 1024 * 1024;
 const MOST_HOPS = 4;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+/** Of what a site allows in a day, this much is for lists. The rest is kept for books somebody opens. */
+const FOR_LISTS = 0.8;
 // Sites see who asks. A source never says it is a browser.
 const HEADERS = { 'user-agent': 'BookDuet/1 (+https://github.com/bookduet/bookduet)', 'accept-language': 'en;q=0.9, ru;q=0.8' };
 
@@ -42,7 +44,7 @@ export class Sites {
   ask(source: InfoSource, asker: Asker): Ask {
     const queue = this.queueOf(source);
     const fetched = async (address: string, options: AskOptions, limit: number) => {
-      if (!this.open(source, asker.token)) throw resting();
+      if (!this.open(source, asker.token, !!asker.urgent)) throw resting();
       await queue.turn(!!asker.urgent);
       try {
         return await this.fetch(address, options, limit);
@@ -74,9 +76,9 @@ export class Sites {
     };
   }
 
-  /** Whether the site may be asked now, with this key. */
-  open(source: InfoSource, token: string | null = null): boolean {
-    return this.queueOf(source).open && Date.now() >= (this.refusedKeys.get(keyed(source, token)) ?? 0);
+  /** Whether the site may be asked now, with this key. For one that isn't [urgent] it closes earlier in the day. */
+  open(source: InfoSource, token: string | null = null, urgent = true): boolean {
+    return this.queueOf(source).open(urgent) && Date.now() >= (this.refusedKeys.get(keyed(source, token)) ?? 0);
   }
 
   /** Stays away for as long as this answer asks for. */
@@ -154,12 +156,12 @@ class Queue {
     private readonly perDay: number,
   ) {}
 
-  get open(): boolean {
-    return Date.now() >= this.closedUntil && (this.today.day !== day() || this.today.asked < this.perDay);
+  open(urgent: boolean): boolean {
+    return Date.now() >= this.closedUntil && (this.today.day !== day() || this.today.asked < this.perDay * (urgent ? 1 : FOR_LISTS));
   }
 
   turn(urgent: boolean): Promise<void> {
-    if (!this.open) return Promise.reject(resting());
+    if (!this.open(urgent)) return Promise.reject(resting());
     return new Promise((go, no) => {
       (urgent ? this.urgent : this.patient).push({ go, no });
       this.next();
@@ -176,12 +178,13 @@ class Queue {
     this.timer = setTimeout(
       () => {
         this.timer = null;
+        const urgent = this.urgent.length > 0;
         const turn = this.urgent.shift() ?? this.patient.shift();
-        if (turn) {
+        if (turn && !this.open(urgent)) turn.no(resting());
+        else if (turn) {
           this.free = Date.now() + this.everyMs;
           this.count();
-          if (this.today.asked > this.perDay) turn.no(resting());
-          else turn.go();
+          turn.go();
         }
         this.next();
       },

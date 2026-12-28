@@ -12,8 +12,10 @@ import {
   BookNameDto,
   BooksAskedDto,
   OffersAskedDto,
+  ScoresAskedDto,
   SearchAskedDto,
   SeriesAskedDto,
+  SitesAskedDto,
   SourceChangeDto,
 } from './advice.dto';
 import { AdviceService } from './advice.service';
@@ -27,8 +29,15 @@ export class AdviceController {
   @Post('scores')
   @HttpCode(HttpStatus.OK)
   @KeyReadSafe()
-  scores(@CurrentUser() user: RequestUser, @Body() asked: BooksAskedDto) {
-    return this.advice.scores(user.id, asked.books);
+  scores(@CurrentUser() user: RequestUser, @Body() { books, look }: ScoresAskedDto) {
+    return this.advice.scores(user.id, books, look ?? true);
+  }
+
+  @Post('sites')
+  @HttpCode(HttpStatus.OK)
+  @KeyReadSafe()
+  sites(@CurrentUser() user: RequestUser, @Body() { book, again }: SitesAskedDto) {
+    return this.advice.sites(user.id, book, again ?? false);
   }
 
   @Post('score')

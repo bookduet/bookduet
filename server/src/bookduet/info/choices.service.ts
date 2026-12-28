@@ -17,6 +17,8 @@ const DEFAULT_COUNTRY = 'GB';
 export interface Used {
   source: InfoSource;
   on: boolean;
+  /** May be asked about books in lists, not only about one that is open. */
+  lists: boolean;
   signedIn: boolean;
   /** The reader's own, or the one chosen for this source. */
   country: string;
@@ -25,6 +27,7 @@ export interface Used {
 
 export interface Change {
   on?: boolean | null;
+  lists?: boolean | null;
   /** Empty for the reader's own again. */
   country?: string | null;
   /** Empty to sign out. */
@@ -55,6 +58,7 @@ export class ChoicesService {
       return {
         source,
         on: choice?.on ?? !source.askFirst,
+        lists: !source.askFirst || !!choice?.lists,
         signedIn: token !== null,
         country: choice?.country ?? home,
         token,
@@ -65,6 +69,7 @@ export class ChoicesService {
   async change(userId: number, source: string, change: Change): Promise<void> {
     const set = {
       ...(change.on === undefined || change.on === null ? {} : { on: change.on }),
+      ...(change.lists === undefined || change.lists === null ? {} : { lists: change.lists }),
       ...(change.country === undefined || change.country === null ? {} : { country: change.country.toUpperCase() || null }),
       ...(change.token === undefined || change.token === null ? {} : { token: change.token.trim() ? this.encrypt(change.token.trim()) : null }),
     };

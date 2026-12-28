@@ -62,6 +62,22 @@ describe('Sites', () => {
     expect(sites.open(few)).toBe(true);
   });
 
+  it('keeps some of the day for books that somebody opens', async () => {
+    const { sites, asked } = world();
+    const few = source({ pace: { everyMs: 0, perDay: 5 } });
+    const [patient, urgent] = [sites.ask(few, reader), sites.ask(few, { ...reader, urgent: true })];
+    const all = [1, 2, 3, 4, 5].map((n) =>
+      patient.text(`${page}/${n}`).then(
+        () => 'answered',
+        () => 'refused',
+      ),
+    );
+    expect(await after(Promise.all(all))).toEqual(['answered', 'answered', 'answered', 'answered', 'refused']);
+    expect([sites.open(few, null, false), sites.open(few)]).toEqual([false, true]);
+    await after(urgent.text(page));
+    expect(asked).toHaveLength(5);
+  });
+
   it('stays away as long as a busy site says, and a day when it refuses', async () => {
     const { sites, asked } = world(new Response('', { status: 429, headers: { 'retry-after': '3600' } }), new Response('', { status: 403 }));
     const ask = sites.ask(source(), reader);

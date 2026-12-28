@@ -27,6 +27,8 @@ describe('What the server says to the app', () => {
   it.each([
     ['POST', 'scores', 'Scores', 'scores', 'scores.request'],
     ['POST', 'score', 'ScoreDetails', 'score', 'score.request'],
+    ['POST', 'sites', 'Sites', 'sites', 'sites.request'],
+    ['GET', 'library', 'Library', 'library'],
     ['POST', 'about', 'About', 'about', 'about.request'],
     ['GET', 'search?text=Пелевин&country=GB&languages=en,ru', 'Found', 'search'],
     ['GET', 'search?text=Пилевин&country=GB&languages=', 'Found', 'search.nothing'],

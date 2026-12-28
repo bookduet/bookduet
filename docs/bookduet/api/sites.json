@@ -1,0 +1,36 @@
+{
+ "sites": [
+  {
+   "id": "openlibrary",
+   "name": "Open Library",
+   "reply": "Unrated",
+   "at": 1798416000000
+  },
+  {
+   "id": "fantlab",
+   "name": "FantLab",
+   "reply": "Missing",
+   "at": 1798416000000
+  },
+  {
+   "id": "hardcover",
+   "name": "Hardcover",
+   "reply": "SignIn"
+  },
+  {
+   "id": "livelib",
+   "name": "LiveLib",
+   "reply": "Off"
+  },
+  {
+   "id": "goodreads",
+   "name": "Goodreads",
+   "reply": "Off"
+  },
+  {
+   "id": "amazon",
+   "name": "Amazon",
+   "reply": "Off"
+  }
+ ]
+}

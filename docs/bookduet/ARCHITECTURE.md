@@ -52,6 +52,7 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `info/sources/<name>`                  | One such source                                                           |
 | `score`                                | Our score and the orders. Pure functions, and the same sums in SQL        |
 | `advice`                               | Answers the app's questions from the three above                          |
+| `library`                              | Looks up every book of the server's libraries ahead, slowly               |
 | `taste`                                | History, likes, suggestions                                               |
 | `places`                               | One place per device in each book, and whether the book is finished       |
 | `backup`                               | The last copy of what each app holds, and an older one                    |

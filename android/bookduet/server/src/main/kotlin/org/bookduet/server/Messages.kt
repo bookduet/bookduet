@@ -19,13 +19,39 @@ data class BookName(
 @Serializable
 data class ScoreOf(val key: String, val score: Double, val ratings: Int)
 
-/** POST scores */
+/** POST scores. With [look] false the sites aren't asked: for the many books nobody is looking at. */
 @Serializable
-data class ScoresAsked(val books: List<BookName>)
+data class ScoresAsked(val books: List<BookName>, val look: Boolean = true)
 
 /** In the order asked. Null for a book nobody rated. */
 @Serializable
-data class Scores(val scores: List<ScoreOf?>)
+data class Scores(
+    val scores: List<ScoreOf?>,
+    /** The places in the question of those that sites are still asked about. */
+    val looking: List<Int> = emptyList()
+)
+
+/** POST sites: what each site says of a book. With [again] those that had no rating are asked once more. */
+@Serializable
+data class SitesAsked(val book: BookName, val again: Boolean = false)
+
+@Serializable
+data class Sites(val sites: List<Site>) {
+    @Serializable
+    data class Site(val id: String, val name: String, val reply: Reply, val at: Long? = null)
+
+    /** Why there is no rating: nobody gave one, it doesn't have the book, it wasn't asked yet, or it can't be. */
+    @Serializable
+    enum class Reply { Rated, Unrated, Missing, NotYet, Silent, Off, SignIn }
+}
+
+/** GET library: how far the server is with looking up all its books. Only its owner is told. */
+@Serializable
+data class Library(val on: Boolean, val done: Int, val all: Int, val daysLeft: Int)
+
+/** PUT library */
+@Serializable
+data class LibraryChange(val on: Boolean)
 
 /** POST score: everything behind one. */
 @Serializable
@@ -233,6 +259,8 @@ data class InfoSource(
     val reactionsOnly: Boolean = false,
     val needsLogin: Boolean = false,
     val signedIn: Boolean = false,
+    /** Of an unofficial one: whether it is asked about books in lists too, not only opened ones. */
+    val lists: Boolean = false,
     /** Countries it sells in or knows; empty for all. */
     val countries: List<String> = emptyList()
 ) {
@@ -242,7 +270,12 @@ data class InfoSource(
 
 /** PUT sources/{id} */
 @Serializable
-data class SourceChange(val on: Boolean? = null, val country: String? = null, val token: String? = null)
+data class SourceChange(
+    val on: Boolean? = null,
+    val country: String? = null,
+    val token: String? = null,
+    val lists: Boolean? = null
+)
 
 /** Answers [PlacesAsked]. */
 @Serializable

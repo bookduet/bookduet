@@ -58,6 +58,24 @@ export class BooksAskedDto {
   books: BookNameDto[];
 }
 
+export class ScoresAskedDto extends BooksAskedDto {
+  /** False for many books nobody is looking at: only what is known already. */
+  @IsOptional()
+  @IsBoolean()
+  look?: boolean | null;
+}
+
+export class SitesAskedDto {
+  @ValidateNested()
+  @Type(() => BookNameDto)
+  @IsNotEmpty()
+  book: BookNameDto;
+
+  @IsOptional()
+  @IsBoolean()
+  again?: boolean | null;
+}
+
 export class OffersAskedDto {
   @ValidateNested()
   @Type(() => BookNameDto)
@@ -168,6 +186,10 @@ export class SourceChangeDto {
   @IsOptional()
   @IsBoolean()
   on?: boolean | null;
+
+  @IsOptional()
+  @IsBoolean()
+  lists?: boolean | null;
 
   /** Empty for the reader's own again. */
   @IsOptional()

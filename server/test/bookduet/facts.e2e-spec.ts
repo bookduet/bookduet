@@ -8,7 +8,7 @@ import { authorScore, lovedOrder, scoreOf } from '../../src/bookduet/score/score
 import { WorksRepository } from '../../src/bookduet/works/works.repository';
 import { WorksService } from '../../src/bookduet/works/works.service';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
-import type { KnownBook, ScoreDetails, Scores } from '../../src/bookduet/advice/messages';
+import type { KnownBook, ScoreDetails, Scores, Sites } from '../../src/bookduet/advice/messages';
 import { createWorld, type World } from './world';
 
 const GUARD = { title: 'Белая гвардия', author: 'Михаил Булгаков', language: 'ru' };
@@ -31,9 +31,9 @@ describe("The server's facts about books", () => {
 
   it('needs a login', async () => {
     const questions = {
-      GET: ['search', 'best', 'authors', 'author', 'series', 'bestsellers', 'sources'],
-      POST: ['scores', 'score', 'about', 'offers', 'match'],
-      PUT: ['sources/kobo'],
+      GET: ['search', 'best', 'authors', 'author', 'series', 'bestsellers', 'sources', 'library'],
+      POST: ['scores', 'score', 'sites', 'about', 'offers', 'match'],
+      PUT: ['sources/kobo', 'library'],
     };
     for (const method of ['GET', 'POST', 'PUT'] as const)
       for (const path of questions[method]) expect((await world.ask(method, path, method === 'GET' ? undefined : {}, '')).status).toBe(401);
@@ -55,6 +55,53 @@ describe("The server's facts about books", () => {
     expect(await scores([GUARD])).toEqual([{ key: expect.stringMatching(/^w\d+$/) as string, score: 4.27, ratings: 3100 }]);
     for (const host of ['www.goodreads.com', 'www.livelib.ru', 'www.amazon.co.uk', 'api.audible.co.uk', 'books.yandex.ru'])
       expect(hosts()).not.toContain(host);
+  });
+
+  it('says which books are still being looked up, and looks nothing up when asked not to', async () => {
+    const ask = async (body: object) => (await world.ask('POST', 'scores', body)).body as Scores;
+    const book = { title: 'Never heard of', author: 'Nobody Known' };
+    world.asked.length = 0;
+    expect(await ask({ books: [GUARD, book], look: false })).toMatchObject({ scores: [{ ratings: 3100 }, null], looking: [] });
+    expect(world.asked).toEqual([]);
+    expect((await ask({ books: [GUARD, book] })).looking).toEqual([1]);
+    await vi.waitFor(async () => expect((await ask({ books: [GUARD, book] })).looking).toEqual([]), 10_000);
+    expect(hosts()).toContain('api.fantlab.ru');
+  });
+
+  it('says why a book has no rating, and asks again when told to', async () => {
+    const { 'openlibrary.org': library, 'api.fantlab.ru': fantlab } = world.sites;
+    const doc = { key: '/works/OL310W', title: 'The Quiet Academy', author_name: ['Nathan Green'] };
+    world.sites['openlibrary.org'] = () => ({ docs: [doc] });
+    const book = { title: 'The Quiet Academy (The Towers Book Ten)', author: 'Nathan Green' };
+    const replies = async (again?: boolean) => {
+      const { sites } = (await world.ask('POST', 'sites', { book, again })).body as Sites;
+      return Object.fromEntries(sites.map(({ id, reply }) => [id, reply]));
+    };
+    expect(await replies()).toMatchObject({ openlibrary: 'NotYet', fantlab: 'NotYet', hardcover: 'SignIn', goodreads: 'Off' });
+    expect((await world.ask('POST', 'score', book)).status).toBe(404);
+    expect(await replies()).toMatchObject({ openlibrary: 'Unrated', fantlab: 'Missing' });
+    // Since then somebody added it to FantLab.
+    world.sites['api.fantlab.ru'] = ({ pathname }) =>
+      pathname === '/search-works'
+        ? [{ work_id: 77, name: 'The Quiet Academy', all_autor_name: 'Nathan Green', name_eng: 'novel' }]
+        : { work_id: 77, work_name_orig: 'The Quiet Academy', authors: [{ type: 'autor', name: 'Nathan Green' }], rating: { rating: 8, voters: 12 } };
+    expect(await replies()).toMatchObject({ fantlab: 'Missing' });
+    expect(await replies(true)).toMatchObject({ openlibrary: 'Unrated', fantlab: 'Rated' });
+    Object.assign(world.sites, { 'openlibrary.org': library, 'api.fantlab.ru': fantlab });
+  });
+
+  it('asks a site that needs consent about books in lists when the reader wants that too', async () => {
+    const [one, other] = [await someone(), await someone()];
+    const asked = () => world.asked.filter((address) => address.includes('goodreads')).length;
+    const book = { title: 'Life of Pi', author: 'Yann Martel' };
+    await world.ask('PUT', 'sources/goodreads', { on: true }, one);
+    await world.ask('PUT', 'sources/goodreads', { on: true, lists: true }, other);
+    world.asked.length = 0;
+    await scores([book], one);
+    await vi.waitFor(async () => expect(((await world.ask('POST', 'scores', { books: [book] }, one)).body as Scores).looking).toEqual([]), 10_000);
+    expect(asked()).toBe(0);
+    await scores([book], other);
+    await vi.waitFor(() => expect(asked()).toBe(1));
   });
 
   it('knows a book by its translation, its spelling, its number and its key', async () => {

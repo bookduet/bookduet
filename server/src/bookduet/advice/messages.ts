@@ -1,3 +1,4 @@
+import type { Reply } from '../info/info.service';
 import type { FoundOffer } from '../info/info-source';
 
 // What the server answers to the app: the other half of `Messages.kt`. docs/bookduet/api has a sample of each, which the
@@ -11,6 +12,19 @@ export interface ScoreOf {
 
 export interface Scores {
   scores: (ScoreOf | null)[];
+  /** Which of them the sites are still asked about, by their place in the question. */
+  looking: number[];
+}
+
+export interface Sites {
+  sites: { id: string; name: string; reply: Reply; at?: number }[];
+}
+
+export interface Library {
+  on: boolean;
+  done: number;
+  all: number;
+  daysLeft: number;
 }
 
 export interface ScoreDetails extends ScoreOf {
@@ -92,6 +106,8 @@ export interface InfoSourceShown {
   reactionsOnly?: boolean;
   needsLogin?: boolean;
   signedIn?: boolean;
+  /** Of a site that needs consent: whether it is asked about books in lists too. */
+  lists?: boolean;
   countries?: string[];
 }
 

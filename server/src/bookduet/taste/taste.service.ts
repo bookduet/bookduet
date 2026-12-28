@@ -103,7 +103,7 @@ export class TasteService {
       own: !!own,
     });
     const shown = await this.shown(rows, used, languages);
-    this.advice.later([...new Set([...known, ...works.filter((work) => own || shown.ids.has(work.id))])], used);
+    void this.advice.later([...new Set([...known, ...works.filter((work) => own || shown.ids.has(work.id))])], used);
     return { rows: shown.rows, ...(written.likes.length > 0 ? { genres: written.likes } : {}) };
   }
 

@@ -3,9 +3,10 @@ import { Module } from '@nestjs/common';
 import { AdviceModule } from './advice/advice.module';
 import { BackupModule } from './backup/backup.module';
 import { Migrator } from './db/migrator';
+import { LibraryModule } from './library/library.module';
 import { PlacesModule } from './places/places.module';
 import { TasteModule } from './taste/taste.module';
 
 /** All that BookDuet adds to the server. */
-@Module({ imports: [AdviceModule, TasteModule, PlacesModule, BackupModule], providers: [Migrator] })
+@Module({ imports: [AdviceModule, LibraryModule, TasteModule, PlacesModule, BackupModule], providers: [Migrator] })
 export class BookduetModule {}

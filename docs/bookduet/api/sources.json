@@ -25,7 +25,8 @@
    "name": "LiveLib",
    "kind": "Ratings",
    "on": false,
-   "unofficial": true
+   "unofficial": true,
+   "lists": true
   },
   {
    "id": "goodreads",

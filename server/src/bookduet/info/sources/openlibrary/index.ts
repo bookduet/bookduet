@@ -12,9 +12,8 @@ import { countDumps, type Counts } from './dumps';
 const SITE = 'https://openlibrary.org';
 const FIELDS =
   'key,title,author_name,author_alternative_name,first_publish_year,language,subject,cover_i,number_of_pages_median,editions,editions.title,editions.language,editions.isbn';
-/** Rated often enough to be in a list before anyone has the book, and how many of those at most. */
-const WORTH_KNOWING = 15;
-const MOST_KNOWN = 3000;
+/** Rated often enough to be known before anyone has the book: some 74,000 books, in half an hour. Asked for one by one they would take days. */
+const WORTH_KNOWING = 2;
 const PER_REQUEST = 50;
 
 export interface Doc {
@@ -120,8 +119,7 @@ export class OpenLibrary implements InfoSource {
       .select({ id: openLibraryCounts.id })
       .from(openLibraryCounts)
       .where(sql`${openLibraryCounts.ratings} >= ${WORTH_KNOWING}`)
-      .orderBy(sql`${openLibraryCounts.ratings} desc`)
-      .limit(MOST_KNOWN);
+      .orderBy(sql`${openLibraryCounts.ratings} desc`);
     for (let at = 0; at < best.length; at += PER_REQUEST) {
       const keys = best.slice(at, at + PER_REQUEST).map((row) => `"/works/OL${row.id}W"`);
       yield await this.withNumbers(await this.docs({ q: `key:(${keys.join(' OR ')})`, limit: String(PER_REQUEST) }, ask));
