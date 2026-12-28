@@ -76,7 +76,8 @@ private val Codes: Map<String, List<String>> = buildMap {
     all(Romance, ScienceFiction, codes = "love_sf romance_sf")
     all(Romance, Crime, codes = "love_detective romance_romantic_suspense")
 
-    all(Contemporary, codes = "prose_contemporary prose proce roman russian_contemporary foreign_contemporary narrative")
+    all(Contemporary, codes = "prose_contemporary prose proce roman russian_contemporary foreign_contemporary")
+    all(Contemporary, codes = "narrative")
     all(Contemporary, codes = "foreign_contemporary_lit foreign_prose literature_20 literature_world great_story")
     all(Contemporary, "Counterculture", codes = "prose_counter")
     all(Historical, codes = "prose_history literature_history")

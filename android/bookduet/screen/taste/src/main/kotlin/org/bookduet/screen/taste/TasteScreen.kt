@@ -58,11 +58,13 @@ fun TasteScreen(taste: TasteShown, does: TasteActions) {
     Page("G1", stringResource(R.string.taste_your_taste), does::back) {
         item {
             Note(stringResource(R.string.taste_only))
-            Heading(stringResource(R.string.taste_words))
-            Words(taste.words) { writing = true }
         }
         item { Tastes(stringResource(R.string.taste_like), taste.liked, does::remove) { does.add(liked = true) } }
         item { Tastes(stringResource(R.string.taste_never), taste.never, does::remove) { does.add(liked = false) } }
+        item {
+            Heading(stringResource(R.string.taste_words))
+            Words(taste.words) { writing = true }
+        }
         item {
             ValueRow(
                 stringResource(R.string.taste_popular),

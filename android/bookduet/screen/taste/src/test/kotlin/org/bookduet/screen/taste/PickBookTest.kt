@@ -31,7 +31,12 @@ import org.bookduet.server.Told
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
+import org.bookduet.store.Import
+import org.bookduet.store.Past
+import org.bookduet.store.Reading
+import org.bookduet.store.Taste
 import org.bookduet.store.TasteKind
+import org.bookduet.suggestions.ReadersWays
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -138,21 +143,81 @@ class PickBookTest {
     @Test
     fun `authors and genres on the phone don't wait for the server`() = runTest {
         own("Emma" to "Jane Austen")
-        val model = AddTasteModel(
-            true,
-            listOf("Autobiography"),
-            database.tastes(),
-            database.pastBooks(),
-            server,
-            country
-        )
+        val model = adding("Autobiography")
         model.type("au")
-        val first = model.shown.first { it.found.isNotEmpty() }.found
-        assertThat(first.map { it.name }).containsExactly("Autobiography", "Jane Austen", "au").inOrder()
+        val first = model.shown.first { Group.Themes in it.groups }.groups
+        val names = first.values.flatten().map { it.name }
+        assertThat(names).containsExactly("Autobiography", "Jane Austen", "au").inOrder()
         answer.value = Found(emptyList(), listOf(KnownAuthor("Paul Auster", 9)))
-        val second = model.shown.first { it.found.size > first.size }.found
-        assertThat(second.filter { it.kind == TasteKind.Author }.map { it.name })
+        val second = model.shown.first { it.groups[Group.Authors]?.size == 2 }.groups
+        assertThat(second.getValue(Group.Authors).map { it.name })
             .containsExactly("Jane Austen", "Paul Auster").inOrder()
+    }
+
+    private fun adding(vararg genres: String, liked: Boolean = true) = AddTasteModel(
+        liked,
+        genres.toList(),
+        listOf("Детектив"),
+        database.tastes(),
+        Choices(
+            database.pastBooks(),
+            ReadersWays(database.books(), database.nexts(), database.tastes(), country)
+        ),
+        server,
+        country
+    )
+
+    private suspend fun AddTasteModel.names(group: Group) =
+        shown.first { it.groups.isNotEmpty() }.groups[group]?.map { it.name }
+
+    @Test
+    fun `genres can be chosen without a word, those read most first and each once`() = runTest {
+        val book = FoundBook("1", "Emma", "Jane Austen", listOf(FoundFile("epub")), genres = listOf("prose_classic"))
+        database.books().add("s", listOf(book), 1)
+        val emma = database.books().search("Emma").single().id
+        database.readings().put(Reading(emma, fraction = 1.0, finishedAt = 1))
+        val model = adding("Classics", "Fantasy")
+        assertThat(model.names(Group.ReadMost)).containsExactly("Classics")
+        assertThat(model.names(Group.AllGenres)).containsExactly("Fantasy")
+        assertThat(model.names(Group.AuthorsReadMost)).containsExactly("Jane Austen")
+        // Their history says of whom they read more, though none of those books are here.
+        val import = database.imports().start(Import(format = "kindle", from = "Kindle", at = 1, done = true))
+        val past = List(2) { Past(import = import, title = "Dune $it", author = "Frank Herbert", finished = true) }
+        database.imports().put(past + Past(import = import, title = "Bought", author = "Nobody"))
+        val authors = model.shown.map { it.groups[Group.AuthorsReadMost].orEmpty() }.first { it.size == 2 }
+        assertThat(authors.map { it.name }).containsExactly("Frank Herbert", "Jane Austen").inOrder()
+    }
+
+    @Test
+    fun `a tap says so at once, another takes it back, and what is liked isn't refused`() = runTest {
+        val tastes = database.tastes()
+        suspend fun said() = tastes.all().first().map { it.name to it.liked }
+        tastes.put(Taste(kind = TasteKind.Genre, name = "fantasy", liked = false))
+        val model = adding("Fantasy", "Horror")
+        val (fantasy, horror) = model.shown.first { it.groups.isNotEmpty() }.groups.getValue(Group.AllGenres)
+        assertThat(model.shown.value.chosen).isEmpty()
+        model.tap(fantasy)
+        assertThat(tastes.all().first { it.singleOrNull()?.liked == true }.single().name).isEqualTo("Fantasy")
+        assertThat(model.shown.first { it.chosen.isNotEmpty() }.chosen).containsExactly(fantasy.plain)
+        model.tap(fantasy)
+        tastes.all().first { it.isEmpty() }
+        model.likes(false)
+        model.shown.first { !it.liked }
+        model.tap(horror)
+        tastes.all().first { it.isNotEmpty() }
+        assertThat(said()).containsExactly("Horror" to false)
+    }
+
+    @Test
+    fun `what was chosen by another name is there, and stays when it is let go`() = runTest {
+        database.tastes().put(Taste(kind = TasteKind.Theme, name = "Bees", liked = true))
+        database.tastes().put(Taste(kind = TasteKind.Genre, name = "Детектив", liked = true))
+        val model = adding("Fantasy")
+        assertThat(model.names(Group.AllGenres)).containsExactly("Fantasy", "Детектив").inOrder()
+        assertThat(model.names(Group.Themes)).containsExactly("Bees")
+        model.tap(model.shown.value.groups.getValue(Group.Themes).single())
+        val after = model.shown.first { it.chosen.size == 1 }
+        assertThat(after.groups.getValue(Group.Themes).map { it.name }).containsExactly("Bees")
     }
 
     @Test

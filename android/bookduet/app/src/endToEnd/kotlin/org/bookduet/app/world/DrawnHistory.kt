@@ -24,6 +24,7 @@ import org.bookduet.store.Match
 import org.bookduet.store.Other
 import org.bookduet.store.Past
 import org.bookduet.store.PastGroup
+import org.bookduet.store.Reading
 import org.bookduet.store.Setting
 import org.bookduet.store.Taste
 import org.bookduet.store.TasteKind
@@ -202,6 +203,18 @@ val PickedBooks = World.Part {
         """{"id":"loved","name":"Loved","books":""" +
             """[{"key":"w5","title":"The Courts of Chaos","author":"Roger Zelazny"}]}"""
     )
+}
+
+/** Read books of the genres that G11 shows first, and one more that the reader likes. */
+val GenresRead = World.Part {
+    val books = listOf("sf", "sf", "sf", "sf", "sf_fantasy", "sf_fantasy", "sf_fantasy", "humor", "humor")
+        .mapIndexed { at, genre ->
+            val file = FoundFile("epub")
+            FoundBook("genre $at", "Read before, $at", "Author ${at + 1}", listOf(file), genres = listOf(genre))
+        }
+    database.books().add(HomeServer.Id, books, day(2))
+    books.forEach { database.readings().put(Reading(work(it.title), fraction = 1.0, finishedAt = day(1))) }
+    database.tastes().put(Taste(kind = TasteKind.Genre, name = "Dystopia", liked = true))
 }
 
 /** What the server found for "дет" the last time it was there. */

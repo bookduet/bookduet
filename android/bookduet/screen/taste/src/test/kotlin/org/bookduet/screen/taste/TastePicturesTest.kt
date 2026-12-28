@@ -205,20 +205,38 @@ class TastePicturesTest {
         )
     }
 
+    private fun genres(vararg names: String) = names.map { Choosable(TasteKind.Genre, it) }
+
     @Test
     fun add() = checkPictures("add") {
-        val chosen = Taste(kind = TasteKind.Genre, name = "Детектив", liked = true)
         AddTasteScreen(
-            true,
             AddTasteShown(
-                "дет",
-                listOf(
-                    chosen,
-                    Taste(kind = TasteKind.Genre, name = "Детская литература", liked = true),
-                    Taste(kind = TasteKind.Author, name = "Dette Example", liked = true),
-                    Taste(kind = TasteKind.Theme, name = "Detectives in space", liked = true)
+                true,
+                groups = mapOf(
+                    Group.ReadMost to genres("Science fiction", "Fantasy", "Humour"),
+                    Group.AllGenres to
+                        genres("Adventure", "Biography", "Business", "Children's books", "Crime", "Dystopia"),
+                    Group.AuthorsReadMost to
+                        listOf("Terry Pratchett", "Andy Weir").map { Choosable(TasteKind.Author, it) }
                 ),
-                setOf(chosen)
+                chosen = genres("Fantasy", "Dystopia").map { it.plain }.toSet()
+            ),
+            still()
+        )
+    }
+
+    @Test
+    fun find() = checkPictures("find") {
+        AddTasteScreen(
+            AddTasteShown(
+                true,
+                "дет",
+                mapOf(
+                    Group.Genres to genres("Детектив", "Детская литература"),
+                    Group.Authors to listOf(Choosable(TasteKind.Author, "Dette Example")),
+                    Group.Themes to listOf(Choosable(TasteKind.Theme, "Detectives in space"))
+                ),
+                genres("Детектив").map { it.plain }.toSet()
             ),
             still()
         )

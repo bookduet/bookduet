@@ -2338,7 +2338,7 @@
     "label": "Change my genres",
     "leads": "screen",
     "to": [
-     "G1"
+     "G11"
     ]
    },
    {
@@ -5722,11 +5722,6 @@
   "way": null,
   "taps": [
    {
-    "label": "[my words]",
-    "leads": "here",
-    "to": []
-   },
-   {
     "label": "+ Add",
     "leads": "screen",
     "to": [
@@ -5736,6 +5731,11 @@
    {
     "label": "Horror",
     "leads": "undo",
+    "to": []
+   },
+   {
+    "label": "[my words]",
+    "leads": "here",
     "to": []
    },
    {
@@ -5763,10 +5763,10 @@
   "texts": [
    "Your taste",
    "Used only for suggestions.",
-   "In your words",
-   "Умная проза с юмором, без ужасов.",
    "You like",
    "Never show",
+   "In your words",
+   "Умная проза с юмором, без ужасов.",
    "Prefer popular books",
    "A lot",
    "Bring my history",
@@ -6445,17 +6445,87 @@
  },
  {
   "code": "G11",
-  "title": "Add a like or dislike",
-  "about": "",
+  "title": "My genres",
+  "about": "Tap to choose. No writing.",
   "way": null,
   "taps": [
    {
-    "label": "дет",
+    "label": "Never show",
     "leads": "here",
     "to": []
    },
    {
-    "label": "Add 1",
+    "label": "Genre, author or theme",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Science fiction",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Humour",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Adventure",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Biography",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Business",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Children's books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Classics",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Comics",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Crime",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Essays",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Horror",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Roger Zelazny",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Виктор Пелевин",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Done",
     "leads": "screen",
     "to": [
      "G1"
@@ -6463,39 +6533,88 @@
    }
   ],
   "texts": [
-   "дет",
-   "Genres",
-   "Детектив",
-   "Детская литература",
-   "Authors",
-   "Dette Example",
-   "Themes",
-   "Detectives in space",
-   "Add 1"
+   "My genres",
+   "Genre, author or theme",
+   "You read these most",
+   "All genres",
+   "Authors you read most",
+   "Done"
   ],
   "switches": [],
   "choices": [
    {
-    "label": "Детектив",
+    "label": "I like",
     "on": true
    },
    {
-    "label": "Детская литература",
+    "label": "Never show",
     "on": false
    },
    {
-    "label": "Dette Example",
+    "label": "Science fiction",
     "on": false
    },
    {
-    "label": "Detectives in space",
+    "label": "Fantasy",
+    "on": true
+   },
+   {
+    "label": "Humour",
+    "on": false
+   },
+   {
+    "label": "Adventure",
+    "on": false
+   },
+   {
+    "label": "Biography",
+    "on": false
+   },
+   {
+    "label": "Business",
+    "on": false
+   },
+   {
+    "label": "Children's books",
+    "on": false
+   },
+   {
+    "label": "Classics",
+    "on": false
+   },
+   {
+    "label": "Comics",
+    "on": false
+   },
+   {
+    "label": "Crime",
+    "on": false
+   },
+   {
+    "label": "Dystopia",
+    "on": true
+   },
+   {
+    "label": "Essays",
+    "on": false
+   },
+   {
+    "label": "Horror",
+    "on": false
+   },
+   {
+    "label": "Roger Zelazny",
+    "on": false
+   },
+   {
+    "label": "Виктор Пелевин",
     "on": false
    }
   ],
   "fields": [],
   "covers": [],
   "tab": null,
-  "back": false,
+  "back": true,
   "page": false,
   "sheet": false
  },
@@ -6549,6 +6668,91 @@
   ],
   "switches": [],
   "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "G13",
+  "title": "Find a genre, author or theme",
+  "about": "While something is typed.",
+  "way": "typing in G11",
+  "taps": [
+   {
+    "label": "Never show",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "дет",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Детская литература",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Dette Example",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Detectives in space",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Done",
+    "leads": "screen",
+    "to": [
+     "G1"
+    ]
+   }
+  ],
+  "texts": [
+   "My genres",
+   "дет",
+   "Genres",
+   "Authors",
+   "Themes",
+   "Done"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "I like",
+    "on": true
+   },
+   {
+    "label": "Never show",
+    "on": false
+   },
+   {
+    "label": "Детектив",
+    "on": true
+   },
+   {
+    "label": "Детская литература",
+    "on": false
+   },
+   {
+    "label": "Dette Example",
+    "on": false
+   },
+   {
+    "label": "Detectives in space",
+    "on": false
+   },
+   {
+    "label": "дет",
+    "on": false
+   }
+  ],
   "fields": [],
   "covers": [],
   "tab": null,

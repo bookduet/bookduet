@@ -130,6 +130,7 @@ class TasteDrawingsTest : Checks() {
     @Test fun G10() = drawing("G10")
     @Test fun G11() = drawing("G11")
     @Test fun G12() = drawing("G12")
+    @Test fun G13() = drawing("G13")
 }
 
 /** H */

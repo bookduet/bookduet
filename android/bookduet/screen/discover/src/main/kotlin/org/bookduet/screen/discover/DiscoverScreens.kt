@@ -182,7 +182,7 @@ class DiscoverScreens(
                     }
                 )
             },
-            onGenres = { go.to(To.Taste) },
+            onGenres = { go.to(To.AddTaste(liked = true)) },
             onHide = {
                 does(hidden) {
                     parts.discoveries.hide(id)

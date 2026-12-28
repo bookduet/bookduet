@@ -22,12 +22,17 @@ class ReadersWays(books: Books, nexts: Nexts, tastes: Tastes, country: Country) 
     val languages: Flow<List<String>> =
         books.languages().map { all -> (all.take(MostLanguages) + ofPhone()).distinct() }.distinctUntilChanged()
 
+    /** Those of most of what they read, each once. */
+    val read: Flow<List<String>> = nexts.genresRead(LookBack).map { read ->
+        read.flatMap { it.lines() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+            .map { it.key }.distinctBy { broadGenre(it).lowercase() }
+    }.distinctUntilChanged()
+
     /** Those they said they like, then those they read most. Never one they said they don't. */
-    val genres: Flow<List<String>> = combine(tastes.all(), nexts.genresRead(LookBack)) { tastes, read ->
+    val genres: Flow<List<String>> = combine(tastes.all(), read) { tastes, read ->
         val (liked, never) = tastes.filter { it.kind == TasteKind.Genre }.partition { it.liked }
-        val most = read.flatMap { it.lines() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
         val notThese = never.map { it.name.lowercase() }.toSet()
-        (liked.map { it.name } + most.map { it.key }.filter { it.lowercase() !in notThese && broadGenre(it).lowercase() !in notThese })
+        (liked.map { it.name } + read.filter { it.lowercase() !in notThese && broadGenre(it).lowercase() !in notThese })
             .distinctBy { broadGenre(it).lowercase() }.take(MostGenres)
     }.distinctUntilChanged()
 

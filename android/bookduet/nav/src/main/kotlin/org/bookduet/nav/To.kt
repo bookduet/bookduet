@@ -115,7 +115,7 @@ sealed interface To : NavKey {
     /** G8 */ @Serializable data object PublicProfile : To
     /** G9 */ @Serializable data class Columns(val import: Long) : To
     /** G10 */ @Serializable data object LikedBooks : To
-    /** G11 */ @Serializable data class AddTaste(val liked: Boolean) : To
+    /** G11, G13 */ @Serializable data class AddTaste(val liked: Boolean) : To
     /** G12 */ @Serializable data class ImportDone(val import: Long) : To
 
     // H. Settings

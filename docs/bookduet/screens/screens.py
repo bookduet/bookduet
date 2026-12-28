@@ -208,9 +208,9 @@ dl = f'''{P}{head("Downloads")}<div class="big2" style="margin-top:12px">2.1 GB<
 
 # G. Taste and history ---------------------------------------------------------------
 taste = f'''{P}{head("Your taste")}<div class="s mt">Used only for suggestions.</div>
-{h("In your words")}<div class="box">Умная проза с юмором, без ужасов.</div>
 {h("You like")}<div class="chips wrap"><span class="on">Fantasy</span><span class="on">Зелазны</span><span>+ Add</span></div>
 {h("Never show")}<div class="chips wrap"><span class="no">Horror</span><span>+ Add</span></div>
+{h("In your words")}<div class="box">Умная проза с юмором, без ужасов.</div>
 {row2("Prefer popular books","A lot")}<div style="height:4px"></div>{li("im","Bring my history","412 books from Kindle",CH)}{li("us","Not my taste","161 books kept out",CH,True)}</div>'''
 imp = f'''{P}{head("Bring my history")}
 {li("fi","Kindle and Audible","Amazon's data file, takes days",CH)}{li("fi","Goodreads or StoryGraph","CSV file",CH)}{li("us","LiveLib or FantLab","Your public profile name",CH)}{li("gl","Hardcover","Sign in",CH)}{li("li","From a source I added","Calibre, Audiobookshelf",CH)}{li("fi","Another file","Any CSV",CH,True)}

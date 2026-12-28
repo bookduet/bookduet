@@ -47,7 +47,7 @@ T = {
     "G1": ("Your taste", "What suggestions use. All editable.", s.taste), "G2": ("Bring my history", "", s.imp),
     "G3": ("Choose what counts", "Children's and unopened books start unticked.", s.pick), "G4": ("Down to one book", "", s.pick2), "G5": ("Unsure matches", "Another book opens a search like C5.", s.match),
     "G6": ("Not my taste", "Everything kept out, in one place.", m.g6), "G7": ("Kindle and Audible", "The steps, and a reminder.", m.g7),
-    "G8": ("A public profile", "", m.g8), "G9": ("Any other file", "", m.g9), "G10": ("No history", "", m.g10), "G11": ("Add a like or dislike", "", m.g11), "G12": ("Import done", "", m.g12),
+    "G8": ("A public profile", "", m.g8), "G9": ("Any other file", "", m.g9), "G10": ("No history", "", m.g10), "G11": ("My genres", "Tap to choose. No writing.", m.g11), "G12": ("Import done", "", m.g12), "G13": ("Find a genre, author or theme", "While something is typed.", m.g13),
     "H1": ("Settings", "", s.settings), "H2": ("Look", "Dark is the default.", s.look), "H3": ("Page", "", s.pages), "H4": ("Listening", "", s.listen),
     "H5": ("Notifications", "Almost all off at first.", m.h5), "H6": ("Language and country", "Your phone's country, until you change it.", m.h6),
     "H7": ("Privacy", "", m.h7), "H8": ("Back up and restore", "", m.h8), "H9": ("Fonts", "", m.h9), "H10": ("Tap zones", "", m.h10),
@@ -94,7 +94,7 @@ GO = {
     "C3": here("Highest rated", "Hidden gems"), "C4": {**here("FantLab", "LiveLib", "Hardcover", "Has audiobook", "Free", "Yours", "100", "1K", "10K"), "Show 214 books": "C3"},
     "C5": {"пелевин": "C13"}, "C6": {"More like this": "C3", "Already read": "D5", "Not for me": UNDO},
     "C7": {**here("Search free books", "Books", "Audiobooks", "Русский"), "From 4 free libraries": "I11"}, "C8": {"Search shops": "C5", "See": "D2", "Shops in the United Kingdom": "I11"},
-    "C9": {"See all": "C3", "Change my genres": "G1", "Hide this row": UNDO},
+    "C9": {"See all": "C3", "Change my genres": "G11", "Hide this row": UNDO},
     "C14": {"All": "C14", **dict.fromkeys(("What a server adds", "Bestsellers", "Fantasy", "By author"), "I19")},
     "C10": {**here("Audible UK", "Litres", "Most sold", "Best loved"), "Change country": "H6"}, "C11": here("Fantasy", "Классика"),
     "C12": {"[more menu]": "C9", "Bestsellers": "C10", "Fantasy": "C3", "By author": "C11", "By service": "C4", "See": "D4", "Hidden from suggestions": HERE, "Undo": HERE},
@@ -134,7 +134,7 @@ GO = {
     "G6": {**here("Find a book", "Julia Donaldson", "Bought, never opened"), "Nemesis": "D1", "Bring back": UNDO},
     "G7": {"Your Amazon": "I12", "Open Amazon's page": WEB, "I have the file": "Android's file picker, then G3"}, "G8": {"FantLab": HERE, "Bring 248 books": "G3"},
     "G9": {**dict.fromkeys(("Title", "Author", "My rating", "Finished on", "ISBN"), "H13"), "Looks right": "G3"}, "G10": {"Find a book": HERE, "Describe my taste instead": "G1", "Done": "G1"},
-    "G11": {"дет": HERE, "Add 1": "G1"}, "G12": {"238 found in our catalogues": HERE, "7 need a look": "G5", "6 not recognised": HERE, "See suggestions": "C1", "Undo this import": "I17"},
+    "G11": {**here("I like", "Never show", "Genre, author or theme", "Science fiction", "Humour", "Adventure", "Biography", "Business", "Children's books", "Classics", "Comics", "Crime", "Essays", "Horror", "Roger Zelazny", "Виктор Пелевин"), "Done": "G1"}, "G13": {**here("I like", "Never show", "дет", "Детская литература", "Dette Example", "Detectives in space"), "Done": "G1"}, "G12": {"238 found in our catalogues": HERE, "7 need a look": "G5", "6 not recognised": HERE, "See suggestions": "C1", "Undo this import": "I17"},
     "H1": {"Look": "H2", "Page": "H3", "Listening": "H4", "Downloads": "F7", "Goals and streak": "F5", "Notifications": "H5", "Language and country": "H6", "Privacy": "H7", "Back up and restore": "H8"},
     "H2": {"In dark": "H13", "In light": "H13"},
     "H3": {"Tap zones": "H10", **dict.fromkeys(("Volume keys", "Two pages when unfolded", "Bottom line"), "H13"), "Font": "H9", "Add my own font": PHONE, "Dictionary": "H12"},
@@ -158,7 +158,7 @@ GO["D8"].update({n: HERE for n in ("Глава 1", "Глава 2", "Глава 3
 # Ways in that aren't a tap on a listed element.
 WAYS = {"A1": "first start", "B1": "the Home tab", "B2": "the Library tab", "C1": "the Discover tab", "F1": "the More tab", "B4": "long-press a book in B2", "B14": "the Library tab without a server", "B5": "Home without a connection", "D12": "a book in B2 that nobody rated",
         "C6": "long-press a suggestion in C1 or C2", "C12": "after any action with undo", "C13": "a search with no result", "C14": "C2 without a server", "E2": "tap the middle of E1", "E6": "long-press a word in E1", "E8": "opening a book that is further along elsewhere",
-        "D9": "a free cover in C7", "B13": "leaving a book that is playing", "I9": "a switch in the lower group of I8", "A3": "Home without books", "D10": "coming back from a shop", "I18": "Ratings in I1 without a server", "H13": "any setting with a few values"}
+        "D9": "a free cover in C7", "B13": "leaving a book that is playing", "I9": "a switch in the lower group of I8", "A3": "Home without books", "G13": "typing in G11", "D10": "coming back from a shop", "I18": "Ratings in I1 without a server", "H13": "any setting with a few values"}
 
 LEADS = {HERE: "here", WEB: "browser", PHONE: "android", UNDO: "undo"}
 problems, seen, screens = [], set(WAYS), []

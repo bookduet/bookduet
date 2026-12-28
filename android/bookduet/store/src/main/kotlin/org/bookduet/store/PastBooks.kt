@@ -417,6 +417,16 @@ abstract class PastBooks {
     )
     abstract suspend fun genresWith(text: String, capital: String): List<String>
 
+    /** Whose books the reader finished, here or in a history that counts, most first. One may be there by two names. */
+    @Query(
+        "SELECT min(author) FROM (SELECT sortAuthor AS plain, author FROM finished JOIN works ON works.id = work " +
+            "WHERE work NOT IN (SELECT work FROM kept_out WHERE work IS NOT NULL) UNION ALL " +
+            "SELECT past.author, past.author FROM past JOIN imports ON imports.id = past.import " +
+            "WHERE imports.done AND past.counts AND past.finished AND past.work IS NULL) " +
+            "WHERE author != '' GROUP BY plain ORDER BY count(*) DESC, plain LIMIT :limit"
+    )
+    abstract fun authorsRead(limit: Int): Flow<List<String>>
+
     /** Whose name has a word starting with [plain]. */
     @Query(
         "SELECT author FROM works WHERE gone = 0 AND author != '' " +

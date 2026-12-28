@@ -90,7 +90,20 @@ g7 = f'''{P}{head("Kindle and Audible")}<div class="s mt">Amazon sends your data
 g8 = f'''{P}{head("LiveLib or FantLab")}<div class="seg" style="margin-top:14px"><span class="on">LiveLib</span><span>FantLab</span></div>{fld("Your profile name or link","reader",True,hint="Your shelves must be public. No password needed.")}<div class="ok">{ic("ck")}<div><b>Found: reader</b><span class="s">248 read, 201 rated</span></div></div><div class="note">Read slowly and only once, about 10 minutes. LiveLib has no official way to do this, so it may stop working.</div></div><div class="ab">{btn("Bring 248 books")}</div>'''
 g9 = f'''{P}{head("Which column is what?")}<div class="s mt">books.csv, 312 rows</div>{row2("Title","Name")}{row2("Author","Writer")}{row2("My rating","Stars, out of 10")}{row2("Finished on","Date")}{row2("ISBN","Not used")}{h("First row, as we read it")}<div class="card"><b style="font-weight:600">Dracula</b><div class="s">Bram Stoker. 8 of 10. Finished 3 May 2025.</div></div></div><div class="ab">{btn("Looks right")}</div>'''
 g10 = f'''{P}{head("Books you liked")}<div class="s mt">Pick up to 10. 3 so far.</div><div class="tb" style="margin-top:10px"><div class="search">{ic("se")}Find a book</div></div><div class="grid">{"".join(f'<div>{cov(c,60,91).replace("</div>",tick(o)+"</div>")}</div>' for c,o in [("guard",1),("pi",1),("avalon",0),("ampir",0),("courts",0),("anan",1)])}</div></div><div class="ab"><div class="ce lk" style="margin-bottom:10px">Describe my taste instead</div>{btn("Done")}</div>'''
-g11 = f'''{P}<div class="tb"><div class="search" style="color:var(--ink)">{ic("se")}дет</div></div>{h("Genres")}<div class="li">{tick(1)}<div><b>Детектив</b></div></div><div class="li">{tick(0)}<div><b>Детская литература</b></div></div>{h("Authors")}<div class="li">{tick(0)}<div><b>Dette Example</b></div></div>{h("Themes")}<div class="li">{tick(0)}<div><b>Detectives in space</b></div></div></div><div class="ab">{btn("Add 1")}</div>'''
+def pick(names, on=()):
+    chips = "".join(f"""<span{' class="on"' if name in on else ""}>{name}</span>""" for name in names)
+    return f'<div class="chips wrap">{chips}</div>'
+
+
+LIKES = '<div class="chips"><span class="on">I like</span><span>Never show</span></div>'
+g11 = f'''{P}{head("My genres")}{LIKES}<div class="search" style="margin-top:9px">{ic("se")}Genre, author or theme</div>
+{h("You read these most")}{pick(["Science fiction", "Fantasy", "Humour"], ["Fantasy"])}
+{h("All genres")}{pick(["Adventure", "Biography", "Business", "Children's books", "Classics", "Comics", "Crime", "Dystopia", "Essays", "Horror"], ["Dystopia"])}
+{h("Authors you read most")}{pick(["Roger Zelazny", "Виктор Пелевин"])}</div><div class="ab">{btn("Done")}</div>'''
+g13 = f'''{P}{head("My genres")}{LIKES}<div class="search" style="margin-top:9px;color:var(--ink)">{ic("se")}дет</div>
+{h("Genres")}{pick(["Детектив", "Детская литература"], ["Детектив"])}
+{h("Authors")}{pick(["Dette Example"])}
+{h("Themes")}{pick(["Detectives in space", "дет"])}</div><div class="ab">{btn("Done")}</div>'''
 g12 = f'''{P}{head("")}<div class="hero" style="margin-top:36px"><span class="go">{ic("ck")}</span><div class="t">Your history is here</div><div class="s" style="margin-top:4px">251 books shape your suggestions.<br>161 are kept out.</div></div><div style="height:20px"></div>{li("ck","238 found in our catalogues","")}{li("al","7 need a look","",CH)}{li("fi","6 not recognised","Kept as they are","",True)}</div><div class="ab">{btn("See suggestions")}{btn("Undo this import",True)}</div>'''
 
 # H

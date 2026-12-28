@@ -39,8 +39,9 @@ class TasteScreens(private val models: TasteModels) : Screens {
     override fun EntryProviderScope<To>.screens(go: Go) {
         entry<To.Taste> { Taste(viewModel { models.taste() }, go) }
         entry<To.AddTaste> { place ->
-            val genres = stringArrayResource(R.array.add_known_genres).toList()
-            Add(place.liked, viewModel { models.add.of(place.liked, genres) }, go)
+            val genres = stringArrayResource(R.array.genres_to_choose).toList()
+            val found = stringArrayResource(R.array.genres_to_find).toList()
+            Add(viewModel { models.add.of(place.liked, genres, found) }, go)
         }
         entry<To.LikedBooks> { Liked(viewModel { models.liked() }, go) }
         entry<To.NotMyTaste> { NotMine(viewModel { models.keptOut() }, go) }
@@ -71,15 +72,14 @@ private fun Taste(model: TasteModel, go: Go) {
 }
 
 @Composable
-private fun Add(liked: Boolean, model: AddTasteModel, go: Go) {
+private fun Add(model: AddTasteModel, go: Go) {
     val shown by model.shown.collectAsStateWithLifecycle()
     AddTasteScreen(
-        liked,
         shown,
         object : AddTasteActions {
+            override fun likes(liked: Boolean) = model.likes(liked)
             override fun find(text: String) = model.type(text)
-            override fun tap(taste: Taste) = model.tap(taste)
-            override fun add() = model.add(go::back)
+            override fun tap(one: Choosable) = model.tap(one)
             override fun back() = go.back()
         }
     )

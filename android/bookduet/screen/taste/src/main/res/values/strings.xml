@@ -190,25 +190,33 @@
     <string name="add_genres">Genres</string>
     <string name="add_authors">Authors</string>
     <string name="add_themes">Themes</string>
-    <string name="add_count">Add %1$d</string>
-    <string name="add_liked_hint">Type what you like: a genre, an author, or anything a book can be about.</string>
-    <string name="add_never_hint">Type what you never want to see: a genre, an author, or anything a book can be about.</string>
     <!-- What the reader may type, in English and in Russian. Never shown before it is typed. -->
-    <string-array name="add_known_genres" translatable="false">
-        <item>Adventure</item><item>Biography</item><item>Business</item><item>Children\'s books</item><item>Classics</item>
-        <item>Comics</item><item>Cookery</item><item>Crime</item><item>Detective</item><item>Drama</item><item>Dystopia</item>
-        <item>Essays</item><item>Fairy tales</item><item>Fantasy</item><item>Historical fiction</item><item>History</item>
-        <item>Horror</item><item>Humour</item><item>Literary fiction</item><item>Magical realism</item><item>Manga</item>
-        <item>Memoir</item><item>Mystery</item><item>Philosophy</item><item>Poetry</item><item>Politics</item>
+    <string name="genres_title">My genres</string>
+    <string name="genres_like">I like</string>
+    <string name="genres_most">You read these most</string>
+    <string name="genres_all">All genres</string>
+    <string name="genres_authors">Authors you read most</string>
+    <!-- Shown to choose from. -->
+    <string-array name="genres_to_choose" translatable="false">
+        <item>Adventure</item><item>Biography</item><item>Business</item><item>Children\'s books</item>
+        <item>Classics</item><item>Comics</item><item>Contemporary fiction</item><item>Cookery</item>
+        <item>Crime</item><item>Detective</item><item>Dystopia</item><item>Essays</item><item>Fairy tales</item>
+        <item>Fantasy</item><item>Historical fiction</item><item>History</item><item>Horror</item><item>Humour</item>
+        <item>Literary fiction</item><item>Magical realism</item><item>Manga</item><item>Memoir</item>
+        <item>Mystery</item><item>Philosophy</item><item>Plays</item><item>Poetry</item><item>Politics</item>
         <item>Psychology</item><item>Religion</item><item>Romance</item><item>Satire</item><item>Science</item>
-        <item>Science fiction</item><item>Self-help</item><item>Short stories</item><item>Thriller</item><item>Travel</item>
-        <item>True crime</item><item>War</item><item>Young adult</item>
-        <item>Антиутопия</item><item>Биографии</item><item>Боевик</item><item>Детектив</item><item>Детская литература</item>
-        <item>Драма</item><item>Исторический роман</item><item>История</item><item>Классика</item><item>Комиксы</item>
-        <item>Любовный роман</item><item>Магический реализм</item><item>Мемуары</item><item>Мистика</item>
-        <item>Научная фантастика</item><item>Приключения</item><item>Психология</item><item>Поэзия</item><item>Рассказы</item>
-        <item>Русская классика</item><item>Сказки</item><item>Современная проза</item><item>Триллер</item><item>Ужасы</item>
-        <item>Фантастика</item><item>Философия</item><item>Фэнтези</item><item>Эссе</item><item>Юмор</item>
+        <item>Science fiction</item><item>Self-help</item><item>Short stories</item><item>Thriller</item>
+        <item>Travel</item><item>True crime</item><item>War</item><item>Young adult</item>
+    </string-array>
+    <!-- Found when their names are typed. -->
+    <string-array name="genres_to_find" translatable="false">
+        <item>Drama</item><item>Антиутопия</item><item>Биографии</item><item>Боевик</item><item>Детектив</item>
+        <item>Детская литература</item><item>Драма</item><item>Исторический роман</item><item>История</item>
+        <item>Классика</item><item>Комиксы</item><item>Любовный роман</item><item>Магический реализм</item>
+        <item>Мемуары</item><item>Мистика</item><item>Научная фантастика</item><item>Приключения</item>
+        <item>Психология</item><item>Поэзия</item><item>Рассказы</item><item>Русская классика</item>
+        <item>Сказки</item><item>Современная проза</item><item>Триллер</item><item>Ужасы</item><item>Фантастика</item>
+        <item>Философия</item><item>Фэнтези</item><item>Эссе</item><item>Юмор</item>
     </string-array>
 
     <string name="done_title">Your history is here</string>

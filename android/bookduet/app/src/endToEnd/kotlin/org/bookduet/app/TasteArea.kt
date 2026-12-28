@@ -11,6 +11,7 @@ import org.bookduet.app.world.AnswerForDet
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.DrawnTaste
 import org.bookduet.app.world.FantLabReader
+import org.bookduet.app.world.GenresRead
 import org.bookduet.app.world.HasNemesis
 import org.bookduet.app.world.PickedBooks
 import org.bookduet.app.world.SourcesWithHistory
@@ -38,12 +39,7 @@ object TasteArea : Area('G') {
             runBlocking { world.database.tastes().all().first() }.none { it.name == "Horror" }
         }
 
-        walkFrom("G1", "G11", AnswerForDet) {
-            tap("G1", "+ Add")
-            write("G11", "дет")
-            tap("G11", "Детектив")
-        }
-        tapping("G11", "дет", "let it be changed") { isBeingWritten() }
+        choosingGenres()
 
         at("G10", DrawnLibrary, PickedBooks) {
             toTaste()
@@ -52,6 +48,33 @@ object TasteArea : Area('G') {
         }
         tapping("G10", "Find a book", "let one be typed") { isBeingWritten() }
     }
+
+    private fun choosingGenres() {
+        walkFrom("G1", "G11", GenresRead) { tap("G1", "+ Add") }
+        tapping("G11", "Genre, author or theme", "let one be typed") { isBeingWritten() }
+        listOf(
+            "Science fiction", "Humour", "Adventure", "Biography", "Business", "Children's books", "Classics", "Comics",
+            "Crime", "Essays", "Horror", "Roger Zelazny", "Виктор Пелевин"
+        ).forEach { name -> tapping("G11", name, "say that they like it") { says(name, liked = true) } }
+
+        walkFrom("G11", "G13", AnswerForDet) {
+            write("G11", "дет")
+            tap("G13", "Детектив")
+        }
+        tapping("G13", "дет", "let it be changed") { isBeingWritten() }
+        listOf("Детская литература", "Dette Example", "Detectives in space").forEach { name ->
+            tapping("G13", name, "say that they like it") { says(name, liked = true) }
+        }
+        listOf("G11", "G13").forEach { code ->
+            tapping(code, "Never show", "let them say what they never want to see") {
+                tap(code, if (code == "G11") "Adventure" else "Dette Example")
+                says(if (code == "G11") "Adventure" else "Dette Example", liked = false)
+            }
+        }
+    }
+
+    private fun Walker.says(name: String, liked: Boolean) =
+        runBlocking { world.database.tastes().all().first() }.any { it.name == name && it.liked == liked }
 
     private fun bringing() {
         at("G2", DrawnLibrary, SourcesWithHistory, AmazonsFile, FantLabReader) {
