@@ -45,11 +45,15 @@ class ReadersWays(books: Books, nexts: Nexts, tastes: Tastes, country: Country) 
     val never: Flow<Set<String>> = tastes.all()
         .map { all -> all.filter { !it.liked }.map { it.name.lowercase() }.toSet() }.distinctUntilChanged()
 
-    /** Whether books for children are among those they like or read most. Those for teenagers don't count for them. */
+    /**
+     * Whether books for children are among those they like or read most, and not what they never want to see. Those for
+     * teenagers don't count.
+     */
     val children: Flow<Boolean> = combine(tastes.all(), everyRead) { tastes, read ->
-        val liked = tastes.filter { it.kind == TasteKind.Genre && it.liked }.map { it.name }
-        (liked + read).filter { isForChildren(it) || Genre.of(it) != Genre.Children }
-            .distinctBy { broadGenre(it).lowercase() }.take(MostGenres).any(::isForChildren)
+        val said = tastes.filter { it.kind == TasteKind.Genre && isForChildren(it.name) }
+        val most = read.filter { isForChildren(it) || Genre.of(it) != Genre.Children }
+            .distinctBy { broadGenre(it).lowercase() }.take(MostGenres)
+        said.any { it.liked } || (said.isEmpty() && most.any(::isForChildren))
     }.distinctUntilChanged()
 
     private fun ofPhone() = LocaleList.getDefault().let { all -> List(all.size()) { all[it].language } }

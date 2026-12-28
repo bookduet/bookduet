@@ -64,6 +64,17 @@ class ReadersWaysTest {
     }
 
     @Test
+    fun `who has read books for children, but never wants to see them again, is no reader of those`() = runTest {
+        phone.own("One", genre = "Picture books")
+        phone.finish("One")
+        assertThat(phone.ways.children.first()).isTrue()
+        says("Children's books", liked = false)
+        assertThat(phone.ways.children.first()).isFalse()
+        says("Fairy tales", liked = true)
+        assertThat(phone.ways.children.first()).isTrue()
+    }
+
+    @Test
     fun `one book for children among many others makes nobody a reader of those`() = runTest {
         val genres = listOf("Crime", "Fantasy", "History", "Romance", "Poetry", "Science", "Classics", "Horror")
         genres.forEach { genre ->
