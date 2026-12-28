@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -107,7 +108,7 @@ class AddTasteModel(
     private fun offered(): Flow<Map<Group, List<Choosable>>> = combine(
         choices.ways.read,
         choices.past.authorsRead(MostOfAKind),
-        tastes.all().scan(emptyList<Choosable>()) { had, now -> had + now.map { it.choosable() } }
+        tastes.all().scan(emptyList<Choosable>()) { had, now -> had + now.map { it.choosable() } }.drop(1)
     ) { read, authors, chosen ->
         val mostRead = read.take(MostOfAKind).map { Choosable(TasteKind.Genre, it) }
         val readAuthors = authors.map { Choosable(TasteKind.Author, it) }

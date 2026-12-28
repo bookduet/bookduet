@@ -70,6 +70,7 @@ class KeptScoresTest {
         backgroundScope.launch { scores.of(emma.id).collect { seen += it } }
         scores.wanted(listOf(war, emma))
         assertThat(scores.of(war.id).first { it != Rating.Looking }).isEqualTo(Rating.None)
+        eventually { seen.isNotEmpty() }
         assertThat(seen.first()).isEqualTo(Rating.Looking)
         assertThat(seen).doesNotContain(Rating.None)
     }

@@ -1,12 +1,15 @@
 package org.bookduet.screen.taste
 
 import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -14,6 +17,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -72,8 +77,12 @@ class PickBookTest {
     @Before
     fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
+    private val models = mutableListOf<ViewModel>()
+
+    /** What still runs must not meet a main thread that is being replaced. */
     @After
     fun close() {
+        runBlocking { models.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
         Dispatchers.resetMain()
         database.close()
     }
@@ -131,7 +140,7 @@ class PickBookTest {
 
     @Test
     fun `the site of Amazon is the one of the reader's country, or of their choice`() = runTest {
-        val model = AmazonModel(country, settings, AmazonReminder(context))
+        val model = AmazonModel(country, settings, AmazonReminder(context)).also { models += it }
         assertThat(model.amazon.first()).isEqualTo("amazon.co.uk")
         country.choose("DE")
         assertThat(model.amazon.first { it == "amazon.de" }).isEqualTo("amazon.de")
@@ -165,7 +174,7 @@ class PickBookTest {
         ),
         server,
         country
-    )
+    ).also { models += it }
 
     private suspend fun AddTasteModel.names(group: Group) =
         shown.first { it.groups.isNotEmpty() }.groups[group]?.map { it.name }
