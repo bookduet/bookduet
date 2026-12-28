@@ -13,7 +13,8 @@ data class WorkOnShelf(
 
 data class SeriesRow(val series: String, val author: String, val read: Int, val yours: Int)
 
-data class AuthorRow(val author: String, val books: Int)
+/** [read] is how many of the [books] the reader has finished. */
+data class AuthorRow(val author: String, val books: Int, val read: Int = 0)
 
 /**
  * Writes the question for the library's list. Its parts are put together here, because every switch the reader can set
@@ -24,7 +25,9 @@ object ShelfQuery {
         Opened("works.openedAt DESC, works.sortTitle, works.id"),
         Title("works.sortTitle, works.id"),
         Author("works.sortAuthor, works.sortTitle, works.id"),
-        Score("works.score DESC, works.ratings DESC, works.id"),
+        /** A high score and many ratings together: see [worthOf]. */
+        Score("works.worth DESC, works.id"),
+        Highest("works.score DESC, works.ratings DESC, works.id"),
         Added("works.addedAt DESC, works.id DESC"),
 
         /** For a search that finds no more than a few thousand: what is called just that, then what begins with it. */

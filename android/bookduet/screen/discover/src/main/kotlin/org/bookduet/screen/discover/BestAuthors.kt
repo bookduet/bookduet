@@ -88,7 +88,7 @@ class BestAuthorsModel(
     private fun together(answers: List<Asked<Authors>>): List<KnownAuthor> =
         answers.flatMap { it.what?.authors.orEmpty() }
             .groupBy { it.name }.values.map { same -> same.maxBy { it.books } }
-            .sortedByDescending { it.score ?: 0.0 }
+            .sortedWith(compareByDescending<KnownAuthor> { it.worth }.thenByDescending { it.score })
 
     private suspend fun yours(name: String): Int = shelf.count(Shown(author = name)).first()
 

@@ -426,7 +426,7 @@ abstract class PastBooks {
     abstract suspend fun authorsWith(plain: String, limit: Int): List<String>
 
     /** The reader's own books that many people know, the first to offer when asking what they liked. */
-    @Query("SELECT * FROM works WHERE gone = 0 ORDER BY openedAt DESC, score DESC LIMIT :limit")
+    @Query("SELECT * FROM works WHERE gone = 0 ORDER BY openedAt DESC, worth DESC LIMIT :limit")
     abstract suspend fun wellKnown(limit: Int): List<Work>
 }
 

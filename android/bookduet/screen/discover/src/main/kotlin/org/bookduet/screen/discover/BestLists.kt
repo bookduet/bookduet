@@ -90,14 +90,13 @@ class BestLists(
         BestAsked(genre, order, filter.from, filter.languages, filter.atLeast, filter.audio, skip)
 
     private fun BestAsk.onShelf() = Shown(
-        Order.Score,
+        if (order == BestAsked.Order.Loved) Order.Score else Order.Highest,
         audio = filter.audio,
         unread = filter.unread,
         genre = genre,
         languages = filter.languages.toSet(),
         ratings = when (order) {
-            BestAsked.Order.Loved -> maxOf(filter.atLeast, Many)..Int.MAX_VALUE
-            BestAsked.Order.Highest -> maxOf(filter.atLeast, 1)..Int.MAX_VALUE
+            BestAsked.Order.Loved, BestAsked.Order.Highest -> maxOf(filter.atLeast, 1)..Int.MAX_VALUE
             BestAsked.Order.Gems -> maxOf(filter.atLeast, 1)..<Many
         }
     )

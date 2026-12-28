@@ -46,6 +46,10 @@ class RoomShelf(private val books: Books, private val readings: Readings) : Shel
             page.map { AuthorOnShelf(it.author, it.books) }
         }
 
+    override fun authorsRead(text: String): Flow<List<AuthorOnShelf>> =
+        books.authorsRead(ShelfQuery.startOf(text), MostRead)
+            .map { all -> all.map { AuthorOnShelf(it.author, it.books, it.read) } }.distinctUntilChanged()
+
     override fun inSeries(name: String, author: String): Flow<List<ShelfBook>> =
         books.inSeries(name, author).map { all -> all.map { it.toShelfBook() } }
 
@@ -71,6 +75,7 @@ class RoomShelf(private val books: Books, private val readings: Readings) : Shel
             Order.Author -> ShelfQuery.Order.Author
             Order.Score -> ShelfQuery.Order.Score
             Order.Added -> ShelfQuery.Order.Added
+            Order.Highest -> ShelfQuery.Order.Highest
         },
         text = shown.text,
         saved = shown.saved,
@@ -91,6 +96,7 @@ class RoomShelf(private val books: Books, private val readings: Readings) : Shel
 
     private companion object {
         val Pages = PagingConfig(pageSize = 60, enablePlaceholders = true)
+        const val MostRead = 20
     }
 }
 

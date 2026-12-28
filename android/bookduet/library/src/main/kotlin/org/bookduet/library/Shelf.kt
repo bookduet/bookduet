@@ -21,7 +21,8 @@ data class ShelfBook(val work: Work, val copies: List<Copy>, val reading: Readin
 /** Our score out of 5, over [ratings] ratings. */
 data class Score(val stars: Double, val ratings: Int)
 
-enum class Order { Opened, Title, Author, Score, Added }
+/** [Score] minds how many rated a book, and [Highest] doesn't. */
+enum class Order { Opened, Title, Author, Score, Added, Highest }
 
 /** What to show of the library. */
 data class Shown(
@@ -57,7 +58,8 @@ data class SeriesOnShelf(
     val yours: Int
 )
 
-data class AuthorOnShelf(val name: String, val books: Int)
+/** [read] is how many of the [books] the reader has finished. */
+data class AuthorOnShelf(val name: String, val books: Int, val read: Int = 0)
 
 /** The reader's own books, from every source, each once. */
 interface Shelf {
@@ -71,6 +73,9 @@ interface Shelf {
     fun series(text: String): Flow<PagingData<SeriesOnShelf>>
 
     fun authors(text: String): Flow<PagingData<AuthorOnShelf>>
+
+    /** Those the reader has read, the most read first. */
+    fun authorsRead(text: String): Flow<List<AuthorOnShelf>>
 
     /** The books of one series, in order. */
     fun inSeries(name: String, author: String): Flow<List<ShelfBook>>

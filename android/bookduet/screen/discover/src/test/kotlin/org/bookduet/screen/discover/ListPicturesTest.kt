@@ -58,7 +58,8 @@ class ListPicturesTest {
         val books = listOf(
             Suggestion(known("Bestseller one", "An author", 4.2, 9_000)),
             Suggestion(courts),
-            avalon.owned()
+            avalon.owned(),
+            Suggestion(known("Bestseller two", "Another author"))
         )
         val lists = listOf("Amazon UK", "Audible UK", "A shop").map {
             ShopsBest(it, it, 1_798_099_200_000, books.withIndex().toList())
@@ -67,14 +68,16 @@ class ListPicturesTest {
     }
 
     @Test
-    fun `bestsellers by rating start with the best, and end with those nobody rated`() {
+    fun `bestsellers start with those many people love, and those nobody rated are apart`() {
         val sold = listOf(null to 0, 3.9 to 13, 4.3 to 200, 4.3 to 9_000).mapIndexed { index, (score, ratings) ->
             Suggestion(known("Book ${index + 1}", score = score, ratings = ratings))
         }
-        val byRating = ShopsBest("a", "A shop", null, sold.withIndex().toList()).byRating().books
-        assertThat(byRating.map { it.index }).containsExactly(0, 1, 2, 3).inOrder()
-        assertThat(byRating.map { it.value.book.title })
-            .containsExactly("Book 4", "Book 3", "Book 2", "Book 1").inOrder()
+        val lists = listOf(ShopsBest("a", "A shop", null, sold.withIndex().toList()))
+        val loved = BestsellersState(lists).shown!!
+        assertThat(loved.books.map { it.index }).containsExactly(0, 1, 2).inOrder()
+        assertThat(loved.books.map { it.value.book.title }).containsExactly("Book 4", "Book 3", "Book 2").inOrder()
+        assertThat(loved.unrated.map { it.book.title }).containsExactly("Book 1")
+        assertThat(BestsellersState(lists, order = BestsellerOrder.Sold).shown).isEqualTo(lists.single())
     }
 
     @Test

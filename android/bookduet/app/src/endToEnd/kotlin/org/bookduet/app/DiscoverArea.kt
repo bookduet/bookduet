@@ -61,10 +61,10 @@ object DiscoverArea : Area('C') {
             open(To.Discover(DiscoverPart.All))
         }
         from("C2", "C10", "Bestsellers")
-        tapping("C10", "Most sold", "be what is chosen") { isOn("C10", "Most sold") == true }
-        tapping("C10", "Best rated", "put the best rated first") {
-            sees("C10", "The same books, the best rated first.")
+        tapping("C10", "Most sold", "put them as the shop has them") {
+            sees("C10", "Most sold first, as Amazon UK counts it.")
         }
+        tapping("C10", "Best loved", "be what is chosen") { isOn("C10", "Best loved") == true }
         tapping("C10", "Audible UK", "show what sells there") { !exists("Bestseller one") }
         tapping("C10", "Litres", "show what sells there") { sees("C10", "Омон Ра") }
         walkFrom("C2", "C11", ThreeSeries) { tap("C2", "By author") }

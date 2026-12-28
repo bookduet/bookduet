@@ -53,33 +53,28 @@ internal fun MinePart(
                 )
             }
         }
+        if (board.rows.isNotEmpty() && (board.there || state.genres.isNotEmpty())) {
+            item(key = "best") { BestRated(state.genres, isLocked = !board.there, taps.go, yours = true) }
+        }
         board.rows.forEach { row ->
             item(key = row.id) {
-                if (row.kind ==
-                    Kind.Pick
-                ) Pick(row, state.likedBy, taps, onRead) else CoverRow(row, standing = false, taps)
+                if (row.kind == Kind.Pick) Pick(row, state.likedBy, taps, onRead)
+                else CoverRow(row, standing = false, taps)
             }
         }
-        if (board.rows.isEmpty()) {
-            item {
-                Column {
-                    Heading(stringResource(R.string.mine_empty))
-                    Note(stringResource(if (state.hasBooks) R.string.mine_read_all else R.string.mine_empty_text))
-                    if (!state.hasBooks) {
-                        GoRow(
-                            stringResource(R.string.add_source),
-                            { taps.go(To.AddSource) },
-                            icon = UiR.drawable.ic_add
-                        )
-                    }
-                }
-            }
-        }
+        if (board.rows.isEmpty()) item { NothingOfTheirs(state.hasBooks, taps.go) }
         // The phone's own rows need no server, so its silence is only news when something of it is shown.
         if (board.there && board.failed && board.since != null) {
             item { ServerNote(board.there, failed = true, board.since, today, taps.go, onAgain) }
         }
     }
+}
+
+@Composable
+private fun NothingOfTheirs(hasBooks: Boolean, go: (To) -> Unit) = Column {
+    Heading(stringResource(R.string.mine_empty))
+    Note(stringResource(if (hasBooks) R.string.mine_read_all else R.string.mine_empty_text))
+    if (!hasBooks) GoRow(stringResource(R.string.add_source), { go(To.AddSource) }, icon = UiR.drawable.ic_add)
 }
 
 /** One book for who doesn't want to choose, and another when it isn't the right one. */
@@ -88,7 +83,7 @@ private fun Pick(row: SuggestionRow, likedBy: Map<String, Int>, taps: RowTaps, o
     var turn by rememberSaveable { mutableIntStateOf(0) }
     val one = row.books[turn % row.books.size]
     Column {
-        RowHeading(row, taps.go)
+        RowHeading(row, taps)
         Card(Modifier.padding(horizontal = Side, vertical = 4.dp)) {
             Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
                 Row(

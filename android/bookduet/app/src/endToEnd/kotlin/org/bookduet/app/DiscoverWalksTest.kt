@@ -92,6 +92,19 @@ class DiscoverWalksTest : Checks() {
     }
 
     @Test
+    fun `the best and the bestsellers can be seen from the part with the books of the reader`() = walk("C1") {
+        tap("C1", "Fantasy")
+        see("C3", "Only books you have.")
+        gone("The Courts of Chaos")
+        tap("C3", "Back")
+        tap("C1", "Bestsellers")
+        see("C10", "Nobody has rated these yet")
+        tap("C10", "Most sold")
+        see("C10", "Bestseller one")
+        gone("Nobody has rated these yet")
+    }
+
+    @Test
     fun `a book read elsewhere can be rated and is suggested no more`() = walk("C2") {
         hold("C2", "The Courts of Chaos")
         tap("C6", "Already read")

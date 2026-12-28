@@ -98,7 +98,7 @@ class LibraryScores(
         const val PartSize = 500
         private const val PartsAtOnce = 10
         private val Pause = 1.seconds
-        private val FreshFor = 3.days.inWholeMilliseconds
+        private val FreshFor = 1.days.inWholeMilliseconds
         private val LookEvery = 5.minutes
         val Way = Choice(
             "${Choices.OnThisPhone}ratings.library",

@@ -18,8 +18,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PastNote::class, Hidden::class, Connected::class, Refused::class, Saving::class, Answer::class, Setting::class,
         FolderFile::class, Exchanged::class
     ],
-    views = [KeptOut::class],
-    version = 2
+    views = [KeptOut::class, Finished::class],
+    version = 3
 )
 @Suppress("TooManyFunctions") // One for each table.
 abstract class DuetDatabase : RoomDatabase() {
@@ -48,7 +48,7 @@ abstract class DuetDatabase : RoomDatabase() {
     companion object {
         fun open(context: Context): DuetDatabase =
             Room.databaseBuilder(context, DuetDatabase::class.java, "bookduet.db")
-                .addMigrations(ToSecond).build()
+                .addMigrations(ToSecond, ToThird).build()
 
         /** When a score was asked for, and what a book is called. By hand, as Room would copy all books. */
         private val ToSecond = object : Migration(1, 2) {
@@ -57,6 +57,34 @@ abstract class DuetDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE works ADD COLUMN called TEXT")
                 db.execSQL("CREATE INDEX index_works_called ON works (called)")
             }
+        }
+
+        /** Where a book stands among the best, no more file names for authors, and what counts as finished. */
+        private val ToThird = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE works ADD COLUMN worth REAL")
+                db.execSQL(
+                    "UPDATE works SET worth = (score * ratings + 3500) / (ratings + 1000) WHERE score IS NOT NULL"
+                )
+                db.execSQL("DROP INDEX index_works_gone_genres_score_ratings_language")
+                db.execSQL("CREATE INDEX index_works_gone_worth ON works (gone ASC, worth DESC)")
+                db.execSQL(
+                    "CREATE INDEX index_works_gone_genres_worth_language ON works (gone, genres, worth, language)"
+                )
+                db.noAuthors().forEach { db.forgetAuthor(it) }
+                db.execSQL("CREATE VIEW `finished` AS $FinishedSql")
+            }
+
+            private fun SupportSQLiteDatabase.noAuthors(): List<String> =
+                query("SELECT sortAuthor, min(author) FROM works WHERE gone = 0 GROUP BY sortAuthor").use { rows ->
+                    generateSequence { if (rows.moveToNext()) rows.getString(0) to rows.getString(1) else null }
+                        .filter { authorIn(it.second).isEmpty() }.map { it.first }.toList()
+                }
+
+            private fun SupportSQLiteDatabase.forgetAuthor(sortAuthor: String) = execSQL(
+                "UPDATE works SET author = '', sortAuthor = '', same = NULL WHERE gone = 0 AND sortAuthor = ?",
+                arrayOf(sortAuthor)
+            )
         }
     }
 }

@@ -17,12 +17,15 @@ import org.bookduet.store.Others
 import org.bookduet.store.Work
 import org.bookduet.store.plainText
 import org.bookduet.store.samenessOf
+import org.bookduet.store.worthOf
 
 /** A book in one of the lists of Discover, and the reader's own copies when they have it. */
 data class Suggestion(val book: KnownBook, val yours: ShelfBook? = null) {
     val cover: String? get() = yours?.work?.cover ?: book.cover
     val score: Double? get() = book.score ?: yours?.score?.stars
     val ratings: Int get() = if (book.score != null) book.ratings else yours?.score?.ratings ?: 0
+    /** Where it stands among the best. Null when nobody rated it. */
+    val worth: Double? get() = score?.let { worthOf(it, ratings) }
     val same: String get() = nameOf(book.title, book.author)
 
     /** For lists, each of which has it once: the reader can have several books that go by one name. */

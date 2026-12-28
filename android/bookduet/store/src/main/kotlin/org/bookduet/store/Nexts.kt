@@ -17,17 +17,18 @@ abstract class Nexts {
 
     /** Books the reader is in or has finished, and didn't dislike, the last one first. */
     @Query(
-        "SELECT works.* FROM readings JOIN works ON works.id = work WHERE gone = 0 AND notMyTaste = 0 " +
-            "AND coalesce(stars, 3) >= 3 AND (finishedAt IS NOT NULL OR fraction > 0) " +
-            "ORDER BY max(coalesce(readings.openedAt, 0), coalesce(finishedAt, 0)) DESC LIMIT :limit"
+        "SELECT works.* FROM $LastRead WHERE gone = 0 " +
+            "AND id NOT IN (SELECT work FROM readings WHERE stars < 3) " +
+            "AND id NOT IN (SELECT work FROM past WHERE work IS NOT NULL AND stars < 3) " +
+            "ORDER BY latest.at DESC LIMIT :limit"
     )
     abstract fun lastRead(limit: Int): Flow<List<Work>>
 
     /** The last finished parts of series. */
     @Query(
-        "SELECT works.* FROM readings JOIN works ON works.id = work WHERE gone = 0 AND finishedAt IS NOT NULL " +
-            "AND notMyTaste = 0 AND series IS NOT NULL AND seriesNumber IS NOT NULL " +
-            "ORDER BY finishedAt DESC LIMIT :limit"
+        "SELECT works.* FROM finished JOIN works ON works.id = work WHERE gone = 0 " +
+            "AND series IS NOT NULL AND seriesNumber IS NOT NULL " +
+            "AND id NOT IN (SELECT work FROM kept_out WHERE work IS NOT NULL) ORDER BY finished.at DESC LIMIT :limit"
     )
     abstract fun lastFinishedInSeries(limit: Int): Flow<List<Work>>
 
@@ -35,7 +36,7 @@ abstract class Nexts {
     @Transaction
     @Query(
         "SELECT * FROM works WHERE gone = 0 AND series = :series AND author = :author AND seriesNumber > :after " +
-            "AND id NOT IN (SELECT work FROM readings WHERE finishedAt IS NOT NULL) ORDER BY seriesNumber LIMIT 1"
+            "AND id NOT IN (SELECT work FROM finished) ORDER BY seriesNumber LIMIT 1"
     )
     abstract suspend fun nextPart(series: String, author: String, after: Double): WorkOnShelf?
 
@@ -57,7 +58,7 @@ abstract class Nexts {
     /** The unread books of one author. */
     @Query(
         "SELECT id FROM works WHERE gone = 0 AND sortAuthor = :sortAuthor AND $Unread " +
-            "ORDER BY score DESC LIMIT :limit"
+            "ORDER BY worth DESC LIMIT :limit"
     )
     abstract suspend fun unreadOf(sortAuthor: String, limit: Int): List<Long>
 
@@ -71,14 +72,13 @@ abstract class Nexts {
     /** The same, of those that take no more than so many pages or minutes. */
     @Query(
         "SELECT id FROM works WHERE gone = 0 AND (pages BETWEEN 1 AND :pages OR (pages IS NULL " +
-            "AND minutes BETWEEN 1 AND :minutes)) AND $Unread ORDER BY score DESC, ratings DESC LIMIT :limit"
+            "AND minutes BETWEEN 1 AND :minutes)) AND $Unread ORDER BY worth DESC LIMIT :limit"
     )
     abstract suspend fun shortUnread(pages: Int, minutes: Int, limit: Int): List<Long>
 
     /** The genres of what the reader reads, one line each, the last book first. */
     @Query(
-        "SELECT genres FROM readings JOIN works ON works.id = work WHERE genres IS NOT NULL AND notMyTaste = 0 " +
-            "AND (finishedAt IS NOT NULL OR fraction > 0) ORDER BY readings.openedAt DESC LIMIT :limit"
+        "SELECT genres FROM $LastRead WHERE genres IS NOT NULL ORDER BY latest.at DESC LIMIT :limit"
     )
     abstract fun genresRead(limit: Int): Flow<List<String>>
 
@@ -96,7 +96,7 @@ abstract class Nexts {
     /** The languages the reader reads in. */
     @Query(
         "SELECT DISTINCT language FROM works WHERE language IS NOT NULL " +
-            "AND id IN (SELECT work FROM readings WHERE finishedAt IS NOT NULL OR fraction > 0)"
+            "AND id IN (SELECT work FROM readings WHERE fraction > 0 UNION SELECT work FROM finished)"
     )
     abstract suspend fun languagesRead(): List<String>
 
@@ -157,11 +157,18 @@ abstract class Nexts {
 
         /** Not begun, not finished, not refused, and not in a history the reader brought. */
         internal const val Unread =
-            "id NOT IN (SELECT work FROM readings WHERE finishedAt IS NOT NULL OR fraction > 0 OR notMyTaste = 1) " +
-                "AND id NOT IN (SELECT work FROM past WHERE work IS NOT NULL AND finishedAt IS NOT NULL)"
+            "id NOT IN (SELECT work FROM readings WHERE fraction > 0 OR notMyTaste = 1) " +
+                "AND id NOT IN (SELECT work FROM finished)"
+
+        /** What the reader is in or has finished, on this phone or in a history they brought, unless it is kept out. */
+        private const val LastRead =
+            "(SELECT work, max(at) AS at FROM (SELECT work, at FROM finished UNION ALL " +
+                "SELECT work, coalesce(openedAt, 0) FROM readings WHERE finishedAt IS NOT NULL OR fraction > 0) " +
+                "WHERE work NOT IN (SELECT work FROM kept_out WHERE work IS NOT NULL) GROUP BY work) AS latest " +
+                "JOIN works ON works.id = latest.work"
 
         private const val BestUnread =
-            "SELECT id FROM works WHERE gone = 0 AND $Unread ORDER BY score DESC, ratings DESC LIMIT :limit"
+            "SELECT id FROM works WHERE gone = 0 AND $Unread ORDER BY worth DESC LIMIT :limit"
     }
 }
 
@@ -186,7 +193,7 @@ internal object NearQuery {
         val closeness = genres.keys.joinToString(" + ") { "? * $Has" }
         return RoomRawQuery(
             "SELECT id, $closeness AS closeness $From AND closeness > 0 AND ${Nexts.Unread} " +
-                "ORDER BY closeness DESC, score DESC, ratings DESC LIMIT $limit"
+                "ORDER BY closeness DESC, worth DESC LIMIT $limit"
         ) { statement ->
             genres.entries.forEachIndexed { index, (genre, worth) ->
                 statement.bindDouble(index * 2 + 1, worth)

@@ -42,7 +42,7 @@ import org.bookduet.ui.countText
 @Composable
 internal fun CoverRow(row: SuggestionRow, standing: Boolean, taps: RowTaps) {
     Column {
-        RowHeading(row, taps.go)
+        RowHeading(row, taps)
         Covers(row.books, taps.onOpen, onWhy = { taps.onWhy(row, it) }) { if (standing) Standing(it) else Rating(it) }
     }
 }
@@ -72,8 +72,12 @@ internal fun CoversToCome(lines: Int, square: Boolean = false) = Box(Modifier.fi
 }
 
 @Composable
-internal fun RowHeading(row: SuggestionRow, go: (To) -> Unit) = Heading(titleOf(row)) {
-    IconAction(UiR.drawable.ic_dots, stringResource(R.string.more_options), { go(To.RowOptions(row.id)) })
+internal fun RowHeading(row: SuggestionRow, taps: RowTaps) = Heading(titleOf(row)) {
+    IconAction(
+        UiR.drawable.ic_dots,
+        stringResource(R.string.more_options),
+        { taps.go(To.RowOptions(row.id, taps.yours)) }
+    )
 }
 
 @Composable

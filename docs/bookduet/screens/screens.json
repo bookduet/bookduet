@@ -825,7 +825,7 @@
  {
   "code": "B8",
   "title": "Library: series",
-  "about": "",
+  "about": "Those with two or more of your books.",
   "way": null,
   "taps": [
    {
@@ -862,21 +862,21 @@
     ]
    },
    {
-    "label": "Chronicles of Amber 1 of 10 read, you have 2",
+    "label": "Chronicles of Amber You have 2 of 10, 1 read",
     "leads": "screen",
     "to": [
      "B3"
     ]
    },
    {
-    "label": "Дозоры 3 of 6 read, you have 6",
+    "label": "Дозоры You have all 6, 3 read",
     "leads": "screen",
     "to": [
      "B3"
     ]
    },
    {
-    "label": "Discworld 12 of 41 read, you have 41",
+    "label": "Discworld You have all 41, 12 read",
     "leads": "screen",
     "to": [
      "B3"
@@ -886,11 +886,11 @@
   "texts": [
    "Search my books",
    "Chronicles of Amber",
-   "1 of 10 read, you have 2",
+   "You have 2 of 10, 1 read",
    "Дозоры",
-   "3 of 6 read, you have 6",
+   "You have all 6, 3 read",
    "Discworld",
-   "12 of 41 read, you have 41"
+   "You have all 41, 12 read"
   ],
   "switches": [],
   "choices": [
@@ -925,7 +925,7 @@
  {
   "code": "B9",
   "title": "Library: authors",
-  "about": "",
+  "about": "Those you read come first.",
   "way": null,
   "taps": [
    {
@@ -962,6 +962,13 @@
     ]
    },
    {
+    "label": "Roger Zelazny",
+    "leads": "screen",
+    "to": [
+     "B11"
+    ]
+   },
+   {
     "label": "Михаил Булгаков",
     "leads": "screen",
     "to": [
@@ -981,24 +988,20 @@
     "to": [
      "B11"
     ]
-   },
-   {
-    "label": "Roger Zelazny",
-    "leads": "screen",
-    "to": [
-     "B11"
-    ]
    }
   ],
   "texts": [
    "Search my books",
+   "You read these",
+   "Roger Zelazny",
+   "2 books, 1 read",
+   "All, A to Z",
    "Михаил Булгаков",
    "4 books",
    "Янн Мартел",
    "1 book",
    "Виктор Пелевин",
-   "2 books",
-   "Roger Zelazny"
+   "2 books"
   ],
   "switches": [],
   "choices": [
@@ -1501,6 +1504,34 @@
     ]
    },
    {
+    "label": "Bestsellers",
+    "leads": "screen",
+    "to": [
+     "C10"
+    ]
+   },
+   {
+    "label": "Fantasy",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "By author",
+    "leads": "screen",
+    "to": [
+     "C11"
+    ]
+   },
+   {
+    "label": "By service",
+    "leads": "screen",
+    "to": [
+     "C4"
+    ]
+   },
+   {
     "label": "[more menu]",
     "leads": "screen",
     "to": [
@@ -1522,7 +1553,6 @@
   ],
   "texts": [
    "Title, author, or a mood",
-   "Because you finished Жизнь Пи",
    "Pick one for me",
    "Белая гвардия",
    "4.3",
@@ -1530,6 +1560,12 @@
    "You liked two other Bulgakov books.",
    "Read",
    "Another",
+   "Loved in your genres",
+   "4.1",
+   "31K",
+   "4.0",
+   "44K",
+   "Because you finished Жизнь Пи",
    "Short, for one evening"
   ],
   "switches": [],
@@ -1549,14 +1585,30 @@
    {
     "label": "All",
     "on": false
+   },
+   {
+    "label": "Bestsellers",
+    "on": false
+   },
+   {
+    "label": "Fantasy",
+    "on": false
+   },
+   {
+    "label": "By author",
+    "on": false
+   },
+   {
+    "label": "By service",
+    "on": false
    }
   ],
   "fields": [],
   "covers": [
+   "Белая гвардия",
    "Ананасная вода",
    "Ампир «В»",
    "Черный маг",
-   "Белая гвардия",
    "The Guns of Avalon"
   ],
   "tab": "Discover",
@@ -2315,7 +2367,7 @@
  {
   "code": "C10",
   "title": "Bestsellers",
-  "about": "Per shop and country.",
+  "about": "Per shop and country. What many readers love comes first.",
   "way": null,
   "taps": [
    {
@@ -2336,7 +2388,7 @@
     "to": []
    },
    {
-    "label": "Best rated",
+    "label": "Most sold",
     "leads": "here",
     "to": []
    },
@@ -2348,7 +2400,14 @@
     ]
    },
    {
-    "label": "Bestseller one",
+    "label": "The Guns of Avalon",
+    "leads": "screen",
+    "to": [
+     "D1"
+    ]
+   },
+   {
+    "label": "The Courts of Chaos",
     "leads": "screen",
     "to": [
      "D2"
@@ -2362,39 +2421,42 @@
     ]
    },
    {
-    "label": "The Courts of Chaos",
+    "label": "Bestseller one",
     "leads": "screen",
     "to": [
      "D2"
     ]
    },
    {
-    "label": "The Guns of Avalon",
+    "label": "Bestseller two",
     "leads": "screen",
     "to": [
-     "D1"
+     "D2"
     ]
    }
   ],
   "texts": [
    "Bestsellers",
-   "Most sold first, as Amazon UK counts it. Updated today.",
+   "What sells most on Amazon UK. A high score from many readers comes first. Updated today.",
    "Change country",
    "1",
-   "Bestseller one",
-   "An author",
-   "4.2",
-   "9K",
-   "Get",
-   "2",
-   "The Courts of Chaos",
-   "Roger Zelazny",
-   "49K",
-   "3",
    "The Guns of Avalon",
+   "Roger Zelazny",
    "4.3",
    "62K",
-   "Yours"
+   "Yours",
+   "2",
+   "The Courts of Chaos",
+   "4.2",
+   "49K",
+   "Get",
+   "3",
+   "Bestseller one",
+   "An author",
+   "9K",
+   "Nobody has rated these yet",
+   "Bestseller two",
+   "Another author"
   ],
   "switches": [],
   "choices": [
@@ -2411,19 +2473,20 @@
     "on": false
    },
    {
-    "label": "Most sold",
+    "label": "Best loved",
     "on": true
    },
    {
-    "label": "Best rated",
+    "label": "Most sold",
     "on": false
    }
   ],
   "fields": [],
   "covers": [
-   "Bestseller one",
+   "The Guns of Avalon",
    "The Courts of Chaos",
-   "The Guns of Avalon"
+   "Bestseller one",
+   "Bestseller two"
   ],
   "tab": "Discover",
   "back": true,

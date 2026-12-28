@@ -49,7 +49,7 @@ object LibraryArea : Area('B') {
         }
         from("B2", "B7", "[sort icon]", parts = listOf(FourHundredBooks, RatedBooks))
         from("B2", "B8", "Series", parts = listOf(ThreeSeries))
-        from("B8", "B3", "Chronicles of Amber 1 of 10 read, you have 2")
+        from("B8", "B3", "Chronicles of Amber You have 2 of 10, 1 read")
         from("B2", "B9", "Authors", parts = listOf(FourAuthors))
         from("B9", "B11", "Виктор Пелевин")
         from("B2", "B10", "Lists", parts = listOf(TwoLists, Refused161))

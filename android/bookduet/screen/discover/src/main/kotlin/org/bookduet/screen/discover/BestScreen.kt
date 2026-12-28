@@ -42,26 +42,30 @@ data class BestState(
     val order: Order = Order.Loved,
     /** Without a server, and not by the reader's own wish. */
     val onlyYours: Boolean = false,
+    /** Asked for from among the reader's own books. */
+    val yours: Boolean = false,
     /** Not when nobody can say which are the best. */
     val ranked: Boolean = true
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class BestModel(lists: BestLists, private val filter: KeptFilter, genre: String?) : ViewModel() {
+class BestModel(lists: BestLists, private val filter: KeptFilter, genre: String?, yours: Boolean = false) :
+    ViewModel() {
     init {
         filter.order.value = Order.Loved
     }
 
-    private val ask = combine(filter.order, filter.now) { order, now -> BestAsk(genre, order, now) }
-        .distinctUntilChanged()
+    private val ask = combine(filter.order, filter.now) { order, now ->
+        BestAsk(genre, order, if (yours) now.copy(yours = true) else now)
+    }.distinctUntilChanged()
 
     val state: StateFlow<BestState> =
         combine(
             filter.order,
             ask.flatMapLatest(lists::isOnlyYours),
             ask.flatMapLatest(lists::isRanked)
-        ) { order, own, ranked -> BestState(genre, order, own, ranked) }
-            .stateIn(viewModelScope, whileShown, BestState(genre))
+        ) { order, own, ranked -> BestState(genre, order, own, yours, ranked) }
+            .stateIn(viewModelScope, whileShown, BestState(genre, yours = yours))
 
     /** Cached twice: the pages, which can be asked for once, and the list, so that it is there when one comes back. */
     val books: Flow<PagingData<Suggestion>> =
@@ -84,16 +88,12 @@ internal fun BestScreen(
 ) {
     // The server can also be silent, and then none has a score.
     val ranked = state.ranked && (books.itemCount == 0 || books.itemSnapshotList.items.any { it.score != null })
-    val title = when {
-        !ranked -> state.genre ?: stringResource(R.string.free_books)
-        state.genre == null -> stringResource(R.string.best_books)
-        else -> stringResource(R.string.best_of, state.genre.replaceFirstChar(Char::lowercase))
-    }
     // The first of the list are enough to see the rule by.
     val example = if (state.order == Order.Loved) lowerDespiteScore(books.itemSnapshotList.items.take(Page)) else null
-    Page("C3", title, onBack, actions = { FilterAction(state.genre, go) }) {
+    Page("C3", titleOf(state.genre, ranked), onBack, actions = { FilterAction(state.genre, go) }) {
         if (ranked) item(key = "orders") { Chips(Order.entries, setOf(state.order), { nameOf(it) }, onOrder) }
-        if (state.onlyYours) item(key = "yours") { Note(stringResource(R.string.best_yours)) }
+        val own = if (state.yours) R.string.best_only_yours else R.string.best_yours.takeIf { state.onlyYours }
+        if (own != null) item(key = "yours") { Note(stringResource(own)) }
         items(books.itemCount, key = books.itemKey { "book ${it.key}" }) { index ->
             books[index]?.let { one ->
                 Column {
@@ -104,6 +104,13 @@ internal fun BestScreen(
         }
         whatFollows(books)
     }
+}
+
+@Composable
+private fun titleOf(genre: String?, ranked: Boolean) = when {
+    !ranked -> genre ?: stringResource(R.string.free_books)
+    genre == null -> stringResource(R.string.best_books)
+    else -> stringResource(R.string.best_of, genre.replaceFirstChar(Char::lowercase))
 }
 
 /** What stands after the books that are there: more to come, a server that is silent, or that none fits. */

@@ -49,14 +49,25 @@ class DiscoveriesTest {
     }
 
     @Test
-    fun `what the server says of the reader's own books comes before the phone's, and only of those`() = runTest {
+    fun `what the server says of the reader's own books stands instead of the phone's, and only of those`() = runTest {
         phone.own("Read", "One", "Two", "Three")
         phone.finish("Read")
         val two = known("Two", "Two's author")
         phone.server.rows = listOf(says(Kind.BecauseOf, "Read", listOf(courts, two)))
         val board = start().mine.answered { it.rows.isNotEmpty() }
-        assertThat(board.rows.map { it.kind }).containsExactly(Kind.BecauseOf, Kind.Pick).inOrder()
+        assertThat(board.rows.map { it.kind }).containsExactly(Kind.Pick, Kind.BecauseOf).inOrder()
         assertThat(board.titles("BecauseOf Read")).containsExactly("Two")
+    }
+
+    @Test
+    fun `a row of the reader's own books has the name of the one of all books, and other books`() = runTest {
+        phone.own("One")
+        phone.server.rows = listOf(says(Kind.LovedInGenres, null, listOf(courts, known("One", "One's author"))))
+        val found = start()
+        suspend fun titles(yours: Boolean) =
+            found.row(Kind.LovedInGenres.name, yours).first { it != null }!!.books.map { it.book.title }
+        assertThat(titles(yours = true)).containsExactly("One")
+        assertThat(titles(yours = false)).containsExactly(courts.title, "One")
     }
 
     @Test

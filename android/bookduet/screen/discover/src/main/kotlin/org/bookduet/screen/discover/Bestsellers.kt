@@ -26,6 +26,7 @@ import org.bookduet.nav.To
 import org.bookduet.server.Advice
 import org.bookduet.server.asked
 import org.bookduet.ui.Chips
+import org.bookduet.ui.Heading
 import org.bookduet.ui.LinkText
 import org.bookduet.ui.Note
 import org.bookduet.ui.Page
@@ -34,22 +35,30 @@ import org.bookduet.ui.SoftText
 import org.bookduet.ui.dayText
 
 /** What one shop sells most, with the places it gave them: a book that is left out leaves a gap. */
-data class ShopsBest(val id: String, val name: String, val at: Long?, val books: List<IndexedValue<Suggestion>>) {
-    /** The best rated first, and those that nobody has rated yet last. */
-    fun byRating() = copy(
-        books = books.map { it.value }
-            .sortedWith(compareByDescending(nullsFirst(), Suggestion::score).thenByDescending(Suggestion::ratings))
-            .withIndex().toList()
-    )
+data class ShopsBest(
+    val id: String,
+    val name: String,
+    val at: Long?,
+    val books: List<IndexedValue<Suggestion>>,
+    /** Those that nobody has rated yet, where the others are sorted by what readers think. */
+    val unrated: List<Suggestion> = emptyList()
+) {
+    val isEmpty: Boolean get() = books.isEmpty() && unrated.isEmpty()
+
+    /** Those that many people love first. */
+    fun lovedFirst(): ShopsBest {
+        val (rated, unrated) = books.map { it.value }.partition { it.worth != null }
+        return copy(books = rated.sortedByDescending { it.worth }.withIndex().toList(), unrated = unrated)
+    }
 }
 
 /** What comes first in a list of bestsellers. */
-enum class BestsellerOrder { Sold, Rated }
+enum class BestsellerOrder { Loved, Sold }
 
 data class BestsellersState(
     val lists: List<ShopsBest> = emptyList(),
     val open: String? = null,
-    val order: BestsellerOrder = BestsellerOrder.Sold,
+    val order: BestsellerOrder = BestsellerOrder.Loved,
     val there: Boolean = true,
     val busy: Boolean = true,
     val failed: Boolean = false,
@@ -57,7 +66,7 @@ data class BestsellersState(
     val since: Long? = null
 ) {
     val shown: ShopsBest? get() = (lists.find { it.id == open } ?: lists.firstOrNull())
-        ?.let { if (order == BestsellerOrder.Rated) it.byRating() else it }
+        ?.let { if (order == BestsellerOrder.Loved) it.lovedFirst() else it }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -69,7 +78,7 @@ class BestsellersModel(
     private val clock: Clock
 ) : ViewModel() {
     private val open = MutableStateFlow<String?>(null)
-    private val order = MutableStateFlow(BestsellerOrder.Sold)
+    private val order = MutableStateFlow(BestsellerOrder.Loved)
     private val tries = MutableStateFlow(0)
     val today: LocalDate get() = LocalDate.now(clock)
 
@@ -139,11 +148,17 @@ internal fun BestsellersScreen(
     itemsIndexed(shown?.books.orEmpty(), key = { index, _ -> "${shown?.id} $index" }) { _, (place, one) ->
         BestRow(place + 1, one, onOpen)
     }
+    if (shown != null && shown.unrated.isNotEmpty()) {
+        item(key = "unrated") { Heading(stringResource(R.string.nobody_rated)) }
+        itemsIndexed(shown.unrated, key = { index, _ -> "${shown.id} unrated $index" }) { _, one ->
+            BestRow(null, one, onOpen)
+        }
+    }
     when {
         state.busy && state.lists.isEmpty() -> item(key = "waiting") { Waiting() }
         state.there && !state.failed && state.lists.isEmpty() ->
             item(key = "none") { Note(stringResource(R.string.bestsellers_none)) }
-        shown != null && shown.books.isEmpty() -> item(key = "nothing") { NoneFits() }
+        shown != null && shown.isEmpty -> item(key = "nothing") { NoneFits() }
     }
     item(key = "server") { ServerNote(state.there, state.failed, state.since, today, go, onAgain) }
 }
@@ -151,8 +166,8 @@ internal fun BestsellersScreen(
 @Composable
 private fun nameOf(order: BestsellerOrder) = stringResource(
     when (order) {
+        BestsellerOrder.Loved -> R.string.best_loved
         BestsellerOrder.Sold -> R.string.most_sold
-        BestsellerOrder.Rated -> R.string.best_rated
     }
 )
 
@@ -163,7 +178,7 @@ private fun HowSorted(list: ShopsBest?, order: BestsellerOrder, today: LocalDate
         val sorted = list?.let {
             when (order) {
                 BestsellerOrder.Sold -> stringResource(R.string.sold_as_counted, it.name)
-                BestsellerOrder.Rated -> stringResource(R.string.sold_best_rated)
+                BestsellerOrder.Loved -> stringResource(R.string.sold_best_loved, it.name)
             }
         }
         val updated = list?.at?.let {

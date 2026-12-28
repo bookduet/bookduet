@@ -24,8 +24,9 @@ import androidx.room.PrimaryKey
         ), Index("gone", "addedAt"), Index("gone", "series", "author", "openedAt"),
         Index("gone", "openedAt", "sortTitle", orders = [Direction.ASC, Direction.DESC, Direction.ASC]),
         Index("gone", "score", "ratings", orders = [Direction.ASC, Direction.DESC, Direction.DESC]),
+        Index("gone", "worth", orders = [Direction.ASC, Direction.DESC]),
         // All that looking for books with the same genres reads: see [NearQuery].
-        Index("gone", "genres", "score", "ratings", "language")
+        Index("gone", "genres", "worth", "language")
     ]
 )
 data class Work(
@@ -59,6 +60,8 @@ data class Work(
     /** Our score, as our server last said it. */
     val score: Double? = null,
     val ratings: Int = 0,
+    /** What [worthOf] says of the two, for sorting a large library by it. */
+    val worth: Double? = score?.let { worthOf(it, ratings) },
     /** When all who were asked for a score had answered. Then a book without one has no ratings. */
     val scoredAt: Long? = null,
     /** No source has it any more. It stays for what the reader did with it: notes, stars, reading time. */

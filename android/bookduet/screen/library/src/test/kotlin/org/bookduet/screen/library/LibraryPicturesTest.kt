@@ -55,7 +55,7 @@ class LibraryPicturesTest {
     @Test
     fun authors() = checkPictures("authors") {
         val all = listOf(AuthorOnShelf("Виктор Пелевин", 2), AuthorOnShelf("Roger Zelazny", 1))
-        Frame(LibraryPart.Authors) { AuthorsPart(paged(all), {}) }
+        Frame(LibraryPart.Authors) { AuthorsPart(listOf(AuthorOnShelf("Roger Zelazny", 1, read = 1)), paged(all), {}) }
     }
 
     @Test

@@ -96,6 +96,8 @@ class LibraryViewModel(private val parts: LibraryParts) : ViewModel() {
     val books: Flow<PagingData<ShelfBook>> = asked.flatMapLatest(shelf::books).cachedIn(viewModelScope)
     val series: Flow<PagingData<SeriesOnShelf>> = searched.flatMapLatest(shelf::series).cachedIn(viewModelScope)
     val authors: Flow<PagingData<AuthorOnShelf>> = searched.flatMapLatest(shelf::authors).cachedIn(viewModelScope)
+    val authorsRead: StateFlow<List<AuthorOnShelf>> = searched.flatMapLatest(shelf::authorsRead)
+        .stateIn(viewModelScope, whileShown, emptyList())
     val lists: StateFlow<ListsState> = combine(parts.lists.all, parts.readings.notMyTaste(), ::ListsState)
         .stateIn(viewModelScope, whileShown, ListsState())
 

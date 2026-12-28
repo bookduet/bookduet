@@ -42,6 +42,20 @@ fun samenessOf(title: String, author: String): String? {
     return if (names.isEmpty()) null else "${plainText(title)}|${names.joinToString(" ")}"
 }
 
+/**
+ * Who wrote it. Empty when a source has something else there: the name of a file, as programs that read a PDF put it, a
+ * word for "unknown", or no letter at all.
+ */
+internal fun authorIn(author: String): String = author.takeUnless { name ->
+    name.none { it.isLetter() } || FileName.containsMatchIn(name) || plainText(name) in Unknown
+}.orEmpty()
+
+private val FileName =
+    Regex("\\.(?:pdf|djvu?|docx?|txt|rtf|x?html?|epub|fb2|mobi|azw3?|chm|lit|prc|zip|rar)$", RegexOption.IGNORE_CASE)
+private val Unknown =
+    setOf("unknown", "unknown author", "author unknown", "неизвестен", "автор неизвестен", "неизвестный автор")
+        .map(::plainText).toSet()
+
 /** What the ten and the thirteen digits of one ISBN have in common. Null when [isbn] is neither. */
 internal fun isbnKey(isbn: String?): String? {
     val digits = isbn.orEmpty().filter { it.isDigit() || it == 'X' || it == 'x' }

@@ -78,7 +78,9 @@ data class MineState(
     val arrived: List<String> = emptyList(),
     val likedBy: Map<String, Int> = emptyMap(),
     /** Whether there is any book here at all. */
-    val hasBooks: Boolean = true
+    val hasBooks: Boolean = true,
+    /** Those the reader likes, for the lists of the best. */
+    val genres: List<String> = emptyList()
 )
 
 /** What the shops have for this reader. */

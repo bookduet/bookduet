@@ -87,9 +87,8 @@ class Discoveries(private val parts: SuggestionParts, private val clock: Clock, 
         }
     }
 
-    /** The row that is shown as [id]. */
-    fun row(id: String): Flow<SuggestionRow?> =
-        combine(mine, all) { mine, all -> all.row(id).takeIf { mine.row(id) == null } ?: mine.row(id) }
+    /** The row that is shown as [id], with the reader's own books only when it is [yours]. */
+    fun row(id: String, yours: Boolean): Flow<SuggestionRow?> = (if (yours) mine else all).map { it.row(id) }
 
     /** Asks the server again. */
     fun again() = tries.update { it + 1 }
@@ -179,7 +178,7 @@ class Discoveries(private val parts: SuggestionParts, private val clock: Clock, 
     private enum class Name(val key: String) { Mine("discover mine"), All("discover all") }
 
     private companion object {
-        val OfOwnBooks = listOf(Kind.BecauseOf, Kind.Pick, Kind.Short)
+        val OfOwnBooks = listOf(Kind.Pick, Kind.LovedInGenres, Kind.BecauseOf, Kind.Short, Kind.Genre)
 
         /** The world's taste doesn't change by the hour, and the reader's own is part of the question. */
         val Fresh = 12.hours

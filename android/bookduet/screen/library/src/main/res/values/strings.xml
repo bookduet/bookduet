@@ -73,7 +73,13 @@
     </plurals>
 
     <!-- Series and authors -->
-    <string name="read_and_yours">%1$s of %2$s read, you have %3$s</string>
+    <string name="you_have_all_read">You have all %1$s, %2$s</string>
+    <string name="you_have_some_read">You have %1$s of %2$s, %3$s</string>
+    <string name="so_many_read">%1$s read</string>
+    <string name="none_read">none read</string>
+    <string name="you_read_these">You read these</string>
+    <string name="all_a_to_z">All, A to Z</string>
+    <string name="books_and_read">%1$s, %2$s</string>
     <string name="you_have_of">%1$s. You have %2$s of %3$s.</string>
     <string name="finished_on">Finished %1$s</string>
     <string name="not_in_library">Not in your library</string>

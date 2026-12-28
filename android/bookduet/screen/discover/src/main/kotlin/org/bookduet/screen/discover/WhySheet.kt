@@ -28,6 +28,7 @@ import org.bookduet.library.Opinions
 import org.bookduet.library.Undo
 import org.bookduet.library.history.SaidOfOthers
 import org.bookduet.nav.BookRef
+import org.bookduet.nav.To
 import org.bookduet.store.Others
 import org.bookduet.store.PastBooks
 import org.bookduet.store.plainText
@@ -69,14 +70,15 @@ class SuggestionSays(
 
 data class WhyState(val one: Suggestion, val likedBy: Map<String, Int>)
 
-/** Why [book] is in [row]. It stays what it was when the reader hides the book. */
-class WhyModel(discoveries: Discoveries, says: SuggestionSays, others: Others, row: String, book: BookRef) :
+/** Why a book is in its row. It stays what it was when the reader hides the book. */
+class WhyModel(discoveries: Discoveries, says: SuggestionSays, others: Others, place: To.WhyThis) :
     ViewModel() {
     val state: StateFlow<WhyState?> = flow {
+        val book = place.book
         val same = (book as? BookRef.Elsewhere)?.let { others.of(it.id).first() }?.let { nameOf(it.title, it.author) }
         val likedBy = says.likedBy()
         emitAll(
-            discoveries.row(row).mapNotNull { found ->
+            discoveries.row(place.row, place.yours).mapNotNull { found ->
                 found?.books?.find { if (book is BookRef.Yours) it.yours?.work?.id == book.work else it.same == same }
             }.take(1).map { WhyState(it, likedBy) }
         )
@@ -84,9 +86,9 @@ class WhyModel(discoveries: Discoveries, says: SuggestionSays, others: Others, r
 }
 
 /** The row that is known as [id]. It stays what it was when the reader hides it. */
-class RowModel(discoveries: Discoveries, id: String) : ViewModel() {
+class RowModel(discoveries: Discoveries, id: String, yours: Boolean) : ViewModel() {
     val row: StateFlow<SuggestionRow?> =
-        discoveries.row(id).filterNotNull().stateIn(viewModelScope, whileShown, null)
+        discoveries.row(id, yours).filterNotNull().stateIn(viewModelScope, whileShown, null)
 }
 
 /** C6 */

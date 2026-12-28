@@ -1,5 +1,6 @@
 package org.bookduet.store
 
+import androidx.room.DatabaseView
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -42,6 +43,19 @@ data class Reading(
 fun dayOf(millis: Long, utcOffset: Int): LocalDate = LocalDate.ofEpochDay(Math.floorDiv(millis + utcOffset, DayMillis))
 
 private const val DayMillis = 86_400_000L
+
+/**
+ * The works the reader has finished, each once, and when: on this phone, or in a history they brought, whose apps often
+ * don't say on which day.
+ */
+@DatabaseView(viewName = "finished", value = FinishedSql)
+data class Finished(val work: Long, val at: Long)
+
+internal const val FinishedSql = "SELECT work, max(at) AS at FROM (" +
+    "SELECT work, finishedAt AS at FROM readings WHERE finishedAt IS NOT NULL UNION ALL " +
+    "SELECT past.work, coalesce(past.finishedAt, past.startedAt, 0) FROM past JOIN imports " +
+    "ON imports.id = past.import WHERE imports.done AND past.finished AND past.work IS NOT NULL " +
+    "AND past.`match` != 'Unsure') GROUP BY work"
 
 /** Text and audio have places of their own: a voice and an eye move at different steps. */
 enum class PlaceKind { Text, Audio }

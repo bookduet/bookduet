@@ -1,6 +1,7 @@
 package org.bookduet.server
 
 import kotlinx.serialization.Serializable
+import org.bookduet.store.worthOf
 
 // What the app and our server say to each other. docs/bookduet/api has a sample of each, which the tests of both
 // sides read, so that neither can change alone. A field that may be missing has a value here for when it is.
@@ -113,12 +114,23 @@ data class KnownBook(
     @Serializable
     data class Name(val title: String, val author: String)
 
+    /** Where it stands among the best. Null when nobody rated it. */
+    val worth: Double? get() = score?.let { worthOf(it, ratings) }
+
     /** Every title and author the reader's own may have. */
     val called: List<Pair<String, String>> get() = listOf(title to author) + names.map { it.title to it.author }
 }
 
 @Serializable
-data class KnownAuthor(val name: String, val books: Int, val score: Double? = null)
+data class KnownAuthor(
+    val name: String,
+    val books: Int,
+    val score: Double? = null,
+    /** Over all of their books. */
+    val ratings: Int = 0
+) {
+    val worth: Double? get() = score?.let { worthOf(it, ratings) }
+}
 
 /** GET search */
 @Serializable

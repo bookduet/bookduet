@@ -63,16 +63,22 @@ internal fun AllPart(
     if (board.there) item(key = "server") { server() }
 }
 
-/** Only a server knows them. Without one they are grey, and lead to what it is good for. */
+/**
+ * Only a server knows them. Without one they are grey, and lead to what it is good for, but the phone can sort the
+ * reader's own books by itself.
+ */
 @Composable
-private fun BestRated(genres: List<String>, isLocked: Boolean, go: (To) -> Unit) = Column {
-    Heading(stringResource(R.string.best_rated))
-    val lists = listOf(BestList.Bestsellers) + genres.take(MostGenres).map(BestList::OfGenre) + BestList.Authors +
-        BestList.Services
-    if (isLocked) {
+internal fun BestRated(genres: List<String>, isLocked: Boolean, go: (To) -> Unit, yours: Boolean = false) = Column {
+    val ofGenres = genres.take(MostGenres).map(BestList::OfGenre)
+    val lists = listOf(BestList.Bestsellers) + ofGenres + BestList.Authors + BestList.Services
+    // Among the reader's own they stand on top, where nothing else could be meant.
+    if (!yours) Heading(stringResource(R.string.best_rated))
+    if (isLocked && yours) {
+        Chips(ofGenres, emptySet(), { it.name }, { go(it.place(yours = true)) })
+    } else if (isLocked) {
         LockedChips(lists.map { it.name() }, stringResource(R.string.only_with_server), { go(To.WhatServerAdds) })
     } else {
-        Chips(lists, emptySet(), { it.name() }, { go(it.place) })
+        Chips(lists, emptySet(), { it.name() }, { go(it.place(yours)) })
     }
 }
 
@@ -84,15 +90,16 @@ private fun BestList.name() = when (this) {
     BestList.Services -> stringResource(R.string.by_service)
 }
 
-private val BestList.place get() = when (this) {
+/** Among the reader's own books when they are [yours]. What sells most is asked of the shops, whoever has it. */
+private fun BestList.place(yours: Boolean) = when (this) {
     BestList.Bestsellers -> To.Bestsellers
-    is BestList.OfGenre -> To.BestOf(name)
+    is BestList.OfGenre -> To.BestOf(name, yours = yours)
     BestList.Authors -> To.BestAuthors
     BestList.Services -> To.Filter()
 }
 
 private fun LazyListScope.nowAsAudio(row: SuggestionRow, taps: RowTaps, onNarrators: (Suggestion) -> Unit) {
-    item(key = row.id) { RowHeading(row, taps.go) }
+    item(key = row.id) { RowHeading(row, taps) }
     row.books.forEach { one ->
         item(key = "${row.id} ${one.key}") {
             val places = one.book.shops.size

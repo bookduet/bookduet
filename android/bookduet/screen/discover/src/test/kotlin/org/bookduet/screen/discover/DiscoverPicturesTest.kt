@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class DiscoverPicturesTest {
     private val today = LocalDate.of(2026, 12, 24)
-    private val taps = RowTaps({}, { _, _ -> }, {})
+    private val taps = RowTaps(yours = false, {}, { _, _ -> }, {})
     private val loved = SuggestionRow(
         Kind.LovedInGenres,
         "fantasy and classics",
@@ -33,7 +33,9 @@ class DiscoverPicturesTest {
             SuggestionRow(Kind.Short, books = listOf(magician.owned(), avalon.owned(2)))
         )
         Frame(DiscoverPart.Mine) {
-            MinePart(MineState(shown(rows), likedBy = mapOf("михаил булгаков" to 2)), today, taps, {}, {})
+            val liked = mapOf("михаил булгаков" to 2)
+            val state = MineState(shown(rows), likedBy = liked, genres = listOf("Fantasy", "Классика"))
+            MinePart(state, today, taps, {}, {})
         }
     }
 

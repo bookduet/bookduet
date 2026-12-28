@@ -69,6 +69,8 @@ data class WorkName(
 
 data class FinishedCopy(val copy: Long, val at: Long)
 
+private fun FoundBook.withAuthor() = copy(author = authorIn(author))
+
 private fun FoundBook.toWork(now: Long) = Work(
     0, title, author, series, seriesNumber, language, now, about = about, genres = genresText(), pages = pages,
     minutes = minutes, year = year, isbn = isbn, cover = cover
@@ -87,7 +89,8 @@ private fun Work.filledFrom(book: FoundBook) = copy(
 /** What the only source of a book says of it now. */
 private fun Work.correctedBy(book: FoundBook) = book.toWork(addedAt)
     .copy(
-        id = id, openedAt = openedAt, score = score, ratings = ratings, cover = book.cover ?: cover,
+        id = id, openedAt = openedAt, score = score, ratings = ratings, worth = worth,
+        cover = book.cover ?: cover,
         // Under another name the sites may know it.
         scoredAt = scoredAt.takeIf { title == book.title && author == book.author }
     )
@@ -113,7 +116,7 @@ abstract class Books {
      */
     @Transaction
     open suspend fun add(source: String, found: List<FoundBook>, now: Long) {
-        val books = found.filter { it.files.isNotEmpty() }.distinctBy { it.key }
+        val books = found.filter { it.files.isNotEmpty() }.distinctBy { it.key }.map { it.withAuthor() }
         val stored = books.map { it.key }.chunked(MaxVariables).flatMap { copiesOf(source, it) }.groupBy { it.key }
         val known = known(books, stored)
         val new = books.filter { it.key !in known }.groupBy { samenessOf(it.title, it.author) ?: it.key }.values
@@ -165,7 +168,7 @@ abstract class Books {
      */
     @Transaction
     open suspend fun letGoOthers(source: String, found: List<FoundBook>) {
-        val books = found.associateBy { it.key }
+        val books = found.associate { it.key to it.withAuthor() }
         val copies = books.keys.chunked(MaxVariables).flatMap { copiesOf(source, it) }
         val works = copies.map { it.work }.distinct().chunked(MaxVariables).flatMap { works(it) }
             .associate { it.work.id to it.work }
@@ -263,29 +266,44 @@ abstract class Books {
     @RawQuery
     protected abstract suspend fun idsOf(query: RoomRawQuery): List<Long>
 
+    /** One book alone is no series yet, whatever it says of itself. */
     @Query(
-        "SELECT series, works.author, count(readings.finishedAt) AS `read`, " +
-            "count(*) AS yours FROM works LEFT JOIN readings ON readings.work = works.id " +
-            "WHERE gone = 0 AND series IS NOT NULL GROUP BY series, author " +
-            "HAVING :match IS NULL OR max(works.id IN (SELECT rowid FROM words WHERE words MATCH :match)) " +
+        "SELECT series, works.author, count(finished.work) AS `read`, " +
+            "count(*) AS yours FROM works LEFT JOIN finished ON finished.work = works.id " +
+            "WHERE gone = 0 AND series IS NOT NULL GROUP BY series, author HAVING count(*) > 1 " +
+            "AND (:match IS NULL OR max(works.id IN (SELECT rowid FROM words WHERE words MATCH :match))) " +
             "ORDER BY max(works.openedAt) DESC, series"
     )
     abstract fun series(match: String?): PagingSource<Int, SeriesRow>
 
     /** The part that stands for a series: the first one not finished, or the first of all. */
     @Query(
-        "SELECT works.* FROM works LEFT JOIN readings ON readings.work = works.id WHERE gone = 0 " +
+        "SELECT works.* FROM works LEFT JOIN finished ON finished.work = works.id WHERE gone = 0 " +
             "AND series = :series AND author = :author " +
-            "ORDER BY finishedAt IS NOT NULL, seriesNumber IS NULL, seriesNumber, works.id LIMIT 1"
+            "ORDER BY finished.work IS NOT NULL, seriesNumber IS NULL, seriesNumber, works.id LIMIT 1"
     )
     abstract suspend fun faceOf(series: String, author: String): Work?
 
+    /**
+     * From A to Z, and then those that begin with no letter or that nobody knows. They are counted from an index alone,
+     * and only those that are shown are looked up.
+     */
     @Query(
-        "SELECT author, count(*) AS books FROM works WHERE gone = 0 " +
-            "AND (:start = '' OR sortAuthor LIKE :start || '%' OR sortAuthor LIKE '% ' || :start || '%') " +
-            "GROUP BY sortAuthor ORDER BY sortAuthor"
+        "SELECT (SELECT author FROM works WHERE id = one) AS author, books, 0 AS `read` FROM (" +
+            "SELECT sortAuthor, min(id) AS one, count(*) AS books FROM works WHERE gone = 0 AND $AuthorStarts " +
+            "GROUP BY sortAuthor) ORDER BY sortAuthor < 'a', sortAuthor = '', sortAuthor"
     )
     abstract fun authors(start: String): PagingSource<Int, AuthorRow>
+
+    /** Those the reader has read, the most read first. */
+    @Query(
+        "SELECT min(author) AS author, count(*) AS books, count(finished.work) AS `read` " +
+            "FROM works LEFT JOIN finished ON finished.work = works.id WHERE gone = 0 AND $AuthorStarts " +
+            "AND sortAuthor IN (SELECT sortAuthor FROM finished JOIN works ON works.id = finished.work " +
+            "WHERE gone = 0 AND sortAuthor != '') " +
+            "GROUP BY sortAuthor ORDER BY count(finished.work) DESC, sortAuthor LIMIT :limit"
+    )
+    abstract fun authorsRead(start: String, limit: Int): Flow<List<AuthorRow>>
 
     @Transaction
     @Query(
@@ -332,7 +350,10 @@ abstract class Books {
     abstract suspend fun setOpened(work: Long, now: Long)
 
     /** [at] is null while some who know more of it haven't answered. */
-    @Query("UPDATE works SET score = :score, ratings = :ratings, scoredAt = coalesce(:at, scoredAt) WHERE id = :work")
+    @Query(
+        "UPDATE works SET score = :score, ratings = :ratings, worth = $WorthOfAsked, " +
+            "scoredAt = coalesce(:at, scoredAt) WHERE id = :work"
+    )
     abstract suspend fun setScore(work: Long, score: Double?, ratings: Int, at: Long? = null)
 
     @Transaction
@@ -340,7 +361,7 @@ abstract class Books {
         scores.forEach { setScore(it.work, it.score, it.ratings, it.at) }
 
     @Query(
-        "UPDATE works SET score = :score, ratings = :ratings " +
+        "UPDATE works SET score = :score, ratings = :ratings, worth = $WorthOfAsked " +
             "WHERE id = :work AND score IS :was AND ratings = :ratingsWere"
     )
     protected abstract suspend fun changeScore(work: Long, was: Double?, ratingsWere: Int, score: Double, ratings: Int)
@@ -361,7 +382,7 @@ abstract class Books {
 
     /** The reader wants no ratings any more. */
     @Query(
-        "UPDATE works SET score = NULL, ratings = 0, scoredAt = NULL " +
+        "UPDATE works SET score = NULL, ratings = 0, worth = NULL, scoredAt = NULL " +
             "WHERE score IS NOT NULL OR scoredAt IS NOT NULL"
     )
     abstract suspend fun forgetScores()
@@ -486,6 +507,9 @@ abstract class Books {
     internal companion object {
         /** SQLite takes at most 32,766 in one question. */
         private const val MaxVariables = 10_000
+
+        private const val AuthorStarts =
+            "(:start = '' OR sortAuthor LIKE :start || '%' OR sortAuthor LIKE '% ' || :start || '%')"
 
         // Apart, so that a test can ask SQLite whether it answers them from an index.
         const val Search =

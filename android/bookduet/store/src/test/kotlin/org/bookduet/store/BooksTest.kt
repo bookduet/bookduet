@@ -254,6 +254,27 @@ class BooksTest {
     }
 
     @Test
+    fun `authors go from A to Z, and then come numbers and those that nobody knows`() = runTest {
+        fun by(author: String, title: String = "By $author") = FoundBook(title, title, author, listOf(FoundFile("pdf")))
+        val unknown = listOf("1314.pdf", "Mathcad 13.pdf", "...", "7", "Unknown", "Неизвестен", "")
+        val known = listOf("Ann", "Борис", "50 Cent", "Zoe")
+        books.add("calibre", (unknown + known).map { by(it) } + by("Zoe", "Another"), now = 1)
+        val some = PagingSource.LoadParams.Refresh<Int>(null, 20, false)
+        val all = books.authors("").load(some) as PagingSource.LoadResult.Page
+        assertThat(all.data).containsExactly(
+            AuthorRow("Ann", 1), AuthorRow("Zoe", 2), AuthorRow("Борис", 1), AuthorRow("50 Cent", 1), AuthorRow("", 7)
+        ).inOrder()
+        assertThat(books.authorsRead("", 9).first()).isEmpty()
+        val read = books.search("Another").single().id
+        database.readings().put(Reading(read, finishedAt = 1))
+        assertThat(books.authorsRead("", 9).first()).containsExactly(AuthorRow("Zoe", 2, read = 1))
+        assertThat(books.authorsRead("ann", 9).first()).isEmpty()
+        // The source names the file every time, which is no news.
+        books.add("calibre", listOf(by("1314.pdf")), now = 2)
+        assertThat(books.search("1314").single().author).isEmpty()
+    }
+
+    @Test
     fun `the names of all books come in parts`() = runTest {
         books.add("s", listOf(war, about, tree), now = 1)
         val first = books.names(after = 0, limit = 2)

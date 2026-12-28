@@ -141,8 +141,10 @@ class LibraryScreens(
                     model::sizeOf,
                     { go.to(To.Series(it.name, it.author)) }
                 )
-                LibraryPart.Authors ->
-                    AuthorsPart(model.authors.collectAsLazyPagingItems(), { go.to(To.Author(it)) })
+                LibraryPart.Authors -> {
+                    val read by model.authorsRead.collectAsStateWithLifecycle()
+                    AuthorsPart(read, model.authors.collectAsLazyPagingItems(), { go.to(To.Author(it)) })
+                }
                 LibraryPart.Lists -> {
                     val lists by model.lists.collectAsStateWithLifecycle()
                     ListsPart(

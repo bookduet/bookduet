@@ -91,8 +91,10 @@ disc = f'''{P}<div class="tb"><div class="search">{ic("se")}Title, author, or a 
 {h("Best rated")}<div class="chips"><span>Bestsellers</span><span>Fantasy</span><span>By author</span><span>By service</span></div>
 {h("Yours, now as audiobooks")}<div class="cont">{cov("guard",38,58)}<div class="fx"><b class="b">Белая гвардия</b><div class="s">From 2 places</div></div><span class="lk">See</span></div></div>''' + nav("Discover")
 mine = f'''{P}<div class="tb"><div class="search">{ic("se")}Title, author, or a mood</div></div>{seg("Mine")}
-{h("Because you finished Жизнь Пи",f"<i>{ic('mo')}</i>")}<div class="shelf">{cov("anan",58,88)}{cov("ampir",58,88,1)}{cov("magh",58,88)}{cov("guard",58,88)}</div>
-{h("Pick one for me")}<div class="card"><div class="cont">{cov("guard",42,64)}<div class="fx"><b class="b">Белая гвардия</b><div class="meta">{rate("4.3","48K")}</div><div class="s">You liked two other Bulgakov books.</div></div></div><div class="acts" style="margin-top:9px"><span class="pill on">Read</span><span class="pill">Another</span></div></div>
+<div class="chips" style="margin-top:10px"><span>Bestsellers</span><span>Fantasy</span><span>By author</span><span>By service</span></div>
+{h("Pick one for me",f"<i>{ic('mo')}</i>")}<div class="card"><div class="cont">{cov("guard",42,64)}<div class="fx"><b class="b">Белая гвардия</b><div class="meta">{rate("4.3","48K")}</div><div class="s">You liked two other Bulgakov books.</div></div></div><div class="acts" style="margin-top:9px"><span class="pill on">Read</span><span class="pill">Another</span></div></div>
+{h("Loved in your genres")}{rated(("anan","4.1","31K",""),("ampir","4.0","44K",1))}
+{h("Because you finished Жизнь Пи")}<div class="shelf">{cov("anan",58,88)}{cov("ampir",58,88,1)}{cov("magh",58,88)}{cov("guard",58,88)}</div>
 {h("Short, for one evening")}<div class="shelf">{cov("magh",58,88)}{cov("avalon",58,88)}{cov("anan",58,88)}</div></div>''' + nav("Discover")
 
 

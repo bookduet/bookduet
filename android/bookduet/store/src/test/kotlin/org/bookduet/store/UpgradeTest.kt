@@ -40,6 +40,31 @@ class UpgradeTest {
         database.close()
     }
 
+    @Test
+    fun `books of the second version have their place among the best, and no file for an author`() = runBlocking<Unit> {
+        val file = context.getDatabasePath("bookduet.db").also { it.parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            tablesOf(version = 2).forEach(old::execSQL)
+            fun book(id: Int, author: String, score: Double?, ratings: Int) = old.execSQL(
+                "INSERT INTO works (id, title, author, addedAt, sortTitle, sortAuthor, same, score, ratings, gone) " +
+                    "VALUES (?, 'Book', ?, 1, 'book', ?, 'same', ?, ?, 0)",
+                arrayOf<Any?>(id, author, plainText(author), score, ratings)
+            )
+            book(1, "Leo Tolstoy", 4.5, 1000)
+            book(2, "1314.pdf", 4.9, 10)
+            book(3, "...", null, 0)
+            old.version = 2
+        }
+        val database = DuetDatabase.open(context)
+        val works = List(3) { database.books().work(it + 1L).first()!! }
+        assertThat(works.map { it.worth }).containsExactly(4.0, worthOf(4.9, 10), null).inOrder()
+        assertThat(works.map { it.author }).containsExactly("Leo Tolstoy", "", "").inOrder()
+        assertThat(works.map { it.sortAuthor }).containsExactly("leo tolstoy", "", "").inOrder()
+        assertThat(works.map { it.same }).containsExactly("same", null, null).inOrder()
+        assertThat(database.nexts().bestUnread(3)).containsExactly(1L, 2L, 3L).inOrder()
+        database.close()
+    }
+
     /** What Room wrote down when that version was current. */
     private fun tablesOf(version: Int): List<String> {
         val written = "/org.bookduet.store.DuetDatabase/$version.json"

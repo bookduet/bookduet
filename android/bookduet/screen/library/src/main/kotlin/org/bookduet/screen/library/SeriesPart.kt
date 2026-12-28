@@ -58,15 +58,18 @@ fun SeriesPart(
 }
 
 @Composable
+internal fun readText(count: Int) =
+    if (count == 0) stringResource(R.string.none_read) else stringResource(R.string.so_many_read, numberText(count))
+
+@Composable
 private fun SeriesRow(series: SeriesOnShelf, sizeOf: suspend (SeriesOnShelf) -> Int?, onOpen: (SeriesOnShelf) -> Unit) {
     val known by produceState<Int?>(null, series.name, series.author) { value = sizeOf(series) }
     val total = maxOf(known ?: 0, series.yours)
-    val text = stringResource(
-        R.string.read_and_yours,
-        numberText(series.read),
-        numberText(total),
-        numberText(series.yours)
-    )
+    val text = if (series.yours == total) {
+        stringResource(R.string.you_have_all_read, numberText(total), readText(series.read))
+    } else {
+        stringResource(R.string.you_have_some_read, numberText(series.yours), numberText(total), readText(series.read))
+    }
     val said = series.name + " " + text
     Row(
         Modifier.fillMaxWidth().clickable { onOpen(series) }

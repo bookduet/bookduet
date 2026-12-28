@@ -129,6 +129,7 @@
     <string name="highest_rated">Highest rated</string>
     <string name="hidden_gems">Hidden gems</string>
     <string name="ranks_lower">Same score, fewer readers: it ranks lower.</string>
+    <string name="best_only_yours">Only books you have.</string>
     <string name="best_yours">These are your own books. With a server you see the best of all.</string>
     <string name="best_none">No book fits</string>
     <string name="best_none_text">Ask for fewer things in the filter, or for fewer ratings.</string>
@@ -152,7 +153,9 @@
     <!-- Bestsellers and authors -->
     <string name="most_sold">Most sold</string>
     <string name="sold_as_counted">Most sold first, as %1$s counts it.</string>
-    <string name="sold_best_rated">The same books, the best rated first.</string>
+    <string name="best_loved">Best loved</string>
+    <string name="sold_best_loved">What sells most on %1$s. A high score from many readers comes first.</string>
+    <string name="nobody_rated">Nobody has rated these yet</string>
     <string name="updated_today">Updated today.</string>
     <string name="updated_on">Updated %1$s.</string>
     <string name="change_country">Change country</string>

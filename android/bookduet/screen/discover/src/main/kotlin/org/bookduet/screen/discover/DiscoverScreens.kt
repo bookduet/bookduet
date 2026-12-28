@@ -43,8 +43,8 @@ class DiscoverScreens(
         // The four parts are one screen, so that each is where it was when one comes back to it.
         entry<To.Discover>(clazzContentKey = { "discover" }) { Discover(it.part, go) }
         entry<To.WhyThis> { Why(it, go) }
-        entry<To.RowOptions> { Options(it.row, go) }
-        entry<To.BestOf> { place -> place.row?.let { Whole(it, go) } ?: Best(place.genre, go) }
+        entry<To.RowOptions> { Options(it, go) }
+        entry<To.BestOf> { place -> place.row?.let { Whole(it, place.yours, go) } ?: Best(place, go) }
         entry<To.Filter> { place ->
             val model = viewModel { FilterModel(best.lists, search.advice, parts.ways, best.filter, place.genre) }
             val state by model.state.collectAsStateWithLifecycle()
@@ -84,9 +84,11 @@ class DiscoverScreens(
     private fun Discover(part: DiscoverPart, go: Go) {
         val model = viewModel { DiscoverModel(parts) }
         val scope = rememberCoroutineScope()
+        val yours = part == DiscoverPart.Mine
         val taps = RowTaps(
+            yours,
             opener(go),
-            { row, one -> scope.launch { go.to(To.WhyThis(row.id, parts.hand.open(one))) } },
+            { row, one -> scope.launch { go.to(To.WhyThis(row.id, parts.hand.open(one), yours)) } },
             go::to
         )
         val free by model.free.collectAsStateWithLifecycle()
@@ -99,8 +101,10 @@ class DiscoverScreens(
                     val arrived by model.arrived.collectAsStateWithLifecycle()
                     val likedBy by model.likedBy.collectAsStateWithLifecycle()
                     val hasBooks by model.hasBooks.collectAsStateWithLifecycle()
+                    val genres by model.genres.collectAsStateWithLifecycle()
                     LaunchedEffect(board.rows) { model.seen(board.rows) }
-                    MinePart(MineState(board, arrived, likedBy, hasBooks != false), model.today, taps, model::again) {
+                    val mine = MineState(board, arrived, likedBy, hasBooks != false, genres)
+                    MinePart(mine, model.today, taps, model::again) {
                         val book = it.yours ?: return@MinePart
                         if (book.hasText) go.to(To.Read(book.work.id)) else go.listen(book.work.id, hasText = false)
                     }
@@ -130,7 +134,7 @@ class DiscoverScreens(
 
     @Composable
     private fun Why(place: To.WhyThis, go: Go) {
-        val model = viewModel { WhyModel(parts.discoveries, parts.says, others, place.row, place.book) }
+        val model = viewModel { WhyModel(parts.discoveries, parts.says, others, place) }
         val state by model.state.collectAsStateWithLifecycle()
         val does = doing()
         val refused = stringResource(R.string.book_hidden)
@@ -157,8 +161,9 @@ class DiscoverScreens(
     }
 
     @Composable
-    private fun Options(id: String, go: Go) {
-        val row by viewModel { RowModel(parts.discoveries, id) }.row.collectAsStateWithLifecycle()
+    private fun Options(place: To.RowOptions, go: Go) {
+        val id = place.row
+        val row by viewModel { RowModel(parts.discoveries, id, place.yours) }.row.collectAsStateWithLifecycle()
         val genres by parts.ways.genres.collectAsStateWithLifecycle(emptyList())
         val does = doing()
         val hidden = stringResource(R.string.row_hidden)
@@ -168,9 +173,9 @@ class DiscoverScreens(
             onAll = {
                 go.to(
                     when (shown.kind) {
-                        Kind.LovedInGenres -> To.BestOf(genres.firstOrNull())
-                        Kind.Genre -> To.BestOf(shown.about)
-                        else -> To.BestOf(row = id)
+                        Kind.LovedInGenres -> To.BestOf(genres.firstOrNull(), yours = place.yours)
+                        Kind.Genre -> To.BestOf(shown.about, yours = place.yours)
+                        else -> To.BestOf(row = id, yours = place.yours)
                     }
                 )
             },
@@ -199,14 +204,14 @@ class DiscoverScreens(
     }
 
     @Composable
-    private fun Whole(id: String, go: Go) {
-        val row by viewModel { RowModel(parts.discoveries, id) }.row.collectAsStateWithLifecycle()
+    private fun Whole(id: String, yours: Boolean, go: Go) {
+        val row by viewModel { RowModel(parts.discoveries, id, yours) }.row.collectAsStateWithLifecycle()
         WholeRow(row, opener(go), go::back)
     }
 
     @Composable
-    private fun Best(genre: String?, go: Go) {
-        val model = viewModel { BestModel(best.lists, best.filter, genre) }
+    private fun Best(place: To.BestOf, go: Go) {
+        val model = viewModel { BestModel(best.lists, best.filter, place.genre, place.yours) }
         val state by model.state.collectAsStateWithLifecycle()
         BestScreen(state, model.books.collectAsLazyPagingItems(), model::show, opener(go), go::to, go::back)
     }

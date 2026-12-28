@@ -80,7 +80,7 @@ class AuthorViewModel(
     ) { known, _ ->
         val had = next.yoursOfAny(known.map { it.called })
         known.filterIndexed { index, _ -> index !in had }
-            .sortedWith(compareByDescending(nullsFirst<Double>()) { it.score })
+            .sortedWith(compareByDescending(nullsFirst<Double>()) { it.worth })
     }
 
     val state: StateFlow<AuthorState> = combine(

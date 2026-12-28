@@ -72,7 +72,7 @@ fun SortAndFilter(state: SortState, onChange: ((Shown) -> Shown) -> Unit, onShow
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             Heading(stringResource(R.string.sort_by))
             Chips(
-                Order.entries,
+                Order.entries - Order.Highest,
                 setOf(shown.order),
                 { nameOf(it) },
                 { onChange { s -> s.copy(order = it) } },
@@ -150,7 +150,7 @@ private fun nameOf(order: Order) = stringResource(
         Order.Opened -> R.string.by_opened
         Order.Title -> R.string.by_title
         Order.Author -> R.string.by_author
-        Order.Score -> R.string.by_score
+        Order.Score, Order.Highest -> R.string.by_score
         Order.Added -> R.string.by_added
     }
 )
