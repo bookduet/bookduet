@@ -100,23 +100,26 @@ abstract class Nexts {
     )
     abstract suspend fun languagesRead(): List<String>
 
-    /** Which of the books with these [Work.same] the reader has. */
-    @Query("SELECT same, id FROM works WHERE gone = 0 AND same IN (:names)")
-    abstract suspend fun yoursOf(names: List<String>): List<Yours>
+    /** Which of the books with these [Work.same] the reader has, or with [ever] once had. Those there are come last. */
+    @Query("SELECT same, id FROM works WHERE (gone = 0 OR :ever) AND same IN (:names) ORDER BY gone DESC")
+    abstract suspend fun yoursOf(names: List<String>, ever: Boolean): List<Yours>
 
-    @Query("SELECT called, id, title, author FROM works WHERE gone = 0 AND called IN (:names) ORDER BY id")
-    abstract suspend fun calledAny(names: List<String>): List<Called>
+    @Query(
+        "SELECT called, id, title, author FROM works WHERE (gone = 0 OR :ever) AND called IN (:names) ORDER BY gone, id"
+    )
+    abstract suspend fun calledAny(names: List<String>, ever: Boolean): List<Called>
 
     /**
      * The reader's own of the books named by title and author, by its place in [books]. "Wool (Wool Trilogy Series)" is
-     * the "Wool" of a shop, though one that is written the very same goes first.
+     * the "Wool" of a shop, though one that is written the very same goes first. With [ever] also those that no source
+     * has any more: what the reader thinks of a book outlives it.
      */
-    suspend fun yours(books: List<Pair<String, String>>): Map<Int, Long> {
+    suspend fun yours(books: List<Pair<String, String>>, ever: Boolean = false): Map<Int, Long> {
         val names = books.map { (title, author) -> samenessOf(title, author) }
-        val same = names.filterNotNull().distinct().chunked(MaxNames).flatMap { yoursOf(it) }
+        val same = names.filterNotNull().distinct().chunked(MaxNames).flatMap { yoursOf(it, ever) }
             .associate { it.same to it.id }
         val others = books.filterIndexed { index, _ -> names[index] !in same }.distinct()
-        val called = others.map { calledOf(it.first) }.distinct().chunked(MaxNames).flatMap { calledAny(it) }
+        val called = others.map { calledOf(it.first) }.distinct().chunked(MaxNames).flatMap { calledAny(it, ever) }
             .groupBy { it.called }
         val alike = others.associateWith { (title, author) ->
             called[calledOf(title)]?.find { isSameBook(title, author, it.title, it.author) }?.id
@@ -128,7 +131,8 @@ abstract class Nexts {
     @Query("SELECT '' AS called, id, title, author FROM works WHERE called IS NULL LIMIT :limit")
     protected abstract suspend fun uncalled(limit: Int): List<Called>
 
-    @Query("UPDATE works SET called = :called WHERE id = :work")
+    /** Not over what came with a new title in the meantime. */
+    @Query("UPDATE works SET called = :called WHERE id = :work AND called IS NULL")
     protected abstract suspend fun call(work: Long, called: String)
 
     @Transaction

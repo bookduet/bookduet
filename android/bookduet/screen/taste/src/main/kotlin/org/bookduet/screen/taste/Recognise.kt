@@ -72,7 +72,7 @@ class Recognise(
             id = past.id,
             match = if (match.sure) Match.Found else Match.Unsure,
             key = book.key,
-            work = nexts.yours(listOf(book.title to book.author))[0]
+            work = nexts.yours(listOf(book.title to book.author), ever = true)[0]
         )
     }
 

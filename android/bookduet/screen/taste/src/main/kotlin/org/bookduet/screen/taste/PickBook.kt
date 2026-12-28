@@ -19,7 +19,7 @@ import org.bookduet.store.Books
 import org.bookduet.store.Other
 import org.bookduet.store.PastBooks
 import org.bookduet.store.Work
-import org.bookduet.store.isNamed
+import org.bookduet.store.named
 import org.bookduet.store.plainText
 import org.bookduet.store.samenessOf
 
@@ -69,7 +69,9 @@ class PickBook(
 
     private fun joined(mine: List<Work>, known: List<KnownBook>): List<BookToPick> {
         val others = known.map { BookToPick(it.title, it.author, it.cover, other = it.toOther()) }
-            .groupBy { book -> mine.find { it.isNamed(book.title, book.author) }?.id }
+            .groupBy { book ->
+                (mine.named(book.title, book.author) ?: mine.find { it.toPick().same == book.same })?.id
+            }
         val own = mine.map { it.toPick().copy(other = others[it.id]?.first()?.other) }
         return (own + others[null].orEmpty()).distinctBy { it.same }.take(Most)
     }

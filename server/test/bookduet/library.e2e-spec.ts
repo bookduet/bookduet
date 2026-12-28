@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { Scores } from '../../src/bookduet/advice/messages';
+import { InfoService } from '../../src/bookduet/info/info.service';
 import { LibraryService } from '../../src/bookduet/library/library.service';
 import { authors, bookAuthors, bookMetadata, books } from '../../src/db/schema';
 import { seedLibrary } from '../e2e/app-harness';
@@ -54,7 +55,7 @@ describe('Looking up the whole library', () => {
     expect(fantlab()).toBe(before);
   });
 
-  it('looks a book up again when the site broke down, and passes one by that breaks it every time', async () => {
+  it('looks a book up again an hour after the site broke down', async () => {
     await add('Владения Хаоса', 'Роджер Желязны');
     const { 'api.fantlab.ru': usual } = world.sites;
     world.sites['api.fantlab.ru'] = () => new Response('', { status: 500 });
@@ -63,7 +64,13 @@ describe('Looking up the whole library', () => {
     await add('Ампир «В»', 'Виктор Пелевин');
     world.sites['api.fantlab.ru'] = usual;
     await library.everyMinute();
+    expect(await state()).toMatchObject({ done: 3, all: 4 });
+    const before = fantlab();
+    // The hour is over.
+    world.app.get(InfoService, { strict: false })['failed'].clear();
+    await library.everyMinute();
     expect(await state()).toMatchObject({ done: 4, all: 4 });
+    expect(fantlab()).toBeGreaterThan(before);
   });
 
   it('goes on with the same book when the site was silent, and stops when it is turned off', async () => {

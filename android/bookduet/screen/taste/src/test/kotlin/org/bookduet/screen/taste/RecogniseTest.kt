@@ -21,6 +21,7 @@ import org.bookduet.store.Import
 import org.bookduet.store.Match
 import org.bookduet.store.Past
 import org.bookduet.store.PastMatch
+import org.bookduet.store.Reading
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -105,6 +106,19 @@ class RecogniseTest {
         recognise(import, Server { Matches.Match(KnownBook("w1", "Белая гвардия", "Булгаков"), sure = true) })
         val work = books.all(import).single().work!!
         assertThat(database.readings().of(work).first()?.finishedAt).isEqualTo(9)
+    }
+
+    @Test
+    fun `also one that no source has any more`() = runTest {
+        val own = database.books()
+        own.add("phone", listOf(FoundBook("1", "Белая гвардия", "Булгаков", listOf(FoundFile("fb2")))), 1)
+        database.readings().put(Reading(own.search("гвардия").single().id, stars = 5))
+        own.removeSource("phone", keepSaved = false)
+        val import = brought(past("The White Guard", "Bulgakov"))
+        recognise(import, Server { Matches.Match(KnownBook("w1", "Белая гвардия", "Булгаков"), sure = true) })
+        val work = books.all(import).single().work
+        assertThat(work).isNotNull()
+        assertThat(database.readings().of(work!!).first()?.finishedAt).isEqualTo(9)
     }
 
     @Test

@@ -28,9 +28,14 @@ internal fun calledOf(title: String): String = titleKey(Title.of(title).bare)
 fun isSameBook(title: String, author: String, other: String, otherAuthor: String): Boolean =
     isSameAuthor(author, otherAuthor) && areOneTitle(Title.of(title), Title.of(other))
 
-/** Whether the work is the book of this title and author, however either is written. */
-fun Work.isNamed(title: String, author: String): Boolean = same != null && same == samenessOf(title, author) ||
-    calledOf(this.title) == calledOf(title) && isSameBook(this.title, this.author, title, author)
+/** The work that is the book of this title and author, however either is written. The very same goes first. */
+fun List<Work>.named(title: String, author: String): Work? {
+    val same = samenessOf(title, author)
+    val called = calledOf(title)
+    return find { same != null && it.same == same } ?: find {
+        (it.called ?: calledOf(it.title)) == called && isSameBook(it.title, it.author, title, author)
+    }
+}
 
 private fun isSameAuthor(one: String, other: String): Boolean {
     val (few, many) = listOf(nameWords(one), nameWords(other)).sortedBy { it.size }
@@ -40,7 +45,7 @@ private fun isSameAuthor(one: String, other: String): Boolean {
 private fun areOneTitle(one: Title, other: Title): Boolean {
     val called = titleKey(one.bare)
     return when {
-        one.isOther != other.isOther || differInVolume(one, other) -> false
+        one.other != other.other || differInVolume(one, other) -> false
         one.key == other.key -> one.key.isNotEmpty()
         called.isEmpty() || called != titleKey(other.bare) -> false
         // Two books of a series may differ only in how they are described.
@@ -54,8 +59,8 @@ private fun areOneTitle(one: Title, other: Title): Boolean {
 private fun differInVolume(one: Title, other: Title): Boolean {
     fun bothSay(a: String, b: String) = a.isNotEmpty() && b.isNotEmpty()
     fun differ(a: String, b: String) = bothSay(a, b) && a != b
-    val (nameA, addedA) = numbersIn(one.bare) to numbersIn(one.added)
-    val (nameB, addedB) = numbersIn(other.bare) to numbersIn(other.added)
+    val (nameA, addedA) = numbersOfName(one.bare) to numbersIn(one.added)
+    val (nameB, addedB) = numbersOfName(other.bare) to numbersIn(other.added)
     return if (bothSay(nameA, nameB) || bothSay(addedA, addedB)) {
         differ(nameA, nameB) || differ(addedA, addedB)
     } else {
@@ -70,10 +75,12 @@ private class Title(val whole: String, val bare: String, val behind: String, val
     /** Beside the title, the year or the count of an edition says nothing of the volume. */
     val added = "$behind $inside".replace(Edition, " ")
 
-    val isNumbered get() = numbersIn(behind.replace(Edition, " ")) != "" || NumberInWords.containsMatchIn(behind)
+    val isNumbered get() = numbersIn(behind.replace(Edition, " ")) != ""
 
-    /** Its brackets say that it is a part of the book, or made from it. */
-    val isOther = listOf(OtherBook, PartInside).any { rule -> Brackets.findAll(whole).any { it.value.contains(rule) } }
+    /** What its brackets say that it is, instead of the book itself. Empty for the book itself. */
+    val other: Set<Regex> = Brackets.findAll(whole).map { it.value.drop(1).dropLast(1).trim() }
+        .filterNot { it.contains(PlaceInSeries) }.map { it.replace(OfPublisher, "") }
+        .flatMap { said -> (OtherBooks + Several + AllOfIt + PartInside).filter { it.containsMatchIn(said) } }.toSet()
 
     companion object {
         fun of(written: String, isAdded: (String) -> Boolean = ::describes): Title {
@@ -102,7 +109,7 @@ private fun mayDescribe(subtitle: String): Boolean {
     return describes(subtitle) || isLong && !isOfOther(subtitle)
 }
 
-private fun isOfOther(subtitle: String) = OtherBook.containsMatchIn(subtitle) || PartOfIt.containsMatchIn(subtitle)
+private fun isOfOther(subtitle: String) = (OtherBooks + Several + PartOfIt).any { it.containsMatchIn(subtitle) }
 
 /** The same for every way to write a title: without case, accents, script, brackets or a leading article. */
 private fun titleKey(title: String): String {
@@ -122,7 +129,23 @@ private fun nameWords(author: String): Set<String> {
     return words.filter { it.length > 1 }.ifEmpty { words }.toSet()
 }
 
-private fun numbersIn(text: String) = Digits.findAll(text).joinToString(" ") { it.value }
+/** The numbers in a text, one after the other: "2" for "Book 2", "Book II" and "Книга вторая". */
+private fun numbersIn(text: String) = Numbered.findAll(text)
+    .joinToString(" ") { found -> "${valueOf(found.groupValues[1].ifEmpty { found.value })}" }
+
+/** Also "Rocky II". Behind a title it may say anything: "A Novel of World War II". */
+private fun numbersOfName(name: String) = numbersIn(name.replace(Roman) { "${valueOf(it.value)}" })
+
+private fun valueOf(number: String): Long {
+    val small = number.lowercase()
+    val word = maxOf(English.indexOf(small), Russian.indexOf(small))
+    return small.toLongOrNull() ?: if (word >= 0) word + 1L else romanOf(small)
+}
+
+private fun romanOf(number: String): Long {
+    val worth = number.map { RomanLetters[it] ?: 0 }
+    return worth.zip(worth.drop(1) + 0).sumOf { (each, next) -> if (each < next) -each else each }
+}
 
 /** The words of a text in plain Latin letters, spelt one way. */
 private fun plainWords(text: String): List<String> =
@@ -158,20 +181,21 @@ private const val Volume = "(?:book|vol\\.?|volume|part|книга|том|час
 private val OptionalMarks = Regex("([\\p{IsLatin}\\p{IsGreek}\\p{IsCyrillic}\\p{IsArabic}\\p{IsHebrew}])\\p{Mn}+")
 private val BetweenWords = Regex("[^\\p{L}\\p{M}\\p{N}]+")
 private val Spaces = Regex("\\s+")
-private val Digits = Regex("[0-9]+")
 private val Brackets = Regex("[(\\[][^)\\]]*[)\\]]")
-private val Subtitle = Regex("(.*\\S)(?:\\s*:|\\s+[-–—])\\s+(\\S.*)")
+private val Subtitle = Regex("(.*\\S)(?:\\s*:(?![0-9])\\s*|\\s+[-–—]\\s+)(\\S.*)")
 private val TwoNames = Regex("\\s*[;/]")
 private val Authors = Regex("\\s*[;&/]\\s*|\\s+(?:and|и)\\s+")
 private val Commas = Regex("\\s*,\\s*")
 private val Article = rule("^an?\\s")
 
-/** Another book than the one it is made from, or several books in one. */
-private val OtherBook = rule(
-    "$NoLetterBefore(?:graphic|comics?|manga|companion|guide|summary|workbook|cookbook|journal|collection|box set|" +
-        "omnibus|stories|novels|young\\s+(?:readers?['’]?s?|adult)\\s+edition|графическ\\p{L}*|комикс\\p{L}*|" +
-        "повести|рассказы|сборник|собрание)$NoLetterAfter|[0-9]\\s*[-–]\\s*[0-9]"
-)
+/** Another book than the one it is made from, or several books in one. Of two such books, each is another one again. */
+private val OtherBooks = listOf(
+    "graphic|comics?|manga|графическ\\p{L}*|комикс\\p{L}*",
+    "companion|guide|summary|workbook|cookbook|journal",
+    "collection|box(?:ed)?\\s+set|omnibus|stories|novels|повести|рассказы|сборник|собрание",
+    "young\\s+(?:readers?['’]?s?|adult)\\s+edition"
+).map { rule("$NoLetterBefore(?:$it)$NoLetterAfter") }
+private val Several = Regex("[0-9]\\s*[-–]\\s*[0-9]")
 
 /** Words that say what kind of book it is, or praise it. */
 private val Praise = rule(
@@ -189,14 +213,39 @@ private val InSeries = rule("\\S\\s+$Volume\\s+\\S+$|^(?:\\p{L}\\S*\\s+){1,4}[0-
 /** "Volume 2", "Роман. Том 2": a part of the book, not its place in a series. */
 private val PartOfIt = rule("^(?:(?:an?\\s+)?(?:novel|роман)[.,]?\\s+)?$Volume\\s+\\S")
 
-/** In brackets "Book 2" is mostly a place in a series, and "Volume 2" is not. */
-private val PartInside = rule("[(\\[]\\s*(?:vol\\.?|volume|part|том|часть)\\s+\\S")
+private val English = (
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen " +
+        "eighteen nineteen twenty"
+    ).split(' ')
+private val Russian = (
+    "перв втор трет четв пят шест седьм восьм девят десят одиннадцат двенадцат тринадцат четырнадцат пятнадцат " +
+        "шестнадцат семнадцат восемнадцат девятнадцат двадцат"
+    ).split(' ')
+
+/** "2", "II", "two" and "вторая". */
+private val Number = "[0-9]+|[ivx]+$NoLetterAfter|(?:${English.joinToString("|")})$NoLetterAfter|" +
+    "(?:${Russian.joinToString("|")})(?!надцат)"
 
 /** "Book Four", "Book IV", "Книга вторая" */
-private val NumberInWords = rule(
-    "$NoLetterBefore$Volume\\s+(?:[ivx]+$NoLetterAfter|one|two|three|four|five|six|seven|eight|nine|ten|" +
-        "перв|втор|трет|четв|пят|шест|седьм|восьм|девят|десят)"
+private val Numbered = rule("$NoLetterBefore$Volume\\s+($Number)|[0-9]+")
+
+private val RomanLetters = mapOf('i' to 1L, 'v' to 5L, 'x' to 10L)
+
+/** One letter alone may be anything, as in "Malcolm X". */
+private val Roman = Regex("(?<![\\p{L}\\p{N}])[IVX]{2,}(?![\\p{L}\\p{N}])")
+
+/** In brackets "Book 2" is mostly a place in a series, and "Volume 2" is not. */
+private val PartInside = rule("^(?:vol\\.?|volume|part|том|часть)\\s+(?:$Number|[a-z]$NoLetterAfter)")
+
+/** "(Trilogy)" is all of it, and "(Wool Trilogy)" says where this one belongs. The same goes for a collection. */
+private val AllOfIt = rule("^(?:(?:the|complete|whole|entire|full)\\s+)*(?:trilogy|series|трилогия)$")
+private val OfPublisher = rule(
+    "(?<!(?:^|\\s)(?:the|an?|complete|full|entire|whole|short|story|stories|books?|novels?|poetry|essays?|comics?|" +
+        "graphic|[0-9]{1,3}))\\s+collection$"
 )
+
+/** "(Hitchhiker's Guide to the Galaxy, #1)" */
+private val PlaceInSeries = Regex("#\\s*[0-9]")
 private val Edition = rule(
     "[0-9]{4,}|[0-9]+(?:st|nd|rd|th|-?\\p{L}{1,2})\\s+(?:\\p{L}+\\s+)?(?:edition|ed\\b|anniversary|издани)"
 )

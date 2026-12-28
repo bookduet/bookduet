@@ -93,6 +93,13 @@ class PickBookTest {
     }
 
     @Test
+    fun `one's own book without an author is one with the server's`() = runTest {
+        own("Beowulf" to "")
+        answer.value = Found(listOf(KnownBook("w1", "Beowulf", "")))
+        assertThat(picking(server).find("beowulf").first { it.single().other != null }.single().work).isNotNull()
+    }
+
+    @Test
     fun `one's own book is one with the server's, however a shop wrote it`() = runTest {
         own("Wool (Wool Trilogy Series)" to "Hugh Howey")
         answer.value = Found(listOf(KnownBook("w1", "Wool", "Hugh Howey"), KnownBook("w2", "Shift", "Hugh Howey")))

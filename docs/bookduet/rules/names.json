@@ -16,6 +16,8 @@
   {"title": "A Game of Thrones: The Story Continues Books 1-5", "called": "A Game of Thrones: The Story Continues Books 1-5"},
   {"title": "2001: A Space Odyssey", "called": "2001: A Space Odyssey"},
   {"title": "Chicken Soup for the Soul: 101 Stories to Open the Heart and Rekindle the Spirit", "called": "Chicken Soup for the Soul: 101 Stories to Open the Heart and Rekindle the Spirit"},
+  {"title": "Dune:A Novel (1st ed)", "called": "Dune"},
+  {"title": "Re:Zero", "called": "Re:Zero"},
   {"title": "(Untitled)", "called": "(Untitled)"}
  ],
  "searched": [
@@ -74,6 +76,23 @@
   {"what": "a volume and a Russian edition", "books": [["Дюна (книга 1)", "Фрэнк Герберт"], ["Дюна (5-е издание)", "Фрэнк Герберт"]], "answer": "sure"},
   {"what": "volumes with ordinals", "books": [["Дозор (1-я книга)", "Сергей Лукьяненко"], ["Дозор (2-я книга)", "Сергей Лукьяненко"]], "answer": "no"},
   {"what": "volumes of a title with a number", "books": [["Метро 2033 (том 1)", "Дмитрий Глуховский"], ["Метро 2033 (том 2)", "Дмитрий Глуховский"]], "answer": "no"},
-  {"what": "editions of two years", "books": [["Emma (1815)", "Jane Austen"], ["Emma (2003)", "Jane Austen"]], "answer": "sure"}
+  {"what": "editions of two years", "books": [["Emma (1815)", "Jane Austen"], ["Emma (2003)", "Jane Austen"]], "answer": "sure"},
+  {"what": "volumes with Roman numbers", "books": [["Henry IV, Part I", "William Shakespeare"], ["Henry IV, Part II", "William Shakespeare"]], "answer": "no"},
+  {"what": "volumes with Roman numbers in brackets", "books": [["War and Peace (Volume I)", "Leo Tolstoy"], ["War and Peace (Volume II)", "Leo Tolstoy"]], "answer": "no"},
+  {"what": "volumes in words", "books": [["The Survivors (Book One)", "Nathan Hystad"], ["The Survivors (Book Two)", "Nathan Hystad"]], "answer": "no"},
+  {"what": "volumes in Russian words", "books": [["Тихий Дон (книга первая)", "Михаил Шолохов"], ["Тихий Дон (книга вторая)", "Михаил Шолохов"]], "answer": "no"},
+  {"what": "volumes in Russian words that begin alike", "books": [["Тихий Дон (часть пятая)", "Михаил Шолохов"], ["Тихий Дон (часть пятнадцатая)", "Михаил Шолохов"]], "answer": "no"},
+  {"what": "titles that end with a Roman number", "books": [["Rocky II", "Julia Sorel"], ["Rocky III", "Julia Sorel"]], "answer": "no"},
+  {"what": "one number, written in two ways", "books": [["The Survivors (Book One)", "Nathan Hystad"], ["The Survivors (The Survivors, #1)", "Nathan Hystad"]], "answer": "sure"},
+  {"what": "a war with a number in the description", "books": [["Beneath a Scarlet Sky: A Novel of World War II", "Mark Sullivan"], ["Beneath a Scarlet Sky", "Mark Sullivan"]], "answer": "sure"},
+  {"what": "a guide that is a novel", "books": [["A Good Girl's Guide to Murder (A Good Girl's Guide to Murder, #1)", "Holly Jackson"], ["A Good Girl's Guide to Murder", "Holly Jackson"]], "answer": "sure"},
+  {"what": "a guide to the galaxy", "books": [["The Hitchhiker's Guide to the Galaxy (Hitchhiker's Guide to the Galaxy, #1)", "Douglas Adams"], ["The Hitchhiker's Guide to the Galaxy", "Douglas Adams"]], "answer": "sure"},
+  {"what": "a boy called Том, which also means volume", "books": [["Приключения Тома Сойера (Том Сойер, #1)", "Марк Твен"], ["Приключения Тома Сойера", "Марк Твен"]], "answer": "sure"},
+  {"what": "a publisher's collection", "books": [["Neverwhere (London Below Collection)", "Neil Gaiman"], ["Neverwhere", "Neil Gaiman"]], "answer": "sure"},
+  {"what": "a collection in brackets", "books": [["Neverwhere (The Complete Collection)", "Neil Gaiman"], ["Neverwhere", "Neil Gaiman"]], "answer": "maybe"},
+  {"what": "all of a series in a box", "books": [["The Hunger Games (Boxed Set)", "Suzanne Collins"], ["The Hunger Games", "Suzanne Collins"]], "answer": "maybe"},
+  {"what": "all three", "books": [["The Hunger Games (Trilogy)", "Suzanne Collins"], ["The Hunger Games", "Suzanne Collins"]], "answer": "maybe"},
+  {"what": "two books made from one", "books": [["Dune (The Graphic Novel)", "Frank Herbert"], ["Dune (Companion Guide)", "Frank Herbert"]], "answer": "maybe"},
+  {"what": "no space behind the colon", "books": [["Dune:A Novel (1st ed)", "Frank Herbert"], ["Dune", "Frank Herbert"]], "answer": "sure"}
  ]
 }

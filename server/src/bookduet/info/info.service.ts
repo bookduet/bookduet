@@ -26,7 +26,7 @@ const AT_ONCE = 6;
 export type Reply = 'Rated' | 'Unrated' | 'Missing' | 'NotYet' | 'Silent' | 'Off' | 'SignIn';
 
 /** How looking a book up went: a site was asked, there was nothing to ask, a site broke down, or one has had enough for today. */
-export type Ahead = 'asked' | 'known' | 'failed' | 'closed';
+export type Ahead = 'asked' | 'known' | 'failed' | 'waits' | 'closed';
 
 /** Asks the sites a reader uses, and remembers what they say. */
 @Injectable()
@@ -113,12 +113,19 @@ export class InfoService {
     const able = used.filter(({ source }) => source.kind === 'Ratings' && !source.askFirst && !source.needsLogin && !source.file);
     const known = await this.repository.facts([work.id]);
     const asking = able.filter((one) => due(one, known, false));
+    let waits = false;
     for (const each of asking) {
       const isOpen = () => this.sites.open(each.source, each.token, false);
-      if (isOpen()) await this.look(work, each, false);
       if (!isOpen()) return 'closed';
+      if (this.hasFailed(work, each)) {
+        waits = true;
+        continue;
+      }
+      await this.look(work, each, false);
+      if (!isOpen()) return 'closed';
+      if (this.hasFailed(work, each)) return 'failed';
     }
-    if (asking.some((each) => this.hasFailed(work, each))) return 'failed';
+    if (waits) return 'waits';
     return asking.length > 0 ? 'asked' : 'known';
   }
 
