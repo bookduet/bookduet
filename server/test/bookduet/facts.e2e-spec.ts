@@ -60,12 +60,13 @@ describe("The server's facts about books", () => {
   it('says which books are still being looked up, and looks nothing up when asked not to', async () => {
     const ask = async (body: object) => (await world.ask('POST', 'scores', body)).body as Scores;
     const book = { title: 'Never heard of', author: 'Nobody Known' };
-    world.asked.length = 0;
+    // Sites may still be asked about the other one, for the test before.
+    const askedAboutIt = () => world.asked.filter((address) => address.includes('Never'));
     expect(await ask({ books: [GUARD, book], look: false })).toMatchObject({ scores: [{ ratings: 3100 }, null], looking: [] });
-    expect(world.asked).toEqual([]);
+    expect(askedAboutIt()).toEqual([]);
     expect(await ask({ books: [GUARD, book] })).toMatchObject({ looking: [1], settled: [0] });
     await vi.waitFor(async () => expect(await ask({ books: [GUARD, book] })).toMatchObject({ looking: [], settled: [0, 1] }), 10_000);
-    expect(hosts()).toContain('api.fantlab.ru');
+    expect(askedAboutIt().map((address) => new URL(address).host)).toContain('api.fantlab.ru');
   });
 
   it('says which books of a history are still being looked up, and knows them once they are', async () => {
