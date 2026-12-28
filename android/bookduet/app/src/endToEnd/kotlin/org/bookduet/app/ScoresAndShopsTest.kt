@@ -9,9 +9,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.SourcesArea.told
 import org.bookduet.app.world.HomeServer
+import org.bookduet.app.world.NotAskedYet
 import org.bookduet.app.world.answer
 import org.bookduet.app.world.scores
 import org.bookduet.app.world.type
+import org.bookduet.nav.To
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -69,18 +71,50 @@ class ScoresAndShopsTest : Checks() {
     @Test
     fun `Hardcover asks one to sign in on its own page`() =
         walk("I8", knows("Times", needsLogin = false, signedIn = false)) {
-            see("I8", "Needs you to sign in")
+            see("I8", "Free account needed")
             tap("I8", "Hardcover")
             expect("I7")
         }
 
     @Test
-    fun `without our server Hardcover still brings shelves and says what its scores need`() = walk("I7") {
-        runBlocking { world.database.connections().delete(HomeServer.Id) }
-        see("I7", "Your own server does this. Add it first.")
+    fun `without our server Hardcover brings shelves and the phone uses its scores`() = walk("I18") {
+        tap("I18", "Hardcover")
+        see("I7", "Use its scores")
         tap("I7", "Sign in with the browser")
         expect("G3")
+        open(To.RatingSources)
+        assertThat(soon { isOn("I18", "Hardcover") == true }).isTrue()
+        open(To.Hardcover)
+        tap("I7", "Use its scores")
+        open(To.RatingSources)
+        assertThat(soon { isOn("I18", "Hardcover") == false }).isTrue()
         assertThat(world.serverTold).isEmpty()
+    }
+
+    @Test
+    fun `who wants no ratings sees none and nobody is asked`() = walk("I18") {
+        tap("I18", "Show ratings")
+        assertThat(soon { isOn("I18", "Show ratings") == false && !exists("Open Library") }).isTrue()
+        world.asksForRatings.clear()
+        open(To.Library())
+        assertThat(sees("B2", "Черный маг")).isTrue()
+        assertThat(soon { !exists("4.3") }).isTrue()
+        assertThat(world.asksForRatings).isEmpty()
+        open(To.Sources)
+        see("I1", "Off")
+    }
+
+    @Test
+    fun `a site that is off is no longer asked`() = walk("I18", NotAskedYet) {
+        tap("I18", "Show ratings")
+        tap("I18", "FantLab")
+        assertThat(soon { isOn("I18", "FantLab") == false }).isTrue()
+        world.asksForRatings.clear()
+        open(To.Library())
+        assertThat(later { score("Жизнь Пи") != null }).isTrue()
+        assertThat(world.asksForRatings.filter { it.startsWith("/search-works") }).isEmpty()
+        open(To.Sources)
+        see("I1", "1 source on")
     }
 
     @Test

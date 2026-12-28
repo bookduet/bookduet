@@ -14,6 +14,8 @@ import org.bookduet.app.world.HomeServerAnswers
 import org.bookduet.app.world.HomeServerBrowser
 import org.bookduet.app.world.HomeServerConnected
 import org.bookduet.app.world.KomgaAnswers
+import org.bookduet.app.world.NoServerOfOurs
+import org.bookduet.app.world.RatingSites
 import org.bookduet.app.world.browserComesBack
 import org.bookduet.app.world.type
 import org.bookduet.nav.To
@@ -105,6 +107,9 @@ object SourcesArea : Area('I') {
         from("I8", "I9", "Goodreads")
         tapping("I9", "Turn on", "have it on") { isOn("I8", "Goodreads") == true && told("goodreads", """"on":true""") }
         tapping("I9", "Leave off", "leave it off") { isOn("I8", "Goodreads") == false && !told("goodreads", "on") }
+        tapping("I8", "Sign in", "open its page") { shows(listOf("I7")) }
+        arriving("I18", To.RatingSources, DrawnLibrary, NoServerOfOurs, RatingSites, HardcoverSite)
+        from("I18", "I19", "What a server adds")
         from("I1", "I11", "Shops and free books")
         from("I11", "I12", "Amazon and Audible")
     }

@@ -21,6 +21,7 @@ T = {
     "B7": ("Sort and filter", "Also hides or shows a source.", m.b7), "B8": ("Library: series", "", m.b8), "B9": ("Library: authors", "", m.b9),
     "B10": ("Library: lists", "Your own lists, and two that are always there.", m.b10), "B11": ("An author", "Yours first, then the rest.", m.b11),
     "B12": ("Add to a list", "", m.b12), "B13": ("Playing while you browse", "On every tab. Tap it to go back to the book.", m.b13),
+    "B14": ("Asked once", "Without a server, the first time there are books.", m.b14),
     "C1": ("My books", "Discover opens here.", s.mine), "C2": ("Everything", "Scores out of 5, with the number of ratings.", s.disc),
     "C3": ("Best of a genre", "Many happy readers come first.", s.best), "C4": ("Filter", "Pick one source here for its own list.", s.filt),
     "C5": ("Search", "Yours first, then free, then shops.", s.search), "C6": ("Why this book?", "Long-press a suggestion.", s.why),
@@ -55,6 +56,7 @@ T = {
     "I10": ("A connected server", "", s.detail), "I11": ("Shops and free books", "Only what works in your country.", m.i11), "I12": ("One shop", "Its own country, if yours differs.", m.i12),
     "I13": ("Another catalogue", "Any OPDS address you use.", m.i13), "I14": ("Komga or Kavita", "", m.i14), "I15": ("Connection details", "For unusual servers.", m.i15),
     "I16": ("Libraries to show", "", m.i16), "I17": ("Are you sure?", "Only before something that can't be undone.", m.i17),
+    "I18": ("Ratings without a server", "What works here, and what doesn't.", m.i18), "I19": ("What a server adds", "One page, opened from every place that needs a server.", m.i19),
 }
 
 HERE, WEB, PHONE, UNDO = "here", "browser or other app", "Android's own screen", "at once, with undo (C12)"
@@ -79,6 +81,7 @@ GO = {
     "A4": {"Dune.azw": "B6", "Emma.azw3": "B6", "old-scan.fb2": "B6"},
     "B1": {"Listen": "E3", "Read": "E1"}, "B5": {"Listen": "E3", "Read": "E1"}, "B13": {"Listen": "E3", "Read": "E1", "[mini player]": "E3"},
     "B2": {**TABS, **here("On this phone", "Audiobooks", "Unread")}, "B7": {**here("Last opened", "Title", "Author", "Added", "3.5", "4.0", "4.3", "Unread", "Finished", "Has audiobook", "Not my taste", "This phone", "Home server"), "Show 403 books": "B2"},
+    "B14": {**TABS, **here("On this phone", "Audiobooks", "Unread", "Not now", "Show ratings")},
     "B3": {"Read": "E1", "Sign of the Unicorn": "D2", "The Hand of Oberon": "D2"},
     "B4": {**here("All"), "Save to this phone": "F7", "Mark as finished": UNDO, "Not my taste": UNDO},
     "B6": {"Open in Kindle": WEB, "Find it elsewhere": "D2"},
@@ -143,13 +146,14 @@ GO = {
     "I11": {"Change": "H6", **dict.fromkeys(("Kobo", "Libro.fm", "Amazon and Audible", "Litres"), "I12")}, "I12": {"Amazon": "H13", "Audible": "H13", "Bring my history": "G7", "Use their ratings": "I8"},
     "I13": {"Connect": "I10, or I6 if it fails"}, "I14": {"Kavita": HERE, "Sign in": "I10, or I6 if it fails", "Use an API key": HERE},
     "I15": {"Trust my certificate": PHONE, "Client certificate": PHONE, "X-Access-Id": HERE, "Add a header": HERE}, "I17": here("Remove", "Keep it"),
+    "I18": {"Hardcover": "I7", "Sign in": "I7", "Goodreads, LiveLib, Amazon, Audible": "I19", "What a server adds": "I19"}, "I19": {"How to set one up": WEB, "I have one, connect it": "I2"},
 }
 GO["E11"] = {n: ("E1" if n != "звезда" else HERE) for n in taps(m.e11)}
 GO["D8"].update({n: HERE for n in ("Глава 1", "Глава 2", "Глава 3")})
 # Ways in that aren't a tap on a listed element.
-WAYS = {"A1": "first start", "B1": "the Home tab", "B2": "the Library tab", "C1": "the Discover tab", "F1": "the More tab", "B4": "long-press a book in B2", "B5": "Home without a connection",
+WAYS = {"A1": "first start", "B1": "the Home tab", "B2": "the Library tab", "C1": "the Discover tab", "F1": "the More tab", "B4": "long-press a book in B2", "B14": "the Library tab without a server", "B5": "Home without a connection",
         "C6": "long-press a suggestion in C1 or C2", "C12": "after any action with undo", "C13": "a search with no result", "E2": "tap the middle of E1", "E6": "long-press a word in E1", "E8": "opening a book that is further along elsewhere",
-        "D9": "a free cover in C7", "B13": "leaving a book that is playing", "I9": "a switch in the lower group of I8", "A3": "Home without books", "D10": "coming back from a shop", "H13": "any setting with a few values"}
+        "D9": "a free cover in C7", "B13": "leaving a book that is playing", "I9": "a switch in the lower group of I8", "A3": "Home without books", "D10": "coming back from a shop", "I18": "Ratings in I1 without a server", "H13": "any setting with a few values"}
 
 LEADS = {HERE: "here", WEB: "browser", PHONE: "android", UNDO: "undo"}
 problems, seen, screens = [], set(WAYS), []

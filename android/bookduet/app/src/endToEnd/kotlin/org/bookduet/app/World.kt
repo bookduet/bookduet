@@ -37,6 +37,7 @@ import org.bookduet.app.world.PaperPage
 import org.bookduet.nav.Outside
 import org.bookduet.nav.PickedFile
 import org.bookduet.player.Speech
+import org.bookduet.ratings.RatingChoices
 import org.bookduet.screen.reader.page.Pages
 import org.bookduet.screen.reader.page.WebPages
 import org.bookduet.screen.start.Started
@@ -78,6 +79,9 @@ class World private constructor(private val queries: ThreadPoolExecutor, val dat
     val network = CopyOnWriteArrayList<(RecordedRequest) -> MockResponse?>()
     var offline = false
 
+    /** What the phone itself asked sites with ratings. */
+    val asksForRatings = CopyOnWriteArrayList<String>()
+
     /** What the reader changed about a source on our server: which, and how. */
     val serverTold = CopyOnWriteArrayList<Pair<String, String>>()
 
@@ -113,6 +117,7 @@ class World private constructor(private val queries: ThreadPoolExecutor, val dat
         runBlocking {
             // Someone who used the app before. The very first start is a part of its own.
             database.settings().put(Setting(Started.name, "true"))
+            database.settings().put(Setting(RatingChoices.Shown.name, RatingChoices.Show.Yes.name))
             parts.forEach { with(it) { add() } }
         }
     }

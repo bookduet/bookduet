@@ -36,6 +36,12 @@ class ScoreScreens(
             Refusals(model.refused)
             RatingsScreen(view, model.accounts, model, go::to, go::back)
         }
+        entry<To.WhatServerAdds> {
+            val outside = LocalOutside.current
+            val messages = LocalMessages.current
+            val none = stringResource(R.string.no_browser_here)
+            ServerAddsScreen({ if (!outside.open(it)) messages.say(none) }, go::to, go::back)
+        }
         entry<To.Shops> {
             val model = viewModel { shops() }
             val view by model.view.collectAsStateWithLifecycle()

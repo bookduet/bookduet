@@ -36,6 +36,7 @@ class LibraryDrawingsTest : Checks() {
     @Test fun B11() = drawing("B11")
     @Test fun B12() = drawing("B12")
     @Test fun B13() = drawing("B13")
+    @Test fun B14() = drawing("B14")
 }
 
 /** C */
@@ -166,6 +167,8 @@ class SourcesDrawingsTest : Checks() {
     @Test fun I15() = drawing("I15")
     @Test fun I16() = drawing("I16")
     @Test fun I17() = drawing("I17")
+    @Test fun I18() = drawing("I18")
+    @Test fun I19() = drawing("I19")
 }
 
 class EveryDrawingTest {

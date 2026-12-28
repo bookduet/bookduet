@@ -46,6 +46,7 @@ fun BookGrid(
     taps: BookTaps,
     modifier: Modifier = Modifier,
     state: LazyGridState = rememberLazyGridState(),
+    before: LazyGridScope.() -> Unit = {},
     after: LazyGridScope.() -> Unit = {}
 ) {
     LazyVerticalGrid(
@@ -56,6 +57,7 @@ fun BookGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        before()
         items(books.itemCount, key = books.itemKey { it.work.id }) { index ->
             val book = books[index]
             if (book == null) {

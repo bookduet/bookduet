@@ -33,9 +33,10 @@ Your place, notes and finished books go to every server that can keep them, when
 ## Find the next book
 
 - **Mine**, where Discover opens, needs no internet. It suggests from what you have.
-- With a BookDuet server there are also other books, scores, bestsellers and prices.
-- **The score** is one number out of 5, from all sites you use, with how many people rated the book. A 4.6 from ten thousand readers comes before a 5.0 from three. How a book is read has a score of its own and never changes the book's.
-- Sites without an official way in, such as Goodreads, Amazon and LiveLib, are off until you turn them on in Sources, Ratings. The app says what that means.
+- With a BookDuet server there are also other books, bestsellers and prices.
+- **The score** under a cover is one number out of 5, from all sites you use, with how many people rated the book. A 4.6 from ten thousand readers comes before a 5.0 from three. How a book is read has a score of its own and never changes the book's.
+- Without a server the app asks two open sites itself, Open Library and FantLab, once you say so in the Library. A server asks more, also about books that are only on your phone. "Not rated" means that every site was asked and nobody has rated the book there. Change all this in Sources, Ratings.
+- Sites without an official way in, such as Goodreads, Amazon and LiveLib, need a server and are off until you turn them on. The app says what that means.
 - To say what you like, open More, Your taste. "Not my taste" keeps a book out of suggestions without removing it.
 
 ## Bring your history

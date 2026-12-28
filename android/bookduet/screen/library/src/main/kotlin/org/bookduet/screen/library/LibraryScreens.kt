@@ -131,12 +131,9 @@ class LibraryScreens(
         LibraryFrame(part, text, model::search, { go.to(To.SortAndFilter) }, { go.to(To.Library(it)) }) {
             when (part) {
                 LibraryPart.Books -> shown?.let {
-                    BooksPart(
-                        it,
-                        books,
-                        grid,
-                        taps
-                    ) { how -> scope.launch { model.change(how) } }
+                    val sites by model.sitesToAsk.collectAsStateWithLifecycle()
+                    val ask = if (sites.isEmpty()) null else AskForRatings(sites, model::showRatings)
+                    BooksPart(it, books, grid, taps, ask) { how -> scope.launch { model.change(how) } }
                 }
                 LibraryPart.Series -> SeriesPart(
                     model.series.collectAsLazyPagingItems(),

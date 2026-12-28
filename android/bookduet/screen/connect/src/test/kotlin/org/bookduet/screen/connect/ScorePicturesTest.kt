@@ -6,6 +6,8 @@ import java.lang.reflect.Proxy
 import org.bookduet.library.ShopSite
 import org.bookduet.library.history.HistoryProblem
 import org.bookduet.library.history.SignIn
+import org.bookduet.ratings.PhoneSites
+import org.bookduet.ratings.RatingSite
 import org.bookduet.screen.connect.AccountView.Step
 import org.bookduet.screen.connect.ServerSources.View
 import org.bookduet.server.InfoSource
@@ -30,7 +32,7 @@ class ScorePicturesTest {
     private fun Account(view: AccountView) = AccountScreen(view, nothing(), {}, {}, {})
 
     @Test
-    fun account() = checkPictures("account") { Account(AccountView(R.string.browser, signIn, server = true)) }
+    fun account() = checkPictures("account") { Account(AccountView(R.string.browser, signIn, canScore = true)) }
 
     @Test
     fun accountIn() = checkPictures("account-in") {
@@ -53,13 +55,42 @@ class ScorePicturesTest {
             InfoSource("audible", "Audible", Kind.Ratings, on = true, unofficial = true, narration = true),
             InfoSource("yandex", "Яндекс Книги", Kind.Ratings, on = false, unofficial = true, reactionsOnly = true)
         )
-        RatingsScreen(View.Known(all), emptySet(), nothing(), {}, {})
+        RatingsScreen(RatingSources.View(true, View.Known(all)), emptyMap(), nothing(), {}, {})
     }
+
+    private fun site(name: String, about: Int, isReady: Boolean = true) = PhoneSites.Turned(
+        object : RatingSite by nothing() {
+            override val id = name
+            override val name = name
+            override val about = about
+        },
+        isOn = true,
+        isReady
+    )
+
+    private val alone = listOf(
+        site("Open Library", R.string.adds_library),
+        site("Hardcover", R.string.free_account, isReady = false),
+        site("Another", R.string.free_account, isReady = false)
+    )
 
     @Test
     fun ratingsAlone() = checkPictures("ratings-alone") {
-        RatingsScreen(View.NoServer, emptySet(), nothing(), {}, {})
+        RatingsScreen(RatingSources.View(true, View.NoServer, alone), mapOf("Hardcover" to true), nothing(), {}, {})
     }
+
+    @Test
+    fun ratingsOff() = checkPictures("ratings-off") {
+        RatingsScreen(RatingSources.View(false, View.NoServer, alone), emptyMap(), nothing(), {}, {})
+    }
+
+    @Test
+    fun ratingsNoAnswer() = checkPictures("ratings-no-answer") {
+        RatingsScreen(RatingSources.View(true, View.NoAnswer), emptyMap(), nothing(), {}, {})
+    }
+
+    @Test
+    fun serverAdds() = checkPictures("server-adds") { ServerAddsScreen({}, {}, {}) }
 
     @Test
     fun turnOn() = checkPictures("turn-on") {

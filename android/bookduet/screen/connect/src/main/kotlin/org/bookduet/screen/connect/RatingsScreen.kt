@@ -1,13 +1,17 @@
 package org.bookduet.screen.connect
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,43 +20,108 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.bookduet.nav.To
+import org.bookduet.ratings.PhoneSites
 import org.bookduet.server.InfoSource
+import org.bookduet.ui.GoRow
 import org.bookduet.ui.Heading
 import org.bookduet.ui.MainButton
+import org.bookduet.ui.Note
 import org.bookduet.ui.Page
+import org.bookduet.ui.PlainRow
+import org.bookduet.ui.R as UiR
 import org.bookduet.ui.SheetContent
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftButton
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.SwitchRow
 
-/** [accounts] are the sites with a screen of their own to sign in on. */
+/** [accounts] are the sites with a screen of their own to sign in on, and whether that is possible. */
 @Composable
 internal fun RatingsScreen(
-    view: ServerSources.View,
-    accounts: Set<String>,
+    view: RatingSources.View,
+    accounts: Map<String, Boolean>,
     actions: RatingsActions,
     go: (To) -> Unit,
     onBack: () -> Unit
 ) {
     var asked by rememberSaveable { mutableStateOf<String?>(null) }
-    val all = (view as? ServerSources.View.Known)?.all.orEmpty().filter { it.kind == InfoSource.Kind.Ratings }
-    val (theirs, ours) = all.partition { it.unofficial }
-    fun turn(source: InfoSource, on: Boolean) = when {
-        on && source.needsLogin && !source.signedIn && source.id in accounts -> go(To.Hardcover)
-        on && (source.unofficial || source.needsLogin && !source.signedIn) -> asked = source.id
-        else -> actions.turn(source.id, on)
-    }
-    Page("I8", stringResource(R.string.ratings), onBack) {
-        item { ServerNeeded(view, R.string.ratings_no_server, actions::again, go) }
-        items(ours.size, key = { ours[it].id }) { RatingsRow(ours[it], ::turn) }
-        if (theirs.isNotEmpty()) item { Heading(stringResource(R.string.off_until)) }
-        items(theirs.size, key = { theirs[it].id }) { RatingsRow(theirs[it], ::turn) }
+    fun turn(source: InfoSource, on: Boolean) =
+        if (on && source.asksFirst) asked = source.id else actions.turn(source.id, on)
+    val alone = view.server == ServerSources.View.NoServer
+    val all = (view.server as? ServerSources.View.Known)?.all.orEmpty().filter { it.kind == InfoSource.Kind.Ratings }
+    Page(if (alone) "I18" else "I8", stringResource(R.string.ratings), onBack) {
+        item { SwitchRow(stringResource(R.string.show_ratings), view.shown, actions::show) }
+        if (view.shown) {
+            if (alone) phoneAsks(view.phone, accounts, actions, go)
+            else serverAsks(view.server, all, actions::again) { source ->
+                if (source.needsLogin && !source.signedIn && source.id in accounts) {
+                    SignInRow(source.name, accounts[source.id] == true, go)
+                } else {
+                    RatingsRow(source, ::turn)
+                }
+            }
+        }
     }
     all.find { it.id == asked }?.let { source ->
         TurnOnSheet(source, { actions.turn(source.id, true, it) }, onClose = { asked = null })
+    }
+}
+
+private fun LazyListScope.phoneAsks(
+    sites: List<PhoneSites.Turned>,
+    accounts: Map<String, Boolean>,
+    actions: RatingsActions,
+    go: (To) -> Unit
+) {
+    item { Heading(stringResource(R.string.phone_asks)) }
+    items(sites.size, key = { sites[it].site.id }) { index ->
+        val (site, isOn, isReady) = sites[index]
+        if (isReady) SwitchRow(site.name, isOn, { actions.turnHere(site.id, it) }, text = stringResource(site.about))
+        else SignInRow(site.name, accounts[site.id] == true, go)
+    }
+    item {
+        Heading(stringResource(R.string.only_server_asks))
+        val more = Modifier.clickable(role = Role.Button) { go(To.WhatServerAdds) }
+        PlainRow(stringResource(R.string.only_server_sites), more, icon = UiR.drawable.ic_lock)
+        GoRow(stringResource(R.string.server_adds), { go(To.WhatServerAdds) }, icon = UiR.drawable.ic_info)
+        Note(stringResource(R.string.phone_asks_note))
+    }
+}
+
+private fun LazyListScope.serverAsks(
+    server: ServerSources.View,
+    sites: List<InfoSource>,
+    onAgain: () -> Unit,
+    row: @Composable (InfoSource) -> Unit
+) {
+    val (theirs, ours) = sites.partition { it.unofficial }
+    if (server is ServerSources.View.Known) item { Heading(stringResource(R.string.server_asks)) }
+    if (server == ServerSources.View.NoAnswer) item { NoAnswer(onAgain) }
+    items(ours.size, key = { ours[it].id }) { row(ours[it]) }
+    if (theirs.isNotEmpty()) item { Heading(stringResource(R.string.off_until)) }
+    items(theirs.size, key = { theirs[it].id }) { row(theirs[it]) }
+}
+
+/** Whether there is something to say, or a key to ask for, before it is turned on. */
+private val InfoSource.asksFirst get() = unofficial || needsLogin && !signedIn
+
+/** A site that answers only who has an account there. Grey when nobody can sign in there from this copy of the app. */
+@Composable
+private fun SignInRow(name: String, isPossible: Boolean, go: (To) -> Unit) {
+    if (!isPossible) return PlainRow(name, text = stringResource(R.string.cant_sign_in_yet), enabled = false)
+    PlainRow(
+        name,
+        Modifier.clickable(role = Role.Button) { go(To.Hardcover) },
+        stringResource(R.string.free_account)
+    ) {
+        Text(
+            stringResource(R.string.sign_in),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge
+        )
     }
 }
 

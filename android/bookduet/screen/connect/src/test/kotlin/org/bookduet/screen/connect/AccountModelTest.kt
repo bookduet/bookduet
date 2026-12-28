@@ -32,6 +32,7 @@ import org.bookduet.library.history.RatedBook
 import org.bookduet.library.history.SendsRatings
 import org.bookduet.library.history.SignIn
 import org.bookduet.library.history.Tokens
+import org.bookduet.ratings.PhoneSites
 import org.bookduet.screen.connect.AccountView.Step
 import org.bookduet.server.Advice
 import org.bookduet.server.InfoSource
@@ -114,6 +115,7 @@ class AccountModelTest {
     }
 
     private val formats = setOf(Service)
+    private val sites = PhoneSites(emptySet(), database.answers(), settings, clock, scope)
     private val login = AccountLogin(secrets, clock)
     private val sending = SendsRatings.wanted(Service)
 
@@ -130,6 +132,7 @@ class AccountModelTest {
         AccountHistory(Histories(formats, database.imports(), database.pastBooks(), context, clock), login),
         settings,
         ServerSources(server, scope),
+        sites,
         SendsRatings(formats, login, settings, database.books(), database.readings(), scope),
         scope
     ).also { page.put("a", it) }
@@ -172,7 +175,7 @@ class AccountModelTest {
             signedIn(toRate = true)
             settings.set(sending, true)
             val model = model()
-            model.shows { it.step is Step.SignedIn && it.server }
+            model.shows { it.step is Step.SignedIn && it.canScore }
             model.leave()
             page.clear()
             soon { server.told.toList() == listOf(SourceChange(token = "")) }

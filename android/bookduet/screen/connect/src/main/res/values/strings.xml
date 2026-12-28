@@ -160,10 +160,20 @@
     <string name="server_refused">Your server didn\'t take it, so nothing changed.</string>
 
     <!-- Ratings -->
-    <string name="ratings_no_server">Your server asks the sites with ratings for you. Add it to choose which.</string>
+    <string name="rating_sites">Rating sites</string>
+    <string name="off">Off</string>
+    <string name="show_ratings">Show ratings</string>
+    <string name="phone_asks">This phone asks</string>
+    <string name="only_server_asks">Only a server can ask</string>
+    <string name="only_server_sites">Goodreads, LiveLib, Amazon, Audible</string>
+    <string name="phone_asks_note">Looked up when a book comes into view, and for the rest of your library a few hundred a day. Then kept on the phone for a month.</string>
+    <string name="server_asks">Your server asks</string>
     <string name="off_until">Off until you choose</string>
     <string name="signed_in">Signed in</string>
     <string name="needs_login">Needs you to sign in</string>
+    <string name="free_account">Free account needed</string>
+    <string name="sign_in">Sign in</string>
+    <string name="cant_sign_in_yet">This version can\'t sign in there yet</string>
     <string name="rates_narration">Also rates narration</string>
     <string name="reactions_only">Reactions, no scores</string>
     <string name="turn_on_which">Turn on %1$s?</string>
@@ -171,6 +181,23 @@
     <string name="key_needed">%1$s answers only those with a key of their own, which you get on its site. Your server keeps it, and uses it for nothing else.</string>
     <string name="turn_on">Turn on</string>
     <string name="leave_off">Leave off</string>
+
+    <!-- What our own server is good for -->
+    <string name="server_adds">What a server adds</string>
+    <string name="server_adds_about">BookDuet works without one. It is a free program for a computer of yours that is always on.</string>
+    <string name="adds_sites">More rating sites</string>
+    <string name="adds_sites_text">Goodreads, LiveLib and others, if you want</string>
+    <string name="adds_library">Your whole library rated</string>
+    <string name="adds_library_text">Looked up ahead of time</string>
+    <string name="adds_lists">Bestsellers and best lists</string>
+    <string name="adds_lists_text">And prices in shops</string>
+    <string name="adds_suggestions">Suggestions</string>
+    <string name="adds_suggestions_text">From what other readers loved</string>
+    <string name="adds_places">Your place kept on all devices</string>
+    <string name="books_stay">Your books stay put</string>
+    <string name="books_stay_text">For a rating it gets the title, author and ISBN, never the book.</string>
+    <string name="set_one_up">How to set one up</string>
+    <string name="have_one">I have one, connect it</string>
 
     <!-- A service with an account, such as Hardcover -->
     <string name="account_about">Adds its scores to yours and can bring in your shelves.</string>

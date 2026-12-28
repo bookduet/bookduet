@@ -29,12 +29,23 @@ def li(icon, title, sub="", right="", last=False):
             f"<div><b>{title}</b>{s}</div>{right}</div>")
 
 
+def point(icon, title, sub=""):
+    """A row that only tells something."""
+    return li(icon, title, sub).replace('class="li', 'class="li pt', 1)
+
+
 def head(title, right=""):
     return f'<div class="hd">{ic("bk")}<b>{title}</b>{right}</div>'
 
 
 def sec(title, *figs):
     return f'<section class="set"><h2>{title}</h2><div class="row">{"".join(figs)}</div></section>'
+
+
+def offer(title, text, *answers):
+    """Something the app could do. The last answer is the one that does it."""
+    links = "".join(f'<span class="lk{"" if a == answers[-1] else " q"}">{a}</span>' for a in answers)
+    return f'<div class="ask"><b>{title}</b><div class="s">{text}</div><div class="go2">{links}</div></div>'
 
 
 CH = ic("ch", "s1")
@@ -289,7 +300,7 @@ def taps(html):
         elif n.tag == "span" and n.up and {"chips", "tabs", "seg", "pop"} & set(n.up.cls) and "on" not in c:
             label = n.said()
         elif {"li", "rk"} & c:
-            if n.has("tg", "rd") or (n.has("ck") and not any(k.use == "#ch" for k in n.all())):
+            if "pt" in c or n.has("tg", "rd") or (n.has("ck") and not any(k.use == "#ch" for k in n.all())):
                 continue
             label = next((b.said() for b in n.all() if b.tag == "b"), "")
         elif "row2" in c:
@@ -317,6 +328,12 @@ figcaption i{font-style:normal;font-size:10.5px;font-weight:600;background:#1763
 CSS += '''
 .mini{position:absolute;left:8px;right:8px;bottom:58px;display:flex;align-items:center;gap:9px;background:var(--sheet,#fff);border-radius:12px;padding:6px 9px;box-shadow:0 0 0 1px var(--line),0 4px 14px #0006}.mini .pb{width:28px;height:28px}
 .pop .lk{color:#17635d;flex:none;white-space:nowrap;font-size:10px;margin:0;padding:0}.ph:not(.dk) .pop .lk{color:#7cc7bd}
+'''
+
+
+CSS += '''
+.ask{background:var(--fld);border-radius:13px;padding:11px 12px;margin-top:11px}.ask b{display:block;font-weight:600;font-size:12.5px;margin-bottom:3px}
+.ask .go2{display:flex;justify-content:flex-end;gap:16px;margin-top:9px}.lk.q{color:var(--soft)}
 '''
 
 

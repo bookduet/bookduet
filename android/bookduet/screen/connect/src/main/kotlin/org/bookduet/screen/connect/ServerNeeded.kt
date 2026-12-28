@@ -25,11 +25,14 @@ internal fun ServerNeeded(view: ServerSources.View, @StringRes why: Int, onAgain
                 icon = UiR.drawable.ic_add
             )
         }
-        ServerSources.View.NoAnswer -> Problem(
-            stringResource(R.string.no_answer),
-            stringResource(R.string.problem_no_answer),
-            action = stringResource(R.string.try_again),
-            onAction = onAgain
-        )
+        ServerSources.View.NoAnswer -> NoAnswer(onAgain)
         ServerSources.View.Asking, is ServerSources.View.Known -> Unit
     }
+
+@Composable
+internal fun NoAnswer(onAgain: () -> Unit) = Problem(
+    stringResource(R.string.no_answer),
+    stringResource(R.string.problem_no_answer),
+    action = stringResource(R.string.try_again),
+    onAction = onAgain
+)

@@ -125,7 +125,7 @@ private fun LazyListScope.signedIn(view: AccountView, step: Step.SignedIn, actio
 
 @Composable
 private fun Scores(view: AccountView, actions: AccountActions, go: (To) -> Unit) =
-    if (view.server) SwitchRow(stringResource(R.string.use_scores), view.scores, actions::scores)
+    if (view.canScore) SwitchRow(stringResource(R.string.use_scores), view.scores, actions::scores)
     else GoRow(
         stringResource(R.string.use_scores),
         { go(To.AddSource) },

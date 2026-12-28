@@ -190,6 +190,9 @@ class Walker(val app: ComposeTestRule, val world: World) {
         false
     }
 
+    /** For what sites say: they are asked about one book after the other, with a second between. */
+    fun later(what: () -> Boolean): Boolean = (1..AsManyTimes).any { soon(what) }
+
     private fun exists(matcher: SemanticsMatcher) =
         app.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes(false).any(::isShown)
 
@@ -204,6 +207,7 @@ class Walker(val app: ComposeTestRule, val world: World) {
         /** GitHub's machines are several times slower than ours, and say so. */
         private val Patience = if (System.getenv("CI") == null) 3_000L else 15_000L
 
+        private const val AsManyTimes = 5
         private const val StillMillis = 50L
 
         /** What a screen reader says for the icons of the drawings. */

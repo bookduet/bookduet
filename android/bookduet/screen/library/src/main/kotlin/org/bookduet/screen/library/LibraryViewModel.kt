@@ -27,18 +27,24 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bookduet.library.AuthorOnShelf
 import org.bookduet.library.Opinions
 import org.bookduet.library.OwnLists
 import org.bookduet.library.SeriesOnShelf
+import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Shown
 import org.bookduet.library.ShownBooks
 import org.bookduet.library.Undo
 import org.bookduet.library.toSave
+import org.bookduet.ratings.AskedBy
 import org.bookduet.ratings.KeptScores
+import org.bookduet.ratings.PhoneSites
+import org.bookduet.ratings.RatingChoices
+import org.bookduet.ratings.Ratings
 import org.bookduet.server.Advice
 import org.bookduet.sources.Saver
 import org.bookduet.store.Books
@@ -54,6 +60,7 @@ data class ListsState(val lists: List<CountedList> = emptyList(), val notMyTaste
 
 /** Where the library gets it from. */
 @Inject
+@Suppress("LongParameterList") // One for each thing it shows.
 class LibraryParts(
     val shelf: Shelf,
     val shown: ShownBooks,
@@ -63,6 +70,9 @@ class LibraryParts(
     val books: Books,
     val readings: Readings,
     val scores: KeptScores,
+    val ratings: Ratings,
+    val sites: PhoneSites,
+    val settings: Settings,
     val advice: Advice
 )
 
@@ -126,6 +136,17 @@ class LibraryViewModel(private val parts: LibraryParts) : ViewModel() {
     /** A whole library can be ticked, which takes a while to go through. */
     private suspend fun copiesToSave(works: Set<Long>) = withContext(Dispatchers.Default) {
         parts.books.copiesOfAll(works.toList()).groupBy { it.work }.values.flatMap { it.toSave }
+    }
+
+    /** The sites the phone could ask for ratings, as long as the reader hasn't said whether it may. */
+    val sitesToAsk: StateFlow<List<String>> = combine(parts.ratings.by, parts.sites.sites) { by, sites ->
+        sites.filter { by == AskedBy.Undecided && it.works }.map { it.site.name }
+    }.stateIn(viewModelScope, whileShown, emptyList())
+
+    fun showRatings(show: Boolean) {
+        viewModelScope.launch {
+            parts.settings.set(RatingChoices.Shown, if (show) RatingChoices.Show.Yes else RatingChoices.Show.No)
+        }
     }
 
     fun seen(work: Work) = parts.scores.wanted(listOf(work))

@@ -34,6 +34,7 @@ internal data class SourcesView(
     val shops: Int? = null,
     /** The one whose shops these are. */
     val country: String = "",
+    /** How many sites are asked. Null while our server hasn't said. */
     val ratings: Int? = null
 ) {
     data class Server(val source: Connected, val kind: SourceKind, val books: Int)
@@ -44,6 +45,7 @@ class SourcesModel(
     sources: Sources,
     connections: Connections,
     ours: ServerSources,
+    ratings: RatingSources,
     country: Country
 ) : ViewModel() {
 
@@ -51,8 +53,9 @@ class SourcesModel(
         sources.connected,
         connections.sizes(),
         ours.now,
+        ratings.now,
         country.now
-    ) { all, sizes, ours, mine ->
+    ) { all, sizes, ours, ratings, mine ->
         val asked = (ours as? ServerSources.View.Known)?.all.orEmpty()
         val kinds = sources.kinds.associateBy { it.id }
         val books = sizes.associate { it.source to it.books }
@@ -60,14 +63,14 @@ class SourcesModel(
         val phone = others.filter { kinds[it.kind]?.shown?.group != SourceKind.Group.Free }
         val folders = phone.mapNotNull { sources.source(it.id)?.folders?.all()?.first()?.size }
         val free = others.count { kinds[it.kind]?.shown?.group == SourceKind.Group.Free }
-        fun on(kind: InfoSource.Kind) = asked.filter { it.kind == kind }.ifEmpty { null }?.count { it.works }
+        val shops = asked.filter { it.kind == InfoSource.Kind.Shop }.ifEmpty { null }?.count { it.works }
         SourcesView(
             folders.sum().takeIf { folders.isNotEmpty() },
             phone.sumOf { books[it.id] ?: 0 },
             servers.map { SourcesView.Server(it, kinds.getValue(it.kind), books[it.id] ?: 0) },
-            on(InfoSource.Kind.Shop)?.plus(free) ?: free.takeIf { it > 0 },
+            shops?.plus(free) ?: free.takeIf { it > 0 },
             mine,
-            on(InfoSource.Kind.Ratings)
+            ratings.works
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StopAfter), SourcesView())
 }
@@ -101,13 +104,14 @@ internal fun SourcesScreen(view: SourcesView, go: (To) -> Unit, onBack: () -> Un
                 go(To.Shops)
             }, text = shops ?: stringResource(R.string.shops_and_free_text), icon = UiR.drawable.ic_shop)
         }
-        if (view.ratings != null) {
-            item {
-                Heading(stringResource(R.string.ratings))
-                GoRow(pluralStringResource(R.plurals.sources_on, view.ratings, view.ratings), {
-                    go(To.RatingSources)
-                }, icon = UiR.drawable.ic_star)
+        item {
+            Heading(stringResource(R.string.ratings))
+            val text = when (view.ratings) {
+                null -> stringResource(R.string.rating_sites)
+                0 -> stringResource(R.string.off)
+                else -> pluralStringResource(R.plurals.sources_on, view.ratings, view.ratings)
             }
+            GoRow(text, { go(To.RatingSources) }, icon = UiR.drawable.ic_star)
         }
     }
 }

@@ -27,7 +27,7 @@ sealed interface To : NavKey {
 
     // B. Home and library
     /** B1, and A3, B5 and B13 as things are */ @Serializable data object Home : Tab
-    /** B2, B8, B9 and B10; B4 while books are ticked */
+    /** B2, B8, B9 and B10; B4 while books are ticked, and B14 the first time */
     @Serializable data class Library(val part: LibraryPart = LibraryPart.Books, val list: Long? = null) : Tab
     /** B7 */ @Serializable data object SortAndFilter : Sheet
     /** B3 */ @Serializable data class Series(val name: String, val author: String) : InTab
@@ -136,12 +136,13 @@ sealed interface To : NavKey {
     /** I3, I4, I5, I13 and I14, with I6 above the form. [source] when changing one that is there. */
     @Serializable data class SignIn(val kind: String, val source: String? = null) : To
     /** I7 */ @Serializable data object Hardcover : To
-    /** I8, and I9 over it */ @Serializable data object RatingSources : To
+    /** I8 and I9 over it, or I18 without a server */ @Serializable data object RatingSources : To
     /** I10 */ @Serializable data class Source(val id: String) : To
     /** I11 */ @Serializable data object Shops : To
     /** I12 */ @Serializable data class Shop(val id: String) : To
     /** I15 */ @Serializable data class ConnectionDetails(val kind: String, val source: String? = null) : To
     /** I16 */ @Serializable data class LibrariesToShow(val source: String) : To
+    /** I19 */ @Serializable data object WhatServerAdds : To
 }
 
 /** A book, whether it is the reader's own. */

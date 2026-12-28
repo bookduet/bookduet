@@ -1346,6 +1346,127 @@
   "sheet": false
  },
  {
+  "code": "B14",
+  "title": "Asked once",
+  "about": "Without a server, the first time there are books.",
+  "way": "the Library tab without a server",
+  "taps": [
+   {
+    "label": "Search my books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "[sort icon]",
+    "leads": "screen",
+    "to": [
+     "B7"
+    ]
+   },
+   {
+    "label": "Series",
+    "leads": "screen",
+    "to": [
+     "B8"
+    ]
+   },
+   {
+    "label": "Authors",
+    "leads": "screen",
+    "to": [
+     "B9"
+    ]
+   },
+   {
+    "label": "Lists",
+    "leads": "screen",
+    "to": [
+     "B10"
+    ]
+   },
+   {
+    "label": "On this phone",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Audiobooks",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Unread",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Not now",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Show ratings",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Search my books",
+   "See what readers think?",
+   "BookDuet can ask Open Library and FantLab for ratings. They get the titles and authors of your books, and nothing about you.",
+   "Not now",
+   "Show ratings"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "Books",
+    "on": true
+   },
+   {
+    "label": "Series",
+    "on": false
+   },
+   {
+    "label": "Authors",
+    "on": false
+   },
+   {
+    "label": "Lists",
+    "on": false
+   },
+   {
+    "label": "All",
+    "on": true
+   },
+   {
+    "label": "On this phone",
+    "on": false
+   },
+   {
+    "label": "Audiobooks",
+    "on": false
+   },
+   {
+    "label": "Unread",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [
+   "Белая гвардия",
+   "Жизнь Пи",
+   "The Guns of Avalon",
+   "Ампир «В»",
+   "Ананасная вода",
+   "Черный маг"
+  ],
+  "tab": "Library",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
   "code": "C1",
   "title": "My books",
   "about": "Discover opens here.",
@@ -6595,7 +6716,7 @@
    "Your books, notes, history, taste and reading times.",
    "Leaves only when you use it",
    "Rating sites",
-   "Get the title or its number",
+   "Get the title, the author and the ISBN",
    "Free libraries",
    "Get what you search for",
    "Shops",
@@ -7345,6 +7466,8 @@
   "taps": [],
   "texts": [
    "Ratings",
+   "Show ratings",
+   "Your server asks",
    "Open Library",
    "FantLab",
    "Hardcover",
@@ -7359,6 +7482,10 @@
    "Reactions, no scores"
   ],
   "switches": [
+   {
+    "label": "Show ratings",
+    "on": true
+   },
    {
     "label": "Open Library",
     "on": true
@@ -7913,5 +8040,123 @@
   "back": false,
   "page": false,
   "sheet": true
+ },
+ {
+  "code": "I18",
+  "title": "Ratings without a server",
+  "about": "What works here, and what doesn't.",
+  "way": "Ratings in I1 without a server",
+  "taps": [
+   {
+    "label": "Hardcover",
+    "leads": "screen",
+    "to": [
+     "I7"
+    ]
+   },
+   {
+    "label": "Sign in",
+    "leads": "screen",
+    "to": [
+     "I7"
+    ]
+   },
+   {
+    "label": "Goodreads, LiveLib, Amazon, Audible",
+    "leads": "screen",
+    "to": [
+     "I19"
+    ]
+   },
+   {
+    "label": "What a server adds",
+    "leads": "screen",
+    "to": [
+     "I19"
+    ]
+   }
+  ],
+  "texts": [
+   "Ratings",
+   "Show ratings",
+   "This phone asks",
+   "Open Library",
+   "Books in every language",
+   "FantLab",
+   "Science fiction, fantasy, Russian books",
+   "Hardcover",
+   "Free account needed",
+   "Sign in",
+   "Only a server can ask",
+   "Goodreads, LiveLib, Amazon, Audible",
+   "What a server adds",
+   "Looked up when a book comes into view, and for the rest of your library a few hundred a day. Then kept on the phone for a month."
+  ],
+  "switches": [
+   {
+    "label": "Show ratings",
+    "on": true
+   },
+   {
+    "label": "Open Library",
+    "on": true
+   },
+   {
+    "label": "FantLab",
+    "on": true
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "I19",
+  "title": "What a server adds",
+  "about": "One page, opened from every place that needs a server.",
+  "way": null,
+  "taps": [
+   {
+    "label": "How to set one up",
+    "leads": "browser",
+    "to": []
+   },
+   {
+    "label": "I have one, connect it",
+    "leads": "screen",
+    "to": [
+     "I2"
+    ]
+   }
+  ],
+  "texts": [
+   "What a server adds",
+   "BookDuet works without one. It is a free program for a computer of yours that is always on.",
+   "More rating sites",
+   "Goodreads, LiveLib and others, if you want",
+   "Your whole library rated",
+   "Looked up ahead of time",
+   "Bestsellers and best lists",
+   "And prices in shops",
+   "Suggestions",
+   "From what other readers loved",
+   "Your place kept on all devices",
+   "Your books stay put",
+   "For a rating it gets the title, author and ISBN, never the book.",
+   "How to set one up",
+   "I have one, connect it"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
  }
 ]

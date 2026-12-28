@@ -6,6 +6,7 @@ import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.Walker.Companion.has
+import org.bookduet.app.world.NoServerOfOurs
 import org.bookduet.app.world.NobodyRated
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.DrawnPlace
@@ -13,7 +14,9 @@ import org.bookduet.app.world.FourAuthors
 import org.bookduet.app.world.FourHundredBooks
 import org.bookduet.app.world.InFlight
 import org.bookduet.app.world.LargeBooks
+import org.bookduet.app.world.NotAskedYet
 import org.bookduet.app.world.RatedBooks
+import org.bookduet.app.world.RatingSites
 import org.bookduet.app.world.ReadLately
 import org.bookduet.app.world.Refused161
 import org.bookduet.app.world.ThreeSeries
@@ -34,6 +37,15 @@ object LibraryArea : Area('B') {
             find("B2", has("The Guns of Avalon"))!!.performTouchInput { longClick() }
             expect("B4")
             tap("B4", "Черный маг")
+        }
+        at("B14", DrawnLibrary, NoServerOfOurs, RatingSites, NotAskedYet) { tab("Library") }
+        over("B14", "B2")
+        tapping("B14", "Show ratings", "show what both sites say") {
+            soon { "B14" !in shown() } && later { score("Жизнь Пи") != null && score("Белая гвардия") != null } &&
+                sees("B2", "4.3")
+        }
+        tapping("B14", "Not now", "close, and ask nobody") {
+            soon { "B14" !in shown() } && sees("B2", "Белая гвардия") && world.asksForRatings.isEmpty()
         }
         from("B2", "B7", "[sort icon]", parts = listOf(FourHundredBooks, RatedBooks))
         from("B2", "B8", "Series", parts = listOf(ThreeSeries))
@@ -88,6 +100,10 @@ object LibraryArea : Area('B') {
 
     private fun Walker.writes() = app.onAllNodes(isFocused()).fetchSemanticsNodes(false).isNotEmpty()
 }
+
+/** The score of the book [title] that the phone shows. */
+internal fun Walker.score(title: String): Double? =
+    runBlocking { world.database.books().work(world.work(title)).first()?.score }
 
 /** What the phone remembers of the reader and the book [title]. */
 internal fun Walker.reading(title: String) = runBlocking { world.database.readings().of(world.work(title)).first() }

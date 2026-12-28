@@ -273,7 +273,8 @@ err = f'''{P}{head("BookDuet")}<div class="bad">{ic("al")}<div><b>This is a Cali
 detail = f'''{P}{head("Home server")}<div class="ok">{ic("ck")}<div><b>Connected</b><span class="s">home.example:8444/books</span></div></div>
 {row2("Signed in as","reader")}<div class="row2"><span>Updated 2 min ago</span><b class="lk">Check now</b></div>{row2("Libraries","2 of 2")}
 {li("sp","Use for reading aloud","",tog(1))}{li("hp","Keep my place in sync","",tog(1))}{li("ba2","Sync reading stats","",tog(1))}{li("pe","Change address or password","",CH)}{li("xx","Remove this source","Saved books stay on the phone","",True)}</div>'''
-rsrc = f'''{P}{head("Ratings")}{li("st","Open Library","",tog(1))}{li("st","FantLab","",tog(1))}{li("st","Hardcover","Signed in",tog(1),True)}
+rsrc = f'''{P}{head("Ratings")}{li("","Show ratings","",tog(1),True)}
+{h("Your server asks")}{li("st","Open Library","",tog(1))}{li("st","FantLab","",tog(1))}{li("st","Hardcover","Signed in",tog(1),True)}
 {h("Off until you choose")}{li("st","LiveLib","",tog(0))}{li("st","Goodreads","",tog(0))}{li("st","Amazon","",tog(0))}{li("st","Audible","Also rates narration",tog(0))}{li("st","Yandex Books","Reactions, no scores",tog(0),True)}</div>'''
 consent = f'''{P}{head("Ratings")}{li("st","Goodreads","",tog(1))}{li("st","Amazon","",tog(0))}</div><div class="dim"></div><div class="sheet"><div class="t">Turn on Goodreads?</div><div class="s" style="margin:6px 0 12px;font-size:11.5px">Goodreads has no official way for apps to read its ratings, and its terms don't allow automated reading. Your server would read a page when you open a book. It may stop working at any time.</div>{btn("Turn on")}{btn("Leave off",True)}</div>'''
 hard = f'''{P}{head("Hardcover")}<div class="s mt" style="font-size:11.5px">Adds its scores to yours and can bring in your shelves.</div><div style="height:14px"></div>{btn("Sign in with the browser",icon="gl")}
