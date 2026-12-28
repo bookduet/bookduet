@@ -160,9 +160,11 @@ private fun nameOf(order: BestsellerOrder) = stringResource(
 @Composable
 private fun HowSorted(list: ShopsBest?, order: BestsellerOrder, today: LocalDate, onCountry: () -> Unit) {
     Column(Modifier.padding(horizontal = 8.dp)) {
-        val sorted = when (order) {
-            BestsellerOrder.Sold -> list?.let { stringResource(R.string.sold_as_counted, it.name) }
-            BestsellerOrder.Rated -> stringResource(R.string.sold_best_rated)
+        val sorted = list?.let {
+            when (order) {
+                BestsellerOrder.Sold -> stringResource(R.string.sold_as_counted, it.name)
+                BestsellerOrder.Rated -> stringResource(R.string.sold_best_rated)
+            }
         }
         val updated = list?.at?.let {
             if (Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() == today)

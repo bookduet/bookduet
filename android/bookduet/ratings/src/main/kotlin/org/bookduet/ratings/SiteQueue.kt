@@ -11,6 +11,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.bookduet.server.BookName
 import org.bookduet.sources.SourceProblem
 
@@ -32,12 +33,17 @@ internal class SiteQueue(
     /** The books it had no answer about, though it is there. One of them mustn't keep the others waiting. */
     private val aside = HashMap<BookName, Long>()
     private val wanted = Channel<Unit>(Channel.CONFLATED)
+    private val back = Channel<Unit>(Channel.CONFLATED)
 
     @Volatile
     private var rest = Duration.ZERO
 
     @Volatile
     private var restsUntil = 0L
+
+    /** Whether it rests because there was no connection, and not because the site was silent. */
+    @Volatile
+    private var isCutOff = false
 
     /** Whether it had no answer several times in a row. Nobody waits for it then. */
     val isAway get() = rest >= LongRest && isBefore(restsUntil, rest)
@@ -49,7 +55,8 @@ internal class SiteQueue(
         scope.launch {
             wanted.consumeEach {
                 while (!isIdle) {
-                    if (isBefore(restsUntil, rest)) delay(restsUntil - clock.millis())
+                    // A connection that is back ends the rest.
+                    if (isBefore(restsUntil, rest)) withTimeoutOrNull(restsUntil - clock.millis()) { back.receive() }
                     askNext()
                 }
             }
@@ -69,6 +76,13 @@ internal class SiteQueue(
         wanted.trySend(Unit)
     }
 
+    /** There is a connection again. */
+    fun connected() {
+        if (isCutOff) rest = Duration.ZERO
+        isCutOff = false
+        back.trySend(Unit)
+    }
+
     private suspend fun askNext() {
         val book = synchronized(waiting) { waiting.lastOrNull()?.also(waiting::remove).also { asking = it } } ?: return
         try {
@@ -82,8 +96,10 @@ internal class SiteQueue(
     private suspend fun ask(book: BookName) = try {
         keep(book, site.find(book))
         rest = Duration.ZERO
+        isCutOff = false
     } catch (_: SourceProblem.Unreachable) {
         // Without a connection every site is silent, and is back as soon as there is one.
+        isCutOff = true
         restFor(ShortestRest, LongRest)
         // Below the others: it may be this one the site has no answer about in time.
         synchronized(waiting) {
@@ -95,6 +111,7 @@ internal class SiteQueue(
         throw stopped
     } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
         // Whatever it was, the next book is still asked about.
+        isCutOff = false
         restFor(ShortRest, LongestRest)
         synchronized(waiting) {
             aside[book] = clock.millis() + AsideFor.inWholeMilliseconds

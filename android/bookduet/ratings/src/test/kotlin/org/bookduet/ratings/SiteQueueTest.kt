@@ -103,6 +103,39 @@ class SiteQueueTest {
     }
 
     @Test
+    fun `it asks as soon as there is a connection again, but a silent site keeps its rest`() = runTest {
+        site.isOffline = true
+        val queue = queue()
+        queue.want(books("Book", 2))
+        advanceTimeBy(1_000.seconds)
+        assertThat(queue.isAway).isTrue()
+        site.isOffline = false
+        queue.connected()
+        assertThat(queue.isAway).isFalse()
+        queue.want(books("Book", 2))
+        advanceTimeBy(5.seconds)
+        assertThat(kept).containsExactly("Book 0", "Book 1")
+        site.isDown = true
+        queue.want(books("Other", 5))
+        advanceTimeBy(1_000.seconds)
+        assertThat(queue.isAway).isTrue()
+        queue.connected()
+        assertThat(queue.isAway).isTrue()
+    }
+
+    @Test
+    fun `a rest that has just begun ends with the connection`() = runTest {
+        site.isOffline = true
+        val queue = queue()
+        queue.want(books("Book", 1))
+        runCurrent()
+        site.isOffline = false
+        queue.connected()
+        advanceTimeBy(2.seconds)
+        assertThat(kept).containsExactly("Book 0")
+    }
+
+    @Test
     fun `without a connection it tries again before long, however long that was`() = runTest {
         site.isOffline = true
         val queue = queue()

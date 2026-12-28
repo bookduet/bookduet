@@ -60,7 +60,11 @@ class FreeShelf(
             before = ask
             if (ask.text.isBlank()) return@flatMapLatest flowOf(FreeFound(busy = false))
             find(ask.text.trim(), listOfNotNull(ask.language), ask.audio, ask.limit)
-                .map { found -> found.copy(books = (had + found.books).distinctBy { it.same }) }
+                .map { found ->
+                    // The place of before, with the rating of now.
+                    val now = found.books.associateBy { it.same }
+                    found.copy(books = (had + found.books).distinctBy { it.same }.map { now[it.same] ?: it })
+                }
         }.onEach { last = it }
     }
 
@@ -83,7 +87,7 @@ class FreeShelf(
         }
         if (last.books.isEmpty() || last.since != null) return@flow
         // The phone asks its sites one book after the other. A server has most scores, and may be asked about all.
-        val asked = if (ratings.by.first() == AskedBy.Phone) last.books.take(Some) else last.books
+        val asked = if (ratings.by.first() == AskedBy.Phone) last.books.take(limit) else last.books
         ratings.scoresAsTheyCome(asked.names()).collect { scores ->
             last = last.with(scores)
             emit(last)
@@ -148,11 +152,12 @@ class FreeShelf(
         kept.put(Answer(ask.key, json.encodeToString(found.books.map { it.book }), clock.millis()))
     }
 
-    /** [scores] are those of the first books. */
+    /** [scores] are those of the first books. One that nobody gives any more goes. */
     private fun FreeFound.with(scores: List<ScoreOf?>) = copy(
         books = books.mapIndexed { index, one ->
-            val score = scores.getOrNull(index) ?: return@mapIndexed one
-            one.copy(book = one.book.copy(score = score.score, ratings = score.ratings))
+            if (index !in scores.indices) return@mapIndexed one
+            val score = scores[index]
+            one.copy(book = one.book.copy(score = score?.score, ratings = score?.ratings ?: 0))
         }
     )
 

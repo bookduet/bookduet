@@ -60,7 +60,7 @@ interface Advice {
 
     suspend fun change(source: String, change: SourceChange): Boolean
 
-    /** Comes when it took a [change]: it may know scores now that it didn't before. */
+    /** Comes when a [change] made it ask others from now on: it may know scores that it didn't before. */
     val changed: Flow<Unit> get() = emptyFlow()
 
     /**

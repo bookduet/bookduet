@@ -32,7 +32,7 @@ internal fun ServerNote(
     today: LocalDate,
     go: (To) -> Unit,
     onAgain: () -> Unit,
-    @StringRes needs: Int = R.string.needs_server
+    @StringRes needs: Int = R.string.rest_needs_server
 ) {
     // While it is being asked, what is old needs no excuse yet.
     if (there && !failed) return

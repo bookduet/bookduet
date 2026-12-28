@@ -125,12 +125,12 @@ class KeptScores(
 
     /**
      * The page of a book had [now] from its server or sites. That can be more than a list was told: a server asks some
-     * sites only about a book that is opened.
+     * sites only about a book that is opened. Whether all sites have answered isn't known here.
      */
     suspend fun told(work: Long, now: Score) {
         val before = books.work(work).first() ?: return
         val isNews = before.score != now.stars || before.ratings != now.ratings
-        if (isNews && ratings.by.first().asks) books.setScore(work, now.stars, now.ratings, clock.millis())
+        if (isNews && ratings.by.first().asks) books.setScore(work, now.stars, now.ratings, at = null)
     }
 
     /**

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeoutOrNull
 import org.bookduet.library.Settings
 import org.bookduet.library.choice
@@ -35,7 +36,7 @@ class PhoneSites(
     private val settings: Settings,
     clock: Clock,
     private val advice: Advice,
-    internal val connection: Connection,
+    private val connection: Connection,
     scope: CoroutineScope
 ) {
     data class Turned(val site: RatingSite, val isOn: Boolean, val isReady: Boolean) {
@@ -54,6 +55,9 @@ class PhoneSites(
     val sites: Flow<List<Turned>> = if (all.isEmpty()) flowOf(emptyList()) else {
         combine(all.map(::turned)) { it.toList() }.distinctUntilChanged()
     }
+
+    /** Comes when there is a network again: the sites can be asked at once, however long they were silent. */
+    internal val back: Flow<Unit> = connection.back.onEach { queues.values.forEach(SiteQueue::connected) }
 
     private fun turned(site: RatingSite): Flow<Turned> =
         combine(settings.of(on(site.id)), site.isReady) { on, isReady -> Turned(site, on, isReady) }

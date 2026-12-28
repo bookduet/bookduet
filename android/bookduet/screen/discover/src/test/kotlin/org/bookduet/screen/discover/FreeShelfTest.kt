@@ -50,16 +50,38 @@ class FreeShelfTest {
     }
 
     @Test
-    fun `a phone asks about the first books only, a server about all`() = runTest {
+    fun `a phone asks about as many books as are shown, a server about all`() = runTest {
         phone.library.books = List(100) { found("Sea $it", "Author $it") }
         phone.ratings.by.value = AskedBy.Phone
         val _ = phone.free.all(emptyList(), null, null)
         assertThat(phone.ratings.asked).isEmpty()
         val _ = phone.free.find("Sea", emptyList(), null, limit = 60).last()
-        assertThat(phone.ratings.asked.single()).hasSize(FreeShelf.Some)
+        assertThat(phone.ratings.asked.single()).hasSize(60)
         phone.ratings.by.value = AskedBy.Server
         val _ = phone.free.all(emptyList(), null, null)
         assertThat(phone.ratings.asked.last()).hasSize(100)
+    }
+
+    @Test
+    fun `a rating that no site gives any more goes`() = runTest {
+        phone.server.scores = mapOf("Emma" to ScoreOf("k", 4.2, 900))
+        val _ = loved()
+        phone.server.scores = emptyMap()
+        assertThat(loved().books.map { it.score }).containsExactly(null, null)
+        assertThat(phone.free.find("", emptyList(), null).first().books.map { it.score }).containsExactly(null, null)
+    }
+
+    @Test
+    fun `ratings that come while more is asked for show with the books that were there`() = runTest {
+        phone.library.books = List(70) { found("Sea $it", "Author $it") }
+        val asked = MutableStateFlow(FreeAsk("Sea"))
+        val seen = mutableListOf<FreeFound>()
+        backgroundScope.launch { phone.free.search(asked).collect { seen += it } }
+        while (seen.lastOrNull()?.books?.size != 30) delay(1)
+        phone.server.scores = mapOf("Sea 0" to ScoreOf("k", 4.2, 900))
+        asked.value = FreeAsk("Sea", limit = 60)
+        while (seen.last().books.firstOrNull()?.score != 4.2) delay(1)
+        assertThat(seen.last().books.size).isGreaterThan(30)
     }
 
     @Test

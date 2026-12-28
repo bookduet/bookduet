@@ -61,9 +61,14 @@ class WholeLibraryTest {
 
     @Test
     fun `nothing is said without a server, or by one that is somebody else's`() = runTest {
-        server.says = null
         library()
+        assertThat(seen.last()).isNotNull()
         server.there.value = false
+        runCurrent()
+        assertThat(seen.last()).isNull()
+        seen.clear()
+        server.says = null
+        server.there.value = true
         runCurrent()
         assertThat(seen.filterNotNull()).isEmpty()
     }

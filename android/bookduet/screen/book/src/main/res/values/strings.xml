@@ -158,7 +158,7 @@
     <!-- "asked 2 sites today", "asked 2 sites on 12 December" -->
     <string name="today">today</string>
     <string name="said_on">%1$s, %2$s</string>
-    <string name="turned_off">Turned off</string>
+    <string name="site_turned_off">Turned off</string>
     <string name="on_day">on %1$s</string>
     <string name="nobody_asked_yet">No site was asked yet.</string>
     <string name="no_author_to_ask">This book doesn\'t say who wrote it, so no site can tell which one it is.</string>

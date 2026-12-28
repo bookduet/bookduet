@@ -90,6 +90,9 @@ class HttpAdviceTest {
         server.enqueue(MockResponse(code = 204))
         assertThat(advice.change("goodreads", SourceChange(on = true, lists = true))).isTrue()
         assertThat(times).isEqualTo(1)
+        server.enqueue(MockResponse(code = 204))
+        assertThat(advice.change("hardcover", SourceChange(token = "the same as before"))).isTrue()
+        assertThat(times).isEqualTo(1)
         counting.cancelAndJoin()
     }
 

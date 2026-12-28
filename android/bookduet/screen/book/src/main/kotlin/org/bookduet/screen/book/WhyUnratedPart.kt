@@ -101,7 +101,7 @@ private fun MayKnow(site: Site, why: WhyUnrated, go: (To) -> Unit) {
     // Null for a site without a page of its own to sign in on.
     val canSignIn = why.accounts[site.id]
     // Those that a phone may ask are on until the reader turns them off.
-    val off = if (why.byPhone) R.string.turned_off else R.string.off_until_chosen
+    val off = if (why.byPhone) R.string.site_turned_off else R.string.off_until_chosen
     when {
         site.reply == Reply.Off -> Ask(site.name, off, R.string.turn_on) { go(To.RatingSources) }
         canSignIn == null -> Ask(site.name, R.string.needs_key, R.string.turn_on) { go(To.RatingSources) }

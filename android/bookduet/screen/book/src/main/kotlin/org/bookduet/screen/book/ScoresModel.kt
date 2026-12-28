@@ -91,10 +91,25 @@ class ScoresModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
-    private fun scores(name: BookName) = combine(
-        more.ratings.behind(name).onEach(::keep),
-        rating(name).distinctUntilChanged().flatMapLatest { rating -> why(name, rating).map { rating to it } }
-    ) { asked, (rating, why) -> Scores(asked, rating, why) }
+    private fun scores(name: BookName): Flow<Scores> = flow {
+        val times = MutableStateFlow(0)
+        var sought: Score? = null
+        combine(
+            times.flatMapLatest { more.ratings.behind(name) }.onEach(::keep),
+            rating(name).distinctUntilChanged().flatMapLatest { rating -> why(name, rating).map { rating to it } }
+        ) { asked, (rating, why) -> Scores(asked, rating, why) }.collect { now ->
+            val found = (now.rating as? Rating.Known)?.score
+            if (now.asked.isNothing && found != null && found != sought) {
+                // There was no rating yet when the server was asked what is behind it.
+                sought = found
+                times.update { it + 1 }
+            } else {
+                emit(now)
+            }
+        }
+    }
+
+    private val Asked<*>.isNothing get() = failed && what == null
 
     /** The lists show what this page does. */
     private suspend fun keep(asked: Asked<ScoreDetails>) {

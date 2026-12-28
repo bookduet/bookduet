@@ -82,7 +82,7 @@
 
     <!-- With and without our server -->
     <string name="more_with_server">More with your own server</string>
-    <string name="needs_server">Bestsellers, best books of a genre and suggestions from other readers need one. Ratings work without it.</string>
+    <string name="rest_needs_server">Bestsellers, best books of a genre and suggestions from other readers need one. Ratings work without it.</string>
     <string name="shops_need_server">What shops near you have, and what it costs there, needs one.</string>
     <string name="search_needs_server">Your own server would also look in the shops near you.</string>
     <string name="only_with_server">Needs your own server</string>

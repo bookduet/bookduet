@@ -179,9 +179,9 @@
     <string name="turn_on_which">Turn on %1$s?</string>
     <string name="unofficial">%1$s has no official way for apps to read its ratings, and its terms don\'t allow automated reading. It may block your server or stop working at any time.</string>
     <string name="books_i_open">Books I open</string>
-    <string name="books_i_open_text">One small request each</string>
+    <string name="books_i_open_text">The site isn\'t asked about any other</string>
     <string name="books_in_lists">Books in my lists too</string>
-    <string name="books_in_lists_text">At most 500 a day, so it takes a while</string>
+    <string name="books_in_lists_text">A few hundred a day at most, so it takes a while</string>
     <string name="your_library">Your library</string>
     <string name="rate_every_book">Rate every book</string>
     <string name="library_part">%1$s of %2$s</string>

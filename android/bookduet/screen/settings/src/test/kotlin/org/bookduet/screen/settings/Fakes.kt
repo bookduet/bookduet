@@ -33,6 +33,7 @@ import org.bookduet.server.OffersAsked
 import org.bookduet.server.ScoreDetails
 import org.bookduet.server.Scores
 import org.bookduet.server.SeriesBooks
+import org.bookduet.server.Sites
 import org.bookduet.server.SourceChange
 import org.bookduet.server.Suggestions
 import org.bookduet.server.SuggestionsAsked
@@ -90,6 +91,7 @@ internal class ToldAdvice : Advice {
 
     override fun score(book: BookName): Flow<Told<ScoreDetails>> = emptyFlow()
     override suspend fun scoresNow(books: List<BookName>, look: Boolean): Scores? = null
+    override suspend fun sites(book: BookName, again: Boolean): Sites? = null
 
     override fun about(book: BookName): Flow<Told<About>> = emptyFlow()
 

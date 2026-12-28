@@ -62,7 +62,7 @@ class ScoresAndShopsTest : Checks() {
     }
 
     @Test
-    fun `who isn't the server's owner sees nothing about its library`() = walk("I8") {
+    fun `somebody else than the owner sees nothing about the library of the server`() = walk("I8") {
         world.answer("GET /books/api/v1/bookduet/library", "", 403)
         open(To.Sources)
         open(To.RatingSources)

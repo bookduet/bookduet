@@ -125,7 +125,7 @@ class ChosenRatings(private val advice: Advice, private val phone: PhoneSites, s
             }
         }.distinctUntilChanged()
 
-    override val back: Flow<Unit> = phone.connection.back
+    override val back: Flow<Unit> = phone.back
 
     override val changes: Flow<Unit> = merge(
         combine(by, working) { by, sites -> by to sites.takeIf { by == AskedBy.Phone } }
@@ -193,7 +193,7 @@ class ChosenRatings(private val advice: Advice, private val phone: PhoneSites, s
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun behind(book: BookName): Flow<Asked<ScoreDetails>> = by.flatMapLatest { by ->
+    override fun behind(book: BookName): Flow<Asked<ScoreDetails>> = turns.flatMapLatest { by ->
         when (by) {
             AskedBy.Nobody, AskedBy.Undecided -> flowOf(Asked(busy = false))
             AskedBy.Phone -> flow {

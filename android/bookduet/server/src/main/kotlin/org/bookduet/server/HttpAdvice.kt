@@ -122,7 +122,10 @@ class HttpAdvice(
 
     override suspend fun change(source: String, change: SourceChange): Boolean =
         (fetch("PUT", "sources/$source", emptyList(), json.encodeToString(change)) != null)
-            .also { isTaken -> if (isTaken) taken.tryEmit(Unit) }
+            .also { isTaken -> if (isTaken && change.asksOthers) taken.tryEmit(Unit) }
+
+    /** A key alone, which is also sent at every start, or another country finds no other sites. */
+    private val SourceChange.asksOthers get() = on != null || lists != null
 
     private val taken = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     override val changed: Flow<Unit> = taken

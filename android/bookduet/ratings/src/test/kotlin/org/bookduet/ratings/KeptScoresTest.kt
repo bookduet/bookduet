@@ -90,10 +90,13 @@ class KeptScoresTest {
     fun `a rating that only the page of a book was told of shows in the lists too`() = runTest {
         val war = two().first()
         val scores = phone.keptScores(backgroundScope)
+        scores.told(war.id, Score(4.1, 90))
+        assertThat(war.now().run { score to ratings }).isEqualTo(4.1 to 90)
+        // The other sites may still have to answer.
+        assertThat(war.now().scoredAt).isNull()
         scores.wanted(listOf(war))
         eventually { war.now().scoredAt != null }
         scores.told(war.id, Score(4.1, 90))
-        assertThat(war.now().run { score to ratings }).isEqualTo(4.1 to 90)
         sites.by.value = AskedBy.Nobody
         eventually { war.now().score == null }
         scores.told(war.id, Score(4.1, 90))

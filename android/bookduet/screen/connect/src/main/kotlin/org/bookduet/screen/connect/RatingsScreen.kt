@@ -152,9 +152,9 @@ private fun SignInRow(name: String, isPossible: Boolean, go: (To) -> Unit) {
 private fun RatingsRow(source: InfoSource, onTurn: (InfoSource, Boolean) -> Unit) {
     val text = when {
         source.needsLogin -> if (source.signedIn) R.string.signed_in else R.string.needs_login
-        source.narration -> R.string.rates_narration
         source.reactionsOnly -> R.string.reactions_only
         source.unofficial && source.on -> if (source.lists) R.string.books_in_lists else R.string.books_i_open
+        source.narration -> R.string.rates_narration
         else -> null
     }
     SwitchRow(source.name, source.works, { onTurn(source, it) }, text = text?.let { stringResource(it) })
