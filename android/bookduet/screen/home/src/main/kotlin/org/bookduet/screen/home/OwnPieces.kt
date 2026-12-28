@@ -79,7 +79,7 @@ class OwnPieces(
         rows.byAuthorsRead(InRow).map { row(HomePart.Authors, it, To.Library(LibraryPart.Authors)) }
 
     fun wanted(): Flow<List<Piece>> = rows.wanted.map { (list, yours, others) ->
-        val books = yours.map { it.toSuggestion() } + others.map { Suggestion(it.toKnown()) }
+        val books = (yours.map { it.toSuggestion() } + others.map { Suggestion(it.toKnown()) }).distinctBy { it.key }
         listOf(Piece.Row(HomePart.Wanted, books.take(InRow), all = To.Library(list = list)))
             .filter { books.isNotEmpty() }
     }

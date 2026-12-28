@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.bookduet.library.Country
+import org.bookduet.sources.Genre
 import org.bookduet.sources.broadGenre
 import org.bookduet.store.Books
 import org.bookduet.store.Nexts
@@ -35,6 +36,14 @@ class ReadersWays(books: Books, nexts: Nexts, tastes: Tastes, country: Country) 
         (liked.map { it.name } + read.filter { it.lowercase() !in notThese && broadGenre(it).lowercase() !in notThese })
             .distinctBy { broadGenre(it).lowercase() }.take(MostGenres)
     }.distinctUntilChanged()
+
+    /** The genres and authors they never want to see, in small letters. */
+    val never: Flow<Set<String>> = tastes.all()
+        .map { all -> all.filter { !it.liked }.map { it.name.lowercase() }.toSet() }.distinctUntilChanged()
+
+    /** Whether they read books for children, or like them. */
+    val children: Flow<Boolean> =
+        genres.map { all -> all.any { Genre.of(it) == Genre.Children } }.distinctUntilChanged()
 
     private fun ofPhone() = LocaleList.getDefault().let { all -> List(all.size()) { all[it].language } }
 

@@ -1,36 +1,57 @@
 package org.bookduet.suggestions
 
 import dev.zacsweers.metro.Inject
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.transform
 import org.bookduet.library.CloseBook
 import org.bookduet.library.Common
 import org.bookduet.library.NextReads
 import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Shown
-import org.bookduet.library.history.looksForChildren
+import org.bookduet.library.isForChildren
+import org.bookduet.library.isOneOf
 import org.bookduet.server.BookName
 import org.bookduet.server.Suggestions.Kind
 import org.bookduet.server.bookName
-import org.bookduet.sources.Genre
 import org.bookduet.sources.broadGenre
 
 /**
  * What the phone suggests by itself from the reader's own unread books: those many readers love, in the languages the
- * reader has most books in. Books for children are only for who reads or likes them.
+ * reader has most books in and without what they never want to see. Books for children are only for who reads or likes
+ * them.
  */
 @Inject
 class PhoneRows(private val next: NextReads, private val shelf: Shelf, private val ways: ReadersWays) {
 
-    // Counted anew when a book comes or goes.
+    private class Ways(
+        val genres: List<String>,
+        val languages: List<String>,
+        val never: Set<String>,
+        val children: Boolean
+    )
+
+    /** At once when a book comes or goes. Ratings come for days, so what they change is seen from time to time. */
+    private val changes = shelf.count(Shown()).let { count ->
+        merge(count.distinctUntilChanged(), count.conflate().transform {
+            delay(Seldom)
+            emit(it)
+        })
+    }
+
     val rows: Flow<List<SuggestionRow>> = combine(
         next.closeToLast(InRow),
-        shelf.count(Shown()),
-        combine(ways.genres, ways.languages, ::Pair)
-    ) { close, _, (genres, languages) ->
-        fun List<ShelfBook>.suiting() = filter { it.suits(genres, languages) }.take(InRow).map { it.toSuggestion() }
+        changes,
+        combine(ways.genres, ways.languages, ways.never, ways.children, ::Ways)
+    ) { close, _, ways ->
+        fun List<ShelfBook>.suiting() = filter { it.suits(ways) }.take(InRow).map { it.toSuggestion() }
         val best = next.bestUnread(MostNamed)
         val because = close?.let { (to, books) ->
             SuggestionRow(
@@ -44,7 +65,7 @@ class PhoneRows(private val next: NextReads, private val shelf: Shelf, private v
             because,
             // The best of all, when the reader hasn't read anything yet that others could be close to.
             SuggestionRow(Kind.Pick, books = because?.books ?: best.suiting()),
-            loved(best, genres) { it.suiting() },
+            loved(best, ways.genres) { it.suiting() },
             SuggestionRow(Kind.Short, books = next.short(Many).suiting())
         ).filter { it.books.isNotEmpty() }
     }
@@ -65,9 +86,8 @@ class PhoneRows(private val next: NextReads, private val shelf: Shelf, private v
         }
     }
 
-    private fun ShelfBook.suits(genres: List<String>, languages: List<String>) =
-        (work.language == null || work.language in languages) &&
-            (!looksForChildren(work.author, genres()) || genres.any { Genre.of(it) == Genre.Children })
+    private fun ShelfBook.suits(ways: Ways) = (work.language == null || work.language in ways.languages) &&
+        !work.isOneOf(ways.never) && (ways.children || !work.isForChildren())
 
     private fun ShelfBook.genres(): List<String> = work.genres?.lines().orEmpty()
 
@@ -84,6 +104,7 @@ class PhoneRows(private val next: NextReads, private val shelf: Shelf, private v
     }
 
     private companion object {
+        val Seldom = 30.seconds
         const val InRow = 20
         const val Enough = 4
         const val MostNamedGenres = 3

@@ -6,7 +6,7 @@ import type { Fact } from '../info/info.repository';
 import type { FoundOffer } from '../info/info-source';
 import type { Counted, Order } from '../score/order';
 import { narrationScore, onOurScale, scoreOf, TYPICAL, type Mark } from '../score/score';
-import { genreName, genreOf } from '../works/genres';
+import { forChildren, genreName, genreOf } from '../works/genres';
 import { isbnsOf, languageOf } from '../works/names';
 import { keyOf, otherNames, seriesOf, shownName, type Author, type Work } from '../works/work';
 import { WorksService, type Asked } from '../works/works.service';
@@ -285,7 +285,7 @@ export class AdviceService {
       return said<KnownBook>({
         ...{ key: keyOf(work.id), title, author, series: seriesOf(work, language), number, language: language ?? work.language, year, cover },
         ...{ score: score?.score, ratings: score?.ratings, audio: work.audio || undefined, minutes, shops: sold.length > 0 ? sold : undefined },
-        ...{ names: names.length > 0 ? names : undefined },
+        ...{ names: names.length > 0 ? names : undefined, children: forChildren(work.genres) || undefined },
       });
     });
   }

@@ -1,5 +1,5 @@
 import { normalizeTitleText } from '../../common/text-match/title-match';
-import { genreName, genreOf, genresIn, genresOf } from './genres';
+import { forChildren, genreName, genreOf, genresIn, genresOf } from './genres';
 
 describe('genres', () => {
   it.each([
@@ -26,6 +26,12 @@ describe('genres', () => {
       expect(genreOf(genreName(id))).toBe(id);
       expect(genreOf(normalizeTitleText(genreName(id, 'ru')))).toBe(id);
     }
+  });
+
+  it('tells books for children from those that others read too', () => {
+    expect(forChildren(['fantasy', 'children'])).toBe(true);
+    expect(forChildren(['children', 'classics'])).toBe(false);
+    expect(forChildren(['fantasy'])).toBe(false);
   });
 
   it('keeps each once, the weightiest first', () =>

@@ -289,7 +289,8 @@ describe('The lists over all books', () => {
     const all = new Map<number, Parameters<typeof scoreOf>[0][number][]>();
     for (const { workId, source, value, outOf, ratings } of await world.db.select().from(facts))
       if (source !== 'goodreads') all.set(workId, [...(all.get(workId) ?? []), { source, value: value!, outOf: outOf!, ratings }]);
-    const ranked = [...all].flatMap(([id, marks]) => ({ key: `w${id}`, ...scoreOf(marks)! })).filter((each) => each.ratings >= 50);
+    const ranked = [...all].flatMap(([id, marks]) => ({ key: `w${id}`, ...scoreOf(marks)! })).filter((each) => each.ratings >= 100);
+    // The highest score of fewer than 100 people says little, whatever was asked for.
     expect((body as { count: number }).count).toBe(ranked.length);
     const right = ranked.sort((a, b) => b.above - a.above).slice(0, 100);
     expect(shown.map((book) => book.score)).toEqual(right.map((each) => each.score));

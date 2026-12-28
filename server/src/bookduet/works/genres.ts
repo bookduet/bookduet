@@ -97,3 +97,12 @@ export function genreName(id: string, language?: string | null): string {
   const genre = GENRES.find((each) => each.id === id);
   return (language === 'ru' ? genre?.ru : genre?.en) ?? id;
 }
+
+export const CHILDREN = 'children';
+/** Of the books for children, grown-ups read these too. */
+const FOR_ALL = ['young-adult', 'classics'];
+
+/** Whether only children, and who reads to them, look for a book of these genres. */
+export function forChildren(genres: readonly string[]): boolean {
+  return genres.includes(CHILDREN) && !genres.some((genre) => FOR_ALL.includes(genre));
+}

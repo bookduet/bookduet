@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -43,10 +44,12 @@ import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
 import org.bookduet.store.Mark
 import org.bookduet.store.MarkKind
+import org.bookduet.store.Other
 import org.bookduet.store.PlaceKind
 import org.bookduet.store.Reading
 import org.bookduet.store.Sitting
 import org.bookduet.store.Taste
+import org.bookduet.store.TasteKind
 import org.bookduet.store.Tastes
 import org.bookduet.testing.suggesting.TestPhone
 import org.bookduet.testing.suggesting.avalon
@@ -117,21 +120,20 @@ class HomeViewModelTest {
         database.marks()
     )
 
-    private fun home() = HomeViewModel(
-        HomeParts(
-            own(),
-            SuggestedPieces(phone.discoveries(scope), phone.bestsellers, phone.free, phone.hand, phone.says),
-            phone.shelf,
-            phone.settings,
-            object : Sources by phone.library {
-                override val connected = this@HomeViewModelTest.connected
-            },
-            syncing(),
-            KeptScores(phone.ratings, database.books(), phone.clock, scope),
-            phone.hand
-        ),
-        online
+    private fun parts() = HomeParts(
+        own(),
+        SuggestedPieces(phone.discoveries(scope), phone.bestsellers, phone.free, phone.hand, phone.says, phone.ways),
+        phone.shelf,
+        phone.settings,
+        object : Sources by phone.library {
+            override val connected = this@HomeViewModelTest.connected
+        },
+        syncing(),
+        KeptScores(phone.ratings, database.books(), phone.clock, scope),
+        phone.hand
     )
+
+    private fun home() = HomeViewModel(parts(), online)
 
     private suspend fun shows(home: HomeViewModel = home(), fits: (HomeState) -> Boolean) =
         withTimeout(10.seconds) { home.state.first { it != null && fits(it) }!! }
@@ -261,14 +263,44 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `bestsellers for children are for who reads such books`() = runBlocking<Unit> {
+        add("Emma")
+        val picture = known("The Gruffalo", "Julia Donaldson", 4.7, 50_000) { copy(children = true) }
+        phone.server.shops = listOf(BookList("apple", "Apple Books", listOf(picture, courts)))
+        assertThat(row(HomePart.Bestsellers).titles()).containsExactly(courts.title)
+        database.tastes().put(Taste(kind = TasteKind.Genre, name = "Children's books", liked = true))
+        assertThat(row(HomePart.Bestsellers) { it.books.size == 2 }.titles()).contains(picture.title)
+    }
+
+    @Test
+    fun `a wanted book that two places know is there once`() = runBlocking<Unit> {
+        add("Emma")
+        val wool = Other(key = "w1", title = "Wool", author = "Hugh Howey")
+        val both = listOf(wool, wool.copy(key = "free1")).map { database.others().remember(it) }
+        lists.add(lists.wanted(), Listable(others = both))
+        assertThat(row(HomePart.Wanted).titles()).containsExactly("Wool")
+    }
+
+    @Test
+    fun `who comes back to Home finds it as it was, while it is worked out anew`() = runBlocking<Unit> {
+        phone.own("Read", "One", "Two", "Three")
+        phone.finish("Read")
+        val home = home()
+        suspend fun keys(fits: (List<String>) -> Boolean) =
+            withTimeout(10.seconds) { home.now.map { it.pieces.map(Piece::key) }.first(fits) }
+        val _ = keys { "BecauseOf BecauseOf Read" in it }
+        assertThat(keys { true }).contains("BecauseOf BecauseOf Read")
+    }
+
+    @Test
     fun `books that came after the rest, those one wants, and those by known authors have rows`() = runBlocking<Unit> {
         database.connections().put(Connected("s", "calibre", "s", addedAt = 1))
         val later = Duration.ofDays(3).toMillis()
-        add("Emma", "Persuasion")
+        add("Emma", "Persuasion", *Array(20) { "Letters $it" })
         add("Sanditon", at = later)
         assertThat(row(HomePart.Added).titles()).containsExactly("Sanditon")
         phone.finish("Emma")
-        assertThat(row(HomePart.Authors).titles()).containsExactly("Persuasion", "Sanditon")
+        assertThat(row(HomePart.Authors).titles()).hasSize(3)
         lists.add(lists.wanted(), Listable(works = listOf(phone.id("Persuasion"))))
         val wanted = row(HomePart.Wanted)
         assertThat(wanted.titles()).containsExactly("Persuasion")

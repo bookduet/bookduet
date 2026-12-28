@@ -46,7 +46,7 @@ class NextReads(private val nexts: Nexts, private val tastes: Tastes) {
     /** One part for each series the reader is in, the series they read last first. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun nextParts(limit: Int): Flow<List<NextPart>> =
-        combine(nexts.lastFinishedInSeries(LookBack), nexts.newest()) { finished, _ -> finished }
+        combine(nexts.lastFinishedInSeries(LookBack), nexts.newest().distinctUntilChanged()) { finished, _ -> finished }
             .mapLatest { finished ->
                 finished.groupBy { it.series to it.author }.values.asSequence()
                     .map { parts -> parts.maxBy { it.seriesNumber ?: 0.0 } }.toList()
@@ -60,7 +60,11 @@ class NextReads(private val nexts: Nexts, private val tastes: Tastes) {
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun closeToLast(limit: Int): Flow<CloseBooks?> =
-        combine(nexts.lastRead(Anchors), nexts.newest(), tastes.all()) { read, _, _ -> read }
+        combine(
+            nexts.lastRead(Anchors).distinctUntilChanged(),
+            nexts.newest().distinctUntilChanged(),
+            tastes.all()
+        ) { read, _, _ -> read }
             .mapLatest { read ->
                 var most: CloseBooks? = null
                 for (book in read) {

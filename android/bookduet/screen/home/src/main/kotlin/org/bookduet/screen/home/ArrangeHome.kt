@@ -76,7 +76,6 @@ private fun ChosenParts(chosen: List<HomePart>, onArrange: (List<HomePart>) -> U
     var dragged by remember { mutableStateOf<HomePart?>(null) }
     var shift by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(1) }
-    val arranged by rememberUpdatedState { onArrange(order) }
 
     fun drag(part: HomePart, by: Float) {
         shift += by
@@ -88,6 +87,9 @@ private fun ChosenParts(chosen: List<HomePart>, onArrange: (List<HomePart>) -> U
         }
     }
 
+    // A finger stays on the same card while the parts around it change: it must reach what is here now.
+    val dragNow by rememberUpdatedState { part: HomePart, by: Float -> drag(part, by) }
+    val arrangeNow by rememberUpdatedState { onArrange(order) }
     Column {
         order.forEach { part ->
             key(part) {
@@ -110,12 +112,12 @@ private fun ChosenParts(chosen: List<HomePart>, onArrange: (List<HomePart>) -> U
                                     },
                                     onDragEnd = {
                                         dragged = null
-                                        arranged()
+                                        arrangeNow()
                                     },
                                     onDragCancel = { dragged = null }
                                 ) { change, by ->
                                     change.consume()
-                                    drag(part, by)
+                                    dragNow(part, by)
                                 }
                             }
                         )
@@ -149,7 +151,7 @@ private fun Grip(part: HomePart, onMove: (steps: Int) -> Unit, modifier: Modifie
                     true
                 }
             }
-        }.padding(vertical = 12.dp, horizontal = 4.dp),
+        }.padding(vertical = 12.dp, horizontal = 8.dp),
         tint = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }

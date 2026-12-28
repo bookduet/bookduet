@@ -127,10 +127,10 @@ class UnfoldedTest {
     }
 
     @Test
-    fun `on Home, what to begin stands beside what to go on with`() = walk {
+    fun `on Home, this week stands beside what to go on with`() = walk {
         assertThat(sees("B1", "Continue")).isTrue()
-        assertThat(soon { exists("Unread, close to") }).isTrue()
-        assertThat(leftOf(hasText("Unread, close to", substring = true))).isGreaterThan(leftOf(hasText("Continue")))
+        assertThat(sees("B1", "This week")).isTrue()
+        assertThat(leftOf(hasText("This week"))).isGreaterThan(leftOf(hasText("Continue")))
     }
 
     @Test

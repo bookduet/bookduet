@@ -124,6 +124,13 @@ class HomeScreenTest {
         assertThat(chosen.first()).isEqualTo(HomePart.Continue)
         screen.onNodeWithContentDescription("Move Continue").performTouchInput { up() }
         assertThat(chosen).containsExactly(HomePart.Week, HomePart.Pick, HomePart.Continue).inOrder()
+        // And once more, from where it is now.
+        screen.onNodeWithContentDescription("Move Continue").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -far.toPx() / 10 - 2)) }
+            up()
+        }
+        assertThat(chosen.first()).isEqualTo(HomePart.Continue)
     }
 
     @Test

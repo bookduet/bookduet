@@ -3,6 +3,7 @@ package org.bookduet.screen.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.Inject
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -71,8 +73,10 @@ class HomeParts(
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewModel() {
 
-    /** Null for the moment until the database has answered. */
-    val state: StateFlow<HomeState?> =
+    /** What each part said last, for who comes back to Home. */
+    private val last = ConcurrentHashMap<Pair<HomePart, Boolean>, List<Piece>>()
+
+    internal val now: Flow<HomeState> =
         combine(online.distinctUntilChanged(), parts.settings.of(HomePart.Chosen), ::Pair)
             .flatMapLatest { (online, chosen) ->
                 val shown = if (online) chosen else (chosen.filter { it.offline } + HomePart.Saved).distinct()
@@ -80,7 +84,10 @@ class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewM
                         pieces, connected, count ->
                     HomeState(pieces, online, !online && connected.any { it.address != null }, noBooks = count == 0)
                 }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
+            }
+
+    /** Null for the moment until the database has answered. */
+    val state: StateFlow<HomeState?> = now.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
     private val busy = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = busy
@@ -88,7 +95,9 @@ class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewM
     /** Home doesn't wait for what takes longer: in a large library that can be seconds. */
     private fun piecesOf(shown: List<HomePart>, online: Boolean): Flow<List<Piece>> {
         val each = shown.map { part ->
-            parts.of(part, online).let { if (part.quick) it else it.onStart { emit(emptyList()) } }
+            val said = part to online
+            val now = parts.of(part, online).onEach { last[said] = it }
+            if (part.quick) now else now.onStart { emit(last[said].orEmpty()) }
         }
         return if (each.isEmpty()) flowOf(emptyList()) else combine(each) { it.toList().flatten() }
             .map { it.eachOnce() }.distinctUntilChanged()

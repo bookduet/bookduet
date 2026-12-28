@@ -10,7 +10,10 @@ export interface Counted {
   country: string;
 }
 
-/** Many ratings and a high score together, the highest score whatever the number, or few readers and a high score. */
+/** From so many ratings on, a score is more than the word of a few. `Worth.kt` in the app has the same number. */
+const SOME = 100;
+
+/** Many ratings and a high score together, the highest score that more than a few gave, or few readers and a high score. */
 export type Order = 'loved' | 'highest' | 'gems';
 
 /**
@@ -63,7 +66,8 @@ export const shown = (above: SQL) => sql`round(least(5, greatest(1, ${TYPICAL}::
 /** The same as `worthOf`. */
 export const worth = (score: SQL, ratings: SQL) => sql`(${score} * ${ratings} + ${UNPROVEN * MANY}::float8) / (${ratings} + ${MANY}::float8)`;
 
-/** A gem is better than most and read by fewer than most. */
+/** A gem is better than most and read by fewer than most. The highest score of a few friends is no news. */
 export function fitsOrder(order: Order): SQL {
+  if (order === 'highest') return sql`r.ratings >= ${SOME}::int`;
   return order === 'gems' ? sql`r.safe > 0 and r.step < 0` : sql`true`;
 }

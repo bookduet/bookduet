@@ -78,7 +78,8 @@ abstract class Nexts {
 
     /** The books that came last. A source that was just connected brings a whole library, which is no news. */
     @Query(
-        "SELECT id FROM works WHERE gone = 0 AND EXISTS (SELECT 1 FROM copies JOIN connected " +
+        "SELECT id FROM works WHERE gone = 0 AND works.addedAt > (SELECT min(addedAt) FROM connected) + :settling " +
+            "AND EXISTS (SELECT 1 FROM copies JOIN connected " +
             "ON connected.id = source WHERE work = works.id AND works.addedAt > connected.addedAt + :settling) " +
             "ORDER BY addedAt DESC, id DESC LIMIT :limit"
     )

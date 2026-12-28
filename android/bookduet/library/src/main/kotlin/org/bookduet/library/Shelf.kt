@@ -21,7 +21,7 @@ data class ShelfBook(val work: Work, val copies: List<Copy>, val reading: Readin
 /** Our score out of 5, over [ratings] ratings. */
 data class Score(val stars: Double, val ratings: Int)
 
-/** [Score] minds how many rated a book, and [Highest] doesn't. */
+/** [Score] minds how many rated a book, and [Highest] doesn't: that is only for books that enough people rated. */
 enum class Order { Opened, Title, Author, Score, Added, Highest }
 
 /** What to show of the library. */

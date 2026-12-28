@@ -102,6 +102,8 @@ data class KnownBook(
     val score: Double? = null,
     val ratings: Int = 0,
     val audio: Boolean = false,
+    /** For children, and no book that others read too. */
+    val children: Boolean = false,
     val minutes: Int? = null,
     /** Names of the shops that have it. */
     val shops: List<String> = emptyList(),

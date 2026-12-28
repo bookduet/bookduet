@@ -19,6 +19,7 @@ import org.bookduet.app.world.files
 import org.bookduet.app.world.work
 import org.bookduet.nav.BookRef
 import org.bookduet.nav.To
+import org.bookduet.store.Connected
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
 import org.bookduet.store.Reading
@@ -62,10 +63,14 @@ class PhoneBooksTest {
     @Test
     fun `books that nobody has opened yet are on Home and lead to their pages`() {
         val alice = FoundBook("a", "Alice", "Lewis Carroll", listOf(FoundFile("epub")))
-        World.now = World().with(listOf(World.Part { database.books().add(Phone.Id, listOf(alice), now = 1) }))
+        val world = World.Part {
+            database.connections().put(Connected(Phone.Id, "phone", "This phone", addedAt = 1))
+            database.books().add(Phone.Id, listOf(alice), now = 1)
+        }
+        World.now = World().with(listOf(world))
         open {
             expect("B1")
-            assertThat(soon { exists("Unread in your library") }).isTrue()
+            assertThat(soon { exists("Just added") }).isTrue()
             tap("B1", "Alice")
             expect("D1")
         }
@@ -147,7 +152,7 @@ class PhoneBooksTest {
             val work = now { work("Batman") }
             fun isGrey(code: String, label: String) {
                 expect(code)
-                assertThat(soon { exists(why) }).isTrue()
+                assertThat(sees(code, why)).isTrue()
                 find(code, Walker.has(label))!!.assertIsNotEnabled()
             }
             open(To.Read(work))

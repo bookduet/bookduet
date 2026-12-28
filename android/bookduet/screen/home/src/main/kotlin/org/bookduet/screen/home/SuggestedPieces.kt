@@ -13,6 +13,7 @@ import org.bookduet.suggestions.Board
 import org.bookduet.suggestions.BooksAtHand
 import org.bookduet.suggestions.Discoveries
 import org.bookduet.suggestions.FreeShelf
+import org.bookduet.suggestions.ReadersWays
 import org.bookduet.suggestions.SuggestionSays
 
 /** The parts of Home that are in Discover too, so that both say the same. */
@@ -22,7 +23,8 @@ class SuggestedPieces(
     private val bestsellers: Bestsellers,
     private val free: FreeShelf,
     private val hand: BooksAtHand,
-    private val says: SuggestionSays
+    private val says: SuggestionSays,
+    private val ways: ReadersWays
 ) {
     fun pick(): Flow<List<Piece>> = combine(discoveries.mine, flow { emit(says.likedBy()) }) { mine, likedBy ->
         mine.rows.filter { it.kind == Kind.Pick }.map { Piece.Pick(it.books, likedBy) }
@@ -37,10 +39,12 @@ class SuggestedPieces(
     fun audio(): Flow<List<Piece>> = rowsOf(HomePart.Audio, Kind.NowAsAudio, yours = false)
 
     /** Of the first shop, what the reader hasn't read, the best loved first and at the end what nobody rated yet. */
-    fun bestsellers(): Flow<List<Piece>> = combine(bestsellers.now, hand.known) { shops, known ->
+    fun bestsellers(): Flow<List<Piece>> = combine(bestsellers.now, hand.known, ways.children) {
+            shops, known, children ->
         val books = shops.lists.firstOrNull()?.lovedFirst()?.let { shop -> shop.books.map { it.value } + shop.unrated }
             .orEmpty()
-            .filter { !known.isRead(it) && !known.isRefused(it) }.distinctBy { it.key }
+            .filter { !known.isRead(it) && !known.isRefused(it) && (children || !it.book.children) }
+            .distinctBy { it.key }
         listOf(Piece.Row(HomePart.Bestsellers, books.take(InRow), all = To.Bestsellers)).filter { books.isNotEmpty() }
     }
 

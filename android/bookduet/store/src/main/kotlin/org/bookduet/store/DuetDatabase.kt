@@ -68,6 +68,7 @@ abstract class DuetDatabase : RoomDatabase() {
                 )
                 db.execSQL("DROP INDEX index_works_gone_genres_score_ratings_language")
                 db.readableGenres()
+                db.readableTastes()
                 db.execSQL("CREATE INDEX index_works_gone_worth ON works (gone ASC, worth DESC)")
                 db.execSQL(
                     "CREATE INDEX index_works_gone_genres_worth_language ON works (gone, genres, worth, language)"
@@ -91,18 +92,36 @@ abstract class DuetDatabase : RoomDatabase() {
                 execSQL("DROP TABLE named")
             }
 
+            /** What the reader said of a code counts for the genres it stands for. */
+            private fun SupportSQLiteDatabase.readableTastes() =
+                strings("SELECT name FROM tastes WHERE kind = 'Genre'").associateWith { genresIn(listOf(it)) }
+                    .filter { (old, new) -> new.isNotEmpty() && new != listOf(old) }.forEach { (old, new) ->
+                        new.forEach {
+                            execSQL(
+                                "INSERT OR IGNORE INTO tastes (kind, name, liked) " +
+                                    "SELECT kind, ?, liked FROM tastes WHERE kind = 'Genre' AND name = ?",
+                                arrayOf(it, old)
+                            )
+                        }
+                        execSQL("DELETE FROM tastes WHERE kind = 'Genre' AND name = ?", arrayOf(old))
+                    }
+
+            /** Also of books that are gone: when they come back they have none, and are found by that. */
             private fun SupportSQLiteDatabase.noAuthors(): List<String> =
-                query("SELECT sortAuthor, min(author) FROM works WHERE gone = 0 GROUP BY sortAuthor").use { rows ->
+                query(AuthorsSql).use { rows ->
                     generateSequence { if (rows.moveToNext()) rows.getString(0) to rows.getString(1) else null }
                         .filter { authorIn(it.second).isEmpty() }.map { it.first }.toList()
                 }
+
+            private val AuthorsSql =
+                "SELECT sortAuthor, min(author) FROM works WHERE gone IN (0, 1) GROUP BY sortAuthor"
 
             private fun SupportSQLiteDatabase.strings(question: String): List<String> = query(question).use { rows ->
                 generateSequence { if (rows.moveToNext()) rows.getString(0) else null }.toList()
             }
 
             private fun SupportSQLiteDatabase.forgetAuthor(sortAuthor: String) = execSQL(
-                "UPDATE works SET author = '', sortAuthor = '', same = NULL WHERE gone = 0 AND sortAuthor = ?",
+                "UPDATE works SET author = '', sortAuthor = '', same = NULL WHERE gone IN (0, 1) AND sortAuthor = ?",
                 arrayOf(sortAuthor)
             )
         }

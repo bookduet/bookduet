@@ -1,4 +1,5 @@
 import { STEP, type Score } from '../score/score';
+import { CHILDREN, forChildren } from '../works/genres';
 
 // Which books suit a reader, and why. Everything here is a pure function of what the reader said and of what is known of
 // the books. `worth.test.ts` shows that it finds more of what people went on to read than a list of popular books does.
@@ -171,11 +172,8 @@ export function forTheirAge<T extends Choice>({ past, genres, authors }: Taste<T
   return choices.filter((book) => !isForChildren(book) || (book.author && known.has(book.author)));
 }
 
-const CHILDREN = 'children';
-/** Of those children read, grown-ups read these too. */
-const FOR_ALL = ['young-adult', 'classics'];
 const SOME = 0.1;
-const isForChildren = ({ genres }: Choice) => genres.includes(CHILDREN) && !genres.some((genre) => FOR_ALL.includes(genre));
+const isForChildren = ({ genres }: Choice) => forChildren(genres);
 
 /** Of a series only the volume that comes next: the first one after what was read. [volumes] are all there are. */
 export function onlyNext<T extends Choice>(choices: readonly T[], volumes: readonly Choice[], read: readonly Choice[]): T[] {

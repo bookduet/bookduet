@@ -55,10 +55,24 @@ class UpgradeTest {
             book(3, "...", null, 0)
             old.execSQL("UPDATE works SET genres = 'sf_fantasy\nsf' WHERE id = 1")
             old.execSQL("UPDATE works SET genres = 'other' WHERE id = 2")
+            book(4, "gone.pdf", null, 0)
+            old.execSQL("UPDATE works SET gone = 1 WHERE id = 4")
+            listOf("sf_fantasy" to 1, "Fantasy" to 1, "sf_horror" to 0, "Quiet" to 1).forEach { (name, liked) ->
+                old.execSQL("INSERT INTO tastes (kind, name, liked) VALUES ('Genre', '$name', $liked)")
+            }
+            old.execSQL("INSERT INTO tastes (kind, name, liked) VALUES ('Author', 'sf', 1)")
             old.version = 2
         }
         val database = DuetDatabase.open(context)
         val works = List(3) { database.books().work(it + 1L).first()!! }
+        // It may come back with its source.
+        assertThat(database.books().work(4).first()!!.run { author to same }).isEqualTo("" to null)
+        assertThat(database.tastes().all().first().map { Triple(it.kind, it.name, it.liked) }).containsExactly(
+            Triple(TasteKind.Genre, "Fantasy", true),
+            Triple(TasteKind.Genre, "Horror", false),
+            Triple(TasteKind.Genre, "Quiet", true),
+            Triple(TasteKind.Author, "sf", true)
+        )
         assertThat(works.map { it.worth }).containsExactly(4.0, worthOf(4.9, 10), null).inOrder()
         assertThat(works.map { it.author }).containsExactly("Leo Tolstoy", "", "").inOrder()
         assertThat(works.map { it.sortAuthor }).containsExactly("leo tolstoy", "", "").inOrder()

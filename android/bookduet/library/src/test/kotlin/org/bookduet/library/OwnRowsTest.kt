@@ -63,11 +63,19 @@ class OwnRowsTest {
     fun `a library that was just connected is no news, what comes later is`() = runTest {
         val day = 86_400_000L
         database.connections().put(Connected("home", "calibre", "Home", addedAt = 10 * day))
-        add("Emma" to "Austen", at = 10 * day + 5)
-        assertThat(rows.justAdded(5).titles()).isEmpty()
+        add("Emma" to "Austen", "Persuasion" to "Austen", "Sanditon" to "Austen", at = 10 * day + 5)
+        assertThat(rows.justAdded(2).titles()).isEmpty()
         add("Emma" to "Austen", "Dune" to "Herbert", at = 12 * day)
         add("Wool" to "Howey", at = 13 * day)
-        assertThat(rows.justAdded(5).titles()).containsExactly("Wool", "Dune").inOrder()
+        assertThat(rows.justAdded(2).titles()).containsExactly("Wool", "Dune").inOrder()
+    }
+
+    @Test
+    fun `the first few books are all news`() = runTest {
+        database.connections().put(Connected("home", "calibre", "Home", addedAt = 10))
+        add("Emma" to "Austen", at = 11)
+        add("Dune" to "Herbert", at = 12)
+        assertThat(rows.justAdded(5).titles()).containsExactly("Dune", "Emma").inOrder()
     }
 
     @Test

@@ -47,6 +47,8 @@ export interface KnownBook {
   score?: number;
   ratings?: number;
   audio?: boolean;
+  /** For children, and no book that others read too. */
+  children?: boolean;
   minutes?: number;
   shops?: string[];
   /** What else it is called in this language, by which the app finds the reader's own. */

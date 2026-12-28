@@ -25,6 +25,7 @@ import org.bookduet.server.BestAsked
 import org.bookduet.server.BookList
 import org.bookduet.sources.Genre
 import org.bookduet.sources.broadGenre
+import org.bookduet.store.Proven
 import org.bookduet.suggestions.BooksAtHand
 import org.bookduet.suggestions.FreeShelf
 import org.bookduet.suggestions.Known
@@ -96,13 +97,14 @@ class BestLists(
         BestAsked(genre, order, filter.from, filter.languages, filter.atLeast, filter.audio, skip)
 
     private fun BestAsk.onShelf() = Shown(
-        if (order == BestAsked.Order.Loved) Order.Score else Order.Highest,
+        if (order == BestAsked.Order.Highest) Order.Highest else Order.Score,
         audio = filter.audio,
         unread = filter.unread,
         genres = setOfNotNull(genre, genre?.let(::broadGenre)),
         languages = filter.languages.toSet(),
         ratings = when (order) {
-            BestAsked.Order.Loved, BestAsked.Order.Highest -> maxOf(filter.atLeast, 1)..Int.MAX_VALUE
+            BestAsked.Order.Loved -> maxOf(filter.atLeast, 1)..Int.MAX_VALUE
+            BestAsked.Order.Highest -> maxOf(filter.atLeast, Proven)..Int.MAX_VALUE
             BestAsked.Order.Gems -> maxOf(filter.atLeast, 1)..<Many
         }
     )

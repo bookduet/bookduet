@@ -120,20 +120,22 @@ class BestListsTest {
 
     @Test
     fun `free books are in the order that was asked for`() = runTest {
-        phone.library.books = booksOf("Unknown", "Poor", "Gem", "Loved", "Liked")
+        phone.library.books = booksOf("Unknown", "Poor", "Gem", "Loved", "High", "Liked")
         phone.server.scores = mapOf(
             "Poor" to ScoreOf("1", 2.0, 90_000),
             "Gem" to ScoreOf("2", 4.9, 12),
+            "High" to ScoreOf("5", 4.8, 150),
             "Loved" to ScoreOf("3", 4.5, 50_000),
             "Liked" to ScoreOf("4", 4.2, 60_000)
         )
-        assertThat(free(Order.Loved)).containsExactly("Loved", "Liked", "Gem", "Poor", "Unknown").inOrder()
-        assertThat(free(Order.Highest)).containsExactly("Gem", "Loved", "Liked", "Poor", "Unknown").inOrder()
-        assertThat(free(Order.Gems)).containsExactly("Gem")
+        assertThat(free(Order.Loved)).containsExactly("Loved", "Liked", "High", "Gem", "Poor", "Unknown").inOrder()
+        // A dozen ratings prove nothing.
+        assertThat(free(Order.Highest)).containsExactly("High", "Loved", "Liked", "Poor").inOrder()
+        assertThat(free(Order.Gems)).containsExactly("High", "Gem").inOrder()
         // Without scores there is no order but the libraries' own.
         phone.ratings.by.value = AskedBy.Nobody
         Order.entries.forEach {
-            assertThat(free(it)).containsExactly("Unknown", "Poor", "Gem", "Loved", "Liked").inOrder()
+            assertThat(free(it)).containsExactly("Unknown", "Poor", "Gem", "Loved", "High", "Liked").inOrder()
         }
     }
 

@@ -33,9 +33,9 @@ class OwnRows(
     /** Those the reader is in, the one opened last first. */
     fun openNow(limit: Int): Flow<List<ShelfBook>> = nexts.openNow(limit).fromShelf()
 
-    /** Those that came last, without a library that came as a whole. */
+    /** Those that came last, without a library that came as a whole. The first few books are news all the same. */
     fun justAdded(limit: Int): Flow<List<ShelfBook>> = shelf.count(Shown()).distinctUntilChanged()
-        .mapLatest { nexts.newlyAdded(Settling, limit) }.fromShelf()
+        .mapLatest { nexts.newlyAdded(if (it > limit) Settling else Ever, limit) }.fromShelf()
 
     /** Those on the phone, the one opened last first. */
     fun saved(limit: Int): Flow<List<ShelfBook>> =
@@ -75,5 +75,6 @@ class OwnRows(
 
         /** How long a source that was just connected is still bringing what it had. */
         val Settling = 1.days.inWholeMilliseconds
+        const val Ever = Long.MIN_VALUE / 2
     }
 }

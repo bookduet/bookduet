@@ -162,6 +162,18 @@ class DiscoveriesTest {
     }
 
     @Test
+    fun `the phone names no genre and no author that the reader never wants to see`() = runTest {
+        phone.server.there.value = false
+        phone.own("One", "Two", "Three", "Four", genre = "Horror")
+        phone.own("Mild", "Calm", genre = "Classics")
+        phone.database.tastes().put(Taste(kind = TasteKind.Genre, name = "Horror", liked = false))
+        phone.database.tastes().put(Taste(kind = TasteKind.Author, name = "Calm's author", liked = false))
+        val board = start().mine.answered { it.rows.isNotEmpty() }
+        assertThat(board.titles(Kind.LovedInGenres.name)).containsExactly("Mild")
+        assertThat(board.titles(Kind.Pick.name)).containsNoneOf("One", "Two", "Three", "Four", "Calm")
+    }
+
+    @Test
     fun `a book of their own that they finish leaves the rows at once`() = runTest {
         phone.own("Read", "One", "Two")
         phone.finish("Read")

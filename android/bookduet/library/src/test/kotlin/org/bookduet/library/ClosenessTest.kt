@@ -2,6 +2,7 @@ package org.bookduet.library
 
 import com.google.common.truth.Truth.assertThat
 import org.bookduet.store.Work
+import org.bookduet.store.worthOf
 import org.junit.Test
 
 /** The numbers are worked through by hand. */
@@ -41,10 +42,20 @@ class ClosenessTest {
 
     @Test
     fun `of equally close books the better loved one comes first`() {
-        // 0.8 + (4.4 - 4) / 2 + 0.05 x log10(1 + 99,999) = 0.8 + 0.2 + 0.25
-        assertThat(points(work("A", "Ben", "Sea").copy(score = 4.4, ratings = 99_999))).isWithin(0.001).of(1.25)
-        // 0.8 + (3.6 - 4) / 2 + 0.05 x log10(1 + 9) = 0.8 - 0.2 + 0.05
-        assertThat(points(work("A", "Ben", "Sea").copy(score = 3.6, ratings = 9))).isWithin(0.001).of(0.65)
+        fun rated(score: Double, ratings: Int) = points(work("A", "Ben", "Sea").copy(worth = worthOf(score, ratings)))!!
+        // Their place is (4.5 x 1,000 + 3,500) / 2,000 = 4.0, and that is 0.5 above a book nobody rated.
+        assertThat(rated(4.5, 1_000)).isWithin(0.001).of(0.8 + 0.25)
+        assertThat(rated(4.53, 12_691)).isGreaterThan(rated(4.8, 30))
+        assertThat(rated(4.8, 30)).isGreaterThan(points(work("A", "Ben", "Sea"))!!)
+    }
+
+    @Test
+    fun `a book for children is close to another one, or for who likes them`() {
+        val tale = work("A", "Ben", "Sea", "Children's books")
+        assertThat(points(tale)).isNull()
+        assertThat(points(tale, Liking(liked = setOf("children's books")))).isNotNull()
+        val afterTale = Closeness(work("Last", "Ann", "Sea", "Children's books"), worth, Liking())
+        assertThat(afterTale.of(tale)).isNotNull()
     }
 
     @Test
@@ -54,6 +65,7 @@ class ClosenessTest {
         assertThat(points(book, Liking(stars = mapOf("ben" to 4.5)))).isWithin(0.001).of(1.05)
         assertThat(points(book, Liking(stars = mapOf("ben" to 2.0)))).isNull()
         assertThat(points(book, Liking(never = setOf("sea")))).isNull()
+        assertThat(points(book, Liking(never = setOf("ben")))).isNull()
         assertThat(points(book, Liking(languages = setOf("en", "ru")))).isNull()
         assertThat(points(book, Liking(languages = setOf("de")))).isWithin(0.001).of(0.8)
     }
