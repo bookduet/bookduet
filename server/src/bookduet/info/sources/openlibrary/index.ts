@@ -4,14 +4,15 @@ import { sql } from 'drizzle-orm';
 import { DB } from '../../../../db/db.module';
 import type { Db } from '../../../db/db';
 import { openLibraryCounts } from '../../../db/schema';
-import { byNumber, searchedBy, theBook } from '../../../works/names';
+import { byNumber, searchedBy, titleKey, theBook } from '../../../works/names';
 import { SiteProblem, type Ask, type Found, type InfoSource, type Search, type Wanted } from '../../info-source';
 import { link } from '../../links';
 import { countDumps, type Counts } from './dumps';
 
 const SITE = 'https://openlibrary.org';
 const FIELDS =
-  'key,title,author_name,author_alternative_name,first_publish_year,language,subject,cover_i,number_of_pages_median,editions,editions.title,editions.language,editions.isbn';
+  'key,title,subtitle,author_name,author_alternative_name,first_publish_year,language,subject,cover_i,number_of_pages_median,' +
+  'editions,editions.title,editions.subtitle,editions.language,editions.isbn';
 /** Rated often enough to be known before anyone has the book: some 74,000 books, in half an hour. Asked for one by one they would take days. */
 const WORTH_KNOWING = 2;
 const PER_REQUEST = 50;
@@ -21,6 +22,7 @@ const MOST_BROKEN = 5;
 export interface Doc {
   key: string;
   title: string;
+  subtitle?: string;
   author_name?: string[];
   author_alternative_name?: string[];
   first_publish_year?: number;
@@ -28,7 +30,7 @@ export interface Doc {
   subject?: string[];
   cover_i?: number;
   number_of_pages_median?: number;
-  editions?: { docs?: { title?: string; language?: string[]; isbn?: string[] }[] };
+  editions?: { docs?: { title?: string; subtitle?: string; language?: string[]; isbn?: string[] }[] };
 }
 
 /** The largest open catalogue of books, with a monthly file of all its ratings. */
@@ -68,7 +70,10 @@ export class OpenLibrary implements InfoSource {
       // The number says it is the same, but its answer doesn't always repeat the number.
       if (found && byNumber(book, found)) return found;
     }
-    for (const { title, author } of searchedBy(book.names)) {
+    const short = searchedBy(book.names);
+    // Of several books with that name, the whole title brings up the one with this subtitle.
+    const whole = { title: book.names[0].title.replace(/\s*[([][^)\]]*[)\]]/g, ''), author: short[0].author };
+    for (const { title, author } of titleKey(whole.title) === titleKey(short[0].title) ? short : [...short, whole]) {
       // Any words, as its search by title and author misses titles that begin with an article. Its signs, such as a colon, mean something.
       const found = theBook(book, await this.docs({ q: wordsOf(`${title} ${author}`), limit: '10' }, ask));
       if (found) return found;
@@ -157,6 +162,9 @@ export class OpenLibrary implements InfoSource {
 const wordsOf = (text: string) => text.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 const numberOf = (id: string) => sql`${Number(/^OL(\d+)W$/.exec(id)?.[1] ?? 0)}::int`;
 
+const titlesOf = ({ title, subtitle }: { title?: string; subtitle?: string }) =>
+  title ? [title, ...(subtitle ? [`${title}: ${subtitle}`] : [])] : [];
+
 function foundOf(doc: Doc): Found[] {
   const id = /^\/works\/(OL\d+W)$/.exec(doc.key ?? '')?.[1];
   if (!id || !doc.title) return [];
@@ -166,8 +174,8 @@ function foundOf(doc: Doc): Found[] {
     {
       id,
       names: [
-        { title: doc.title, author },
-        ...editions.flatMap(({ title, language }) => (title ? [{ title, author, language: language?.[0] }] : [])),
+        ...titlesOf(doc).map((title) => ({ title, author })),
+        ...editions.flatMap((edition) => titlesOf(edition).map((title) => ({ title, author, language: edition.language?.[0] }))),
       ],
       authors: doc.author_alternative_name?.slice(0, 40),
       isbns: editions.flatMap((edition) => edition.isbn ?? []),

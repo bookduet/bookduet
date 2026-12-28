@@ -8,7 +8,7 @@ import { authorScore, scoreOf, worthOf } from '../../src/bookduet/score/score';
 import { WorksRepository } from '../../src/bookduet/works/works.repository';
 import { WorksService } from '../../src/bookduet/works/works.service';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
-import type { KnownBook, ScoreDetails, Scores, Sites } from '../../src/bookduet/advice/messages';
+import type { KnownBook, Matches, ScoreDetails, Scores, Sites } from '../../src/bookduet/advice/messages';
 import { createWorld, type World } from './world';
 
 const GUARD = { title: 'Белая гвардия', author: 'Михаил Булгаков', language: 'ru' };
@@ -66,6 +66,27 @@ describe("The server's facts about books", () => {
     expect(await ask({ books: [GUARD, book] })).toMatchObject({ looking: [1], settled: [0] });
     await vi.waitFor(async () => expect(await ask({ books: [GUARD, book] })).toMatchObject({ looking: [], settled: [0, 1] }), 10_000);
     expect(hosts()).toContain('api.fantlab.ru');
+  });
+
+  it('says which books of a history are still being looked up, and knows them once they are', async () => {
+    const { 'openlibrary.org': library } = world.sites;
+    const titles = ['Alder', 'Birch', 'Cedar', 'Dogwood', 'Elder', 'Fir', 'Gorse'];
+    const books = [...titles.map((title) => ({ title: `The ${title} Song: Now a major motion picture`, author: 'Hugh Wood' })), GUARD];
+    const none = { title: 'The Weed Song', author: 'Hugh Wood' };
+    world.sites['openlibrary.org'] = ({ searchParams }) => ({
+      docs: titles.flatMap((title, at) =>
+        searchParams.get('q')?.includes(title) ? [{ key: `/works/OL70${at}W`, title: `The ${title} Song`, author_name: ['Hugh Wood'] }] : [],
+      ),
+    });
+    const match = async () => ((await world.ask('POST', 'match', { books: [...books, none] })).body as Matches).matches;
+    const first = await match();
+    expect(first.map((each) => each.waiting)).toEqual([...titles.map(() => true), undefined, true]);
+    expect(first[0]).toEqual({ sure: false, waiting: true });
+    await vi.waitFor(async () => expect((await match()).filter((each) => each.waiting)).toEqual([]), 10_000);
+    const last = await match();
+    expect(last.slice(0, 7).map((each) => [each.book?.title, each.sure])).toEqual(titles.map((title) => [`The ${title} Song`, true]));
+    expect(last[8]).toEqual({ sure: false });
+    world.sites['openlibrary.org'] = library;
   });
 
   it('says why a book has no rating, and asks again when told to', async () => {

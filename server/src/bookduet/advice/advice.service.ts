@@ -7,7 +7,7 @@ import type { FoundOffer } from '../info/info-source';
 import type { Counted, Order } from '../score/order';
 import { narrationScore, onOurScale, scoreOf, TYPICAL, type Mark } from '../score/score';
 import { forChildren, genreName, genreOf } from '../works/genres';
-import { isbnsOf, languageOf } from '../works/names';
+import { isbnsOf, languageOf, searchedBy } from '../works/names';
 import { keyOf, otherNames, seriesOf, shownName, type Author, type Work } from '../works/work';
 import { WorksService, type Asked } from '../works/works.service';
 import { AdviceRepository, type Wish } from './advice.repository';
@@ -20,6 +20,7 @@ import {
   type InfoSourceShown,
   type KnownAuthor,
   type KnownBook,
+  type Matches,
   type Offer,
   type ScoreDetails,
   type Scores,
@@ -28,7 +29,7 @@ import {
 
 const MOST_BEST = 100;
 const MOST_AUTHORS = 100;
-/** So many titles of a history are looked up while the reader waits; the others are known the next time. */
+/** So few titles of a history are looked up while the reader waits. More are looked up one after the other, and the app asks again. */
 const LOOKED_UP_AT_ONCE = 5;
 
 export interface BestAsked {
@@ -225,22 +226,36 @@ export class AdviceService {
   }
 
   /** Which works the books of a reading history are. */
-  async match(userId: number, books: readonly Asked[]): Promise<{ matches: { book?: KnownBook; sure: boolean }[] }> {
+  async match(userId: number, books: readonly Asked[]): Promise<Matches> {
     const used = await this.info.usedBy(userId);
     let found = await this.works.match(books);
-    const unknown = books.filter((_, at) => found[at].length === 0);
-    if (unknown.length > 0) {
-      await Promise.all(unknown.slice(0, LOOKED_UP_AT_ONCE).map(({ title, author }) => this.info.search({ text: `${title} ${author}` }, used)));
-      void this.later(
-        (await this.works.of(unknown.slice(LOOKED_UP_AT_ONCE))).flatMap((work) => work ?? []),
+    const unknown = [...books.keys()].filter((at) => found[at].length === 0);
+    const waiting = new Set<number>();
+    if (unknown.length > LOOKED_UP_AT_ONCE) {
+      const works = await this.works.of(unknown.map((at) => books[at]));
+      const busy = await this.later(
+        works.flatMap((work) => work ?? []),
         used,
       );
+      for (const [order, at] of unknown.entries()) if (busy.has(works[order]?.id ?? 0)) waiting.add(at);
+    } else if (unknown.length > 0) {
+      const search = async (at: number) => {
+        const names = searchedBy([books[at]]);
+        const all = await Promise.all(names.map(({ title, author }) => this.info.search({ text: `${title} ${author}` }, used)));
+        if (all.includes(false)) waiting.add(at);
+      };
+      await Promise.all(unknown.map(search));
       found = await this.works.match(books);
     }
     const best = found.map((likely) => likely.at(0));
     const works = best.flatMap((each) => each?.work ?? []);
     const known = new Map((await this.known(works, used, [])).map((book, at) => [works[at].id, book]));
-    return { matches: best.map((each) => (each ? { book: known.get(each.work.id), sure: each.like === 'sure' } : { sure: false })) };
+    return {
+      matches: best.map((each, at) => {
+        if (each) return { book: known.get(each.work.id), sure: each.like === 'sure' };
+        return waiting.has(at) ? { sure: false, waiting: true } : { sure: false };
+      }),
+    };
   }
 
   async sources(userId: number): Promise<{ sources: InfoSourceShown[] }> {

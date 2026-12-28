@@ -17,6 +17,19 @@ describe('Open Library', () => {
     expect(asked.map(({ address }) => new URL(address).searchParams.get('q'))).toEqual(['The Wager David Green']);
   });
 
+  it('is asked for the whole title when the short one finds something else', async () => {
+    const other = { key: '/works/OL29W', title: 'Seven Towers', author_name: ['David Green'] };
+    const right = {
+      ...other,
+      key: '/works/OL30W',
+      editions: { docs: [{ title: 'Seven Towers', subtitle: 'powerful lessons in all kinds of building' }] },
+    };
+    const { ask, asked } = fakeAsk({ 'Seven Towers David': { docs: [] }, 'Seven Towers Powerful': { docs: [other, right] } });
+    const book = wanted('Seven Towers: Powerful Lessons in All Kinds of Building (Classics)', 'David Green');
+    expect(await library.find(book, ask)).toMatchObject({ id: 'OL30W' });
+    expect(asked).toHaveLength(2);
+  });
+
   it('is asked by the number first', async () => {
     const { ask, asked } = fakeAsk({ 'isbn:': { docs: [] }, 'search.json': { docs: [doc] } });
     expect(await library.find(wanted('The Wager', 'David Green', { isbns: ['9780000000033'] }), ask)).toMatchObject({ id: 'OL28W' });

@@ -18,6 +18,16 @@ export interface Scores {
   settled: number[];
 }
 
+export interface Matches {
+  matches: {
+    book?: KnownBook;
+    /** False asks the reader. */
+    sure: boolean;
+    /** The sites are still asked about it. */
+    waiting?: true;
+  }[];
+}
+
 export interface Sites {
   sites: { id: string; name: string; reply: Reply; at?: number }[];
 }

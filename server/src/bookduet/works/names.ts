@@ -151,10 +151,18 @@ const OTHER_BOOKS = [
   String.raw`young\s+(?:readers?['’]?s?|adult)\s+edition`,
 ].map((words) => new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, 'iu'));
 const SEVERAL = /\d\s*[-–]\s*\d/u;
-const isOfOther = (subtitle: string) => SEVERAL.test(subtitle) || OTHER_BOOKS.some((rule) => rule.test(subtitle));
+/** "Ages 9-12" are no books. */
+const AGES = /(?<!\p{L})age[sd]?\s+\d+(?:\s*[-–]\s*\d+|\+)?/giu;
+const isOfOther = (subtitle: string) => SEVERAL.test(subtitle.replace(AGES, ' ')) || OTHER_BOOKS.some((rule) => rule.test(subtitle));
 /** Words that say what kind of book it is, or praise it. */
-const PRAISE =
-  /(?<!\p{L})(?:novel|novella|thriller|memoir|sequel|best-?sell\w*|gripping|edition|unabridged|netflix|short story|роман|повесть|издание)(?!\p{L})/iu;
+const PRAISE = new RegExp(
+  `(?<!\\p{L})(?:${[
+    'novel|novella|thriller|memoir|sequel|best-?sell\\w*|gripping|edition|unabridged|short story|роман|повесть|издание',
+    'netflix|apple\\s+tv|motion\\s+picture|now\\s+an?|award-winning|winner\\s+of|action-packed|laugh-out-loud|hilarious|perfect\\s+for',
+    'from\\s+the\\s+(?:\\S+\\s+){0,6}(?:authors?|creators?|writers?)\\s+of',
+  ].join('|')})(?!\\p{L})`,
+  'iu',
+);
 /** "A Mystery" says what kind of book it is, and "The Mystery at Lilac Inn" is one of a series. */
 const EXPLAINS =
   /^an?\s(?:.*\s)?mystery(?=$|[.,(])|^(?:how(?!\s+to\s)|why)\s|^(?:the|an?)\s+(?:\p{L}+\s+){0,3}(?:tale|story|history|biography|introduction|science|art|making)\s+(?:of|to|behind)\s/iu;
@@ -168,6 +176,11 @@ const RUSSIAN =
 const NUMBERS = [ENGLISH, RUSSIAN].map((words) => words.split(' '));
 /** "2", "II", "two" and "вторая". */
 const NUMBER = String.raw`\d+|[ivx]+(?!\p{L})|(?:${NUMBERS[0].join('|')})(?!\p{L})|(?:${NUMBERS[1].join('|')})(?!надцат)`;
+/** "Book 1 of Silo", "First in a space opera trilogy". "Book 1 of 4" is a part. */
+const PLACE = new RegExp(
+  `^(?:book|книга)\\s+(?:${NUMBER})\\s+(?:of|in|из)\\s+(?!${NUMBER})|^(?:the\\s+)?(?:first|second|third|fourth|fifth)\\s(?:.*\\s)?(?:in|of)\\s.*(?<!\\p{L})(?:series|trilogy|saga)(?!\\p{L})`,
+  'iu',
+);
 /** "Book Four", "Book IV", "Книга вторая" */
 const NUMBERED = new RegExp(`(?<!\\p{L})(?:${VOLUME})\\s+(${NUMBER})|\\d+`, 'giu');
 /** One letter alone may be anything, as in "Malcolm X". */
@@ -190,7 +203,9 @@ function otherIn(title: string): string {
 
 /** Whether a subtitle only says what kind of book it is, or its place in a series, and so is no part of its name. */
 function describes(subtitle: string): boolean {
-  if (isOfOther(subtitle) || PART_OF_IT.test(subtitle)) return false;
+  if (isOfOther(subtitle)) return false;
+  if (PLACE.test(subtitle)) return true;
+  if (PART_OF_IT.test(subtitle)) return false;
   return PRAISE.test(subtitle) || EXPLAINS.test(subtitle) || IN_SERIES.test(subtitle);
 }
 
@@ -255,14 +270,16 @@ function valueOf(number: string): number {
 
 /** Also "Rocky II". Behind a title it may say anything: "A Novel of World War II". */
 const numbersOfName = (name: string) => numbers(name.replace(ROMAN, (roman) => String(valueOf(roman))));
-/** Beside the title, the year or the count of an edition says nothing of the volume. */
-const EDITION = /\d{4,}|\d+(?:st|nd|rd|th|-?\p{L}{1,2})\s+(?:\p{L}+\s+)?(?:edition|ed\b|anniversary|издани)/giu;
+/** Beside the title, the year or the count of an edition, whom it is for and how it sells say nothing of the volume. */
+const EDITION =
+  /\d{4,}|\d+(?:st|nd|rd|th|-?\p{L}{1,2})\s+(?:\p{L}+\s+)?(?:edition|ed\b|anniversary|издани)|\bseasons?\s+\d+|(?:#|\bno\.?|\bnumber)\s*\d+\s+(?=(?:\S+\s+){0,5}best-?sell)/giu;
+const ofVolume = (added: string) => added.replace(AGES, ' ').replace(EDITION, ' ');
 
 /** Whether two titles have different numbers of a volume. "Catch-22 (Catch-22, #1)" and "Catch-22" don't: one only says less. */
 function otherVolume(one: string, other: string): boolean {
   const [[bareA, addedA], [bareB, addedB]] = [one, other].map((title) => {
     const { bare, behind, inside } = apart(title);
-    return [numbersOfName(bare), numbers(`${behind} ${inside}`.replace(EDITION, ' '))];
+    return [numbersOfName(bare), numbers(ofVolume(`${behind} ${inside}`))];
   });
   const differ = (a: string, b: string) => !!a && !!b && a !== b;
   if ((bareA && bareB) || (addedA && addedB)) return differ(bareA, bareB) || differ(addedA, addedB);
@@ -286,7 +303,7 @@ function namesAlike(one: string, other: string): Likeness {
     // Two books of a series may differ only in how they are described.
     if (a !== bareA && b !== bareB) return 'maybe';
     // "Queste: Septimus Heap Book 4" is Queste, and "The Dark Tower: Wizard and Glass Book 4" isn't The Dark Tower.
-    const numbered = [apartA, apartB].filter(({ behind }) => numbers(behind.replace(EDITION, ' ')));
+    const numbered = [apartA, apartB].filter(({ behind }) => !PLACE.test(behind) && numbers(ofVolume(behind)));
     return numbered.length === 0 || (numbers(apartA.inside) && numbers(apartB.inside)) ? 'sure' : 'maybe';
   }
   if (numbers(a) !== numbers(b)) return 'no';
