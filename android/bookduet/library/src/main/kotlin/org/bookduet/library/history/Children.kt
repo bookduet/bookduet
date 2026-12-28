@@ -1,5 +1,6 @@
 package org.bookduet.library.history
 
+import org.bookduet.sources.Genre
 import org.bookduet.store.plainText
 
 /** What shops, libraries and readers call books for children: genres, shelves and tags. */
@@ -20,6 +21,13 @@ private val Authors = setOf(
     "Самуил Маршак", "Николай Носов", "Сергей Михалков", "Владимир Сутеев", "Эдуард Успенский", "Виктор Драгунский",
     "Борис Заходер", "Григорий Остер", "Свен Нурдквист", "Sven Nordqvist"
 ).map(::plainText).toSet()
+
+/** What is written for teenagers, which shops keep beside the books for children. */
+private val Teens = listOf("young adult", "teen", "подростк").map(::plainText)
+
+/** Whether who reads or likes this genre reads books for children. */
+fun isForChildren(genre: String): Boolean = looksForChildren("", listOf(genre)) ||
+    (Genre.of(genre) == Genre.Children && Teens.none { it in plainText(genre) })
 
 /** Whether a book looks like one for children. It is only a guess, which the reader sees and can change. */
 fun looksForChildren(author: String, kinds: List<String>): Boolean =

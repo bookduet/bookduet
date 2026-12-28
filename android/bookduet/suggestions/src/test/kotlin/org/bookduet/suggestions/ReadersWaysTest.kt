@@ -46,6 +46,36 @@ class ReadersWaysTest {
     }
 
     @Test
+    fun `who likes books for teenagers doesn't look for those for children`() = runTest {
+        says("Young adult", liked = true)
+        assertThat(phone.ways.children.first()).isFalse()
+        says("Children's and Young Adult", liked = true)
+        assertThat(phone.ways.children.first()).isTrue()
+    }
+
+    @Test
+    fun `who reads books for teenagers most, and some for children, reads both`() = runTest {
+        phone.own("One", "Two", genre = "Young Adult Fiction")
+        listOf("One", "Two").forEach { phone.finish(it) }
+        assertThat(phone.ways.children.first()).isFalse()
+        phone.own("Three", genre = "Children's books")
+        phone.finish("Three")
+        assertThat(phone.ways.children.first()).isTrue()
+    }
+
+    @Test
+    fun `one book for children among many others makes nobody a reader of those`() = runTest {
+        val genres = listOf("Crime", "Fantasy", "History", "Romance", "Poetry", "Science", "Classics", "Horror")
+        genres.forEach { genre ->
+            phone.own("$genre 1", "$genre 2", genre = genre)
+            listOf(1, 2).forEach { phone.finish("$genre $it") }
+        }
+        phone.own("Alice", genre = "child_tale")
+        phone.finish("Alice")
+        assertThat(phone.ways.children.first()).isFalse()
+    }
+
+    @Test
     fun `languages are those of their books and of the phone`() = runTest {
         RuntimeEnvironment.setQualifiers("en-rGB")
         phone.database.books().add("s", listOf(found("Пи", "Мартел").copy(language = "ru")), 1)

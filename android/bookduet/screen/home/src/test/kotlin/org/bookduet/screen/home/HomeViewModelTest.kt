@@ -273,6 +273,12 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `until the shops have answered nothing is said of bestsellers, not that there are none`() = runBlocking<Unit> {
+        phone.server.shops = listOf(BookList("apple", "Apple Books", listOf(courts)))
+        assertThat(parts().of(HomePart.Bestsellers, online = true).first()).hasSize(1)
+    }
+
+    @Test
     fun `a wanted book that two places know is there once`() = runBlocking<Unit> {
         add("Emma")
         val wool = Other(key = "w1", title = "Wool", author = "Hugh Howey")

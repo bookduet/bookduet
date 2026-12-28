@@ -3,6 +3,7 @@ package org.bookduet.screen.home
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import org.bookduet.nav.DiscoverPart
@@ -38,9 +39,15 @@ class SuggestedPieces(
 
     fun audio(): Flow<List<Piece>> = rowsOf(HomePart.Audio, Kind.NowAsAudio, yours = false)
 
-    /** Of the first shop, what the reader hasn't read, the best loved first and at the end what nobody rated yet. */
-    fun bestsellers(): Flow<List<Piece>> = combine(bestsellers.now, hand.known, ways.children) {
-            shops, known, children ->
+    /**
+     * Of the first shop, what the reader hasn't read, the best loved first and at the end what nobody rated yet. While
+     * nobody has answered it says nothing, so that Home goes on showing what there was.
+     */
+    fun bestsellers(): Flow<List<Piece>> = combine(
+        bestsellers.now.filter { it.lists.isNotEmpty() || !it.busy },
+        hand.known,
+        ways.children
+    ) { shops, known, children ->
         val books = shops.lists.firstOrNull()?.lovedFirst()?.let { shop -> shop.books.map { it.value } + shop.unrated }
             .orEmpty()
             .filter { !known.isRead(it) && !known.isRefused(it) && (children || !it.book.children) }

@@ -168,3 +168,19 @@ private val NoGenre = Regex("[a-z0-9]+(_[a-z0-9]+)+|.*(://|www\\.|@).*|other|e?b
 internal fun genresIn(names: List<String>): List<String> = names.map { it.trim() }.flatMap { name ->
     Codes[name] ?: listOf(name).filterNot { it.isEmpty() || NoGenre.matches(it) }
 }.distinctBy { it.lowercase() }
+
+/**
+ * What a taste for a code says of the genres it stands for. A liked code is liked in all of them. A refused one counts
+ * only for its narrow genre: who never wants space operas may want other science fiction. Where a code has no such
+ * name, as for funny science fiction, nothing is left to refuse.
+ */
+fun Taste.readable(): List<Taste> {
+    if (kind != TasteKind.Genre) return listOf(this)
+    val names = genresIn(listOf(name))
+    val meant = when {
+        liked || names.size < 2 -> names
+        names == listOf(Crime, Detective) -> listOf(Detective)
+        else -> listOf(names.last()).filter { it !in BroadGenres && it != Detective }
+    }
+    return meant.map { copy(name = it) }
+}

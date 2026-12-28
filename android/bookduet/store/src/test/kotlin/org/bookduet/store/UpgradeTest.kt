@@ -57,7 +57,10 @@ class UpgradeTest {
             old.execSQL("UPDATE works SET genres = 'other' WHERE id = 2")
             book(4, "gone.pdf", null, 0)
             old.execSQL("UPDATE works SET gone = 1 WHERE id = 4")
-            listOf("sf_fantasy" to 1, "Fantasy" to 1, "sf_horror" to 0, "Quiet" to 1).forEach { (name, liked) ->
+            val said = listOf(
+                "sf_fantasy" to 1, "Fantasy" to 1, "sf_horror" to 0, "Quiet" to 1, "sf_cyberpunk" to 0, "sf_humor" to 0
+            )
+            said.forEach { (name, liked) ->
                 old.execSQL("INSERT INTO tastes (kind, name, liked) VALUES ('Genre', '$name', $liked)")
             }
             old.execSQL("INSERT INTO tastes (kind, name, liked) VALUES ('Author', 'sf', 1)")
@@ -70,6 +73,8 @@ class UpgradeTest {
         assertThat(database.tastes().all().first().map { Triple(it.kind, it.name, it.liked) }).containsExactly(
             Triple(TasteKind.Genre, "Fantasy", true),
             Triple(TasteKind.Genre, "Horror", false),
+            // Who never wants one kind of science fiction, or the funny one, may want the rest.
+            Triple(TasteKind.Genre, "Cyberpunk", false),
             Triple(TasteKind.Genre, "Quiet", true),
             Triple(TasteKind.Author, "sf", true)
         )

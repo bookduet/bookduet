@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
@@ -116,7 +117,7 @@ class NextReadsTest {
         finish("Good", at = 1)
         finish("Lonely", at = 2)
         finish("Bad", at = 3, stars = 1)
-        val row = next.closeToLast(10).first()!!
+        val row = next.closeToLast(10, flowOf(Unit)).first()!!
         assertThat(row.to.title).isEqualTo("Good")
         assertThat(row.books).hasSize(3)
     }
@@ -124,7 +125,7 @@ class NextReadsTest {
     @Test
     fun `without anything read there is no row, and after the last part comes a close book`() = runTest {
         add(book("Amber 1", "Roger", "Sea").part("Amber", 1.0), book("Other", "Ann", "Sea"), book("Far", "D", "Sky"))
-        assertThat(next.closeToLast(10).first()).isNull()
+        assertThat(next.closeToLast(10, flowOf(Unit)).first()).isNull()
         finish("Amber 1", at = 1)
         val after = next.after(books.work(id("Amber 1")).first()!!) as ReadNext.Close
         assertThat(after.book.work.title).isEqualTo("Other")

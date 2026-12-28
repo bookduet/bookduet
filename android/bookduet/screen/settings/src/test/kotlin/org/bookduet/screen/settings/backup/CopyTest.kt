@@ -161,6 +161,13 @@ class CopyTest {
     }
 
     @Test
+    fun `genres that an older copy has in codes come back by their names`() = runTest {
+        old.tastes().put(Taste(0, TasteKind.Genre, "sf_horror", true))
+        bringTo(new, copyOf(old))
+        assertThat(new.tastes().all().first().map { it.name }).containsExactly("Horror")
+    }
+
+    @Test
     fun `bringing the same copy back twice changes nothing`() = runTest {
         old.fill()
         val copy = copyOf(old)

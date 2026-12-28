@@ -174,6 +174,19 @@ class DiscoveriesTest {
     }
 
     @Test
+    fun `a book that its source no longer has leaves what the phone suggests`() = runTest {
+        phone.server.there.value = false
+        phone.own("Read", "One", "Two", "Three", "Four")
+        phone.finish("Read")
+        val mine = start().mine
+        backgroundScope.launch { mine.collect {} }
+        val rows = listOf("BecauseOf Read", Kind.Pick.name)
+        mine.answered { board -> rows.all { board.titles(it)?.contains("One") == true } }
+        phone.database.books().dropUntouched("s", listOf("One"))
+        mine.answered { board -> rows.all { board.titles(it)?.contains("One") == false } }
+    }
+
+    @Test
     fun `a book of their own that they finish leaves the rows at once`() = runTest {
         phone.own("Read", "One", "Two")
         phone.finish("Read")

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.bookduet.library.Country
+import org.bookduet.library.history.isForChildren
 import org.bookduet.sources.Genre
 import org.bookduet.sources.broadGenre
 import org.bookduet.store.Books
@@ -23,11 +24,14 @@ class ReadersWays(books: Books, nexts: Nexts, tastes: Tastes, country: Country) 
     val languages: Flow<List<String>> =
         books.languages().map { all -> (all.take(MostLanguages) + ofPhone()).distinct() }.distinctUntilChanged()
 
+    /** As the books have them: two may be kinds of the same. */
+    private val everyRead = nexts.genresRead(LookBack).map { read ->
+        read.flatMap { it.lines() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+    }
+
     /** Those of most of what they read, each once. */
-    val read: Flow<List<String>> = nexts.genresRead(LookBack).map { read ->
-        read.flatMap { it.lines() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
-            .map { it.key }.distinctBy { broadGenre(it).lowercase() }
-    }.distinctUntilChanged()
+    val read: Flow<List<String>> =
+        everyRead.map { read -> read.distinctBy { broadGenre(it).lowercase() } }.distinctUntilChanged()
 
     /** Those they said they like, then those they read most. Never one they said they don't. */
     val genres: Flow<List<String>> = combine(tastes.all(), read) { tastes, read ->
@@ -41,9 +45,12 @@ class ReadersWays(books: Books, nexts: Nexts, tastes: Tastes, country: Country) 
     val never: Flow<Set<String>> = tastes.all()
         .map { all -> all.filter { !it.liked }.map { it.name.lowercase() }.toSet() }.distinctUntilChanged()
 
-    /** Whether they read books for children, or like them. */
-    val children: Flow<Boolean> =
-        genres.map { all -> all.any { Genre.of(it) == Genre.Children } }.distinctUntilChanged()
+    /** Whether books for children are among those they like or read most. Those for teenagers don't count for them. */
+    val children: Flow<Boolean> = combine(tastes.all(), everyRead) { tastes, read ->
+        val liked = tastes.filter { it.kind == TasteKind.Genre && it.liked }.map { it.name }
+        (liked + read).filter { isForChildren(it) || Genre.of(it) != Genre.Children }
+            .distinctBy { broadGenre(it).lowercase() }.take(MostGenres).any(::isForChildren)
+    }.distinctUntilChanged()
 
     private fun ofPhone() = LocaleList.getDefault().let { all -> List(all.size()) { all[it].language } }
 

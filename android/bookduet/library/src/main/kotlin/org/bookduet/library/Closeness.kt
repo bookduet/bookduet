@@ -1,8 +1,8 @@
 package org.bookduet.library
 
 import kotlin.math.ln
+import org.bookduet.library.history.isForChildren
 import org.bookduet.library.history.looksForChildren
-import org.bookduet.sources.Genre
 import org.bookduet.sources.broadGenre
 import org.bookduet.store.Work
 import org.bookduet.store.Unproven
@@ -37,7 +37,7 @@ internal data class Liking(
  */
 internal class Closeness(private val to: Work, private val worth: Map<String, Double>, private val liking: Liking) {
 
-    private val withChildren = to.isForChildren() || liking.liked.any { Genre.of(it) == Genre.Children }
+    private val withChildren = to.isForChildren() || liking.liked.any(::isForChildren)
 
     /** Null when [book] isn't close at all. */
     fun of(book: Work): Pair<Double, Common>? {

@@ -17,6 +17,7 @@ import org.bookduet.store.Other
 import org.bookduet.store.Reading
 import org.bookduet.store.Setting
 import org.bookduet.store.Taste
+import org.bookduet.store.readable
 
 /**
  * Joins a copy with what is on this phone. Of two versions of one thing the newer stays, and nothing that only one of
@@ -123,8 +124,9 @@ class Restore(
             import.notes.chunked(AtOnce).forEach { notes -> database.pastBooks().addNotes(notes.map { it.of(id) }) }
         }
 
+        /** Older copies have genres in the codes of files. */
         override suspend fun tastes(tastes: List<CopiedTaste>) =
-            rows.addTastes(tastes.map { Taste(0, it.kind, it.name, it.liked) })
+            rows.addTastes(tastes.flatMap { Taste(0, it.kind, it.name, it.liked).readable() })
 
         override suspend fun hidden(hidden: List<CopiedHidden>) =
             rows.addHidden(hidden.map { Hidden(it.kind, it.key, it.at) })

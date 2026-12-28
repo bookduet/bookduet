@@ -47,10 +47,9 @@ class PhoneRows(private val next: NextReads, private val shelf: Shelf, private v
     }
 
     val rows: Flow<List<SuggestionRow>> = combine(
-        next.closeToLast(InRow),
-        changes,
+        next.closeToLast(InRow, again = changes),
         combine(ways.genres, ways.languages, ways.never, ways.children, ::Ways)
-    ) { close, _, ways ->
+    ) { close, ways ->
         fun List<ShelfBook>.suiting() = filter { it.suits(ways) }.take(InRow).map { it.toSuggestion() }
         val best = next.bestUnread(MostNamed)
         val because = close?.let { (to, books) ->

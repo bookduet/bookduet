@@ -7,9 +7,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import org.bookduet.store.Nexts
 import org.bookduet.store.Taste
@@ -56,16 +58,12 @@ class NextReads(private val nexts: Nexts, private val tastes: Tastes) {
 
     /**
      * Books close to the last one the reader read that has [Enough] of them, or else to the one with the most: a row
-     * of one book is no row.
+     * of one book is no row. It is looked for again whenever [again] says so, and says so each time: a library that is
+     * being fetched changes faster than one can look, so what has begun is finished first.
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun closeToLast(limit: Int): Flow<CloseBooks?> =
-        combine(
-            nexts.lastRead(Anchors).distinctUntilChanged(),
-            nexts.newest().distinctUntilChanged(),
-            tastes.all()
-        ) { read, _, _ -> read }
-            .mapLatest { read ->
+    fun closeToLast(limit: Int, again: Flow<*>): Flow<CloseBooks?> =
+        combine(nexts.lastRead(Anchors).distinctUntilChanged(), again, tastes.all()) { read, _, _ -> read }
+            .conflate().map { read ->
                 var most: CloseBooks? = null
                 for (book in read) {
                     val close = CloseBooks(book, closeTo(book, limit))
@@ -73,7 +71,7 @@ class NextReads(private val nexts: Nexts, private val tastes: Tastes) {
                     if (close.books.size >= Enough) break
                 }
                 most
-            }.distinctUntilChanged().flowOn(Dispatchers.Default)
+            }.flowOn(Dispatchers.Default)
 
     /** The unread books closest to [to]. */
     suspend fun closeTo(to: Work, limit: Int): List<CloseBook> {

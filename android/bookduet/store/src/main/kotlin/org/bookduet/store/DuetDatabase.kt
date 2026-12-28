@@ -92,19 +92,20 @@ abstract class DuetDatabase : RoomDatabase() {
                 execSQL("DROP TABLE named")
             }
 
-            /** What the reader said of a code counts for the genres it stands for. */
-            private fun SupportSQLiteDatabase.readableTastes() =
-                strings("SELECT name FROM tastes WHERE kind = 'Genre'").associateWith { genresIn(listOf(it)) }
-                    .filter { (old, new) -> new.isNotEmpty() && new != listOf(old) }.forEach { (old, new) ->
+            /** See [readable]. */
+            private fun SupportSQLiteDatabase.readableTastes() = listOf(true, false).forEach { liked ->
+                strings("SELECT name FROM tastes WHERE kind = 'Genre' AND liked = ${if (liked) 1 else 0}")
+                    .associateWith { code -> Taste(0, TasteKind.Genre, code, liked).readable().map { it.name } }
+                    .filter { (old, new) -> new != listOf(old) }.forEach { (old, new) ->
                         new.forEach {
                             execSQL(
-                                "INSERT OR IGNORE INTO tastes (kind, name, liked) " +
-                                    "SELECT kind, ?, liked FROM tastes WHERE kind = 'Genre' AND name = ?",
-                                arrayOf(it, old)
+                                "INSERT OR IGNORE INTO tastes (kind, name, liked) VALUES ('Genre', ?, ?)",
+                                arrayOf<Any?>(it, if (liked) 1 else 0)
                             )
                         }
                         execSQL("DELETE FROM tastes WHERE kind = 'Genre' AND name = ?", arrayOf(old))
                     }
+            }
 
             /** Also of books that are gone: when they come back they have none, and are found by that. */
             private fun SupportSQLiteDatabase.noAuthors(): List<String> =
