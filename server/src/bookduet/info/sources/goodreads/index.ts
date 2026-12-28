@@ -1,4 +1,4 @@
-import { sameBook, theBook } from '../../../works/names';
+import { sameBook, searchedBy, theBook } from '../../../works/names';
 import { SiteProblem, type Ask, type Found, type InfoSource, type Wanted } from '../../info-source';
 import { link } from '../../links';
 
@@ -33,7 +33,7 @@ export class Goodreads implements InfoSource {
       const [found, ...others] = await this.books(isbn, ask);
       if (found && others.length === 0 && (book.names.length === 0 || sameBook({ names: book.names }, found) !== 'no')) return found;
     }
-    const { title, author } = book.names.find((name) => name.author) ?? book.names[0];
+    const [{ title, author }] = searchedBy([book.names.find((name) => name.author) ?? book.names[0]]);
     const books = await this.books(`${title} ${author}`, ask);
     return books.find((each) => each.id === book.id) ?? theBook(book, books) ?? null;
   }

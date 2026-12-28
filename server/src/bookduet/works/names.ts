@@ -117,20 +117,64 @@ export function likeness(one: string, other: string): number {
   return 1 - distance(a, b) / Math.max(a.length, b.length, 1);
 }
 
-const numbers = (text: string) => (text.match(/\d+/g) ?? []).join(' ');
 const BRACKETS = /[([][^)\]]*[)\]]/g;
-/** In brackets, the year or the count of an edition says nothing of the volume. */
+/** Another book than the one it is made from, or several books in one. */
+const OTHER_BOOK = /\b(?:graphic|comics?|manga|companion|guide|summary|workbook|cookbook|journal|collection|box set)\b|\d\s*[-–]\s*\d/iu;
+/** Words that say what kind of book it is, or praise it. */
+const PRAISE =
+  /(?<!\p{L})(?:novels?|novella|thriller|mystery|memoir|sequel|best-?sell\w*|gripping|edition|unabridged|netflix|short story|роман|повесть|рассказы?|издание)(?!\p{L})/iu;
+const IN_SERIES = /\S\s+(?:book|vol\.?|volume|part|книга|том|часть)\s+\S+$|^(?:\p{L}\S*\s+){1,4}\d{1,2}$/iu;
+const ONLY_VOLUME = /^(?:book|vol\.?|volume|part|книга|том|часть)\s+\S+$/iu;
+
+/** Whether a subtitle only says what kind of book it is, or its place in a series, and so is no part of its name. */
+function onlyDescribes(subtitle: string): boolean {
+  if (OTHER_BOOK.test(subtitle) || ONLY_VOLUME.test(subtitle)) return false;
+  const words = subtitle.split(/\s+/).length;
+  return PRAISE.test(subtitle) || IN_SERIES.test(subtitle) || (/^an?\s/i.test(subtitle) && words >= 4) || (words >= 6 && !/\d/.test(subtitle));
+}
+
+/** A title as the book is called, and what a shop or a file adds to it. */
+function apart(title: string): { bare: string; added: string } {
+  const outside = title
+    .replace(/\s*[([][^)\]]*[)\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!outside) return { bare: title, added: '' };
+  let [bare, added] = [outside, (title.match(BRACKETS) ?? []).join(' ')];
+  for (;;) {
+    const [, name, subtitle] = /^(.*\S)(?:\s*:|\s+[-–—])\s+(\S.*)$/u.exec(bare) ?? [];
+    if (!name || !onlyDescribes(subtitle)) return { bare, added };
+    [bare, added] = [name, `${subtitle} ${added}`];
+  }
+}
+
+/** "The Academy" for "The Academy (The Survivors Book Ten)", and "Queste" for "Queste: Septimus Heap Book 4". */
+export function bareTitle(title: string): string {
+  return apart(title).bare;
+}
+
+const MOST_SEARCHED = 2;
+
+/** What to type into a site's search. More words than the name of the book and one author find nothing. */
+export function searchedBy(names: readonly Name[]): Name[] {
+  const short = names.map((name) => ({ title: bareTitle(name.title), author: firstAuthor(name.author), language: name.language }));
+  const key = ({ title, author }: Name) => `${titleKey(title)}|${authorKey(author)}`;
+  return short.filter((name, at) => short.findIndex((other) => key(other) === key(name)) === at).slice(0, MOST_SEARCHED);
+}
+
+const numbers = (text: string) => (text.match(/\d+/g) ?? []).join(' ');
+/** Beside the title, the year or the count of an edition says nothing of the volume. */
 const EDITION = /\d{4,}|\d+(?:st|nd|rd|th|-?\p{L}{1,2})\s+(?:\p{L}+\s+)?(?:edition|ed\b|anniversary|издани)/giu;
 
 /** Whether two titles have different numbers of a volume. "Catch-22 (Catch-22, #1)" and "Catch-22" don't: one only says less. */
 function otherVolume(one: string, other: string): boolean {
-  const [[bareA, insideA], [bareB, insideB]] = [one, other].map((title) => [
-    numbers(title.replace(BRACKETS, ' ')),
-    numbers((title.match(BRACKETS) ?? []).join(' ').replace(EDITION, ' ')),
-  ]);
+  const [[bareA, addedA], [bareB, addedB]] = [one, other].map((title) => {
+    const { bare, added } = apart(title);
+    return [numbers(bare), numbers(added.replace(EDITION, ' '))];
+  });
   const differ = (a: string, b: string) => !!a && !!b && a !== b;
-  if ((bareA && bareB) || (insideA && insideB)) return differ(bareA, bareB) || differ(insideA, insideB);
-  return differ(bareA || insideA, bareB || insideB);
+  if ((bareA && bareB) || (addedA && addedB)) return differ(bareA, bareB) || differ(addedA, addedB);
+  return differ(bareA || addedA, bareB || addedB);
 }
 
 /** A subtitle may be missing and a letter may be wrong, but volume 2 isn't volume 3. */
@@ -138,6 +182,9 @@ export function titlesAlike(one: string, other: string): Likeness {
   const [a, b] = [titleKey(one), titleKey(other)];
   if (!a || !b) return 'no';
   if (a === b) return otherVolume(one, other) ? 'no' : 'sure';
+  const [bareA, bareB] = [titleKey(bareTitle(one)), titleKey(bareTitle(other))];
+  // Two books of a series may differ only in how they are described.
+  if (bareA === bareB) return otherVolume(one, other) ? 'no' : a === bareA || b === bareB ? 'sure' : 'maybe';
   if (numbers(a) !== numbers(b)) return 'no';
   const [mainA, mainB] = [titleKey(mainTitlePart(one)), titleKey(mainTitlePart(other))];
   return mainA === b || mainB === a || likeness(one, other) >= 0.85 ? 'maybe' : 'no';

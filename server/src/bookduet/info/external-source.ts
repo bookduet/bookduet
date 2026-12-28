@@ -1,7 +1,7 @@
 import type { MetadataCandidate } from '@bookorbit/types';
 
 import type { MetadataProvider } from '../../modules/metadata-fetch/providers/metadata-provider';
-import { languageOf, theBook } from '../works/names';
+import { languageOf, searchedBy, theBook } from '../works/names';
 import type { Found, InfoSource } from './info-source';
 import { SiteProblem } from './info-source';
 
@@ -15,7 +15,7 @@ export function externalSource(provider: MetadataProvider): InfoSource {
     pace: { everyMs: 0 },
     keepsDays: 30,
     find: async (book) => {
-      const [name] = book.names;
+      const [name] = searchedBy(book.names);
       try {
         const answers = await provider.search({ title: name.title, author: name.author, isbn: book.isbns[0] });
         return theBook(book, answers.flatMap(foundOf)) ?? null;

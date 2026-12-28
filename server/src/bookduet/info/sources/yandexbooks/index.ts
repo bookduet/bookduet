@@ -1,4 +1,4 @@
-import { sameBook } from '../../../works/names';
+import { sameBook, searchedBy } from '../../../works/names';
 import { SiteProblem, type Ask, type Found, type InfoSource, type Wanted } from '../../info-source';
 import { searchOn } from './page';
 
@@ -19,7 +19,7 @@ export class YandexBooks implements InfoSource {
   readonly keepsDays = 60;
 
   async find(book: Wanted, ask: Ask): Promise<Found | null> {
-    const { title, author } = book.names.find((name) => /\p{Script=Cyrillic}/u.test(name.title)) ?? book.names[0];
+    const [{ title, author }] = searchedBy([book.names.find((name) => /\p{Script=Cyrillic}/u.test(name.title)) ?? book.names[0]]);
     const html = await ask.text(`${SITE}/search/all/${encodeURIComponent(`${title} ${author}`)}`);
     if (html === null) return null;
     const page = searchOn(html);

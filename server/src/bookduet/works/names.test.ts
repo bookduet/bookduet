@@ -1,4 +1,4 @@
-import { authorKey, authorSound, isbnsOf, languageOf, sameAuthor, sameBook, titleKey, type Recognisable } from './names';
+import { authorKey, authorSound, bareTitle, isbnsOf, languageOf, sameAuthor, sameBook, searchedBy, titleKey, type Recognisable } from './names';
 
 const book = (title: string, author: string, more: Partial<Recognisable> = {}): Recognisable => ({ names: [{ title, author }], ...more });
 
@@ -16,6 +16,43 @@ describe('names', () => {
   it('keeps a title that is all brackets or only an article', () => {
     expect(titleKey('(Untitled)')).toBe('untitled');
     expect(titleKey('A')).toBe('a');
+  });
+
+  it.each([
+    ['The Academy (The Survivors Book Ten)', 'The Academy'],
+    ['Children of Ruin: New intelligences arise in this epic and thrilling sequel', 'Children of Ruin'],
+    ['The Girl You Lost: A gripping psychological thriller', 'The Girl You Lost'],
+    ['Queste: Septimus Heap Book 4', 'Queste'],
+    ['Dungeon Crawler Carl: Dungeon Crawler Carl, Book 1 (Unabridged)', 'Dungeon Crawler Carl'],
+    ['The Lady of the Lake: Witcher 5 – Now a major Netflix show', 'The Lady of the Lake'],
+    ['Death Bringer: A Funny and Action-Packed Fantasy Novel for Young Readers (Skulduggery Pleasant, Book 6)', 'Death Bringer'],
+    ['The Body Keeps the Score: Mind, Brain and Body in the Transformation of Trauma', 'The Body Keeps the Score'],
+    ['Тайный город: Роман', 'Тайный город'],
+    // What follows is part of these names.
+    ['Extinction Point: Kings', 'Extinction Point: Kings'],
+    ['The Hobbit: There and Back Again', 'The Hobbit: There and Back Again'],
+    ['War and Peace: Volume 2', 'War and Peace: Volume 2'],
+    ['Dune: The Graphic Novel', 'Dune: The Graphic Novel'],
+    ['A Game of Thrones: The Story Continues Books 1-5', 'A Game of Thrones: The Story Continues Books 1-5'],
+    ['2001: A Space Odyssey', '2001: A Space Odyssey'],
+    [
+      'Chicken Soup for the Soul: 101 Stories to Open the Heart and Rekindle the Spirit',
+      'Chicken Soup for the Soul: 101 Stories to Open the Heart and Rekindle the Spirit',
+    ],
+    ['(Untitled)', '(Untitled)'],
+  ])('%s is called %s', (written, called) => expect(bareTitle(written)).toBe(called));
+
+  it('searches for each name once, without what a shop adds', () => {
+    const names = [
+      { title: 'The Academy (The Survivors Book Ten)', author: 'Nathan Hystad; Marc Vietor' },
+      { title: 'The Academy', author: 'Nathan Hystad' },
+      { title: 'Академия', author: 'Нейтан Хистад', language: 'ru' },
+      { title: 'A third', author: 'Nathan Hystad' },
+    ];
+    expect(searchedBy(names)).toEqual([
+      { title: 'The Academy', author: 'Nathan Hystad', language: undefined },
+      { title: 'Академия', author: 'Нейтан Хистад', language: 'ru' },
+    ]);
   });
 
   it.each([
@@ -55,6 +92,22 @@ describe('names', () => {
     ['only a surname', book('The White Guard', 'Bulgakov'), book('The White Guard', 'Mikhail Bulgakov'), 'maybe'],
     ['a missing subtitle', book('The Hobbit', 'J. R. R. Tolkien'), book('The Hobbit: There and Back Again', 'Tolkien'), 'maybe'],
     ['a typing error', book('The Guns of Avalom', 'Roger Zelazny'), book('The Guns of Avalon', 'Roger Zelazny'), 'maybe'],
+    [
+      'what a shop adds',
+      book('Children of Ruin: The epic and thrilling sequel', 'Adrian Tchaikovsky'),
+      book('Children of Ruin', 'Adrian Tchaikovsky'),
+      'sure',
+    ],
+    [
+      'a subtitle that only describes',
+      book('The Wager', 'David Grann'),
+      book('The Wager: A Tale of Shipwreck, Mutiny and Murder', 'David Grann'),
+      'sure',
+    ],
+    ['a number in the series behind the title', book('Queste: Septimus Heap Book 4', 'Angie Sage'), book('Queste', 'Angie Sage'), 'sure'],
+    ['two numbers in the series', book('Queste: Septimus Heap Book 4', 'Angie Sage'), book('Queste (Septimus Heap, #3)', 'Angie Sage'), 'no'],
+    ['two different descriptions', book('Sara: A gripping novel', 'Esther Hicks'), book('Sara: A novel of the law', 'Esther Hicks'), 'maybe'],
+    ['a part that has a name', book('Extinction Point: Kings', 'Paul Jones'), book('Extinction Point', 'Paul Jones'), 'maybe'],
     ['another volume', book('Amber 2', 'Roger Zelazny'), book('Amber 3', 'Roger Zelazny'), 'no'],
     ['another book of the author', book('Dune', 'Frank Herbert'), book('Dune Messiah', 'Frank Herbert'), 'no'],
     ['the same title by another', book('Избранное', 'Михаил Булгаков'), book('Избранное', 'Антон Чехов'), 'no'],

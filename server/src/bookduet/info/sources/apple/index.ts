@@ -46,7 +46,7 @@ export class AppleBooks implements InfoSource {
         if (!book.name) return [];
         const cover = book.artworkUrl100?.replace(/\/\d+x\d+bb\.\w+$/, '/600x600bb.jpg');
         const genres = book.genres?.flatMap((genre) => genre.name ?? []);
-        return [{ id: book.id, names: [{ title: book.name, author: book.artistName ?? '' }], cover, genres, ...(audio ? { audio } : {}) }];
+        return [{ id: book.id, ...calledOf(book.name, book.artistName ?? ''), cover, genres, ...(audio ? { audio } : {}) }];
       });
       // Some countries, such as Russia, have a shop without a chart.
       if (books.length > 0) lists.push({ id, name, books });
@@ -85,4 +85,11 @@ export class AppleBooks implements InfoSource {
       audio: entity === 'audiobook',
     };
   }
+}
+
+/** Its audiobooks are called "The Fifth Kingdom: Kingdoms, Book 5 (Unabridged)". */
+function calledOf(name: string, author: string): Pick<Found, 'names' | 'series'> {
+  const whole = name.replace(/\s*\((?:un)?abridged\)$/i, '');
+  const [, title, series, number] = /^(.+?): (.+), Book ([\d.]+)$/.exec(whole) ?? [];
+  return title ? { names: [{ title, author }], series: { name: series, number: Number(number) } } : { names: [{ title: whole, author }] };
 }

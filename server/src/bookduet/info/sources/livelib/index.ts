@@ -5,7 +5,7 @@ import { inArray } from 'drizzle-orm';
 import { DB } from '../../../../db/db.module';
 import type { Db } from '../../../db/db';
 import { liveLibPages } from '../../../db/schema';
-import { sameBook } from '../../../works/names';
+import { sameBook, searchedBy } from '../../../works/names';
 import { SiteProblem, type Ask, type Found, type InfoSource, type Wanted } from '../../info-source';
 import { plainText } from '../../texts';
 import { pageKey, pagesIn, partsIn } from './pages';
@@ -49,7 +49,10 @@ export class LiveLib implements InfoSource {
 
   private async lookUp(book: Wanted): Promise<string | null> {
     if ((await this.db.$count(liveLibPages)) === 0) throw new SiteProblem('later', 'its list is not read yet');
-    const keys = book.names.flatMap(({ title, author }) => [pageKey(`${title} ${author}`), pageKey(`${author} ${title}`)]);
+    const keys = [...book.names, ...searchedBy(book.names)].flatMap(({ title, author }) => [
+      pageKey(`${title} ${author}`),
+      pageKey(`${author} ${title}`),
+    ]);
     if (keys.length === 0) return null;
     const pages = await this.db.select().from(liveLibPages).where(inArray(liveLibPages.key, keys)).orderBy(liveLibPages.id).limit(1);
     return pages.length > 0 ? String(pages[0].id) : null;

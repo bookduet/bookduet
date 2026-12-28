@@ -1,5 +1,5 @@
 import { toBearerAuthorization } from '../../../../common/utils/bearer-token.utils';
-import { byNumber, theBook } from '../../../works/names';
+import { byNumber, searchedBy, theBook } from '../../../works/names';
 import { SiteProblem, type Ask, type Found, type InfoSource, type Search, type Wanted } from '../../info-source';
 
 const API = 'https://api.hardcover.app/v1/graphql';
@@ -54,7 +54,7 @@ export class Hardcover implements InfoSource {
   }
 
   private async named(book: Wanted, ask: Ask): Promise<Found | null> {
-    for (const { title, author } of book.names.slice(0, 2)) {
+    for (const { title, author } of searchedBy(book.names)) {
       const books = await this.books(`${title} ${author}`, 10, ask);
       const found = books.find((each) => each.id === book.id) ?? theBook(book, books);
       if (found) return found;

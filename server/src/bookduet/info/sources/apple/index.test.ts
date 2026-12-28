@@ -24,6 +24,14 @@ describe('Apple Books', () => {
     expect(asked).toHaveLength(2);
   });
 
+  it('tells the series from the name of an audiobook', async () => {
+    const lists = await apple.lists(fakeAsk({ books: chart('The Fifth Kingdom: Kingdoms, Book 5 (Unabridged)') }).ask);
+    expect(lists[0].books[0]).toMatchObject({
+      names: [{ title: 'The Fifth Kingdom', author: 'John Green' }],
+      series: { name: 'Kingdoms', number: 5 },
+    });
+  });
+
   it('has no list where the shop has no chart', async () => {
     expect(await apple.lists(fakeAsk({ books: { feed: { results: [] } } }, { country: 'RU' }).ask)).toEqual([]);
   });

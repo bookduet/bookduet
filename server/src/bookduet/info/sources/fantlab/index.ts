@@ -1,4 +1,4 @@
-import { languageOf, sameAuthor, theBook, type Name } from '../../../works/names';
+import { languageOf, sameAuthor, searchedBy, theBook, type Name } from '../../../works/names';
 import type { Ask, Found, InfoSource, Search, Wanted } from '../../info-source';
 import { link } from '../../links';
 
@@ -118,7 +118,7 @@ export class FantLab implements InfoSource {
   private async lookUp(book: Wanted, ask: Ask): Promise<string | null> {
     // Its own language finds most, so the Russian title goes first.
     const names = [...book.names].sort((a, b) => Number(isRussian(b)) - Number(isRussian(a)));
-    for (const { title, author } of names.slice(0, 2)) {
+    for (const { title, author } of searchedBy(names)) {
       const found = theBook(book, await this.works(`${title} ${author}`, ask));
       if (found) return found.id;
     }

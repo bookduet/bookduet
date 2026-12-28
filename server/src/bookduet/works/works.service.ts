@@ -6,6 +6,7 @@ import { genresOf } from './genres';
 import {
   authorKey,
   authorSound,
+  bareTitle,
   isbnsOf,
   languageOf,
   likeness,
@@ -276,9 +277,9 @@ function byKey(rows: readonly Candidate[]): Map<string, Candidate[]> {
   return groups;
 }
 
-/** The whole title and the one without its subtitle. */
+/** The whole title, and the ones without what is added to it and without its subtitle. */
 function titleKeys(title: string): string[] {
-  return [...new Set([titleKey(title), titleKey(mainTitlePart(title))])].filter(Boolean);
+  return [...new Set([titleKey(title), titleKey(bareTitle(title)), titleKey(mainTitlePart(title))])].filter(Boolean);
 }
 
 function onePerAuthor(authors: readonly Author[]): Author[] {

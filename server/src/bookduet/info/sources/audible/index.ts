@@ -1,5 +1,5 @@
 import { audibleSite } from '../../countries';
-import { languageOf, sameBook } from '../../../works/names';
+import { languageOf, sameBook, searchedBy } from '../../../works/names';
 import { SiteProblem, type Ask, type Found, type InfoSource, type Wanted } from '../../info-source';
 import { link } from '../../links';
 
@@ -37,7 +37,7 @@ export class Audible implements InfoSource {
 
   async find(book: Wanted, ask: Ask): Promise<Found | null> {
     const site = audibleSite(ask.country);
-    const [{ title, author }] = book.names;
+    const [{ title, author }] = searchedBy(book.names);
     const question = { keywords: `${title} ${author}`, num_results: '10', response_groups: PARTS };
     const answer = await ask.json<{ products?: Product[] }>(link(`https://api.${site}/1.0/catalog/products`, question));
     if (!Array.isArray(answer?.products)) throw new SiteProblem('broken', 'an answer without books');

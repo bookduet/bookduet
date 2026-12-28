@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { DB } from '../../../../db/db.module';
 import type { Db } from '../../../db/db';
 import { openLibraryCounts } from '../../../db/schema';
-import { byNumber, theBook } from '../../../works/names';
+import { byNumber, searchedBy, theBook } from '../../../works/names';
 import { SiteProblem, type Ask, type Found, type InfoSource, type Search, type Wanted } from '../../info-source';
 import { link } from '../../links';
 import { countDumps, type Counts } from './dumps';
@@ -67,8 +67,9 @@ export class OpenLibrary implements InfoSource {
       // The number says it is the same, but its answer doesn't always repeat the number.
       if (found && byNumber(book, found)) return found;
     }
-    for (const { title, author } of book.names.slice(0, 2)) {
-      const found = theBook(book, await this.docs({ title, author, limit: '10' }, ask));
+    for (const { title, author } of searchedBy(book.names)) {
+      // Any words, as its search by title and author misses titles that begin with an article. Its signs, such as a colon, mean something.
+      const found = theBook(book, await this.docs({ q: wordsOf(`${title} ${author}`), limit: '10' }, ask));
       if (found) return found;
     }
     return null;
@@ -143,6 +144,7 @@ export class OpenLibrary implements InfoSource {
   }
 }
 
+const wordsOf = (text: string) => text.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 const numberOf = (id: string) => sql`${Number(/^OL(\d+)W$/.exec(id)?.[1] ?? 0)}::int`;
 
 function foundOf(doc: Doc): Found[] {

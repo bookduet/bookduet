@@ -18,7 +18,7 @@ const librivox = new LibriVox();
 describe('LibriVox', () => {
   it('knows how long a free recording is', async () => {
     const { ask, asked } = fakeAsk({ audiobooks: { books: BOOKS } });
-    expect(await librivox.find(wanted('The Fifth Kingdom: a novel', 'John Green'), ask)).toBeNull();
+    expect(await librivox.find(wanted('The Fifth Kingdom: Kings', 'John Green'), ask)).toBeNull();
     expect(await librivox.find(wanted('The Fifth Kingdom', 'John Green'), ask)).toMatchObject({
       id: '271',
       audio: true,

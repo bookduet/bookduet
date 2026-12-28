@@ -219,7 +219,7 @@ describe('Which book is which', () => {
     const had = await service.take('openlibrary', { id: 'OL77W', names: [{ title: 'The Fatal Eggs', author: 'Mikhail Bulgakov', language: 'en' }] });
     const same = { key: '/works/OL77W', title: names.rusname, author_name: [names.all_autor_rusname] };
     // Not in a search, only when asked for the book itself.
-    world.sites['openlibrary.org'] = ({ searchParams }) => ({ docs: searchParams.has('title') ? [same] : [] });
+    world.sites['openlibrary.org'] = ({ searchParams }) => ({ docs: searchParams.get('q')?.includes('Булгаков') ? [same] : [] });
     world.sites['api.fantlab.ru'] = severalEntries(names, { 9101: 1, 9105: 11_900 });
     world.asked.length = 0;
     await world.ask('GET', encodeURI(`search?text=${names.rusname}&country=GB`));
