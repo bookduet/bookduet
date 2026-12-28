@@ -93,7 +93,7 @@ abstract class Checks {
         fields.filterNot { app.sees(code, it) }.forEach { missing("the field $it") }
         (switches + choices).forEach { drawn ->
             val label = Area.shown(code, drawn.label) ?: return@forEach
-            when (app.isOn(code, label)) {
+            when (app.isOnSoon(code, label, drawn.on)) {
                 null -> missing("the choice \"$label\"")
                 drawn.on -> Unit
                 else -> problems.add(

@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // One for each kind of cell.
+
 package org.bookduet.library.history
 
 import java.text.DateFormatSymbols
@@ -123,8 +125,14 @@ private fun check(twelve: String): Char {
 }
 
 private val Spaces = Regex("\\s+")
-private val InSeries =
-    Regex("^(.+?)\\s*\\(([^()]+?)[,;:]?\\s*(?:#|Book |Series Book |книга |Книга )\\s*[\\d.\\-–]+\\)$")
+private val InWords = (
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen " +
+        "eighteen nineteen twenty"
+    ).split(' ')
+private val InSeries = Regex(
+    "^(.+?)\\s*\\(([^()]+?)[,;:]?\\s*(?:#|Book |Series Book |книга )\\s*([\\d.\\-–]+|${InWords.joinToString("|")})\\)$",
+    RegexOption.IGNORE_CASE
+)
 private val Edition = Regex(
     "\\s*[(\\[](?:[^()\\[\\]]* Edition|Unabridged|Abridged|Kindle [^()\\[\\]]*)[)\\]]",
     RegexOption.IGNORE_CASE
@@ -137,6 +145,13 @@ fun titleAndSeries(text: String): Pair<String, String?> {
     val title = short.replace(Edition, "").trim().ifEmpty { short }
     val (name, series) = InSeries.matchEntire(title)?.destructured ?: return title to null
     return name to series.trim()
+}
+
+/** The 1 of "Dune (Dune Chronicles #1)". Null for several books in one. */
+fun numberInSeries(text: String): Int? {
+    val title = text.replace(Spaces, " ").trim().take(Limits.Letters).replace(Edition, "").trim()
+    val number = InSeries.matchEntire(title)?.groupValues?.last()?.lowercase() ?: return null
+    return number.toIntOrNull() ?: InWords.indexOf(number).takeIf { it >= 0 }?.let { it + 1 }
 }
 
 /** The first author, first name first. [lastFirst] when the list always has "Le Guin, Ursula K.". */

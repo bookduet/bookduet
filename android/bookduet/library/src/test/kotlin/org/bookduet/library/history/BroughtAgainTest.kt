@@ -51,7 +51,7 @@ class BroughtAgainTest : WithHistories() {
         use(emma)
         val far = ZoneId.of("America/Los_Angeles")
         val there = Clock.fixed(LocalDateTime.of(2026, 12, 24, 21, 5).atZone(far).toInstant(), far)
-        val travelled = Histories(emptySet(), database.imports(), books, context, there)
+        val travelled = Histories(emptySet(), database.imports(), books, database.copying(), context, there)
         val import = travelled.bring("lines", "Lines", listOf(emma))
         travelled.use(import)
         travelled.remove(import)

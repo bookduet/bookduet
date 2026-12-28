@@ -20,6 +20,7 @@ import org.bookduet.store.ImportRow
 import org.bookduet.store.KeptOutRow
 import org.bookduet.store.Past
 import org.bookduet.store.PastAuthorRow
+import org.bookduet.store.PastGiven
 import org.bookduet.store.PastGroup
 import org.bookduet.store.PastOutcome
 import org.bookduet.store.PastPartRow
@@ -29,6 +30,8 @@ import org.bookduet.testing.checkPictures
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+
+private val DrawnGift = PastGiven(186, 251 * 3_600_000L, firstRead = 1_720_000_000_000)
 
 /** Pictures are only looked at. */
 private inline fun <reified T : Any> still(): T =
@@ -244,6 +247,6 @@ class TastePicturesTest {
 
     @Test
     fun done() = checkPictures("done") {
-        DoneScreen(DoneShown("Kindle", PastOutcome(238, 7, 6, 161)), paged(), paged(), still())
+        DoneScreen(DoneShown("Kindle", PastOutcome(238, 7, 6, 161), given = DrawnGift), paged(), paged(), still())
     }
 }

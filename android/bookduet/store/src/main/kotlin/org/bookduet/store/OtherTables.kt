@@ -93,7 +93,7 @@ enum class Match {
 @Entity(
     tableName = "past",
     foreignKeys = [ForeignKey(Import::class, ["id"], ["import"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("import"), Index("same", "import", unique = true), Index("work")]
+    indices = [Index("import"), Index("same", "import", unique = true), Index("work"), Index("gaveTo")]
 )
 data class Past(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -102,6 +102,8 @@ data class Past(
     val author: String,
     val isbn: String? = null,
     val series: String? = null,
+    /** One on each line, as in [Work.genres]. */
+    val genres: String? = null,
     val startedAt: Long? = null,
     val finishedAt: Long? = null,
     /** Also when nobody wrote down the day. */
@@ -121,10 +123,35 @@ data class Past(
     val key: String? = null,
     /** As in [Work.same]: bringing the same history again finds its own rows by this, and so does a search. */
     val same: String = samenessOf(title, author) ?: plainText(title),
-    /** What it wrote into the [Reading] of [work], so that undoing takes back only that. */
+    /**
+     * The work whose [Reading] and [Sitting]s have what it knows: the reader's own, or one that waits in case the book
+     * ever comes. Null while the book doesn't count.
+     */
+    val gaveTo: Long? = null,
+    /** What it wrote into that [Reading], so that undoing takes back only that. */
     val gaveStart: Long? = null,
     val gaveFinish: Long? = null,
-    val gaveStars: Int? = null
+    val gaveStars: Int? = null,
+    /** The day the reader had said themselves, before [gaveFinish] took its place. */
+    val tookFinish: Long? = null
+)
+
+/** When a book of an [Import] was read or heard. The [Sitting]s of the reader have a copy while the book counts. */
+@Entity(
+    tableName = "past_sittings",
+    primaryKeys = ["import", "same", "kind", "startedAt"],
+    foreignKeys = [ForeignKey(Import::class, ["id"], ["import"], onDelete = ForeignKey.CASCADE)]
+)
+data class PastSitting(
+    val import: Long,
+    /** As in [Past.same]. */
+    val same: String,
+    val kind: PlaceKind,
+    val startedAt: Long,
+    val endedAt: Long,
+    val millis: Long,
+    /** As in [Sitting.utcOffset]. */
+    val utcOffset: Int
 )
 
 /** What was marked in a book of an [Import], until it is known which of the reader's own books that is. */

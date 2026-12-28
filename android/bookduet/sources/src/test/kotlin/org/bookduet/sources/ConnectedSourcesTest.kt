@@ -214,7 +214,7 @@ class ConnectedSourcesTest {
         listOf(war, emma).forEach { database.readings().put(Reading(it, 1.0, finishedAt = 5)) }
         val history = database.imports().start(Import(format = "x", from = "X", at = 1))
         database.imports().put(
-            listOf(Past(import = history, title = "Emma", author = "A", work = emma, gaveFinish = 5))
+            listOf(Past(import = history, title = "Emma", author = "A", work = emma, gaveTo = emma, gaveFinish = 5))
         )
         // Read a second time, and not told yet.
         val peace = Reading(database.books().search("Peace").single().id, 1.0, finishedAt = 5, finishSaidAt = 9)

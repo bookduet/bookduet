@@ -94,7 +94,7 @@ class SourceHistoryTest {
         clock,
         scope
     )
-    private val histories = Histories(emptySet(), database.imports(), books, context, clock)
+    private val histories = Histories(emptySet(), database.imports(), books, database.copying(), context, clock)
     private val history = SourceHistory(sources, books, histories, clock)
 
     @After

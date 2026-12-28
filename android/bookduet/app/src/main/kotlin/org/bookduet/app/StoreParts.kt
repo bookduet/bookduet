@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Provides
 import org.bookduet.store.Answers
 import org.bookduet.store.Books
 import org.bookduet.store.Connections
+import org.bookduet.store.Copying
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.Exchanges
 import org.bookduet.store.FolderFiles
@@ -47,6 +48,8 @@ interface StoreParts {
     @Provides fun imports(database: DuetDatabase): Imports = database.imports()
 
     @Provides fun pastBooks(database: DuetDatabase): PastBooks = database.pastBooks()
+
+    @Provides fun copying(database: DuetDatabase): Copying = database.copying()
 
     @Provides fun connections(database: DuetDatabase): Connections = database.connections()
 

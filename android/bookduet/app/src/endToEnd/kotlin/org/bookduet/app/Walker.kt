@@ -92,6 +92,12 @@ class Walker(val app: ComposeTestRule, val world: World) {
         app.waitForIdle()
     }
 
+    /** As [isOn], given time to become [wanted]: what was tapped is written down first. */
+    fun isOnSoon(code: String, label: String, wanted: Boolean): Boolean? {
+        val _ = soon { isOn(code, label) == wanted }
+        return isOn(code, label)
+    }
+
     /** The state of a switch, a tick, a chip or a tab. Null when there is none with this label. */
     fun isOn(code: String, label: String): Boolean? {
         val matcher = (isToggleable() or isSelectable()) and (has(label) or hasAnyDescendant(has(label)))

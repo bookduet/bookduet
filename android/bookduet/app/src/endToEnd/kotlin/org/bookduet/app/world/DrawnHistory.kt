@@ -21,9 +21,13 @@ import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
 import org.bookduet.store.Import
 import org.bookduet.store.Match
+import org.bookduet.store.Named
 import org.bookduet.store.Other
 import org.bookduet.store.Past
+import org.bookduet.store.PastGift
 import org.bookduet.store.PastGroup
+import org.bookduet.store.PastSitting
+import org.bookduet.store.PlaceKind
 import org.bookduet.store.Reading
 import org.bookduet.store.Setting
 import org.bookduet.store.Taste
@@ -96,7 +100,25 @@ val DrawnTaste = World.Part {
             )
         }
     )
+    addToStatistics(import)
 }
+
+/** Each book that counts was read in an hour. */
+private suspend fun World.addToStatistics(import: Long) {
+    val counting = database.pastBooks().all(import).filter { it.counts }
+    val works = database.copying().worksOf(counting.map { Named(it.title, it.author) }, day(20))
+    val finished = Books.associate { it.title to it.finished.atTime(20, 0).toInstant(ZoneOffset.UTC).toEpochMilli() }
+    database.pastBooks().give(emptyList(), counting.zip(works) { past, work -> PastGift(past.id, gaveTo = work) })
+    database.pastBooks().addSittings(
+        counting.map {
+            val at = finished[it.title] ?: day(1)
+            PastSitting(import, it.same, PlaceKind.Text, at, at + Hour, Hour, 0)
+        }
+    )
+    database.pastBooks().giveSittings(import)
+}
+
+private const val Hour = 3_600_000L
 
 /** The one that was taken out by hand is in the library. */
 val HasNemesis = World.Part {

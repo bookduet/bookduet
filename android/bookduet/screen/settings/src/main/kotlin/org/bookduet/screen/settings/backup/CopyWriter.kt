@@ -78,9 +78,12 @@ class CopyWriter(database: DuetDatabase, private val clock: Clock) {
         books.mapNotNull { it.copied(works[it.work], others[it.other]) }
     }
 
-    private suspend fun past(import: Long): List<CopiedPast> = rows.past(import).chunked(AtOnce).flatMap { books ->
-        val works = works(books.mapNotNull { it.work })
-        books.map { it.copied(works[it.work]) }
+    private suspend fun past(import: Long): List<CopiedPast> {
+        val sittings = histories.sittings(import).groupBy { it.same }
+        return rows.past(import).chunked(AtOnce).flatMap { books ->
+            val works = works(books.flatMap { listOfNotNull(it.work, it.gaveTo) }.distinct())
+            books.map { it.copied(works[it.work], works[it.gaveTo], sittings[it.same].orEmpty()) }
+        }
     }
 
     private suspend fun works(ids: List<Long>): Map<Long, Work> = rows.works(ids).associateBy { it.id }

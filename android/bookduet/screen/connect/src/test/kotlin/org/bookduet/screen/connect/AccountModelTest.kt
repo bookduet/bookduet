@@ -132,7 +132,10 @@ class AccountModelTest {
     private fun model(): AccountModel = AccountModel(
         formats,
         login,
-        AccountHistory(Histories(formats, database.imports(), database.pastBooks(), context, clock), login),
+        AccountHistory(
+            Histories(formats, database.imports(), database.pastBooks(), database.copying(), context, clock),
+            login
+        ),
         settings,
         sources,
         RatingSources(settings, sources, sites),

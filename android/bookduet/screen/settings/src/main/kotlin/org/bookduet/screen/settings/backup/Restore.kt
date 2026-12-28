@@ -117,9 +117,11 @@ class Restore(
             }
             val id = database.imports().start(Import(0, import.format, import.from, import.at, import.done))
             import.books.chunked(AtOnce).forEach { books ->
-                val yours = books.mapNotNull { it.yours }
-                val works = yours.zip(worksOf(yours)).toMap()
-                database.imports().put(books.map { it.of(id, works[it.yours]) })
+                val names = books.flatMap { listOfNotNull(it.yours, it.given) }.distinct()
+                val works = names.zip(worksOf(names)).toMap()
+                val past = books.map { it.of(id, works[it.yours], works[it.given]) }
+                database.imports().put(past)
+                database.pastBooks().addSittings(books.zip(past).flatMap { (book, row) -> book.sittingsOf(row) })
             }
             import.notes.chunked(AtOnce).forEach { notes -> database.pastBooks().addNotes(notes.map { it.of(id) }) }
         }

@@ -87,6 +87,10 @@ interface Stats {
     @Query("$Parts SELECT $ReadAndHeard $OfDays AND work = :work")
     fun ofBook(work: Long, from: Long = 0, to: Long = LastDay): Flow<TimeSpent>
 
+    /** As [ofBook], without what a history brought. */
+    @Query("$Parts SELECT $ReadAndHeard $OfDays AND work = :work AND here")
+    fun hereInBook(work: Long, from: Long = 0, to: Long = LastDay): Flow<TimeSpent>
+
     /** By the first genre of each book, so that no time counts twice. */
     @Query(
         "$Parts SELECT nullif(trim(substr(genres, 1, instr(genres || char(10), char(10)) - 1)), '') AS genre, " +
@@ -101,15 +105,17 @@ interface Stats {
     )
     fun authors(limit: Int): Flow<List<AuthorTime>>
 
+    /** Only what was read here: a history says nothing of pages. */
     @Query(
-        "$Parts SELECT coalesce(sum(pages), 0) AS pages, coalesce(sum(millis), 0) AS millis $OfDays AND kind = 'Text'"
+        "$Parts SELECT coalesce(sum(pages), 0) AS pages, coalesce(sum(millis), 0) AS millis $OfDays " +
+            "AND kind = 'Text' AND here"
     )
     fun pages(from: Long, to: Long): Flow<PagesRead>
 
-    /** The book read last that isn't finished, or else the book read last. */
+    /** The book read last here that isn't finished, or else the book read last. */
     @Query(
         "SELECT sittings.work FROM sittings LEFT JOIN readings ON readings.work = sittings.work " +
-            "ORDER BY finishedAt IS NOT NULL, sittings.startedAt DESC LIMIT 1"
+            "ORDER BY finishedAt IS NOT NULL OR sittings.id LIKE '$OfPast%', sittings.startedAt DESC LIMIT 1"
     )
     fun lastRead(): Flow<Long?>
 
@@ -139,12 +145,16 @@ interface Stats {
     )
     fun bestRated(from: Long, to: Long, least: Int, limit: Int): Flow<List<RatedBook>>
 
-    /** What was read and then removed is still a book of the series. */
+    /**
+     * What was read and then removed is still a book of the series. Of a series that is only in a history nobody knows
+     * how many books it has.
+     */
     @Query(
         "SELECT series, author, count(*) AS yours FROM works WHERE " +
             "(gone = 0 OR id IN (SELECT work FROM readings WHERE finishedAt IS NOT NULL)) AND series IN " +
             "(SELECT series FROM works JOIN readings ON readings.work = works.id WHERE finishedAt IS NOT NULL) " +
-            "GROUP BY series, author"
+            "GROUP BY series, author " +
+            "HAVING sum(gone = 0 OR id NOT IN (SELECT gaveTo FROM past WHERE gaveTo IS NOT NULL)) > 0"
     )
     fun seriesFinishedIn(): Flow<List<SeriesSize>>
 
@@ -177,11 +187,12 @@ private const val OfDays = "FROM parts WHERE day BETWEEN :from AND :to"
  * doesn't say when its pauses were. The first condition only lets the index leave out most of the other days.
  */
 private const val Parts = "WITH whole AS (SELECT work, kind, pages, millis, startedAt, endedAt, " +
+    "id NOT LIKE '$OfPast%' AS here, " +
     "(startedAt + utcOffset) / 86400000 AS day, (startedAt + utcOffset) % 86400000 AS timeOfDay, " +
     "((startedAt + utcOffset) / 86400000 + 1) * 86400000 - utcOffset AS midnight FROM sittings " +
     "WHERE startedAt BETWEEN (:from - 2) * 86400000 AND (:to + 2) * 86400000 AND millis > 0), " +
-    "parts AS (SELECT work, kind, pages, day, timeOfDay, startedAt, min(endedAt, midnight) AS endedAt, " +
+    "parts AS (SELECT work, kind, here, pages, day, timeOfDay, startedAt, min(endedAt, midnight) AS endedAt, " +
     "CASE WHEN endedAt <= midnight THEN millis " +
     "ELSE millis * (midnight - startedAt) / (endedAt - startedAt) END AS millis FROM whole UNION ALL " +
-    "SELECT work, kind, 0, day + 1, 0, midnight, endedAt, " +
+    "SELECT work, kind, here, 0, day + 1, 0, midnight, endedAt, " +
     "millis - millis * (midnight - startedAt) / (endedAt - startedAt) FROM whole WHERE endedAt > midnight) "

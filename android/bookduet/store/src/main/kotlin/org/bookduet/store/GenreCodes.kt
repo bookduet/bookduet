@@ -169,6 +169,9 @@ internal fun genresIn(names: List<String>): List<String> = names.map { it.trim()
     Codes[name] ?: listOf(name).filterNot { it.isEmpty() || NoGenre.matches(it) }
 }.distinctBy { it.lowercase() }
 
+/** Genres as the tables have them: one on each line. Null when none of [names] is one. */
+fun genresText(names: List<String>): String? = genresIn(names).joinToString("\n").ifEmpty { null }
+
 /**
  * What a taste for a code says of the genres it stands for. A liked code is liked in all of them. A refused one counts
  * only for its narrow genre: who never wants space operas may want other science fiction. Where a code has no such

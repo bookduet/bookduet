@@ -57,7 +57,7 @@
     <string name="taste_problem_other">That didn\'t work. Try again later.</string>
 
     <string name="counts_title">What is your taste?</string>
-    <string name="counts_about">%1$s from %2$s. Untick what you didn\'t choose for yourself.</string>
+    <string name="counts_about">%1$s from %2$s. Untick what you didn\'t choose for yourself: it stays out of suggestions and statistics.</string>
     <string name="counts_groups">Groups</string>
     <string name="counts_authors">Authors</string>
     <string name="counts_books">Books</string>
@@ -228,6 +228,16 @@
         <item quantity="one">%1$d is kept out.</item>
         <item quantity="other">%1$d are kept out.</item>
     </plurals>
+    <string name="done_statistics">In your statistics</string>
+    <plurals name="done_finished">
+        <item quantity="one">%1$d book finished</item>
+        <item quantity="other">%1$d books finished</item>
+    </plurals>
+    <plurals name="done_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="done_since">%1$s since %2$d</string>
     <plurals name="done_found">
         <item quantity="one">%1$d found in our catalogues</item>
         <item quantity="other">%1$d found in our catalogues</item>
@@ -240,13 +250,13 @@
         <item quantity="one">%1$d not recognised</item>
         <item quantity="other">%1$d not recognised</item>
     </plurals>
-    <string name="done_unknown_text">Kept as they are</string>
-    <string name="done_looking">Looking for them in our catalogues…</string>
+    <string name="done_unknown_text">They count too, by the name they had</string>
+    <string name="done_looking">Looking for them in our catalogues… It can take a while, and goes on without you.</string>
     <string name="done_look_again">Look again</string>
     <string name="done_change">Change what counts</string>
     <string name="done_suggestions">See suggestions</string>
     <string name="done_undo">Undo this import</string>
     <string name="done_undo_title">Undo this import?</string>
-    <string name="done_undo_text">%1$s from %2$s leave your taste. Finished dates and ratings your own books got from it go too, unless you changed them.</string>
+    <string name="done_undo_text">%1$s from %2$s leave your taste and your statistics. Finished dates and ratings your own books got from it go too, unless you changed them.</string>
     <string name="done_undo_action">Undo it</string>
 </resources>

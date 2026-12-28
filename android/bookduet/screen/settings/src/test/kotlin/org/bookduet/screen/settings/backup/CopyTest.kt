@@ -22,9 +22,11 @@ import org.bookduet.store.Listed
 import org.bookduet.store.Mark
 import org.bookduet.store.MarkKind
 import org.bookduet.store.Match
+import org.bookduet.store.Named
 import org.bookduet.store.Other
 import org.bookduet.store.Past
 import org.bookduet.store.PastNote
+import org.bookduet.store.PastSitting
 import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 import org.bookduet.store.Reading
@@ -91,15 +93,21 @@ class CopyTest {
         )
         tastes().put(Taste(0, TasteKind.Author, "Roger Zelazny", true))
         tastes().hide(Hidden("row", "genre", 6))
+        val salt = copying().worksOf(listOf(Named("Salt", "John Baker")), 1).single()
+        readings().put(Reading(salt, 1.0, finishedAt = 9))
         val import = imports().start(Import(0, "kindle", "Kindle", 7, true))
         imports().put(
             listOf(
                 Past(
                     0, import, "Emma (Annotated)", "J. Austen", stars = 4.5, match = Match.Found, work = emma,
-                    gaveStart = 1, gaveFinish = 2, gaveStars = 4
-                )
+                    gaveTo = emma, gaveStart = 1, gaveFinish = 2, gaveStars = 4, tookFinish = 3
+                ),
+                Past(0, import, "Salt", "John Baker", genres = "Science fiction", finishedAt = 9, gaveTo = salt)
             )
         )
+        val same = pastBooks().all(import).last().same
+        pastBooks().addSittings(listOf(PastSitting(import, same, PlaceKind.Text, 5, 8, 3, 3_600_000)))
+        pastBooks().giveSittings(import)
         pastBooks().addNotes(listOf(PastNote(import, "n1", "dune|frank herbert", "words", "a note", 3)))
         connections().put(Connected("home", "bookorbit", "Home", "https://me:secret@home.example/", "me", addedAt = 8))
         connections().put(Connected("phone", "folder", "This phone", "content://books/1", addedAt = 8))
@@ -131,9 +139,9 @@ class CopyTest {
             "imports" to rows.imports().map { it.copy(id = 0) },
             "past" to
                 rows.imports().flatMap { rows.past(it.id) }.map {
-                    names[it.work] to
-                        it.copy(id = 0, import = 0, work = 0)
+                    Triple(names[it.work], names[it.gaveTo], it.copy(id = 0, import = 0, work = 0, gaveTo = 0))
                 },
+            "past sittings" to rows.imports().flatMap { pastBooks().sittings(it.id) }.map { it.copy(import = 0) },
             "past notes" to rows.imports().flatMap { pastBooks().notes(it.id) }.map { it.copy(import = 0) }
         )
     }
@@ -381,6 +389,16 @@ class CopyTest {
         }
         bringTo(new, more)
         assertThat(new.made()).isEqualTo(old.made())
+    }
+
+    @Test
+    fun `what a history gave can be taken back after an older copy too`() = runTest {
+        old.fill()
+        val older = changed(copyOf(old)) { name, text ->
+            if (name == "history.json") text.replace(Regex(""""gaveTo":\{[^}]*\},"""), "") else text
+        }
+        bringTo(new, older)
+        assertThat(new.pastBooks().gave(1).map { it.title }).containsExactly("Emma (Annotated)")
     }
 
     @Test

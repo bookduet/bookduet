@@ -261,9 +261,9 @@ data class MatchAsked(val books: List<BookName>)
 
 @Serializable
 data class Matches(val matches: List<Match>) {
-    /** [sure] false asks the reader; [book] null when nothing fits. */
+    /** [sure] false asks the reader; [book] null when nothing fits, or not yet: then it is [waiting] for the sites. */
     @Serializable
-    data class Match(val book: KnownBook? = null, val sure: Boolean = false)
+    data class Match(val book: KnownBook? = null, val sure: Boolean = false, val waiting: Boolean = false)
 }
 
 /** GET sources */

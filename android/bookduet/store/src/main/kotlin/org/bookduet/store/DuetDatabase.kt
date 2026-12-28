@@ -15,11 +15,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Work::class, Copy::class, Words::class, Reading::class, Place::class, Mark::class, Sitting::class,
         Other::class, BookList::class, Listed::class, Taste::class, Import::class, Past::class,
-        PastNote::class, Hidden::class, Connected::class, Refused::class, Saving::class, Answer::class, Setting::class,
-        FolderFile::class, Exchanged::class
+        PastNote::class, PastSitting::class, Hidden::class, Connected::class, Refused::class, Saving::class,
+        Answer::class, Setting::class, FolderFile::class, Exchanged::class
     ],
     views = [KeptOut::class, Finished::class],
-    version = 3
+    version = 4
 )
 @Suppress("TooManyFunctions") // One for each table.
 abstract class DuetDatabase : RoomDatabase() {
@@ -48,7 +48,7 @@ abstract class DuetDatabase : RoomDatabase() {
     companion object {
         fun open(context: Context): DuetDatabase =
             Room.databaseBuilder(context, DuetDatabase::class.java, "bookduet.db")
-                .addMigrations(ToSecond, ToThird).build()
+                .addMigrations(ToSecond, ToThird, ToFourth).build()
 
         /** When a score was asked for, and what a book is called. By hand, as Room would copy all books. */
         private val ToSecond = object : Migration(1, 2) {
@@ -59,7 +59,28 @@ abstract class DuetDatabase : RoomDatabase() {
             }
         }
 
-        /** Where a book stands among the best, no more file names for authors, and what counts as finished. */
+        /** When the books of a history were read, and books are told apart by better rules. */
+        private val ToFourth = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP VIEW IF EXISTS `finished`")
+                listOf("genres TEXT", "gaveTo INTEGER", "tookFinish INTEGER").forEach {
+                    db.execSQL("ALTER TABLE past ADD COLUMN $it")
+                }
+                db.execSQL("UPDATE past SET gaveTo = work WHERE gaveFinish IS NOT NULL OR gaveStars IS NOT NULL")
+                db.execSQL("CREATE INDEX index_past_gaveTo ON past (gaveTo)")
+                db.execSQL(
+                    "CREATE TABLE past_sittings (`import` INTEGER NOT NULL, `same` TEXT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER NOT NULL, " +
+                        "`millis` INTEGER NOT NULL, `utcOffset` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`import`, `same`, `kind`, `startedAt`), FOREIGN KEY(`import`) " +
+                        "REFERENCES `imports`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("UPDATE works SET called = NULL")
+                db.execSQL("CREATE VIEW `finished` AS $FinishedSql")
+            }
+        }
+
+        /** Where a book stands among the best, and no more file names for authors. */
         private val ToThird = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE works ADD COLUMN worth REAL")
@@ -74,7 +95,6 @@ abstract class DuetDatabase : RoomDatabase() {
                     "CREATE INDEX index_works_gone_genres_worth_language ON works (gone, genres, worth, language)"
                 )
                 db.noAuthors().forEach { db.forgetAuthor(it) }
-                db.execSQL("CREATE VIEW `finished` AS $FinishedSql")
             }
 
             /** All at once, while no index has to follow: a large library has 150,000 books, but few sets of genres. */

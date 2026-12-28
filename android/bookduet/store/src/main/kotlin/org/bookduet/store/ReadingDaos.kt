@@ -2,6 +2,7 @@ package org.bookduet.store
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -74,5 +75,15 @@ interface Sittings {
     suspend fun put(sitting: Sitting)
 
     @Query("DELETE FROM sittings")
-    suspend fun clear()
+    suspend fun clearHere()
+
+    @Query("DELETE FROM past_sittings")
+    suspend fun clearHistories()
+
+    /** All of it, also what the histories would give again. */
+    @Transaction
+    suspend fun clear() {
+        clearHere()
+        clearHistories()
+    }
 }

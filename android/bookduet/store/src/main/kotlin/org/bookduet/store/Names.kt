@@ -11,6 +11,23 @@ import java.text.Normalizer
 /** The name without what a shop adds to it: "The Academy" for "The Academy (The Survivors Book Ten)". For searching. */
 fun bareTitle(title: String): String = Title.of(title, ::mayDescribe).bare
 
+/**
+ * The title without what a shop adds to it, as long as nobody could take it for another book then. A number is no
+ * doubt when it comes with the name of the [series].
+ */
+fun plainTitle(title: String, series: String? = null): String {
+    val name = series?.let { title.withoutPlaceIn(it) } ?: title
+    val bare = bareTitle(name)
+    return if (areOneTitle(Title.of(name), Title.of(bare))) bare else name
+}
+
+/** "Time of Silence" for "Time of Silence: Hunter 2" and "The Hunter". */
+private fun String.withoutPlaceIn(series: String): String {
+    val name = Regex.escape(series.replace(AroundSeries, "").ifEmpty { return this })
+    val place = "(?:the\\s+)?$name,?\\s+(?:$Volume\\s+)?(?:$Number)"
+    return replace(rule("(?<=\\S)(?:\\s*:|\\s+[-–—])\\s+$place(?=$|\\s+[-–—(])"), "")
+}
+
 /** One author finds more than several. "Arkady and Boris Strugatsky" stay together: the first alone has no surname. */
 fun searchedAuthor(author: String): String {
     val together = author.split(TwoNames, limit = 2).first()
@@ -73,10 +90,10 @@ private fun differInVolume(one: Title, other: Title): Boolean {
 private class Title(val whole: String, val bare: String, val behind: String, val inside: String) {
     val key = titleKey(whole)
 
-    /** Beside the title, the year or the count of an edition says nothing of the volume. */
-    val added = "$behind $inside".replace(Edition, " ")
+    /** Beside the title, the year or the count of an edition, whom it is for and how it sells don't tell the volume. */
+    val added = "$behind $inside".ofVolume()
 
-    val isNumbered get() = numbersIn(behind.replace(Edition, " ")) != ""
+    val isNumbered get() = !behind.contains(InPlace) && numbersIn(behind.ofVolume()) != ""
 
     /** What its brackets say that it is, instead of the book itself. Empty for the book itself. */
     val other: Set<Regex> = Brackets.findAll(whole).map { it.value.drop(1).dropLast(1).trim() }
@@ -100,7 +117,7 @@ private class Title(val whole: String, val bare: String, val behind: String, val
 
 /** Whether a subtitle only says what kind of book it is, or its place in a series, and so is no part of its name. */
 private fun describes(subtitle: String): Boolean = !isOfOther(subtitle) &&
-    listOf(Praise, Explains, InSeries).any { it.containsMatchIn(subtitle) }
+    listOf(InPlace, Praise, Explains, InSeries).any { it.containsMatchIn(subtitle) }
 
 /** Long enough to be no name, most of the time. Not after a series: "Narnia: The Lion, the Witch and the Wardrobe". */
 private fun mayDescribe(subtitle: String): Boolean {
@@ -110,7 +127,11 @@ private fun mayDescribe(subtitle: String): Boolean {
     return describes(subtitle) || isLong && !isOfOther(subtitle)
 }
 
-private fun isOfOther(subtitle: String) = (OtherBooks + Several + PartOfIt).any { it.containsMatchIn(subtitle) }
+private fun isOfOther(subtitle: String): Boolean {
+    val withoutAges = subtitle.replace(Ages, " ")
+    return (OtherBooks + Several).any { it.containsMatchIn(withoutAges) } ||
+        PartOfIt.containsMatchIn(subtitle) && !InPlace.containsMatchIn(subtitle)
+}
 
 /** The same for every way to write a title: without case, accents, script, brackets or a leading article. */
 private fun titleKey(title: String): String {
@@ -198,10 +219,16 @@ private val OtherBooks = listOf(
 ).map { rule("$NoLetterBefore(?:$it)$NoLetterAfter") }
 private val Several = Regex("[0-9]\\s*[-–]\\s*[0-9]")
 
+/** "Ages 9-12" are no books. */
+private val Ages = rule("${NoLetterBefore}age[sd]?\\s+[0-9]+(?:\\s*[-–]\\s*[0-9]+|\\+)?")
+
 /** Words that say what kind of book it is, or praise it. */
 private val Praise = rule(
-    "$NoLetterBefore(?:novel|novella|thriller|memoir|sequel|best-?sell\\p{L}*|gripping|edition|unabridged|netflix|" +
-        "short story|роман|повесть|издание)$NoLetterAfter"
+    "$NoLetterBefore(?:novel|novella|thriller|memoir|sequel|best-?sell\\p{L}*|gripping|edition|" +
+        "unabridged|short story|роман|повесть|издание|netflix|apple\\s+tv|motion\\s+picture|now\\s+an?|" +
+        "award-winning|winner\\s+of|action-packed|" +
+        "laugh-out-loud|hilarious|perfect\\s+for|" +
+        "from\\s+the\\s+(?:\\S+\\s+){0,6}(?:authors?|creators?|writers?)\\s+of)$NoLetterAfter"
 )
 
 /** "A Mystery" says what kind of book it is, and "The Mystery at Lilac Inn" is one of a series. */
@@ -227,6 +254,17 @@ private val Russian = (
 private val Number = "[0-9]+|[ivx]+$NoLetterAfter|(?:${English.joinToString("|")})$NoLetterAfter|" +
     "(?:${Russian.joinToString("|")})(?!надцат)"
 
+/** "Book 1 of Silo", "First in a space opera trilogy". "Book 1 of 4" is a part. */
+private val InPlace = rule(
+    "^(?:book|книга)\\s+(?:$Number)\\s+(?:of|in|из)\\s+(?!$Number)|" +
+        "^(?:the\\s+)?(?:first|second|third|fourth|fifth)\\s(?:.*\\s)?(?:in|of)\\s.*" +
+        "$NoLetterBefore(?:series|trilogy|saga)$NoLetterAfter"
+)
+
+private val AroundSeries = rule("^the\\s+|\\s+(?:series|saga|trilogy)$")
+
+private fun String.ofVolume() = replace(Ages, " ").replace(Edition, " ")
+
 /** "Book Four", "Book IV", "Книга вторая" */
 private val Numbered = rule("$NoLetterBefore$Volume\\s+($Number)|[0-9]+")
 
@@ -248,5 +286,7 @@ private val OfPublisher = rule(
 /** "(Hitchhiker's Guide to the Galaxy, #1)" */
 private val PlaceInSeries = Regex("#\\s*[0-9]")
 private val Edition = rule(
-    "[0-9]{4,}|[0-9]+(?:st|nd|rd|th|-?\\p{L}{1,2})\\s+(?:\\p{L}+\\s+)?(?:edition|ed\\b|anniversary|издани)"
+    "[0-9]{4,}|[0-9]+(?:st|nd|rd|th|-?\\p{L}{1,2})\\s+(?:\\p{L}+\\s+)?(?:edition|ed\\b|anniversary|издани)|" +
+        "\\bseasons?\\s+[0-9]+|" +
+        "(?:#|\\bno\\.?|\\bnumber)\\s*[0-9]+\\s+(?=(?:\\S+\\s+){0,5}best-?sell)"
 )

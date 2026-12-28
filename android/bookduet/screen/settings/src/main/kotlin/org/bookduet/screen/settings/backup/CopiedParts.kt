@@ -15,6 +15,7 @@ import org.bookduet.store.Named
 import org.bookduet.store.Other
 import org.bookduet.store.Past
 import org.bookduet.store.PastNote
+import org.bookduet.store.PastSitting
 import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 import org.bookduet.store.Reading
@@ -183,12 +184,23 @@ data class CopiedPastNote(
     fun of(import: Long) = PastNote(import, id, same, text, note, madeAt)
 }
 
+/** When a book of an import was read, as [CopiedSitting] has it for one of the reader's own. */
+@Serializable
+data class CopiedPastSitting(
+    val kind: PlaceKind,
+    val startedAt: Long,
+    val endedAt: Long,
+    val millis: Long,
+    val utcOffset: Int = 0
+)
+
 @Serializable
 data class CopiedPast(
     val title: String,
     val author: String,
     val isbn: String? = null,
     val series: String? = null,
+    val genres: String? = null,
     val startedAt: Long? = null,
     val finishedAt: Long? = null,
     /** Also of a book whose day of finishing nobody knows. */
@@ -200,17 +212,27 @@ data class CopiedPast(
     val counts: Boolean = true,
     val match: Match = Match.None,
     val key: String? = null,
-    /** What it wrote into the [CopiedReading] of [yours]. */
+    /** The book whose [CopiedReading] it wrote into, and what. Older copies leave it out when it is [yours]. */
+    val gaveTo: CopiedName? = null,
     val gaveStart: Long? = null,
     val gaveFinish: Long? = null,
     val gaveStars: Int? = null,
+    val tookFinish: Long? = null,
     /** The reader's own book it is. */
-    val yours: CopiedName? = null
+    val yours: CopiedName? = null,
+    val sittings: List<CopiedPastSitting> = emptyList()
 ) {
-    fun of(import: Long, work: Long?) = Past(
-        0, import, title, author, isbn, series, startedAt, finishedAt, finished, opened, minutes, stars, forChildren,
-        counts, match, work, key, gaveStart = gaveStart, gaveFinish = gaveFinish, gaveStars = gaveStars
+    val given: CopiedName? get() = gaveTo ?: yours.takeIf { gaveFinish != null || gaveStars != null }
+
+    fun of(import: Long, work: Long?, gaveTo: Long?) = Past(
+        0, import, title, author, isbn, series, genres, startedAt, finishedAt, finished, opened, minutes, stars,
+        forChildren, counts, match, work, key, gaveTo = gaveTo, gaveStart = gaveStart, gaveFinish = gaveFinish,
+        gaveStars = gaveStars, tookFinish = tookFinish
     )
+
+    fun sittingsOf(past: Past) = sittings.map {
+        PastSitting(past.import, past.same, it.kind, it.startedAt, it.endedAt, it.millis, it.utcOffset)
+    }
 }
 
 /** One of `taste.json`. */
@@ -267,9 +289,10 @@ internal fun Import.copied(books: List<CopiedPast>, notes: List<PastNote>) =
 
 private fun PastNote.copied() = CopiedPastNote(id, same, text, note, madeAt)
 
-internal fun Past.copied(yours: Work?) = CopiedPast(
-    title, author, isbn, series, startedAt, finishedAt, finished, opened, minutes, stars, forChildren, counts, match,
-    key, gaveStart, gaveFinish, gaveStars, yours?.copied()
+internal fun Past.copied(yours: Work?, to: Work?, sittings: List<PastSitting>) = CopiedPast(
+    title, author, isbn, series, genres, startedAt, finishedAt, finished, opened, minutes, stars, forChildren, counts,
+    match, key, to?.copied(), gaveStart, gaveFinish, gaveStars, tookFinish, yours?.copied(),
+    sittings.map { CopiedPastSitting(it.kind, it.startedAt, it.endedAt, it.millis, it.utcOffset) }
 )
 
 internal fun Taste.copied() = CopiedTaste(kind, name, liked)

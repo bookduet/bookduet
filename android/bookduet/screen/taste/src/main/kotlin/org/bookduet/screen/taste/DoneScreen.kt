@@ -24,6 +24,8 @@ import androidx.paging.compose.itemKey
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,12 +34,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import org.bookduet.library.history.Histories
 import org.bookduet.nav.PastPart
+import org.bookduet.nav.Period
 import org.bookduet.nav.To
 import org.bookduet.server.Advice
 import org.bookduet.store.ImportRow
 import org.bookduet.store.Match
 import org.bookduet.store.Past
 import org.bookduet.store.PastBooks
+import org.bookduet.store.PastGiven
 import org.bookduet.store.PastOutcome
 import org.bookduet.ui.GoRow
 import org.bookduet.ui.LinkText
@@ -55,6 +59,8 @@ data class DoneShown(
     /** While the server is asked which books they are. */
     val looking: Boolean = false,
     val asksServer: Boolean = false,
+    /** What it added to the statistics. */
+    val given: PastGiven = PastGiven(),
     /** Others that came with it, and still wait for the reader to say what counts. */
     val waiting: List<ImportRow> = emptyList()
 ) {
@@ -73,17 +79,23 @@ class DoneModel(
 
     val shown: StateFlow<DoneShown?> = combine(
         books.imports(),
-        books.outcome(import),
+        combine(books.outcome(import), books.given(import), ::Pair),
         recognise.running,
         advice.there
-    ) { imports, outcome, running, asks ->
+    ) { imports, (outcome, given), running, asks ->
         imports.find { it.from.id == import }?.let { row ->
-            DoneShown(row.from.from, outcome, import in running, asks, imports.filter { !it.from.done && it.books > 0 })
+            val waiting = imports.filter { !it.from.done && it.books > 0 }
+            DoneShown(row.from.from, outcome, import in running, asks, given, waiting)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StaysMillis), null)
 
     fun matched(vararg matches: Match): Flow<PagingData<Past>> =
         Pager(Pages) { books.matched(import, matches.toList()) }.flow.cachedIn(viewModelScope)
+
+    /** What the server didn't know the last time it may know by now. */
+    init {
+        recognise.start(import)
+    }
 
     fun lookAgain() = recognise.start(import)
 
@@ -131,6 +143,15 @@ fun DoneScreen(shown: DoneShown, found: LazyPagingItems<Past>, unknown: LazyPagi
                 LinearProgressIndicator(Modifier.padding(horizontal = Side))
             }
         }
+        if (shown.given.finished > 0 || shown.given.millis >= HourMillis) {
+            item {
+                GoRow(
+                    stringResource(R.string.done_statistics),
+                    { does.open(To.Stats(Period.All)) },
+                    text = given(shown.given)
+                )
+            }
+        }
         part(Part(R.plurals.done_found, null, outcome.found, found), open == Match.Found) { toggle(Match.Found) }
         if (outcome.unsure > 0) {
             item {
@@ -161,6 +182,19 @@ fun DoneScreen(shown: DoneShown, found: LazyPagingItems<Past>, unknown: LazyPagi
         ) { sure = false }
     }
 }
+
+@Composable
+private fun given(given: PastGiven): String {
+    val hours = (given.millis / HourMillis).toInt()
+    val much = listOfNotNull(
+        given.finished.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.done_finished, it, it) },
+        hours.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.done_hours, it, it) }
+    ).joinToString()
+    val year = given.since?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).year } ?: return much
+    return stringResource(R.string.done_since, much, year)
+}
+
+private const val HourMillis = 3_600_000L
 
 /** How many, and the books themselves when it is open. */
 private class Part(val title: Int, val text: Int?, val count: Int, val books: LazyPagingItems<Past>)

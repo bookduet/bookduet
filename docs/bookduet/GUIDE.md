@@ -41,7 +41,7 @@ Your place, notes and finished books go to every server that can keep them, when
 
 ## Bring your history
 
-More, Your taste, Bring my history takes the files that Goodreads, StoryGraph, Kindle, Audible and others give you, and public profiles of LiveLib and FantLab. You see what was found before anything counts, and can untick books you bought but didn't care for. An import can be undone.
+More, Your taste, Bring my history takes the files that Goodreads, StoryGraph, Kindle, Audible and others give you, and public profiles of LiveLib and FantLab. You see what was found before anything counts, and can untick books you bought but didn't care for. What stays ticked shapes suggestions and is in your reading stats: when you finished a book and, from Kindle, how long you read. Books you don't have count too. Bring a newer file at any time: it replaces the older one and keeps your choices. An import can be undone.
 
 Amazon sends its file days after you ask for it. The app takes you to the right page and can remind you.
 

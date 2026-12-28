@@ -193,11 +193,12 @@ class ReadingStats(
             books.work(work),
             readings.of(work),
             stats.ofBook(work),
-            stats.ofBook(work, weekAgo)
-        ) { found, reading, spent, lately ->
+            stats.hereInBook(work),
+            stats.hereInBook(work, weekAgo)
+        ) { found, reading, spent, here, lately ->
             val began = reading?.startedAt?.let(::dayOf)
             found?.let { BookStats(it, reading, spent, today, began, null, null, reading?.finishedOn) }
-                ?.guessed(lately.millis)
+                ?.guessed(here, lately.millis)
         }
     }
 
@@ -209,10 +210,11 @@ class ReadingStats(
 
     private fun dayOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(clock.zone).toLocalDate()
 
-    private fun BookStats.guessed(lately: Long): BookStats {
+    /** Goes by the time spent [here]: how far the reader came in it elsewhere isn't known. */
+    private fun BookStats.guessed(here: TimeSpent, lately: Long): BookStats {
         if (finishedOn != null) return this
-        val length = if (spent.heard > spent.read) work.minutes?.times(Minute) else work.pages?.times(SlowPage)
-        val left = timeLeft(spent.millis, reading?.fraction ?: 0.0, length)
+        val length = if (here.heard > here.read) work.minutes?.times(Minute) else work.pages?.times(SlowPage)
+        val left = timeLeft(here.millis, reading?.fraction ?: 0.0, length)
         val days = began?.let { (today.toEpochDay() - it.toEpochDay() + 1).coerceIn(1, Week) } ?: Week
         return copy(left = left?.let(::roughly), until = left?.let { finishDay(it, lately, days.toInt(), today) })
     }

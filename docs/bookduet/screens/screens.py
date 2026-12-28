@@ -253,7 +253,7 @@ taste = f'''{P}{head("Your taste")}<div class="s mt">Used only for suggestions.<
 imp = f'''{P}{head("Bring my history")}
 {li("fi","Kindle and Audible","Amazon's data file, takes days",CH)}{li("fi","Goodreads or StoryGraph","CSV file",CH)}{li("us","LiveLib or FantLab","Your public profile name",CH)}{li("gl","Hardcover","Sign in",CH)}{li("li","From a source I added","Calibre, Audiobookshelf",CH)}{li("fi","Another file","Any CSV",CH,True)}
 <div class="why" style="margin-top:12px"><b>No history?</b>Pick 10 books you liked, or describe your taste.</div></div>'''
-pick = f'''{P}{head("What is your taste?")}<div class="s mt">412 books from Kindle. Untick what you didn't choose for yourself.</div><div class="tabs"><span class="on">Groups</span><span>Authors</span><span>Books</span></div>
+pick = f'''{P}{head("What is your taste?")}<div class="s mt">412 books from Kindle. Untick what you didn't choose for yourself: it stays out of suggestions and statistics.</div><div class="tabs"><span class="on">Groups</span><span>Authors</span><span>Books</span></div>
 <div class="li">{tick(1)}<div><b>Finished or rated</b><span class="s">186 books</span></div>{CH}</div>
 <div class="li">{tick(1)}<div><b>Started</b><span class="s">65 books</span></div>{CH}</div>
 <div class="li">{tick(0)}<div><b>Look like children's books</b><span class="s">64 books</span></div>{CH}</div>

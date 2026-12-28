@@ -59,9 +59,18 @@ class CellsTest {
         assertThat(titleAndSeries("Harrow the Ninth (The Locked Tomb, #2)"))
             .isEqualTo("Harrow the Ninth" to "The Locked Tomb")
         assertThat(titleAndSeries("Dune (Dune Chronicles Book 1)")).isEqualTo("Dune" to "Dune Chronicles")
+        assertThat(titleAndSeries("The Station (The Outposts Book Ten)")).isEqualTo("The Station" to "The Outposts")
         assertThat(titleAndSeries("Идиот (Russian Edition)")).isEqualTo("Идиот" to null)
         assertThat(titleAndSeries("Emma (Unabridged)")).isEqualTo("Emma" to null)
         assertThat(titleAndSeries("Catch-22 (a novel)")).isEqualTo("Catch-22 (a novel)" to null)
+    }
+
+    @Test
+    fun `a title may say which book of its series it is`() {
+        assertThat(numberInSeries("Dune (Dune Chronicles #1) (Kindle Edition)")).isEqualTo(1)
+        assertThat(numberInSeries("The Station (The Outposts Book Ten)")).isEqualTo(10)
+        assertThat(numberInSeries("Two in one (Ships, Books 1-2)")).isNull()
+        assertThat(numberInSeries("Emma")).isNull()
     }
 
     @Test

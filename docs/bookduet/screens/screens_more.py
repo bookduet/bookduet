@@ -104,7 +104,7 @@ g13 = f'''{P}{head("My genres")}{LIKES}<div class="search" style="margin-top:9px
 {h("Genres")}{pick(["Детектив", "Детская литература"], ["Детектив"])}
 {h("Authors")}{pick(["Dette Example"])}
 {h("Themes")}{pick(["Detectives in space", "дет"])}</div><div class="ab">{btn("Done")}</div>'''
-g12 = f'''{P}{head("")}<div class="hero" style="margin-top:36px"><span class="go">{ic("ck")}</span><div class="t">Your history is here</div><div class="s" style="margin-top:4px">251 books shape your suggestions.<br>161 are kept out.</div></div><div style="height:20px"></div>{li("ck","238 found in our catalogues","")}{li("al","7 need a look","",CH)}{li("fi","6 not recognised","Kept as they are","",True)}</div><div class="ab">{btn("See suggestions")}{btn("Undo this import",True)}</div>'''
+g12 = f'''{P}{head("")}<div class="hero" style="margin-top:36px"><span class="go">{ic("ck")}</span><div class="t">Your history is here</div><div class="s" style="margin-top:4px">251 books shape your suggestions.<br>161 are kept out.</div></div><div style="height:20px"></div>{li("cl","In your statistics","185 books finished, 251 hours since 2024",CH)}{li("ck","238 found in our catalogues","")}{li("al","7 need a look","",CH)}{li("fi","6 not recognised","They count too, by the name they had","",True)}</div><div class="ab">{btn("See suggestions")}{btn("Undo this import",True)}</div>'''
 
 # H
 h5 = f'''{P}{head("Notifications")}{li("li","Next book in my series","When it comes out",tog(0))}{li("us","New from authors I follow","",tog(0))}{li("hp","A book of mine gets an audiobook","",tog(0))}{li("cl","Reading reminder","21:00",tog(0))}{li("do","Downloads and AI voice ready","",tog(1),True)}<div class="note">At most one a day, gathered together. Nothing from shops.</div></div>'''

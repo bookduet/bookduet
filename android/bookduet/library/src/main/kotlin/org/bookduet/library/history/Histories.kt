@@ -1,21 +1,32 @@
 package org.bookduet.library.history
 
 import android.content.Context
+import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.bookduet.library.offsetAt
+import org.bookduet.store.Copying
 import org.bookduet.store.Import
 import org.bookduet.store.Imports
 import org.bookduet.store.Past
 import org.bookduet.store.PastBooks
 import org.bookduet.store.PastNote
+import org.bookduet.store.PastSitting
+import org.bookduet.store.PlaceKind
+import org.bookduet.store.genresText
+import org.bookduet.store.plainTitle
 
 /** What a chosen file turned out to be. */
 sealed interface Came {
@@ -27,17 +38,20 @@ sealed interface Came {
 }
 
 /** Brings reading histories into the phone's database, and takes them out again. */
+@SingleIn(AppScope::class)
 @Inject
 @Suppress("TooManyFunctions") // What one can do with a history, and what a book of it becomes.
 class Histories(
     val formats: Set<HistoryFormat>,
     private val imports: Imports,
     private val books: PastBooks,
+    works: Copying,
     private val context: Context,
     private val clock: Clock
 ) {
+    private val one = Mutex()
     private val own = OwnBooks(books)
-    private val gifts = Gifts(books, clock)
+    private val gifts = Gifts(books, works, clock)
     private val waiting = WaitingTables(formats, imports, books, File(context.filesDir, "history"), clock)
 
     /** As [HistoryFormat.buys]. A library of one's own has only books one has. */
@@ -58,39 +72,99 @@ class Histories(
     suspend fun bring(format: HistoryFormat, found: List<FoundPast>): Long =
         bring(format.id, context.getString(format.name), found)
 
-    /** Adds [found], or brings the same history up to date when it was brought before. The reader's choices stay. */
-    suspend fun bring(format: String, from: String, found: List<FoundPast>): Long = withContext(Dispatchers.Default) {
+    /**
+     * Adds [found], or brings the same history up to date when it was brought before. The reader's choices stay. A file
+     * that knows about as much as before is taken at its word: what it no longer says was wrong.
+     */
+    suspend fun bring(format: String, from: String, found: List<FoundPast>): Long = alone(Dispatchers.Default) {
         val named = found.filter { it.title.isNotBlank() }
         if (named.isEmpty()) throw HistoryProblem.Empty()
         if (named.size > Limits.Books) throw HistoryProblem.TooLarge()
-        val new = named.map { it.toPast() }.groupingBy { it.same }.reduce { _, one, other -> one.with(other) }
-        val before = sameBefore(format, new.keys)
+        val file = NewerFile(named.map { it to it.toPast() })
+        val before = imports.all().first().find { it.format == format && file.isSameHistory(books.all(it.id)) }
         val import = before?.id ?: imports.start(Import(format = format, from = from, at = clock.millis()))
         if (before != null) imports.update(before.copy(at = clock.millis(), from = from))
-        val known = books.all(import).associateBy { it.same }
+        // An older version may have had two names for one book.
+        val old = books.all(import).groupBy(file::nameOf)
+        val known = old.mapValues { (_, rows) -> rows.first() }
+        // What a server knows is missing whenever it is out of reach.
+        val isWhole = format != SourceHistory.Format && file.isWhole(known, books.sittings(import).map { it.same })
+        renewSittings(import, file, old, isWhole)
+        val lost = old.values.flatMap { it.drop(1) } + known.filterKeys { isWhole && it !in file.books }.values
+        val _ = gifts.takeBack(lost)
+        lost.forEach { books.delete(it.id) }
+        gifts.tidy(lost)
         books.keep(
-            new.values.map { known[it.same]?.updatedTo(it) ?: it.copy(import = import, counts = it.countsAtFirst()) }
+            file.books.values.map {
+                known[it.same]?.let { old -> file.updated(old, isWhole) }
+                    ?: it.copy(import = import, counts = it.countsAtFirst())
+            }
         )
         own.match(import)
         leaveOutChildrens(import, known.keys)
         keepNotes(import, named)
+        if (before?.done == true) gifts.renew(import)
         import
     }
 
-    /** What the reader left in counts from now on, and tells their own books when they finished them. */
-    suspend fun use(import: Long) = withContext(Dispatchers.IO) {
-        books.brought(import).first()?.let { imports.update(it.copy(done = true)) }
+    /** What was read when. A file that isn't the whole history only adds to it. */
+    private suspend fun renewSittings(import: Long, file: NewerFile, old: Map<String, List<Past>>, isWhole: Boolean) {
+        books.takeSittings(import)
+        val named = books.namesInUse(import).toSet()
+        old.forEach { (same, rows) ->
+            // The others keep their name.
+            rows.map { it.same }.filter { it != same && it in named && same in file.books }
+                .forEach { books.rename(import, it, same) }
+        }
+        val sittings = file.sittings.flatMap { (same, sittings) -> sittings.mapNotNull { it.toPast(import, same) } }
+        if (isWhole) {
+            books.replaceSittings(import, sittings)
+        } else {
+            val there = books.sittings(import).groupBy { it.same to it.kind }
+            val more = sittings.filterNot { new -> there[new.same to new.kind].orEmpty().any { it.overlaps(new) } }
+            books.addSittings(more)
+        }
+    }
+
+    private fun PastSitting.overlaps(other: PastSitting) = startedAt < other.endedAt && endedAt > other.startedAt
+
+    /** Null for what can't have been. */
+    private fun FoundSitting.toPast(import: Long, same: String): PastSitting? {
+        val kind = if (heard) PlaceKind.Audio else PlaceKind.Text
+        val long = endedAt - startedAt
+        val isPossible = startedAt in 1..clock.millis() && long <= DaySeconds * SecondMillis && millis in 1..long
+        return PastSitting(import, same, kind, startedAt, endedAt, millis, clock.offsetAt(startedAt))
+            .takeIf { isPossible }
+    }
+
+    /** What the reader left in counts from now on, and is in the statistics. */
+    suspend fun use(import: Long) = alone(Dispatchers.IO) {
+        // It may be undone meanwhile.
+        val brought = books.brought(import).first() ?: return@alone
+        imports.update(brought.copy(done = true))
         gifts.renew(import)
         books.moveNotes(import)
     }
 
-    suspend fun remove(import: Long) = withContext(Dispatchers.IO) {
+    /** After something else changed what counts. */
+    suspend fun countAgain() = alone(Dispatchers.IO) { inUse().forEach { gifts.renew(it.id) } }
+
+    private suspend fun inUse() =
+        imports.all().first().filter { it.done && it.format !in setOf(Import.Liked, Import.Said) }
+
+    /** One after the other: two at once would each forget what the other has just given. */
+    private suspend fun <T> alone(on: CoroutineDispatcher, what: suspend () -> T): T =
+        one.withLock { withContext(on) { what() } }
+
+    suspend fun remove(import: Long) = alone(Dispatchers.IO) {
+        val gave = books.gave(import)
         val free = gifts.takeBack(import)
         books.deleteMarks(import)
         waiting.forget(import)
         imports.delete(import)
         // Another history may know the same books, and gave nothing because this one had.
-        imports.all().first().filter { it.done && it.format != Import.Liked }.forEach { gifts.give(it.id, free) }
+        inUse().forEach { gifts.renew(it.id, free) }
+        gifts.tidy(gave)
     }
 
     /** The table of [import], to ask which column is what. Null when it was read already. */
@@ -107,13 +181,6 @@ class Histories(
         }
     }
 
-    /** An earlier import of the same history: a newer file has most of the older one's books. */
-    private suspend fun sameBefore(format: String, new: Set<String>): Import? =
-        imports.all().first().filter { it.format == format }.find { import ->
-            val old = books.all(import.id).map { it.same }
-            old.isNotEmpty() && old.count { it in new } * 2 >= minOf(old.size, new.size)
-        }
-
     /** A guess from the genres of the reader's own copies, for the books that weren't here before. */
     private suspend fun leaveOutChildrens(import: Long, known: Set<String>) {
         val childrens = books.ownWithGenres(import)
@@ -129,7 +196,7 @@ class Histories(
         books.addNotes(
             found.filter { it.notes.isNotEmpty() }.flatMap { book ->
                 val same = book.toPast().same
-                book.notes.map { it.toPastNote(import, same) }
+                book.notes.map { it.toPastNote(import, book, same) }
             }
         )
         books.moveNotes(import)
@@ -137,22 +204,24 @@ class Histories(
 
     private fun FoundPast.toPast() = Past(
         import = 0,
-        title = title.trim().take(Limits.Letters),
+        title = plainTitle(title.trim().take(Limits.Letters), series),
         author = author.trim().take(Limits.Letters),
         isbn = isbn,
         series = series?.take(Limits.Letters),
+        genres = genresText(genres),
         startedAt = startedOn?.toMillis(),
         finishedAt = finishedOn?.toMillis(),
         finished = finished || finishedOn != null,
         opened = opened || finished || startedOn != null,
         stars = stars,
         minutes = minutes,
-        forChildren = looksForChildren(author, kinds)
+        forChildren = looksForChildren(author, kinds + genres)
     )
 
-    private fun FoundNote.toPastNote(import: Long, same: String) = PastNote(
+    /** Its id comes from the name the file has for [book], which stays the same when [same] gets better. */
+    private fun FoundNote.toPastNote(import: Long, book: FoundPast, same: String) = PastNote(
         import = import,
-        id = "${UUID.nameUUIDFromBytes("$same $text $note".toByteArray())}",
+        id = "${UUID.nameUUIDFromBytes("${sameOf(book.title, book.author)} $text $note".toByteArray())}",
         same = same,
         text = text,
         note = note,
@@ -165,27 +234,9 @@ class Histories(
 
     private companion object {
         const val DaySeconds = 86_400L
+        const val SecondMillis = 1_000L
     }
 }
 
 /** What counts until the reader says otherwise: what they read or began, unless it looks like a child's. */
-private fun Past.countsAtFirst() = !forChildren && (opened || finished || stars != null)
-
-/** [counts] follows what is known of the book now, unless the reader had decided. */
-private fun Past.updatedTo(new: Past): Past {
-    val now = with(new)
-    return if (counts == countsAtFirst()) now.copy(counts = now.countsAtFirst()) else now
-}
-
-/** Both know the same book: a second edition in the file, or the same history a year later. */
-private fun Past.with(new: Past) = copy(
-    isbn = isbn ?: new.isbn,
-    series = series ?: new.series,
-    startedAt = listOfNotNull(startedAt, new.startedAt).minOrNull(),
-    finishedAt = listOfNotNull(finishedAt, new.finishedAt).maxOrNull(),
-    finished = finished || new.finished,
-    opened = opened || new.opened,
-    stars = new.stars ?: stars,
-    minutes = listOfNotNull(minutes, new.minutes).maxOrNull(),
-    forChildren = forChildren || new.forChildren
-)
+internal fun Past.countsAtFirst() = !forChildren && (opened || finished || stars != null)

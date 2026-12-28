@@ -45,7 +45,8 @@ abstract class WithHistories {
             file.open().sheet()!!.rows.map { FoundPast(it[columns.title!!], "") }.toList()
     }
 
-    protected val histories = Histories(setOf(Lines, Any), database.imports(), books, context, clock)
+    protected val histories =
+        Histories(setOf(Lines, Any), database.imports(), books, database.copying(), context, clock)
 
     @After
     fun close() = database.close()

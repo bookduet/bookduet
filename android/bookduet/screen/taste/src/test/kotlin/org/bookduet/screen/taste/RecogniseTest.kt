@@ -33,7 +33,8 @@ class RecogniseTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val database = Room.inMemoryDatabaseBuilder(context, DuetDatabase::class.java).build()
     private val books = database.pastBooks()
-    private val histories = Histories(emptySet(), database.imports(), books, context, Clock.systemUTC())
+    private val histories =
+        Histories(emptySet(), database.imports(), books, database.copying(), context, Clock.systemUTC())
     private val asked = mutableListOf<List<BookName>>()
 
     /** Knows by [known] what a title is, and stops answering after [answers] questions. */
@@ -127,6 +128,88 @@ class RecogniseTest {
         recognise(import, Server(answers = 2) { Matches.Match(KnownBook(it.title, it.title, "Somebody"), true) })
         assertThat(asked.map { it.size }).containsExactly(100, 100)
         assertThat(books.all(import).count { it.match == Match.Found }).isEqualTo(200)
+    }
+
+    @Test
+    fun `what the server is still looking up is asked about again, and only that`() = runTest {
+        val import = brought(past("Emma"), past("Salt"), past("Unknown"))
+        val slow = Server {
+            when {
+                it.title == "Emma" -> Matches.Match(KnownBook("w1", "Emma", "Somebody"), sure = true)
+                it.title == "Unknown" -> Matches.Match()
+                asked.size < 3 -> Matches.Match(waiting = true)
+                else -> Matches.Match(KnownBook("w2", "Salt", "John Baker"), sure = true)
+            }
+        }
+        recognise(import, slow)
+        assertThat(asked.map { some -> some.map { it.title } })
+            .containsExactly(listOf("Emma", "Salt", "Unknown"), listOf("Salt"), listOf("Salt")).inOrder()
+        val works = database.copying().touched(0, 9)
+        assertThat(works.map { it.title to it.author }).contains("Salt" to "John Baker")
+        // The third is in the statistics too.
+        assertThat(works).hasSize(3)
+    }
+
+    @Test
+    fun `a server that is out of reach for a moment is asked again`() = runTest {
+        val import = brought(past("Emma"), past("Salt"))
+        var calls = 0
+        val shaky = object : Advice by AsksNothing {
+            override suspend fun match(books: List<BookName>): Matches? {
+                calls++
+                if (calls == 2) return null
+                return Matches(
+                    books.map {
+                        if (calls == 1 && it.title == "Salt") Matches.Match(waiting = true)
+                        else Matches.Match(KnownBook(it.title, it.title, it.author), sure = true)
+                    }
+                )
+            }
+        }
+        recognise(import, shaky)
+        assertThat(calls).isEqualTo(3)
+        assertThat(books.all(import).map { it.match }.distinct()).containsExactly(Match.Found)
+    }
+
+    @Test
+    fun `what the reader lets count meanwhile is asked about too`() = runTest {
+        val import = brought(past("Emma"), past("Cat Boy", counts = false))
+        val slow = object : Advice by AsksNothing {
+            override suspend fun match(books: List<BookName>): Matches {
+                asked += books
+                val boy = this@RecogniseTest.books.all(import).first { it.title == "Cat Boy" }
+                this@RecogniseTest.books.count(listOf(boy.id), true)
+                return Matches(books.map { Matches.Match(waiting = asked.size == 1) })
+            }
+        }
+        recognise(import, slow)
+        assertThat(asked.map { some -> some.map { it.title } })
+            .containsExactly(listOf("Emma"), listOf("Emma", "Cat Boy")).inOrder()
+    }
+
+    @Test
+    fun `what was found before the app was closed gets into the statistics`() = runTest {
+        database.books().add("phone", listOf(FoundBook("1", "Белая гвардия", "Булгаков", listOf(FoundFile("fb2")))), 1)
+        val work = database.books().search("гвардия").single().id
+        val import = brought(past("The White Guard", "Bulgakov"))
+        histories.use(import)
+        books.recognise(books.all(import).map { PastMatch(it.id, Match.Found, work, null) })
+        recognise(import, Server())
+        assertThat(database.readings().of(work).first()?.finishedAt).isEqualTo(9)
+    }
+
+    @Test
+    fun `undo while the server is asked leaves nothing`() = runTest {
+        val import = brought(past("Emma"))
+        val slow = object : Advice by AsksNothing {
+            override suspend fun match(books: List<BookName>): Matches {
+                histories.remove(import)
+                return Matches(books.map { Matches.Match(KnownBook("w1", it.title, it.author), sure = true) })
+            }
+        }
+        recognise(import, slow)
+        assertThat(database.copying().touched(0, 9)).isEmpty()
+        assertThat(database.imports().all().first()).isEmpty()
     }
 
     @Test

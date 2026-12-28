@@ -18,10 +18,8 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class SaidOfOthersTest {
 
-    private val database = Room.inMemoryDatabaseBuilder(
-        ApplicationProvider.getApplicationContext<Context>(),
-        DuetDatabase::class.java
-    ).build()
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val database = Room.inMemoryDatabaseBuilder(context, DuetDatabase::class.java).build()
     private val books = database.pastBooks()
     private val said = SaidOfOthers(database.imports(), books, Clock.systemUTC())
     private val chaos = Other(key = "w7", title = "The Courts of Chaos", author = "Roger Zelazny")
@@ -35,7 +33,9 @@ class SaidOfOthersTest {
         assertThat(said.refused.first()).hasSize(1)
         assertThat(books.keptOutKeys()).containsExactly("w7")
         val out = books.keptOutIn(PastGroup.Started).single()
-        KeptOutBooks(books).bringBack(out)
+        val histories =
+            Histories(emptySet(), database.imports(), books, database.copying(), context, Clock.systemUTC())
+        KeptOutBooks(books, histories).bringBack(out)
         assertThat(said.refused.first()).isEmpty()
         // That it was once refused is no sign that it was read.
         assertThat(books.pastSignals()).isEmpty()

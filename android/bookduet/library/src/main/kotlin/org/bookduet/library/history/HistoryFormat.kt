@@ -46,10 +46,17 @@ data class FoundPast(
     /** Out of 5. */
     val stars: Double? = null,
     val minutes: Int? = null,
-    /** Genres, shelves and tags, in any language: they tell a children's book. */
+    /** Shelves, tags and other words for it, in any language: they tell a children's book. */
     val kinds: List<String> = emptyList(),
-    val notes: List<FoundNote> = emptyList()
+    /** What it is for sure, the most telling first. */
+    val genres: List<String> = emptyList(),
+    val notes: List<FoundNote> = emptyList(),
+    /** When it was read and heard, for the statistics. No moment is in two of them. */
+    val sittings: List<FoundSitting> = emptyList()
 )
+
+/** A stretch of reading or listening. Moments are in milliseconds since 1970, and [millis] is without the pauses. */
+data class FoundSitting(val startedAt: Long, val endedAt: Long, val millis: Long, val heard: Boolean = false)
 
 data class FoundNote(val text: String?, val note: String?, val on: LocalDate?)
 

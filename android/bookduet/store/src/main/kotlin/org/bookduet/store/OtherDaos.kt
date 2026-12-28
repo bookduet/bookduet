@@ -166,14 +166,15 @@ interface Connections {
     @Query("UPDATE marks SET sent = 0 WHERE deleted = 0 AND $InBooks")
     suspend fun tellMarks(source: String?)
 
-    @Query("UPDATE sittings SET sent = 0 WHERE $InBooks")
+    /** But for those of a history: they are the business of the app they come from. */
+    @Query("UPDATE sittings SET sent = 0 WHERE id NOT LIKE '$OfPast%' AND $InBooks")
     suspend fun tellSittings(source: String)
 
     /** But for those that only a history has told: they are no news to any server. */
     @Query(
         "UPDATE readings SET finishSaidAt = coalesce(finishSaidAt, finishedAt) " +
             "WHERE finishedAt IS NOT NULL AND $InKnown " +
-            "AND NOT EXISTS (SELECT 1 FROM past WHERE past.work = readings.work AND gaveFinish = readings.finishedAt)"
+            "AND NOT EXISTS (SELECT 1 FROM past WHERE past.gaveTo = readings.work AND gaveFinish = readings.finishedAt)"
     )
     suspend fun tellFinished(source: String?)
 

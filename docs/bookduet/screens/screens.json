@@ -6332,7 +6332,7 @@
   ],
   "texts": [
    "What is your taste?",
-   "412 books from Kindle. Untick what you didn't choose for yourself.",
+   "412 books from Kindle. Untick what you didn't choose for yourself: it stays out of suggestions and statistics.",
    "Finished or rated",
    "186 books",
    "Started",
@@ -7017,6 +7017,13 @@
   "way": null,
   "taps": [
    {
+    "label": "In your statistics",
+    "leads": "screen",
+    "to": [
+     "F13"
+    ]
+   },
+   {
     "label": "238 found in our catalogues",
     "leads": "here",
     "to": []
@@ -7051,10 +7058,12 @@
   "texts": [
    "Your history is here",
    "251 books shape your suggestions.161 are kept out.",
+   "In your statistics",
+   "185 books finished, 251 hours since 2024",
    "238 found in our catalogues",
    "7 need a look",
    "6 not recognised",
-   "Kept as they are",
+   "They count too, by the name they had",
    "See suggestions",
    "Undo this import"
   ],

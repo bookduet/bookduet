@@ -73,17 +73,17 @@ class HistoriesTest : WithHistories() {
             read,
             opened,
             bought.copy(isbn = "9780141439686"),
-            FoundPast("Dracula: A Mystery", "Stoker, Bram"),
+            FoundPast("Dracula: The Un-Dead", "Stoker, Bram"),
             FoundPast("Жизнь Пи", "Yann Martel"),
             FoundPast("Dracula", "Somebody Else")
         )
         val matches = books.all(import).associate { "${it.title} ${it.author}" to it.match }
         assertThat(matches).containsExactly(
             "Чайка Антон Чехов", Match.Found, "Emma Jane Austen", Match.Found, "Persuasion Jane Austen", Match.Found,
-            "Dracula: A Mystery Stoker, Bram", Match.Unsure, "Жизнь Пи Yann Martel", Match.Unsure,
+            "Dracula: The Un-Dead Stoker, Bram", Match.Unsure, "Жизнь Пи Yann Martel", Match.Unsure,
             "Dracula Somebody Else", Match.None
         )
-        assertThat(row(import, "Dracula: A Mystery").work).isEqualTo(work("Dracula"))
+        assertThat(row(import, "Dracula: The Un-Dead").work).isEqualTo(work("Dracula"))
     }
 
     @Test
@@ -172,7 +172,7 @@ class HistoriesTest : WithHistories() {
         histories.use(histories.bring("other", "Other", listOf(bought.copy(finished = true))))
         assertThat(books.keptOutCount().first()).isEqualTo(3)
 
-        val back = KeptOutBooks(books)
+        val back = KeptOutBooks(books, histories)
         val undo = back.bringBackAuthor("Julia Donaldson")
         assertThat(books.keptOutCount().first()).isEqualTo(1)
         undo.undo()

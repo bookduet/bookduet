@@ -76,7 +76,7 @@ private fun FoundBook.toWork(now: Long) = Work(
     minutes = minutes, year = year, isbn = isbn, cover = cover
 )
 
-private fun FoundBook.genresText() = genresIn(genres).joinToString("\n").ifEmpty { null }
+private fun FoundBook.genresText() = genresText(genres)
 
 /** What another copy knows of the same book, added where nothing was known. */
 private fun Work.filledFrom(book: FoundBook) = copy(
@@ -497,7 +497,8 @@ abstract class Books {
         "DELETE FROM works WHERE id NOT IN (SELECT work FROM copies) AND id NOT IN (SELECT work FROM readings) " +
             "AND id NOT IN (SELECT work FROM marks) AND id NOT IN (SELECT work FROM sittings) " +
             "AND id NOT IN (SELECT work FROM listed WHERE work IS NOT NULL) " +
-            "AND id NOT IN (SELECT work FROM past WHERE work IS NOT NULL)"
+            "AND id NOT IN (SELECT work FROM past WHERE work IS NOT NULL) " +
+            "AND id NOT IN (SELECT gaveTo FROM past WHERE gaveTo IS NOT NULL)"
     )
     protected abstract suspend fun deleteUntouchedWorksWithoutCopies()
 

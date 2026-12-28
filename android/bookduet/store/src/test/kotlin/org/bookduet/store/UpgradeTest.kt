@@ -87,6 +87,34 @@ class UpgradeTest {
         database.close()
     }
 
+    @Test
+    fun `what a history of the third version gave can still be taken back`() = runBlocking<Unit> {
+        val file = context.getDatabasePath("bookduet.db").also { it.parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            tablesOf(version = 3).forEach(old::execSQL)
+            old.execSQL(
+                "INSERT INTO works (id, title, author, addedAt, sortTitle, sortAuthor, same, called, ratings, gone) " +
+                    "VALUES (7, 'Emma', 'Jane Austen', 1, 'emma', 'jane austen', 'emma', 'old', 0, 0)"
+            )
+            old.execSQL("INSERT INTO imports (id, format, `from`, at, done) VALUES (1, 'kindle', 'Kindle', 1, 1)")
+            fun past(title: String, gave: Long?) = old.execSQL(
+                "INSERT INTO past (import, title, author, finishedAt, finished, opened, forChildren, counts, " +
+                    "`match`, work, same, gaveFinish) VALUES (1, ?, 'Jane Austen', 5, 1, 1, 0, 1, 'Found', 7, ?, ?)",
+                arrayOf<Any?>(title, title, gave)
+            )
+            past("Emma", 5)
+            past("Persuasion", null)
+            old.version = 3
+        }
+        val database = DuetDatabase.open(context)
+        assertThat(database.pastBooks().all(1).map { it.title to it.gaveTo })
+            .containsExactly("Emma" to 7L, "Persuasion" to null)
+        assertThat(database.pastBooks().sittings(1)).isEmpty()
+        // The rules for names are better now, so all are looked at again.
+        assertThat(database.nexts().fillCalled(1)).isTrue()
+        database.close()
+    }
+
     /** What Room wrote down when that version was current. */
     private fun tablesOf(version: Int): List<String> {
         val written = "/org.bookduet.store.DuetDatabase/$version.json"

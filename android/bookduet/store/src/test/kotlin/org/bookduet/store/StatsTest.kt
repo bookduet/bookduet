@@ -43,13 +43,14 @@ class StatsTest {
         work: Long = 1,
         kind: PlaceKind = PlaceKind.Text,
         hours: Int = 0,
-        pages: Int = 0
+        pages: Int = 0,
+        id: String = "${made++}"
     ) {
         val offset = ZoneOffset.ofHours(hours)
         fun at(time: String) = LocalDateTime.parse(time).toInstant(offset).toEpochMilli()
         database.sittings().put(
             Sitting(
-                "${made++}",
+                id,
                 work,
                 kind,
                 at(start),
@@ -140,6 +141,19 @@ class StatsTest {
     }
 
     @Test
+    fun `what a history brought counts as time, but says nothing of pages or of a book that is open here`() = runTest {
+        add(book("War"), book("Old"))
+        sat("2026-12-01T21:00", "2026-12-01T21:30", 30, pages = 20)
+        sat("2026-12-02T23:00", "2026-12-03T01:00", 120, id = "past:Text:1:war")
+        sat("2026-12-03T10:00", "2026-12-03T11:00", 60, work = 2, id = "past:Text:2:old")
+        assertThat(stats.days().first().sumOf { it.read }).isEqualTo(210 * Minute)
+        assertThat(stats.pages(0, 1_000_000).first()).isEqualTo(PagesRead(20, 30 * Minute))
+        assertThat(stats.ofBook(1).first().read).isEqualTo(150 * Minute)
+        assertThat(stats.hereInBook(1).first().read).isEqualTo(30 * Minute)
+        assertThat(stats.lastRead().first()).isEqualTo(1)
+    }
+
+    @Test
     fun `finished books come with their time, and a series with how far it is`() = runTest {
         add(book("One", series = "S"), book("Two", series = "S"), book("Three", series = "T"))
         sat("2026-12-01T10:00", "2026-12-01T11:00", 60, work = 1)
@@ -161,6 +175,18 @@ class StatsTest {
         database.books().dropUnseen("s", 2, false)
         assertThat(database.books().search("Book").size).isEqualTo(3)
         assertThat(stats.seriesFinishedIn().first()).containsExactly(SeriesSize("S", "A", 6))
+    }
+
+    @Test
+    fun `a series that is only in a history has no size`() = runTest {
+        val names = listOf("One", "Two", "Three").map { Named(it, "A", series = "S") }
+        val works = database.copying().worksOf(names, 1)
+        works.forEach { database.readings().put(Reading(it, finishedAt = 1)) }
+        val import = database.imports().start(Import(0, "kindle", "Kindle", 7, true))
+        database.imports().put(works.map { Past(0, import, "$it", "A", finished = true, gaveTo = it) })
+        assertThat(stats.seriesFinishedIn().first()).isEmpty()
+        add(book("Four", series = "S"))
+        assertThat(stats.seriesFinishedIn().first()).containsExactly(SeriesSize("S", "A", 4))
     }
 
     @Test
