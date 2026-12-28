@@ -1,0 +1,59 @@
+package org.bookduet.store
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Nothing the phone remembers is lost when the app is brought up to date, from every version there was. */
+@RunWith(RobolectricTestRunner::class)
+class UpgradeTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Test
+    fun `books of the first version are there in this one`() = runBlocking<Unit> {
+        val file = context.getDatabasePath("bookduet.db").also { it.parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            tablesOf(version = 1).forEach(old::execSQL)
+            old.execSQL(
+                "INSERT INTO works (id, title, author, addedAt, sortTitle, sortAuthor, score, ratings, gone) " +
+                    "VALUES (7, 'War and Peace', 'Leo Tolstoy', 1, 'war and peace', 'leo tolstoy', 4.5, 90, 0)"
+            )
+            old.version = 1
+        }
+        val database = DuetDatabase.open(context)
+        val war = database.books().work(7).first()!!
+        assertThat(war.run { Triple(title, score, scoredAt) }).isEqualTo(Triple("War and Peace", 4.5, null))
+        // A few at a time, so that a large library doesn't stop the app.
+        assertThat(database.nexts().yours(listOf("War and Peace (Classics)" to "Leo Tolstoy"))).isEmpty()
+        assertThat(database.nexts().fillCalled(1)).isTrue()
+        assertThat(database.nexts().fillCalled(1)).isFalse()
+        assertThat(database.nexts().yours(listOf("War and Peace (Classics)" to "Leo Tolstoy"))).containsExactly(0, 7L)
+        database.close()
+    }
+
+    /** What Room wrote down when that version was current. */
+    private fun tablesOf(version: Int): List<String> {
+        val written = "/org.bookduet.store.DuetDatabase/$version.json"
+        val all = JSONObject(javaClass.getResource(written)!!.readText()).getJSONObject("database")
+        val tables = all.getJSONArray("entities").objects().flatMap { table ->
+            val name = table.getString("tableName")
+            val indices = table.optJSONArray("indices")?.objects().orEmpty()
+            (listOf(table) + indices).map { it.getString("createSql").replace("\${TABLE_NAME}", name) }
+        }
+        val views = all.getJSONArray("views").objects()
+            .map { it.getString("createSql").replace("\${VIEW_NAME}", it.getString("viewName")) }
+        val setup = all.getJSONArray("setupQueries")
+        return tables + views + List(setup.length(), setup::getString)
+    }
+
+    private fun JSONArray.objects() = List(length(), ::getJSONObject)
+}

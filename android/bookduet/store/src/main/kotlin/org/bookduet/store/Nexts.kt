@@ -104,12 +104,41 @@ abstract class Nexts {
     @Query("SELECT same, id FROM works WHERE gone = 0 AND same IN (:names)")
     abstract suspend fun yoursOf(names: List<String>): List<Yours>
 
-    /** The reader's own of the books named by title and author, by its place in [books]. */
+    @Query("SELECT called, id, title, author FROM works WHERE gone = 0 AND called IN (:names) ORDER BY id")
+    abstract suspend fun calledAny(names: List<String>): List<Called>
+
+    /**
+     * The reader's own of the books named by title and author, by its place in [books]. "Wool (Wool Trilogy Series)" is
+     * the "Wool" of a shop, though one that is written the very same goes first.
+     */
     suspend fun yours(books: List<Pair<String, String>>): Map<Int, Long> {
         val names = books.map { (title, author) -> samenessOf(title, author) }
-        val found = names.filterNotNull().distinct().chunked(MaxNames).flatMap { yoursOf(it) }
+        val same = names.filterNotNull().distinct().chunked(MaxNames).flatMap { yoursOf(it) }
             .associate { it.same to it.id }
-        return names.withIndex().mapNotNull { (index, name) -> found[name]?.let { index to it } }.toMap()
+        val others = books.filterIndexed { index, _ -> names[index] !in same }.distinct()
+        val called = others.map { calledOf(it.first) }.distinct().chunked(MaxNames).flatMap { calledAny(it) }
+            .groupBy { it.called }
+        val alike = others.associateWith { (title, author) ->
+            called[calledOf(title)]?.find { isSameBook(title, author, it.title, it.author) }?.id
+        }
+        return books.indices.mapNotNull { at -> (same[names[at]] ?: alike[books[at]])?.let { at to it } }.toMap()
+    }
+
+    /** Books from before [Work.called] was kept. */
+    @Query("SELECT '' AS called, id, title, author FROM works WHERE called IS NULL LIMIT :limit")
+    protected abstract suspend fun uncalled(limit: Int): List<Called>
+
+    @Query("UPDATE works SET called = :called WHERE id = :work")
+    protected abstract suspend fun call(work: Long, called: String)
+
+    @Transaction
+    protected open suspend fun callAll(books: List<Called>) = books.forEach { call(it.id, it.called) }
+
+    /** Fills [Work.called] of the next [limit] books that have none. False when there are none left. */
+    suspend fun fillCalled(limit: Int): Boolean {
+        val books = uncalled(limit).map { it.copy(called = calledOf(it.title)) }
+        callAll(books)
+        return books.isNotEmpty()
     }
 
     companion object {
@@ -126,6 +155,8 @@ abstract class Nexts {
 }
 
 data class AuthorStars(val sortAuthor: String, val stars: Double)
+
+data class Called(val called: String, val id: Long, val title: String, val author: String)
 
 data class Yours(val same: String, val id: Long)
 

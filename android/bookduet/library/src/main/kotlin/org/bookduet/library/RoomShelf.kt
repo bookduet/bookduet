@@ -85,7 +85,8 @@ class RoomShelf(private val books: Books, private val readings: Readings) : Shel
         author = shown.author,
         genre = shown.genre,
         languages = shown.languages,
-        ratings = shown.ratings
+        ratings = shown.ratings,
+        rated = shown.rated
     )
 
     private companion object {

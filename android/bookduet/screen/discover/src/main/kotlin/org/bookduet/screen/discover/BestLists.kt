@@ -130,7 +130,8 @@ class BestLists(
         abstract suspend fun after(had: Int): LoadResult<Int, Suggestion>
 
         /** Those that weren't on a page before. */
-        protected fun List<Suggestion>.new() = filter { before.add(it.same) }
+        protected fun List<Suggestion>.new() =
+            filter { before.add(it.same) }.filter { it.yours == null || before.add(it.key) }
 
         override suspend fun load(params: LoadParams<Int>) = after(params.key ?: 0)
 

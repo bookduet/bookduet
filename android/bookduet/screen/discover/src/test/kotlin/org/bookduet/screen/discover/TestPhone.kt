@@ -71,7 +71,7 @@ internal class TestPhone {
     val ways = ReadersWays(database.books(), database.nexts(), database.tastes(), Country(settings, context))
     val filter = KeptFilter(settings, ways)
     val said = SaidOfOthers(database.imports(), database.pastBooks(), clock)
-    private val hand = BooksAtHand(next, database.others(), said)
+    val hand = BooksAtHand(next, database.others(), said)
     val free = FreeShelf(FreeBooks(library, database.books(), clock), server, hand, database.answers(), clock)
     val lists = BestLists(server, shelf, free, hand)
 

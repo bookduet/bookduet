@@ -53,7 +53,8 @@ object ShelfQuery {
         author: String? = null,
         genre: String? = null,
         languages: Set<String> = emptySet(),
-        ratings: IntRange? = null
+        ratings: IntRange? = null,
+        rated: Double? = null
     ): Question {
         val bound = mutableListOf<Any>()
         val where = mutableListOf("works.gone = 0")
@@ -88,6 +89,7 @@ object ShelfQuery {
             bound.addAll(languages)
         }
         if (ratings != null) where += "works.ratings BETWEEN ${ratings.first} AND ${ratings.last}"
+        if (rated != null) where += "works.score >= $rated"
         val from = "FROM works LEFT JOIN readings ON readings.work = works.id WHERE ${where.joinToString(" AND ")}"
         return Question(
             question("SELECT works.* $from ORDER BY ${order.sql}", bound),

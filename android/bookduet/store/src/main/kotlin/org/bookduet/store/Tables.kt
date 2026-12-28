@@ -14,7 +14,7 @@ import androidx.room.PrimaryKey
     indices = [
         Index(
             "same"
-        ), Index("isbnKey"), Index(
+        ), Index("called"), Index("isbnKey"), Index(
             "gone",
             "sortTitle"
         ), Index(
@@ -41,6 +41,8 @@ data class Work(
     val sortAuthor: String = plainText(author),
     /** The same for every copy of the book, in any source. */
     val same: String? = samenessOf(title, author),
+    /** The same under other names of it, for [isSameBook] to choose from. Null in books an older version stored. */
+    val called: String? = calledOf(title),
     val about: String? = null,
     /** One on each line. */
     val genres: String? = null,
@@ -57,6 +59,8 @@ data class Work(
     /** Our score, as our server last said it. */
     val score: Double? = null,
     val ratings: Int = 0,
+    /** When all who were asked for a score had answered. Then a book without one has no ratings. */
+    val scoredAt: Long? = null,
     /** No source has it any more. It stays for what the reader did with it: notes, stars, reading time. */
     val gone: Boolean = false
 )

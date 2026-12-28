@@ -13,6 +13,8 @@ data class ShelfBook(val work: Work, val copies: List<Copy>, val reading: Readin
     val hasText: Boolean get() = copies.any { !it.isAudio }
     val saved: Boolean get() = copies.any { it.saved != null }
     val finished: Boolean get() = reading?.finishedAt != null
+    /** Everybody was asked, and nobody rated it. */
+    val unrated: Boolean get() = score == null && work.scoredAt != null
     val started: Boolean get() = !finished && (reading?.fraction ?: 0.0) > 0
 }
 
@@ -39,7 +41,9 @@ data class Shown(
     /** Empty for all of them. A book that doesn't say its own is never left out. */
     val languages: Set<String> = emptySet(),
     /** Only the books with so many ratings. */
-    val ratings: IntRange? = null
+    val ratings: IntRange? = null,
+    /** Only the books with this score or a higher one, so 0 leaves out those without any. */
+    val rated: Double? = null
 )
 
 data class SeriesOnShelf(

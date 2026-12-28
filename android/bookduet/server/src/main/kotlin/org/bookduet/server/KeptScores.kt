@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.launch
 import org.bookduet.store.Books
+import org.bookduet.store.Scored
 import org.bookduet.store.Work
 
 private const val LongestName = 500
@@ -59,8 +60,8 @@ class KeptScores(private val advice: Advice, private val books: Books, scope: Co
         }
         val new = works.zip(told).mapNotNull { (work, score) ->
             score?.takeIf { it.score != work.score || it.ratings != work.ratings }
-                ?.let { work.id to (it.score to it.ratings) }
-        }.toMap()
+                ?.let { Scored(work.id, it.score, it.ratings) }
+        }
         if (new.isNotEmpty()) books.setScores(new)
     }
 

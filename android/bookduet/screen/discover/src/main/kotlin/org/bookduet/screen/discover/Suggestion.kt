@@ -75,7 +75,8 @@ class BooksAtHand(private val next: NextReads, private val others: Others, said:
     }
 
     /** The same for a row or a grid. Sites don't always see that two books are one, and some have no author. */
-    suspend fun eachOnce(books: List<KnownBook>): List<Suggestion> = suggestions(books).distinctBy { it.same }
+    suspend fun eachOnce(books: List<KnownBook>): List<Suggestion> = 
+        suggestions(books).distinctBy { it.same }.distinctBy { it.key }
 
     /** Where the page of [one] is. */
     suspend fun open(one: Suggestion): BookRef =

@@ -215,4 +215,36 @@ class BooksTest {
         val found = (page as androidx.paging.PagingSource.LoadResult.Page).data.map { it.work.title }
         assertThat(found).containsExactly("Many", "Few").inOrder()
     }
+
+    @Test
+    fun `a score is kept with when everybody had answered, and asked for again under a new name`() = runTest {
+        books.add("s", listOf(war, tree), now = 1)
+        val (first, second) = listOf("война", "елка").map { books.search(it).single().id }
+        books.setScores(listOf(Scored(first, 4.5, 90, at = 5), Scored(second, null, 0, at = 5)))
+        assertThat(books.work(first).first()!!.run { Triple(score, ratings, scoredAt) }).isEqualTo(Triple(4.5, 90, 5L))
+        assertThat(books.work(second).first()!!.scoredAt).isEqualTo(5)
+        books.setScore(first, 4.6, 95)
+        assertThat(books.work(first).first()!!.scoredAt).isEqualTo(5)
+        books.add("s", listOf(war.copy(year = 1869), tree.copy(title = "Ёлка и другие")), now = 2)
+        assertThat(books.work(first).first()!!.scoredAt).isEqualTo(5)
+        assertThat(books.work(second).first()!!.scoredAt).isNull()
+    }
+
+    @Test
+    fun `only books with a high enough score are shown, and with 0 those that have one`() = runTest {
+        books.add("s", listOf(war, about, tree), now = 1)
+        books.setScore(books.search("елка").single().id, 3.9, 9)
+        books.setScore(books.search("эйхенбаум").single().id, 4.0, 9)
+        suspend fun count(rated: Double?) =
+            books.shelfCount(ShelfQuery.of(ShelfQuery.Order.Score, rated = rated)).first()
+        assertThat(listOf(null, 0.0, 4.0, 4.3).map { count(it) }).containsExactly(3, 2, 1, 0).inOrder()
+    }
+
+    @Test
+    fun `the names of all books come in parts`() = runTest {
+        books.add("s", listOf(war, about, tree), now = 1)
+        val first = books.names(after = 0, limit = 2)
+        val rest = books.names(after = first.last().id, limit = 2)
+        assertThat((first + rest).map { it.title }).containsExactly(war.title, about.title, tree.title)
+    }
 }

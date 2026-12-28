@@ -193,9 +193,6 @@ abstract class PastBooks {
         setMatches(books.filter { it.id in unknown })
     }
 
-    @Query("SELECT min(id) FROM works WHERE same = :same")
-    abstract suspend fun ownNamed(same: String): Long?
-
     @Query("SELECT id, title, author, genres, isbn FROM works WHERE gone = 0 AND sortTitle IN (:plainTitles)")
     abstract suspend fun ownByTitle(plainTitles: List<String>): List<NamedWork>
 

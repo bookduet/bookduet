@@ -34,12 +34,6 @@ abstract class NewsRows {
     )
     abstract suspend fun withAudio(works: List<Long>, audio: Set<String> = AudioFormats): List<Work>
 
-    suspend fun has(title: String, author: String): Boolean =
-        samenessOf(title, author)?.let { countOf(it) > 0 } ?: false
-
-    @Query("SELECT count(*) FROM works WHERE same = :same AND gone = 0")
-    protected abstract suspend fun countOf(same: String): Int
-
     @Query(
         "SELECT works.* FROM works JOIN copies ON copies.work = works.id WHERE copies.id = :copy AND saved IS NOT NULL"
     )

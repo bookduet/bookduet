@@ -17,6 +17,7 @@ import org.bookduet.server.Told
 import org.bookduet.store.Answer
 import org.bookduet.store.Answers
 import org.bookduet.store.NewsRows
+import org.bookduet.store.Nexts
 import org.bookduet.store.Work
 
 /** Something new about a book, and where to look at it. */
@@ -31,6 +32,7 @@ data class News(val kind: Kind, val title: String, val author: String, val opens
 @Inject
 class NewsFinder(
     private val rows: NewsRows,
+    private val nexts: Nexts,
     private val advice: Advice,
     private val following: Following,
     private val answers: Answers,
@@ -75,7 +77,10 @@ class NewsFinder(
         if (out.isEmpty()) return emptyList()
         val before = seen(topic)
         remember(topic, (before.orEmpty() + out.map { it.key }).distinct())
-        return if (before == null) emptyList() else out.filter { it.key !in before && !rows.has(it.title, it.author) }
+        if (before == null) return emptyList()
+        val new = out.filter { it.key !in before }
+        val had = nexts.yours(new.map { it.title to it.author })
+        return new.filterIndexed { index, _ -> index !in had }
     }
 
     private suspend fun seen(topic: String): List<String>? = answers.to("news $topic").first()?.body?.lines()

@@ -50,6 +50,20 @@ data class CopyOfWork(
     @Relation(parentColumn = "work", entityColumn = "id") val work: Work
 )
 
+/** The [score] of a work, or that it has none. */
+data class Scored(val work: Long, val score: Double?, val ratings: Int, val at: Long? = null)
+
+/** What others call a book, and what they were last said to think of it. */
+data class WorkName(
+    val id: Long,
+    val title: String,
+    val author: String,
+    val isbn: String?,
+    val language: String?,
+    val score: Double?,
+    val ratings: Int
+)
+
 data class FinishedCopy(val copy: Long, val at: Long)
 
 private fun FoundBook.toWork(now: Long) = Work(
@@ -69,7 +83,11 @@ private fun Work.filledFrom(book: FoundBook) = copy(
 
 /** What the only source of a book says of it now. */
 private fun Work.correctedBy(book: FoundBook) = book.toWork(addedAt)
-    .copy(id = id, openedAt = openedAt, score = score, ratings = ratings, cover = book.cover ?: cover)
+    .copy(
+        id = id, openedAt = openedAt, score = score, ratings = ratings, cover = book.cover ?: cover,
+        // Under another name the sites may know it.
+        scoredAt = scoredAt.takeIf { title == book.title && author == book.author }
+    )
 
 private fun Work.isSame(book: FoundBook) = plainText(title) == plainText(book.title) &&
     samenessOf(title, author) == samenessOf(book.title, book.author) ||
@@ -310,12 +328,20 @@ abstract class Books {
     @Query("UPDATE works SET openedAt = :now WHERE id = :work")
     abstract suspend fun setOpened(work: Long, now: Long)
 
-    @Query("UPDATE works SET score = :score, ratings = :ratings WHERE id = :work")
-    abstract suspend fun setScore(work: Long, score: Double?, ratings: Int)
+    /** [at] is null while some who know more of it haven't answered. */
+    @Query("UPDATE works SET score = :score, ratings = :ratings, scoredAt = coalesce(:at, scoredAt) WHERE id = :work")
+    abstract suspend fun setScore(work: Long, score: Double?, ratings: Int, at: Long? = null)
 
     @Transaction
-    open suspend fun setScores(scores: Map<Long, Pair<Double, Int>>) =
-        scores.forEach { (work, score) -> setScore(work, score.first, score.second) }
+    open suspend fun setScores(scores: List<Scored>) =
+        scores.forEach { setScore(it.work, it.score, it.ratings, it.at) }
+
+    /** The names of the books after [after], for asking about all of them, a part at a time. */
+    @Query(
+        "SELECT id, title, author, isbn, language, score, ratings FROM works " +
+            "WHERE gone = 0 AND id > :after ORDER BY id LIMIT :limit"
+    )
+    abstract suspend fun names(after: Long, limit: Int): List<WorkName>
 
     @Query("SELECT * FROM works WHERE id = :work")
     abstract fun work(work: Long): Flow<Work?>

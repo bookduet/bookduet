@@ -35,6 +35,22 @@ class BestListsTest {
     }
 
     @Test
+    fun `the reader's own book is theirs under a shop's name of it, and there once`() = runTest {
+        database().add("s", listOf(found("Wool (Wool Trilogy Series)", "Hugh Howey")), 1)
+        phone.server.best = listOf(
+            known("Wool", "Hugh Howey", 4.2, 15),
+            known("Wool (Silo, #1)", "Hugh Howey", 4.2, 15),
+            known("Shift", "Hugh Howey", 4.1, 9)
+        )
+        val shown = phone.lists.books(ask()).asSnapshot()
+        assertThat(shown.map { it.book.title to it.yours?.work?.title })
+            .containsExactly("Wool" to "Wool (Wool Trilogy Series)", "Shift" to null).inOrder()
+        assertThat(phone.hand.eachOnce(phone.server.best).map { it.key }).containsNoDuplicates()
+    }
+
+    private fun database() = phone.database.books()
+
+    @Test
     fun `what was refused or read isn't in it`() = runTest {
         phone.server.best = all.take(3)
         phone.said.refuse(other(all[0]))

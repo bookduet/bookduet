@@ -93,6 +93,15 @@ class PickBookTest {
     }
 
     @Test
+    fun `one's own book is one with the server's, however a shop wrote it`() = runTest {
+        own("Wool (Wool Trilogy Series)" to "Hugh Howey")
+        answer.value = Found(listOf(KnownBook("w1", "Wool", "Hugh Howey"), KnownBook("w2", "Shift", "Hugh Howey")))
+        val found = picking(server).find("wool").first { it.size > 1 }
+        assertThat(found.map { it.other?.key }).containsExactly("w1", "w2").inOrder()
+        assertThat(found.first().work).isNotNull()
+    }
+
+    @Test
     fun `that there is nothing is said only once it is known`() = runTest {
         assertThat(picking(away).find("emma").toList()).containsExactly(emptyList<BookToPick>())
         own("Emma" to "Jane Austen")

@@ -36,6 +36,7 @@ class ShownBooks(private val settings: Settings, connections: Connections) {
 
     internal companion object {
         private const val From = "from "
+        private const val Rated = "rated "
         private val switches = listOf(
             Switch("saved", Shown::saved) { copy(saved = true) },
             Switch("audio", Shown::audio) { copy(audio = true) },
@@ -51,14 +52,17 @@ class ShownBooks(private val settings: Settings, connections: Connections) {
             write = { shown ->
                 (
                     listOf(shown.order.name) + switches.filter { it.isOn(shown) }.map { it.word } +
-                        shown.sources.map { From + it }
+                        listOfNotNull(shown.rated?.let { Rated + it }) + shown.sources.map { From + it }
                     ).joinToString("\n")
             },
             read = { text ->
                 val words = text.lines()
                 val order = Order.entries.find { it.name == words.first() } ?: Order.Opened
                 switches.filter { it.word in words }.fold(Shown(order)) { shown, switch -> switch.on(shown) }
-                    .copy(sources = words.filter { it.startsWith(From) }.map { it.removePrefix(From) }.toSet())
+                    .copy(
+                        sources = words.filter { it.startsWith(From) }.map { it.removePrefix(From) }.toSet(),
+                        rated = words.find { it.startsWith(Rated) }?.removePrefix(Rated)?.toDoubleOrNull()
+                    )
             }
         )
     }

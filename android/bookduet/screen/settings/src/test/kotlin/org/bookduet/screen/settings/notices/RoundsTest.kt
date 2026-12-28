@@ -53,7 +53,15 @@ class RoundsTest {
     private val settings = Settings(database.settings())
     private val evening = Evening(
         app,
-        NewsFinder(database.news(), advice, Following(database.tastes()), database.answers(), settings, clock),
+        NewsFinder(
+            database.news(),
+            database.nexts(),
+            advice,
+            Following(database.tastes()),
+            database.answers(),
+            settings,
+            clock
+        ),
         Notices(launchable(app)),
         settings,
         ReadingTime(database.stats(), settings, clock),

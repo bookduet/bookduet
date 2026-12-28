@@ -15,12 +15,12 @@ import org.bookduet.server.BookName
 import org.bookduet.server.KnownBook
 import org.bookduet.server.Matches
 import org.bookduet.store.Match
+import org.bookduet.store.Nexts
 import org.bookduet.store.Other
 import org.bookduet.store.Others
 import org.bookduet.store.Past
 import org.bookduet.store.PastBooks
 import org.bookduet.store.PastMatch
-import org.bookduet.store.samenessOf
 
 /**
  * Asks the reader's server which books those of a history are that aren't on the phone. Only titles, authors and ISBNs
@@ -31,6 +31,7 @@ import org.bookduet.store.samenessOf
 class Recognise(
     private val books: PastBooks,
     private val others: Others,
+    private val nexts: Nexts,
     private val advice: Advice,
     private val histories: Histories,
     private val app: CoroutineScope
@@ -71,7 +72,7 @@ class Recognise(
             id = past.id,
             match = if (match.sure) Match.Found else Match.Unsure,
             key = book.key,
-            work = samenessOf(book.title, book.author)?.let { books.ownNamed(it) }
+            work = nexts.yours(listOf(book.title to book.author))[0]
         )
     }
 

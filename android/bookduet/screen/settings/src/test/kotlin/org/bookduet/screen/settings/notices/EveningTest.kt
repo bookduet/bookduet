@@ -48,7 +48,8 @@ class EveningTest {
     private val advice = ToldAdvice()
     private val settings = Settings(database.settings())
     private val following = Following(database.tastes())
-    private val finder = NewsFinder(database.news(), advice, following, database.answers(), settings, clock)
+    private val finder =
+        NewsFinder(database.news(), database.nexts(), advice, following, database.answers(), settings, clock)
     private val evening = Evening(
         app,
         finder,
@@ -122,7 +123,7 @@ class EveningTest {
         database.readings().put(Reading(has("One", series = "S"), 1.0))
         advice.series["S"] = listOf(known("One"), known("Two"), known("Later", year = 2027))
         assertThat(finder.find()).isEmpty()
-        has("Mine", series = "S")
+        has("Mine (S Book Five)", series = "S")
         advice.series["S"] = advice.series.getValue("S") + known("Three") + known("Mine")
         assertThat(finder.find()).containsExactly(
             News(News.Kind.NextInSeries, "Three", "Ann", To.Series("S", "Ann"))

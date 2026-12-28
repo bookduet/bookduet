@@ -65,6 +65,31 @@ class NextsTest {
     }
 
     @Test
+    fun `a book is the reader's own though a shop wrote more in its title`() = runTest {
+        add(
+            book("Wool (Wool Trilogy Series)", author = "Hugh Howey"),
+            book("Naruto [Vol. 3]", author = "Masashi Kishimoto"),
+            book("Dune (The Graphic Novel)", author = "Frank Herbert")
+        )
+        val yours = nexts.yours(
+            listOf(
+                "Wool" to "Hugh Howey",
+                "Wool" to "Somebody Else",
+                "Wool: A Novel" to "Howey, Hugh",
+                "Naruto [Vol. 4]" to "Masashi Kishimoto",
+                "Dune" to "Frank Herbert"
+            )
+        )
+        assertThat(yours).containsExactly(0, id("Wool (Wool Trilogy Series)"), 2, id("Wool (Wool Trilogy Series)"))
+    }
+
+    @Test
+    fun `the one that is written the same goes first`() = runTest {
+        add(book("Wool (Silo, #1)", author = "Hugh Howey"), book("Wool", author = "Hugh Howey"))
+        assertThat(nexts.yours(listOf("Wool" to "Hugh Howey"))).containsExactly(0, id("Wool"))
+    }
+
+    @Test
     fun `the next part of a series is the first unfinished one`() = runTest {
         fun part(number: Int) = book("Part $number").copy(series = "Amber", seriesNumber = number.toDouble())
         add(part(1), part(2), part(3))

@@ -57,7 +57,7 @@ class RecogniseTest {
     }
 
     private suspend fun TestScope.recognise(import: Long, server: Advice) {
-        Recognise(books, database.others(), server, histories, this).all(import)
+        Recognise(books, database.others(), database.nexts(), server, histories, this).all(import)
     }
 
     private fun past(title: String, author: String = "Somebody", counts: Boolean = true) =

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Everything the phone remembers. A change of the tables needs a new version and a migration with a test: there is no
@@ -17,7 +19,7 @@ import androidx.room.RoomDatabase
         FolderFile::class, Exchanged::class
     ],
     views = [KeptOut::class],
-    version = 1
+    version = 2
 )
 @Suppress("TooManyFunctions") // One for each table.
 abstract class DuetDatabase : RoomDatabase() {
@@ -45,6 +47,16 @@ abstract class DuetDatabase : RoomDatabase() {
 
     companion object {
         fun open(context: Context): DuetDatabase =
-            Room.databaseBuilder(context, DuetDatabase::class.java, "bookduet.db").build()
+            Room.databaseBuilder(context, DuetDatabase::class.java, "bookduet.db")
+                .addMigrations(ToSecond).build()
+
+        /** When a score was asked for, and what a book is called. By hand, as Room would copy all books. */
+        private val ToSecond = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE works ADD COLUMN scoredAt INTEGER")
+                db.execSQL("ALTER TABLE works ADD COLUMN called TEXT")
+                db.execSQL("CREATE INDEX index_works_called ON works (called)")
+            }
+        }
     }
 }

@@ -41,7 +41,7 @@ For a web address it first asks the sources (`Source.cover`), so that one that n
 
 The reader's devices are kept together by `Syncing` in `library`. The database is the truth of each phone, and `exchanged` in it says what every server has been told, so that nothing is sent twice or lost. Servers are asked through the sources' `Sync`, and our own through `ByName`, which knows a book by its name instead of its source. A place of another device is only written down: the reader is asked before the page moves.
 
-What the app and the server say to each other is in [api](api/): one sample for each question. The tests of both sides use them, so neither can change alone.
+What the app and the server say to each other is in [api](api/): one sample for each question. The tests of both sides use them, so neither can change alone. Both also have to tell when two names are of one book, as in `Names.kt` in `store` and `names.ts` in `works`. [rules](rules/names.json) has what both must answer.
 
 ## Server modules
 
