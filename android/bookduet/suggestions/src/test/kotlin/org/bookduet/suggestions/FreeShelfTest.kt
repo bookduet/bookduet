@@ -1,4 +1,4 @@
-package org.bookduet.screen.discover
+package org.bookduet.suggestions
 
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
@@ -11,6 +11,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.bookduet.ratings.AskedBy
 import org.bookduet.server.ScoreOf
+import org.bookduet.testing.suggesting.TestPhone
+import org.bookduet.testing.suggesting.found
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -145,29 +147,5 @@ class FreeShelfTest {
         assertThat(seen.all { it.books.take(30) == first }).isTrue()
         asked.value = FreeAsk("Emma")
         until { it.books.isEmpty() }
-    }
-
-    @Test
-    fun `a search that found nothing is tried again once a day, until it is there`() = runTest {
-        val later = phone.later(backgroundScope)
-        later.remember("Dune")
-        phone.server.found = listOf(known("Dune"))
-        later.ask()
-        assertThat(later.wishes.first().single().found).isFalse()
-        phone.clock.pass(Duration.ofDays(1))
-        later.ask()
-        assertThat(later.wishes.first().single().found).isTrue()
-    }
-
-    @Test
-    fun `when nobody can be asked, the search waits for the next start`() = runTest {
-        val later = phone.later(backgroundScope)
-        later.remember("Dune")
-        val asked = later.wishes.first()
-        phone.clock.pass(Duration.ofDays(1))
-        phone.server.silent = true
-        phone.library.books = null
-        later.ask()
-        assertThat(later.wishes.first()).isEqualTo(asked)
     }
 }

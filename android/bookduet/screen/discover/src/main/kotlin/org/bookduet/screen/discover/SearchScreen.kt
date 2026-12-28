@@ -30,6 +30,10 @@ import androidx.paging.compose.itemKey
 import org.bookduet.library.ShelfBook
 import org.bookduet.nav.BookRef
 import org.bookduet.nav.To
+import org.bookduet.suggestions.Covers
+import org.bookduet.suggestions.Rating
+import org.bookduet.suggestions.Suggestion
+import org.bookduet.suggestions.toSuggestion
 import org.bookduet.ui.ActionRow
 import org.bookduet.ui.Chips
 import org.bookduet.ui.Cover

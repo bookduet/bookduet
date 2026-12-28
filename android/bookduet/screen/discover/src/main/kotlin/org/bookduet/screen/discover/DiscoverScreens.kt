@@ -24,6 +24,9 @@ import org.bookduet.nav.To
 import org.bookduet.nav.listen
 import org.bookduet.server.Suggestions.Kind
 import org.bookduet.store.Others
+import org.bookduet.suggestions.FreeAsk
+import org.bookduet.suggestions.RowTaps
+import org.bookduet.suggestions.Suggestion
 import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.R as UiR
 

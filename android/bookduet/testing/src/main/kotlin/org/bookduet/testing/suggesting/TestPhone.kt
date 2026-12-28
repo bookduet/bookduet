@@ -1,4 +1,7 @@
-package org.bookduet.screen.discover
+// It stands in for a whole phone, with the examples' own numbers.
+@file:Suppress("MagicNumber", "TooManyFunctions")
+
+package org.bookduet.testing.suggesting
 
 import android.content.Context
 import androidx.room.Room
@@ -62,9 +65,16 @@ import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
 import org.bookduet.store.Other
 import org.bookduet.store.Reading
+import org.bookduet.suggestions.BooksAtHand
+import org.bookduet.suggestions.Discoveries
+import org.bookduet.suggestions.FreeShelf
+import org.bookduet.suggestions.PhoneRows
+import org.bookduet.suggestions.Rating
+import org.bookduet.suggestions.ReadersWays
+import org.bookduet.suggestions.SuggestionParts
 
 /** A phone with real parts of the app. What is outside of it, a test says. */
-internal class TestPhone {
+open class TestPhone {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     val database = Room.inMemoryDatabaseBuilder(context, DuetDatabase::class.java).build()
     val clock = TestClock()
@@ -72,15 +82,13 @@ internal class TestPhone {
     val library = TestLibrary()
     val ratings = TestRatings(server)
 
-    private val settings = Settings(database.settings())
+    val settings = Settings(database.settings())
     private val next = NextReads(database.nexts(), database.tastes())
-    private val shelf = RoomShelf(database.books(), database.readings())
+    val shelf = RoomShelf(database.books(), database.readings())
     val ways = ReadersWays(database.books(), database.nexts(), database.tastes(), Country(settings, context))
-    val filter = KeptFilter(settings, ways)
     val said = SaidOfOthers(database.imports(), database.pastBooks(), clock)
     val hand = BooksAtHand(next, database.others(), said)
     val free = FreeShelf(FreeBooks(library, database.books(), clock), ratings, hand, database.answers(), clock)
-    val lists = BestLists(server, shelf, free, hand)
 
     fun discoveries(scope: CoroutineScope) = Discoveries(
         SuggestionParts(
@@ -96,8 +104,6 @@ internal class TestPhone {
         scope
     )
 
-    fun later(scope: CoroutineScope) = Later(settings, server, free, ways, clock, scope)
-
     /** Puts books in the reader's library that share a genre, which other books don't. */
     suspend fun own(vararg titles: String, genre: String = "Sea") {
         val other = List(10) { found("Other $it", "Nobody $it").copy(genres = listOf("Air")) }
@@ -111,11 +117,11 @@ internal class TestPhone {
         database.readings().put(Reading(id(title), fraction = 1.0, finishedAt = clock.millis()))
 }
 
-internal fun found(title: String, author: String) = FoundBook(title, title, author, listOf(FoundFile("epub")))
+fun found(title: String, author: String) = FoundBook(title, title, author, listOf(FoundFile("epub")))
 
-internal fun other(book: KnownBook) = Other(key = book.key, title = book.title, author = book.author)
+fun other(book: KnownBook) = Other(key = book.key, title = book.title, author = book.author)
 
-internal class TestClock : Clock() {
+class TestClock : Clock() {
     private var now = Instant.parse("2026-12-24T20:00:00Z")
 
     fun pass(time: Duration) {
@@ -128,7 +134,7 @@ internal class TestClock : Clock() {
 }
 
 /** Our server. What it doesn't know, or while it is [silent], it doesn't answer. */
-internal class TestServer(private val clock: Clock) : Advice {
+class TestServer(private val clock: Clock) : Advice {
     override val there = MutableStateFlow(true)
     var silent = false
 
@@ -174,7 +180,7 @@ internal class TestServer(private val clock: Clock) : Advice {
 }
 
 /** Our server's scores, or those the phone's own sites have given so far. */
-internal class TestRatings(private val server: TestServer) : Ratings {
+class TestRatings(private val server: TestServer) : Ratings {
     override val by = MutableStateFlow(AskedBy.Server)
     override val changes = emptyFlow<Unit>()
     override val back = emptyFlow<Unit>()
@@ -198,7 +204,7 @@ internal class TestRatings(private val server: TestServer) : Ratings {
 }
 
 /** One free library. */
-internal class TestLibrary : Sources, SourceKind, Source, Catalogue {
+class TestLibrary : Sources, SourceKind, Source, Catalogue {
     var books: List<FoundBook>? = emptyList()
 
     override val id = "free"

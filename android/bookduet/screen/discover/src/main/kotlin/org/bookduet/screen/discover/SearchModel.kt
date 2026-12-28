@@ -39,6 +39,11 @@ import org.bookduet.server.TasteSent
 import org.bookduet.server.asked
 import org.bookduet.store.PastBooks
 import org.bookduet.store.plainText
+import org.bookduet.suggestions.BooksAtHand
+import org.bookduet.suggestions.FreeFound
+import org.bookduet.suggestions.FreeShelf
+import org.bookduet.suggestions.ReadersWays
+import org.bookduet.suggestions.Suggestion
 
 @Inject
 class SearchParts(

@@ -1,4 +1,4 @@
-package org.bookduet.screen.discover
+package org.bookduet.suggestions
 
 import android.os.LocaleList
 import dev.zacsweers.metro.Inject

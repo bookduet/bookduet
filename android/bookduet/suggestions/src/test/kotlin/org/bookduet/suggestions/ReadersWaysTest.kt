@@ -1,10 +1,12 @@
-package org.bookduet.screen.discover
+package org.bookduet.suggestions
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.bookduet.store.Taste
 import org.bookduet.store.TasteKind
+import org.bookduet.testing.suggesting.TestPhone
+import org.bookduet.testing.suggesting.found
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith

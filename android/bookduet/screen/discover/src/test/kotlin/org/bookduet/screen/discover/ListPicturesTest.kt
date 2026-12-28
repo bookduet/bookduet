@@ -11,7 +11,16 @@ import org.bookduet.library.ShelfBook
 import org.bookduet.server.BestAsked
 import org.bookduet.server.InfoSource
 import org.bookduet.server.KnownAuthor
+import org.bookduet.suggestions.ShopsBest
+import org.bookduet.suggestions.Suggestion
 import org.bookduet.testing.checkPictures
+import org.bookduet.testing.suggesting.ampir
+import org.bookduet.testing.suggesting.anan
+import org.bookduet.testing.suggesting.avalon
+import org.bookduet.testing.suggesting.courts
+import org.bookduet.testing.suggesting.known
+import org.bookduet.testing.suggesting.magician
+import org.bookduet.testing.suggesting.owned
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner

@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class FilterModelTest {
-    private val phone = TestPhone()
+    private val phone = DiscoverPhone()
 
     @Before
     fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())

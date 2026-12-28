@@ -1,4 +1,4 @@
-package org.bookduet.screen.discover
+package org.bookduet.suggestions
 
 import dev.zacsweers.metro.Inject
 import java.time.Clock
@@ -23,6 +23,15 @@ import org.bookduet.server.Scores
 import org.bookduet.sources.Genre
 import org.bookduet.store.Answer
 import org.bookduet.store.Answers
+
+/** What the reader looks for among the free books. */
+data class FreeAsk(
+    val text: String = "",
+    /** Only what is listened to, or only what isn't. Null for both. */
+    val audio: Boolean? = null,
+    val language: String? = null,
+    val limit: Int = FreeShelf.Some
+)
 
 /** What the free libraries have, each book once. */
 data class FreeFound(

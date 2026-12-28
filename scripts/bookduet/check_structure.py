@@ -22,13 +22,14 @@ MAY_USE = {
     "library": {"store", "sources"},
     "server": {"store", "sources"},
     "ratings": {"library", "server", "sources", "store"},
+    "suggestions": {"ui", "nav", "library", "ratings", "server", "sources", "store"},
     "player": {"file", "library", "sources", "store"},
     # "server" for our own: it says where the app's other half is.
     "source": {"sources", "server"},
     "rating": {"ratings", "server", "sources"},
     "history": {"library", "ratings", "server", "sources", "store"},
-    "screen": {"ui", "nav", "file", "library", "ratings", "server", "sources", "store"},
-    "testing": {"ui", "ratings", "server", "sources"},
+    "screen": {"ui", "nav", "file", "library", "ratings", "server", "sources", "store", "suggestions"},
+    "testing": {"ui", "library", "ratings", "server", "sources", "store", "suggestions"},
 }
 # Any module named in a build file, however it is written: project(":x"), project(path = ":x"), over several lines.
 MODULE = re.compile(r'(\w*)\s*\(\s*project\(\s*(?:path\s*=\s*)?":([\w:-]+)"')

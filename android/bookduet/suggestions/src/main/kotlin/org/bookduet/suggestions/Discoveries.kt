@@ -1,4 +1,4 @@
-package org.bookduet.screen.discover
+package org.bookduet.suggestions
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject

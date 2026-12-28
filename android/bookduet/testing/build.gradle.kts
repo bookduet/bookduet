@@ -9,6 +9,10 @@ android { buildFeatures { compose = true } }
 dependencies {
     api(project(":bookduet:sources"))
     api(project(":bookduet:ratings"))
+    api(project(":bookduet:library"))
+    api(project(":bookduet:server"))
+    api(project(":bookduet:store"))
+    api(project(":bookduet:suggestions"))
     implementation(project(":bookduet:ui"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)

@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":bookduet:suggestions"))
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     testImplementation(libs.androidx.paging.testing)
 }

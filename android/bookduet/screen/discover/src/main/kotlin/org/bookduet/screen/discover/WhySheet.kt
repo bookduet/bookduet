@@ -13,7 +13,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -24,14 +23,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
-import org.bookduet.library.Opinions
-import org.bookduet.library.Undo
-import org.bookduet.library.history.SaidOfOthers
 import org.bookduet.nav.BookRef
 import org.bookduet.nav.To
 import org.bookduet.store.Others
-import org.bookduet.store.PastBooks
-import org.bookduet.store.plainText
+import org.bookduet.suggestions.Discoveries
+import org.bookduet.suggestions.Rating
+import org.bookduet.suggestions.Suggestion
+import org.bookduet.suggestions.SuggestionRow
+import org.bookduet.suggestions.SuggestionSays
+import org.bookduet.suggestions.reasonFor
+import org.bookduet.suggestions.sameName
+import org.bookduet.suggestions.titleOf
 import org.bookduet.ui.ActionRow
 import org.bookduet.ui.Cover
 import org.bookduet.ui.Heading
@@ -40,34 +42,6 @@ import org.bookduet.ui.SheetContent
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 
-/** What the reader can say of a book that is suggested, whether or not it is theirs. */
-@Inject
-class SuggestionSays(
-    private val opinions: Opinions,
-    private val said: SaidOfOthers,
-    private val others: Others,
-    private val past: PastBooks
-) {
-    suspend fun read(book: BookRef): Undo = when (book) {
-        is BookRef.Yours -> opinions.finish(listOf(book.work))
-        is BookRef.Elsewhere -> others.of(book.id).first()?.let { said.read(it) } ?: Undo {}
-    }
-
-    suspend fun refuse(book: BookRef): Undo = when (book) {
-        is BookRef.Yours -> opinions.notMyTaste(listOf(book.work))
-        is BookRef.Elsewhere -> others.of(book.id).first()?.let { said.refuse(it) } ?: Undo {}
-    }
-
-    /** How many books the reader read and didn't dislike, by the plain name of the author. */
-    suspend fun likedBy(): Map<String, Int> = (past.ownSignals() + past.pastSignals())
-        .filter { it.stars?.let { stars -> stars >= Liked } ?: it.finished }.distinctBy { it.same }
-        .groupingBy { plainText(it.author) }.eachCount()
-
-    private companion object {
-        const val Liked = 4.0
-    }
-}
-
 data class WhyState(val one: Suggestion, val likedBy: Map<String, Int>)
 
 /** Why a book is in its row. It stays what it was when the reader hides the book. */
@@ -75,7 +49,7 @@ class WhyModel(discoveries: Discoveries, says: SuggestionSays, others: Others, p
     ViewModel() {
     val state: StateFlow<WhyState?> = flow {
         val book = place.book
-        val same = (book as? BookRef.Elsewhere)?.let { others.of(it.id).first() }?.let { nameOf(it.title, it.author) }
+        val same = (book as? BookRef.Elsewhere)?.let { others.of(it.id).first() }?.let { sameName(it.title, it.author) }
         val likedBy = says.likedBy()
         emitAll(
             discoveries.row(place.row, place.yours).mapNotNull { found ->

@@ -2,16 +2,8 @@ package org.bookduet.screen.discover
 
 import org.bookduet.library.ShelfBook
 import org.bookduet.nav.To
-
-/** What a tap on a book in a row does. */
-internal data class RowTaps(
-    /** Whether the rows are of the reader's own books only. */
-    val yours: Boolean,
-    val onOpen: (Suggestion) -> Unit,
-    /** Asks why it is there. */
-    val onWhy: (SuggestionRow, Suggestion) -> Unit,
-    val go: (To) -> Unit
-)
+import org.bookduet.suggestions.FreeAsk
+import org.bookduet.suggestions.Suggestion
 
 /** What one can do with the free books. */
 internal data class FreeTaps(

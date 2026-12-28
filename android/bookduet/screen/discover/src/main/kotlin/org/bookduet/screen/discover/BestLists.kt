@@ -24,6 +24,11 @@ import org.bookduet.server.Advice
 import org.bookduet.server.BestAsked
 import org.bookduet.server.BookList
 import org.bookduet.sources.Genre
+import org.bookduet.suggestions.BooksAtHand
+import org.bookduet.suggestions.FreeShelf
+import org.bookduet.suggestions.Known
+import org.bookduet.suggestions.Suggestion
+import org.bookduet.suggestions.toSuggestion
 
 /** A list of the best books that the reader asks for. */
 data class BestAsk(val genre: String?, val order: BestAsked.Order, val filter: BestFilter)

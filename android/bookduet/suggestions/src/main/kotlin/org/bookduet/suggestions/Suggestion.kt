@@ -1,4 +1,4 @@
-package org.bookduet.screen.discover
+package org.bookduet.suggestions
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
@@ -26,14 +26,14 @@ data class Suggestion(val book: KnownBook, val yours: ShelfBook? = null) {
     val ratings: Int get() = if (book.score != null) book.ratings else yours?.score?.ratings ?: 0
     /** Where it stands among the best. Null when nobody rated it. */
     val worth: Double? get() = score?.let { worthOf(it, ratings) }
-    val same: String get() = nameOf(book.title, book.author)
+    val same: String get() = sameName(book.title, book.author)
 
     /** For lists, each of which has it once: the reader can have several books that go by one name. */
     val key: String get() = yours?.let { "work ${it.work.id}" } ?: same
     val free: Boolean get() = book.key.startsWith(FreeBook.Free)
 }
 
-internal fun nameOf(title: String, author: String) = samenessOf(title, author) ?: plainText(title)
+fun sameName(title: String, author: String) = samenessOf(title, author) ?: plainText(title)
 
 /** One row of Discover. */
 data class SuggestionRow(
@@ -51,7 +51,7 @@ data class SuggestionRow(
 }
 
 /** A book of the reader's own as the lists have it. */
-internal fun ShelfBook.toSuggestion(because: List<String> = emptyList(), themes: List<String> = emptyList()) =
+fun ShelfBook.toSuggestion(because: List<String> = emptyList(), themes: List<String> = emptyList()) =
     Suggestion(work.toKnown(because, themes), this)
 
 private fun Work.toKnown(because: List<String>, themes: List<String>) = KnownBook(
@@ -86,4 +86,4 @@ class BooksAtHand(private val next: NextReads, private val others: Others, said:
         one.yours?.let { BookRef.Yours(it.work.id) } ?: BookRef.Elsewhere(others.remember(one.toOther()))
 }
 
-internal fun Suggestion.toOther(): Other = book.toOther().copy(free = free)
+fun Suggestion.toOther(): Other = book.toOther().copy(free = free)

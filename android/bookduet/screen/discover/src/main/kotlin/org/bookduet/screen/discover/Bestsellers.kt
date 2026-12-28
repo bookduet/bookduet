@@ -25,6 +25,10 @@ import kotlinx.coroutines.flow.update
 import org.bookduet.nav.To
 import org.bookduet.server.Advice
 import org.bookduet.server.asked
+import org.bookduet.suggestions.BooksAtHand
+import org.bookduet.suggestions.ReadersWays
+import org.bookduet.suggestions.ShopsBest
+import org.bookduet.suggestions.Suggestion
 import org.bookduet.ui.Chips
 import org.bookduet.ui.Heading
 import org.bookduet.ui.LinkText
@@ -33,24 +37,6 @@ import org.bookduet.ui.Page
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.dayText
-
-/** What one shop sells most, with the places it gave them: a book that is left out leaves a gap. */
-data class ShopsBest(
-    val id: String,
-    val name: String,
-    val at: Long?,
-    val books: List<IndexedValue<Suggestion>>,
-    /** Those that nobody has rated yet, where the others are sorted by what readers think. */
-    val unrated: List<Suggestion> = emptyList()
-) {
-    val isEmpty: Boolean get() = books.isEmpty() && unrated.isEmpty()
-
-    /** Those that many people love first. */
-    fun lovedFirst(): ShopsBest {
-        val (rated, unrated) = books.map { it.value }.partition { it.worth != null }
-        return copy(books = rated.sortedByDescending { it.worth }.withIndex().toList(), unrated = unrated)
-    }
-}
 
 /** What comes first in a list of bestsellers. */
 enum class BestsellerOrder { Loved, Sold }

@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import org.bookduet.server.KnownBook
 import org.bookduet.server.Suggestions
 import org.bookduet.server.Suggestions.Kind
+import org.bookduet.suggestions.Known
 import org.junit.Test
 
 /** What a search shows for words that say what one is in the mood for. */

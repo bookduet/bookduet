@@ -30,6 +30,17 @@ import org.bookduet.nav.BookRef
 import org.bookduet.ratings.KeptScores
 import org.bookduet.server.Suggestions.Kind
 import org.bookduet.store.Other
+import org.bookduet.suggestions.Board
+import org.bookduet.suggestions.BooksAtHand
+import org.bookduet.suggestions.Discoveries
+import org.bookduet.suggestions.FreeAsk
+import org.bookduet.suggestions.FreeFound
+import org.bookduet.suggestions.FreeShelf
+import org.bookduet.suggestions.Known
+import org.bookduet.suggestions.ReadersWays
+import org.bookduet.suggestions.Suggestion
+import org.bookduet.suggestions.SuggestionRow
+import org.bookduet.suggestions.SuggestionSays
 
 internal val whileShown = SharingStarted.WhileSubscribed(5.seconds)
 
@@ -50,15 +61,6 @@ class DiscoverParts(
     val clock: Clock,
     /** For what goes on when the screen it was asked on is gone. */
     val scope: CoroutineScope
-)
-
-/** What the reader looks for among the free books. */
-data class FreeAsk(
-    val text: String = "",
-    /** Only what is listened to, or only what isn't. Null for both. */
-    val audio: Boolean? = null,
-    val language: String? = null,
-    val limit: Int = FreeShelf.Some
 )
 
 /** The free books: what others love while nothing is typed, else [found]. */

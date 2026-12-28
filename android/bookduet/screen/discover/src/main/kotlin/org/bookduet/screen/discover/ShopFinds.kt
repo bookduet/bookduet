@@ -18,6 +18,7 @@ import org.bookduet.server.OffersAsked
 import org.bookduet.server.Told
 import org.bookduet.server.settled
 import org.bookduet.store.Other
+import org.bookduet.suggestions.ReadersWays
 
 /** Looks in the shops for what the reader wants to read and doesn't have. */
 @Inject

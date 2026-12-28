@@ -20,6 +20,8 @@ import org.bookduet.library.Choice
 import org.bookduet.library.Settings
 import org.bookduet.library.Undo
 import org.bookduet.server.Advice
+import org.bookduet.suggestions.FreeShelf
+import org.bookduet.suggestions.ReadersWays
 
 /** A search that found nothing, to be tried again. */
 @Serializable

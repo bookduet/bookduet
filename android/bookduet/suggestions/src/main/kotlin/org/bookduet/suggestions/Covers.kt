@@ -1,4 +1,4 @@
-package org.bookduet.screen.discover
+package org.bookduet.suggestions
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -40,7 +40,7 @@ import org.bookduet.ui.countText
  * A row of covers under what it is called. Below each is what readers think, and with [standing] whether it is here.
  */
 @Composable
-internal fun CoverRow(row: SuggestionRow, standing: Boolean, taps: RowTaps) {
+fun CoverRow(row: SuggestionRow, standing: Boolean, taps: RowTaps) {
     Column {
         RowHeading(row, taps)
         Covers(row.books, taps.onOpen, onWhy = { taps.onWhy(row, it) }) { if (standing) Standing(it) else Rating(it) }
@@ -52,14 +52,14 @@ internal fun CoverRow(row: SuggestionRow, standing: Boolean, taps: RowTaps) {
  * finger.
  */
 @Composable
-internal fun RowToCome(lines: Int) = Column {
+fun RowToCome(lines: Int) = Column {
     Spacer(Modifier.height(60.dp))
     CoversToCome(lines)
 }
 
 /** The same for [Covers]. */
 @Composable
-internal fun CoversToCome(lines: Int, square: Boolean = false) = Box(Modifier.fillMaxWidth(), Alignment.Center) {
+fun CoversToCome(lines: Int, square: Boolean = false) = Box(Modifier.fillMaxWidth(), Alignment.Center) {
     val line = with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
     Column(
         Modifier.padding(top = 4.dp, bottom = 8.dp).width(coverWidth()),
@@ -72,7 +72,7 @@ internal fun CoversToCome(lines: Int, square: Boolean = false) = Box(Modifier.fi
 }
 
 @Composable
-internal fun RowHeading(row: SuggestionRow, taps: RowTaps) = Heading(titleOf(row)) {
+fun RowHeading(row: SuggestionRow, taps: RowTaps) = Heading(titleOf(row)) {
     IconAction(
         UiR.drawable.ic_dots,
         stringResource(R.string.more_options),
@@ -81,7 +81,7 @@ internal fun RowHeading(row: SuggestionRow, taps: RowTaps) = Heading(titleOf(row
 }
 
 @Composable
-internal fun Covers(
+fun Covers(
     books: List<Suggestion>,
     onOpen: (Suggestion) -> Unit,
     square: Boolean = false,
@@ -101,7 +101,7 @@ internal fun Covers(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun CoverDoor(
+fun CoverDoor(
     one: Suggestion,
     onOpen: (Suggestion) -> Unit,
     modifier: Modifier = Modifier,
@@ -130,7 +130,7 @@ private fun Standing(one: Suggestion) {
 
 /** Looks like a link and is part of what leads to the book. */
 @Composable
-internal fun GetText() = Text(
+fun GetText() = Text(
     stringResource(R.string.get),
     color = MaterialTheme.colorScheme.primary,
     style = MaterialTheme.typography.labelLarge
@@ -138,12 +138,12 @@ internal fun GetText() = Text(
 
 /** What readers think of [one], when anybody said it. */
 @Composable
-internal fun Rating(one: Suggestion, modifier: Modifier = Modifier) {
+fun Rating(one: Suggestion, modifier: Modifier = Modifier) {
     one.score?.let { ScoreBadge(it, modifier, countText(one.ratings)) }
 }
 
 /** Wider when the reader has large text, so that the score stays on its line. */
 @Composable
-internal fun coverWidth(): Dp = 108.dp * LocalDensity.current.fontScale.coerceIn(1f, MostWider)
+fun coverWidth(): Dp = 108.dp * LocalDensity.current.fontScale.coerceIn(1f, MostWider)
 
 private const val MostWider = 1.35f

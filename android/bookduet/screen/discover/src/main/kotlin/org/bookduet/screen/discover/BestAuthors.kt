@@ -27,6 +27,7 @@ import org.bookduet.server.Asked
 import org.bookduet.server.Authors
 import org.bookduet.server.KnownAuthor
 import org.bookduet.server.asked
+import org.bookduet.suggestions.ReadersWays
 import org.bookduet.ui.Chips
 import org.bookduet.ui.GoRow
 import org.bookduet.ui.Note

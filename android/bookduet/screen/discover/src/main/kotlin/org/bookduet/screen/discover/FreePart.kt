@@ -18,6 +18,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import org.bookduet.nav.To
+import org.bookduet.suggestions.CoverDoor
+import org.bookduet.suggestions.Covers
+import org.bookduet.suggestions.CoversToCome
+import org.bookduet.suggestions.FreeAsk
+import org.bookduet.suggestions.FreeFound
+import org.bookduet.suggestions.FreeShelf
+import org.bookduet.suggestions.Rating
+import org.bookduet.suggestions.coverWidth
 import org.bookduet.ui.Chips
 import org.bookduet.ui.EmptyScreen
 import org.bookduet.ui.GoRow
@@ -67,9 +75,7 @@ private fun LazyListScope.loved(title: Int, found: FreeFound, square: Boolean, t
                 lines = 1,
                 square
             ) else Covers(found.books, taps.onOpen, square) { Rating(it) }
-            if (!found.busy && found.since != null) {
-                Note(stringResource(R.string.from_day, dayText(found.since, today)))
-            }
+            found.since?.takeIf { !found.busy }?.let { Note(stringResource(R.string.from_day, dayText(it, today))) }
         }
     }
 }

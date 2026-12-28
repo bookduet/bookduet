@@ -8,6 +8,15 @@ import kotlinx.coroutines.test.runTest
 import org.bookduet.ratings.AskedBy
 import org.bookduet.server.BestAsked.Order
 import org.bookduet.server.ScoreOf
+import org.bookduet.suggestions.Known
+import org.bookduet.suggestions.Suggestion
+import org.bookduet.testing.suggesting.avalon
+import org.bookduet.testing.suggesting.courts
+import org.bookduet.testing.suggesting.found
+import org.bookduet.testing.suggesting.guard
+import org.bookduet.testing.suggesting.known
+import org.bookduet.testing.suggesting.magician
+import org.bookduet.testing.suggesting.other
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,7 +25,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class BestListsTest {
 
-    private val phone = TestPhone()
+    private val phone = DiscoverPhone()
     private val all = List(120) { known("Book $it", "Author $it", 4.0, 9_000 - it) }
 
     @After

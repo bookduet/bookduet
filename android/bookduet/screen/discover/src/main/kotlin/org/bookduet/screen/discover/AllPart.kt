@@ -12,6 +12,15 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import org.bookduet.nav.To
 import org.bookduet.server.Suggestions.Kind
+import org.bookduet.suggestions.Board
+import org.bookduet.suggestions.CoverRow
+import org.bookduet.suggestions.Covers
+import org.bookduet.suggestions.Rating
+import org.bookduet.suggestions.RowHeading
+import org.bookduet.suggestions.RowTaps
+import org.bookduet.suggestions.RowToCome
+import org.bookduet.suggestions.Suggestion
+import org.bookduet.suggestions.SuggestionRow
 import org.bookduet.ui.Chips
 import org.bookduet.ui.Cover
 import org.bookduet.ui.Heading

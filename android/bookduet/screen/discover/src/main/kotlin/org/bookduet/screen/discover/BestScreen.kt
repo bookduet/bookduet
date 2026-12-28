@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import org.bookduet.nav.To
 import org.bookduet.server.BestAsked.Order
+import org.bookduet.suggestions.Suggestion
+import org.bookduet.suggestions.SuggestionRow
+import org.bookduet.suggestions.titleOf
 import org.bookduet.ui.Chips
 import org.bookduet.ui.Heading
 import org.bookduet.ui.IconAction
@@ -90,7 +93,7 @@ internal fun BestScreen(
     val ranked = state.ranked && (books.itemCount == 0 || books.itemSnapshotList.items.any { it.score != null })
     // The first of the list are enough to see the rule by.
     val example = if (state.order == Order.Loved) lowerDespiteScore(books.itemSnapshotList.items.take(Page)) else null
-    Page("C3", titleOf(state.genre, ranked), onBack, actions = { FilterAction(state.genre, go) }) {
+    Page("C3", bestOf(state.genre, ranked), onBack, actions = { FilterAction(state.genre, go) }) {
         if (ranked) item(key = "orders") { Chips(Order.entries, setOf(state.order), { nameOf(it) }, onOrder) }
         val own = if (state.yours) R.string.best_only_yours else R.string.best_yours.takeIf { state.onlyYours }
         if (own != null) item(key = "yours") { Note(stringResource(own)) }
@@ -107,7 +110,7 @@ internal fun BestScreen(
 }
 
 @Composable
-private fun titleOf(genre: String?, ranked: Boolean) = when {
+private fun bestOf(genre: String?, ranked: Boolean) = when {
     !ranked -> genre ?: stringResource(R.string.free_books)
     genre == null -> stringResource(R.string.best_books)
     else -> stringResource(R.string.best_of, genre.replaceFirstChar(Char::lowercase))

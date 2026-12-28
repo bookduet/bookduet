@@ -1,3 +1,6 @@
 plugins { id("bookduet.screens") }
 
-dependencies { implementation(libs.androidx.lifecycle.viewmodel.compose) }
+dependencies {
+    implementation(project(":bookduet:suggestions"))
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+}

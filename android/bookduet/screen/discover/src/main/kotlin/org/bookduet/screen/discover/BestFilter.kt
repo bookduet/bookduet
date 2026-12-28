@@ -17,6 +17,9 @@ import kotlinx.serialization.json.Json
 import org.bookduet.library.Choice
 import org.bookduet.library.Settings
 import org.bookduet.server.BestAsked
+import org.bookduet.suggestions.Known
+import org.bookduet.suggestions.ReadersWays
+import org.bookduet.suggestions.Suggestion
 
 /** What the reader wants to see in the lists of the best books. */
 @Serializable

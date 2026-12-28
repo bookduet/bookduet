@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="more_options">More options</string>
     <string name="sort_and_filter">Sort and filter</string>
     <string name="yours">Yours</string>
     <string name="get">Get</string>
-    <string name="read">Read</string>
-    <string name="listen">Listen</string>
     <string name="try_again">Try again</string>
 
     <!-- The four parts -->
@@ -18,14 +15,6 @@
     <string name="search_shops">Search shops</string>
 
     <!-- What rows are called -->
-    <string name="row_finished">Because you finished %1$s</string>
-    <string name="row_reading">Because you are reading %1$s</string>
-    <string name="row_loved">Loved in your genres</string>
-    <string name="row_genre">Loved in %1$s</string>
-    <string name="row_short">Short, for one evening</string>
-    <string name="row_pick">Pick one for me</string>
-    <string name="row_audio">Yours, now as audiobooks</string>
-    <string name="row_new">New from authors you read</string>
     <string name="row_listed">From your list, now in shops</string>
 
     <!-- What is in a row -->
@@ -46,14 +35,6 @@
 
     <!-- Why a book is suggested -->
     <string name="why">Why this?</string>
-    <string name="why_book">You liked %1$s.</string>
-    <string name="why_book_theme">You liked %1$s, also %2$s.</string>
-    <string name="why_theme">You like %1$s.</string>
-    <string name="why_author">You liked other books by %1$s.</string>
-    <plurals name="why_author_count">
-        <item quantity="one">You liked %1$s other book by %2$s.</item>
-        <item quantity="other">You liked %1$s other books by %2$s.</item>
-    </plurals>
     <plurals name="why_liked">
         <item quantity="one">%1$s person rated this one, and liked it.</item>
         <item quantity="other">%1$s people rated this one, and most liked it.</item>
@@ -72,7 +53,6 @@
     <string name="book_read">Marked as read</string>
 
     <!-- Mine -->
-    <string name="another">Another</string>
     <string name="mine_empty">Nothing to suggest yet</string>
     <string name="mine_empty_text">Add a place that has your books, and this page picks from what you haven\'t read. Until then there are free books.</string>
     <string name="mine_read_all">You have read or put away every book here. Look at All or Free for more.</string>

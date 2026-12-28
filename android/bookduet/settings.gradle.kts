@@ -27,6 +27,7 @@ include(":bookduet:screen:taste")
 include(":bookduet:server")
 include(":bookduet:sources")
 include(":bookduet:store")
+include(":bookduet:suggestions")
 include(":bookduet:testing")
 include(":bookduet:ui")
 
