@@ -85,6 +85,44 @@ describe('Which book is which', () => {
     expect(await found('guns lem')).toEqual([]);
   });
 
+  it('takes a short word for what is written, and not for all that is spelt alike', async () => {
+    const book = (id: string, title: string, author: string) => service.take('openlibrary', { id, names: [{ title, author, language: 'en' }] });
+    const wool = await book('OL81W', 'Wool', 'Hugh Howey');
+    const second = await book('OL82W', 'Wool 2', 'Hugh Howey');
+    const essays = await book('OL83W', 'Essays by the Sea', 'Virginia Woolf');
+    await book('OL84W', 'Bleach, Vol. 1', 'Tite Kubo');
+    await book('OL85W', 'The Structure of Scientific Revolutions', 'Thomas Kuhn');
+    await book('OL86W', 'Lone Wolf', 'Voltaire Dupont');
+    const { works, authors } = await service.search('Wool', []);
+    expect(works.map((work) => work.id).sort()).toEqual([wool, second, essays].sort());
+    expect(authors.map((author) => [author.name, author.books])).toEqual([['Virginia Woolf', 1]]);
+    expect((await service.search('Howey', [])).authors).toMatchObject([{ name: 'Hugh Howey', books: 2 }]);
+
+    const ill = await book('OL87W', "I'll Be There", 'Holly Goldberg');
+    expect((await service.search('i’ll be there', [])).works.map((work) => work.id)).toEqual([ill]);
+    // Longer words are found in any spelling.
+    const diary = await book('OL88W', "Dostoevsky's Diary", 'Joseph Frank');
+    expect((await service.search('Dostoyevsky', [])).works.map((work) => work.id)).toContain(diary);
+  });
+
+  it('finds short words in other letters, with accents and in another spelling', async () => {
+    const book = (id: string, title: string, author: string) => service.take('openlibrary', { id, names: [{ title, author }] });
+    const all = {
+      anna: await book('OL91W', 'Анна Каренина', 'Лев Толстой'),
+      viy: await book('OL92W', 'Вий', 'Николай Гоголь'),
+      clown: await book('OL93W', 'The Clown', 'Heinrich Böll'),
+      pi: await book('OL94W', 'Life of Pi', 'Yann Martel'),
+    };
+    const found = async (text: string) => (await service.search(text, [])).works.map((work) => work.id);
+    for (const text of ['Анна', 'Анна Каренина', 'Anna Karenina']) expect([text, await found(text)]).toEqual([text, [all.anna]]);
+    for (const text of ['Вий', 'Viy']) expect([text, await found(text)]).toEqual([text, [all.viy]]);
+    for (const text of ['Böll', 'Boll']) {
+      expect([text, await found(text)]).toEqual([text, [all.clown]]);
+      expect(await service.authorCalled(text)).toMatchObject({ name: 'Heinrich Böll', books: 1 });
+    }
+    expect((await service.search('Jan Martel', [])).authors).toMatchObject([{ name: 'Yann Martel' }]);
+  });
+
   it('keeps the volumes of a set apart', async () => {
     const volumes = [
       ['War and Peace (Volume 1)', 'War and Peace (Volume 2)', 'Leo Tolstoy'],

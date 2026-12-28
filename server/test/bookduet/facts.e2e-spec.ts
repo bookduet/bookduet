@@ -359,7 +359,7 @@ describe('The lists over all books', () => {
     const search = () =>
       world.db.transaction(async (tx) => {
         await tx.execute(sql`set local work_mem = '64kB'`);
-        expect(await new WorksRepository(tx as never).search(['b'], [1], ['en'], 50)).toHaveLength(50);
+        expect(await new WorksRepository(tx as never).search([{ key: 'b' }], [1], ['en'], 50)).toHaveLength(50);
       });
     expect(await took(search)).toBeLessThan(1000);
   });

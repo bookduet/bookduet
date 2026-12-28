@@ -51,13 +51,16 @@ const SPELLINGS: [RegExp, string][] = [
   [/(.)\1+/g, '$1'],
 ];
 
-/** The words of a text in plain Latin letters, spelt one way. */
-export function plainWords(text: string): string[] {
-  return normalizeTitleText(text)
+const latinWords = (text: string) =>
+  normalizeTitleText(text)
     .replace(/\p{Script=Cyrillic}/gu, (letter) => LATIN[letter] ?? letter)
     .split(' ')
-    .map((word) => SPELLINGS.reduce((spelt, [from, to]) => spelt.replace(from, to), word))
     .filter(Boolean);
+const speltOneWay = (word: string) => SPELLINGS.reduce((spelt, [from, to]) => spelt.replace(from, to), word);
+
+/** The words of a text in plain Latin letters, spelt one way. */
+export function plainWords(text: string): string[] {
+  return latinWords(text).map(speltOneWay).filter(Boolean);
 }
 
 const ARTICLES = new Set(['the', 'a', 'an']);
@@ -69,9 +72,28 @@ export function titleKey(title: string): string {
 }
 
 /** The words of a title as keys have them: without the article it begins with. */
-export function titleWords(text: string): string[] {
+function titleWords(text: string): string[] {
   const words = plainWords(text);
   return words.length > 1 && ARTICLES.has(words[0]) ? words.slice(1) : words;
+}
+
+/** A word somebody looks for: as keys have it and, when that says too little, as it was typed. */
+export interface SoughtWord {
+  key: string;
+  typed?: string;
+}
+
+/** With fewer letters, a word spelt one way is like too many others: "Wool" would be "Vol. 1" and "Wolf". */
+const TELLS_ENOUGH = 4;
+
+/** The words of [titleWords], as they are looked for. One long word among them is enough to go by the keys alone. */
+export function soughtWords(text: string): SoughtWord[] {
+  const all = latinWords(text)
+    .map((typed) => ({ key: speltOneWay(typed), typed }))
+    .filter(({ key }) => key);
+  const sought = all.length > 1 && ARTICLES.has(all[0].key) ? all.slice(1) : all;
+  const tellsEnough = sought.some(({ key }) => key.length >= TELLS_ENOUGH);
+  return sought.map(({ key, typed }) => (tellsEnough || key === typed ? { key } : { key, typed }));
 }
 
 /** The words that keys of titles and of authors both keep wherever they stand: no articles, no initials. */

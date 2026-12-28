@@ -12,9 +12,9 @@ import {
   likeness,
   plainWords,
   sameBook,
+  soughtWords,
   titleKey,
   titlesAlike,
-  titleWords,
   type Likeness,
   type Name,
   type Named,
@@ -108,7 +108,7 @@ export class WorksService {
   }
 
   async search(text: string, languages: readonly string[], most = 50): Promise<{ works: Work[]; authors: Author[] }> {
-    const words = titleWords(text);
+    const words = soughtWords(text);
     const authors = onePerAuthor(await this.repository.authorsWith(words, 40)).slice(0, 10);
     const ids = await this.repository.search(
       words,
@@ -148,7 +148,7 @@ export class WorksService {
   /** The author somebody means with a whole name or a surname, in any script. Null when it is nobody's. */
   async authorCalled(name: string): Promise<Author | null> {
     const words = plainWords(name);
-    const all = await this.repository.authorsWith(words, 20);
+    const all = await this.repository.authorsWith(soughtWords(name), 20);
     return all.find((author) => authorKey(author.name) === authorKey(name) || plainWords(author.name).at(-1) === words.at(-1)) ?? null;
   }
 

@@ -1,7 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { authorKey, authorSound, bareTitle, isbnsOf, languageOf, sameAuthor, sameBook, searchedBy, titleKey, type Recognisable } from './names';
+import {
+  authorKey,
+  authorSound,
+  bareTitle,
+  isbnsOf,
+  languageOf,
+  sameAuthor,
+  sameBook,
+  searchedBy,
+  soughtWords,
+  titleKey,
+  type Recognisable,
+} from './names';
 
 /** The phone decides by the same rules, and its tests read the same file. */
 const rules = JSON.parse(readFileSync(join(__dirname, '../../../../docs/bookduet/rules/names.json'), 'utf8')) as {
@@ -12,6 +24,14 @@ const rules = JSON.parse(readFileSync(join(__dirname, '../../../../docs/bookduet
 const book = (title: string, author: string, more: Partial<Recognisable> = {}): Recognisable => ({ names: [{ title, author }], ...more });
 
 describe('names', () => {
+  it('looks for a word as it was typed only when nothing else tells books apart', () => {
+    expect(soughtWords('The Wool')).toEqual([{ key: 'vol', typed: 'wool' }]);
+    expect(soughtWords('Wool 2')).toEqual([{ key: 'vol', typed: 'wool' }, { key: '2' }]);
+    expect(soughtWords('Dune')).toEqual([{ key: 'dune' }]);
+    expect(soughtWords('Lew Tolstoi')).toEqual([{ key: 'lev' }, { key: 'tolstoi' }]);
+    expect(soughtWords(' ?! ')).toEqual([]);
+  });
+
   it.each([
     ['The Guns of Avalon', 'guns of Avalon'],
     ['Белая гвардия', 'БЕЛАЯ ГВАРДИЯ'],

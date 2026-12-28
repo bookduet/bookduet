@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, arrayOverlaps, asc, desc, eq, inArray, like, sql, type SQL } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, desc, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 
 import { DB } from '../../db/db.module';
 import type { Db, Tx } from '../db/db';
 import { authorNames, authors, facts, isbns, narrations, workIds, workNames, works } from '../db/schema';
-import { authorKey, authorSound, tellingWords, titleKey, type Name } from './names';
+import { authorKey, authorSound, tellingWords, titleKey, type Name, type SoughtWord } from './names';
 import type { Author, Work } from './work';
 
 /** One title of one work, with every spelling of who wrote it: first the one that came with the title. */
@@ -33,6 +33,11 @@ const candidateOf = ({ author, spellings, ...row }: Omit<Candidate, 'authors'> &
 export type NewWork = typeof works.$inferInsert;
 
 const escaped = (word: string) => word.replace(/[\\%_]/g, '\\$&');
+/** Whether a name has this word. [key] is that name's key. What was typed can't be compared with other letters or accents, so there the key decides. */
+const has = ({ key: sought, typed }: SoughtWord, key: SQLWrapper, name: SQLWrapper) => {
+  const alike = sql`${key} like ${`%${escaped(sought)}%`}`;
+  return typed === undefined ? alike : sql`(${alike} and (${name} ilike ${`%${escaped(typed)}%`} or ${name} ~ '[^[:ascii:]]'))`;
+};
 
 /** How many read or rated a work, on the site where most did. */
 const readersOf = sql`(select max(coalesce(f.readers, f.ratings)) from ${facts} f where f.work_id = ${works.id})`;
@@ -209,24 +214,27 @@ export class WorksRepository {
   }
 
   /** Works with all these words in a title, in a title and its author's name, or by this author; what most people read first. */
-  async search(words: readonly string[], byAuthors: readonly number[], languages: readonly string[], most: number): Promise<number[]> {
+  async search(words: readonly SoughtWord[], byAuthors: readonly number[], languages: readonly string[], most: number): Promise<number[]> {
     if (words.length === 0) return [];
     const titled = sql`select distinct n.work_id as id from ${workNames} n where ${sql.join(
-      words.map((word) => sql`n.key like ${`%${escaped(word)}%`}`),
+      words.map((word) => has(word, sql`n.key`, sql`n.title`)),
       sql` and `,
     )}`;
     // A name counts only as a whole word: "of" is in many surnames.
-    const telling = tellingWords(words);
+    const keys = words.map((word) => word.key);
+    const telling = tellingWords(keys);
     const both =
       telling.length > 1
         ? sql`union select n.work_id from ${authorNames} a join ${works} w on w.author_id = a.author_id join ${workNames} n on n.work_id = w.id
             where string_to_array(a.key, ' ') && ${sql.param(telling)}::text[] and ${sql.join(
-              telling.map((word) => sql`(n.key like ${`%${escaped(word)}%`} or ${word} = any (string_to_array(a.key, ' ')))`),
+              words
+                .filter((word) => telling.includes(word.key))
+                .map((word) => sql`(${has(word, sql`n.key`, sql`n.title`)} or ${word.key} = any (string_to_array(a.key, ' ')))`),
               sql` and `,
             )}`
         : sql``;
     const wrote = byAuthors.length > 0 ? sql`union select a.id from ${works} a where a.author_id in (${sql.join([...byAuthors], sql`, `)})` : sql``;
-    const whole = sql`exists (select 1 from ${workNames} n where n.work_id = ${works.id} and n.key = ${words.join(' ')})`;
+    const whole = sql`exists (select 1 from ${workNames} n where n.work_id = ${works.id} and n.key = ${keys.join(' ')})`;
     const rows = await this.db
       .select({ id: works.id })
       .from(works)
@@ -289,10 +297,10 @@ export class WorksRepository {
   }
 
   /** Authors with all these words in a name, in the spelling that has them. */
-  authorsWith(words: readonly string[], most: number): Promise<Author[]> {
+  authorsWith(words: readonly SoughtWord[], most: number): Promise<Author[]> {
     return words.length === 0
       ? Promise.resolve([])
-      : this.authorsWhere(and(...words.map((word) => like(authorNames.key, `%${escaped(word)}%`)))!, most);
+      : this.authorsWhere(and(...words.map((word) => has(word, authorNames.key, authorNames.name)))!, most);
   }
 
   authorsSounding(sound: string, most: number): Promise<Author[]> {
@@ -301,12 +309,13 @@ export class WorksRepository {
   }
 
   private authorsWhere(which: SQL, most: number): Promise<Author[]> {
-    const books = sql<number>`(select count(*)::int from ${works} w where w.author_id = ${authorNames.authorId} and w.known)`;
     return this.db
-      .select({ id: authorNames.authorId, name: authorNames.name, books })
+      .select({ id: authorNames.authorId, name: authorNames.name, books: count() })
       .from(authorNames)
-      .where(and(which, sql`${books} > 0`))
-      .orderBy(desc(books), sql`length(${authorNames.name})`)
+      .innerJoin(works, and(eq(works.authorId, authorNames.authorId), works.known))
+      .where(which)
+      .groupBy(authorNames.key)
+      .orderBy(desc(count()), sql`length(${authorNames.name})`)
       .limit(most);
   }
 }
