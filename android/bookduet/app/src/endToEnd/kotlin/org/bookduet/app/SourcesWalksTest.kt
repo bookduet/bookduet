@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.request.ImageRequest
 import com.google.common.truth.Truth.assertThat
-import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -123,10 +122,5 @@ class SourcesWalksTest : Checks() {
 
     private fun Walker.books() = runBlocking {
         world.database.connections().sizes().first().find { it.source == HomeServer.Id }?.books
-    }
-
-    private fun Walker.see(code: String, vararg labels: String) {
-        expect(code)
-        labels.forEach { assertWithMessage("$it on $code").that(sees(code, it)).isTrue() }
     }
 }

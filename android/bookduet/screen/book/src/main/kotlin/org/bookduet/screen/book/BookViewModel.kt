@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import org.bookduet.library.Aloud
@@ -25,8 +24,11 @@ import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Undo
 import org.bookduet.library.WhySilent
+import org.bookduet.library.history.HistoryFormat
 import org.bookduet.library.sync.Syncing
 import org.bookduet.ratings.KeptScores
+import org.bookduet.ratings.Rating
+import org.bookduet.ratings.Ratings
 import org.bookduet.server.Advice
 import org.bookduet.sources.Saver
 import org.bookduet.sources.SourceKind
@@ -54,11 +56,14 @@ class BookParts(
 
 /** What is known of a book beyond its copies. */
 @Inject
+@Suppress("LongParameterList") // One for each thing that is known.
 class BookAdvice(
     val opinions: Opinions,
     val next: NextReads,
     val advice: Advice,
     val scores: KeptScores,
+    val ratings: Ratings,
+    val formats: Set<HistoryFormat>,
     val devices: Syncing,
     val country: Country
 )
@@ -71,6 +76,8 @@ data class BookState(
     val saving: Map<Long, Saving> = emptyMap(),
     /** Whether the reader listened to it last, and didn't read. */
     val heardLast: Boolean = false,
+    /** Null for the moment until it is known. */
+    val rating: Rating? = null,
     /** Why nobody can read it aloud, once that is known. */
     val silent: WhySilent? = null,
     /** When a server last said where the other devices are. */
@@ -86,7 +93,7 @@ class BookViewModel(private val parts: BookParts, private val more: BookAdvice, 
 
     /** Null for the moment until the database has answered. */
     val state: StateFlow<BookState?> = combine(
-        parts.shelf.book(work).onEach { found -> found?.let { more.scores.wanted(listOf(it.work)) } },
+        parts.shelf.book(work),
         parts.sources.connected,
         parts.savings.all(),
         parts.places.of(work),
@@ -109,7 +116,10 @@ class BookViewModel(private val parts: BookParts, private val more: BookAdvice, 
             )
         }
     }.combine(silence()) { state, silent -> state?.copy(silent = silent) }
+        .combine(rating()) { state, rating -> state?.copy(rating = rating) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
+
+    private fun rating(): Flow<Rating?> = more.scores.of(work).onStart<Rating?> { emit(null) }
 
     /** The page doesn't wait for it. */
     private fun silence(): Flow<WhySilent?> =

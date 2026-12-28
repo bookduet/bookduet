@@ -47,8 +47,10 @@ class ElsewhereScreens(
                 ScoresTaps(
                     { if (!outside.open(it)) messages.say(it) },
                     model::rate,
-                    { go.to(To.AddSource) },
                     model::again,
+                    model::askAgain,
+                    go.ratingWays(place.book, LocalDate.now(parts.clock)),
+                    go::to,
                     go::back
                 )
             )
@@ -78,7 +80,7 @@ class ElsewhereScreens(
             state,
             LocalDate.now(parts.clock),
             ElsewhereTaps(
-                onScore = { go.to(To.Scores(book)) },
+                rating = go.ratingWays(book, LocalDate.now(parts.clock)),
                 onCountry = { go.to(To.Country) },
                 onOffer = {
                     if (outside.open(it.address)) go.to(To.BackFromShop(book, it.name)) else messages.say(it.address)
@@ -115,7 +117,7 @@ class ElsewhereScreens(
             fetching,
             LocalDate.now(parts.clock).year,
             FreeTaps(
-                onScore = { go.to(To.Scores(BookRef.Elsewhere(state.other.id))) },
+                rating = go.ratingWays(BookRef.Elsewhere(state.other.id), LocalDate.now(parts.clock)),
                 onRead = { text ->
                     scope.launch {
                         fetching = Fetching.Busy()

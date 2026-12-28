@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,14 +19,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import org.bookduet.library.Score
 import org.bookduet.library.toHear
 import org.bookduet.library.toRead
+import org.bookduet.ratings.Rating
 import org.bookduet.store.Copy
 import org.bookduet.store.Saving
 import org.bookduet.store.SavingState
@@ -40,25 +38,22 @@ import org.bookduet.ui.MainButton
 import org.bookduet.ui.Note
 import org.bookduet.ui.Page
 import org.bookduet.ui.R as UiR
-import org.bookduet.ui.ScoreBadge
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.dayText
 import org.bookduet.ui.lengthText
 import org.bookduet.ui.percentText
-import org.bookduet.ui.ratingsText
-import org.bookduet.ui.scoreText
 import org.bookduet.ui.sizeText
 
-/** D1 */
+/** D1, or D12 when nobody rated it. */
 @Composable
 fun BookScreen(state: BookState, taps: BookTaps) {
     val book = state.book
     val menu: @Composable RowScope.() -> Unit = {
         IconAction(UiR.drawable.ic_dots, stringResource(R.string.more_options), taps.onMenu)
     }
-    Page("D1", "", taps.onBack, actions = menu) {
-        item { Head(book.work.title, book.work.author, book.work.cover, book.score, taps.onScore) }
+    Page(if (state.rating == Rating.None) "D12" else "D1", "", taps.onBack, actions = menu) {
+        item { Head(book.work.title, book.work.author, book.work.cover, state.rating, taps.rating) }
         item {
             if (book.copies.isEmpty()) Note(stringResource(R.string.nowhere)) else OpenButton(state, taps.onOpen)
         }
@@ -89,7 +84,7 @@ fun BookScreen(state: BookState, taps: BookTaps) {
 
 /** The cover, the title and what readers think, in the middle. Also for a book that isn't the reader's. */
 @Composable
-internal fun Head(title: String, author: String, cover: String?, score: Score?, onScore: () -> Unit) {
+internal fun Head(title: String, author: String, cover: String?, rating: Rating?, ways: RatingWays) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = Side),
         Arrangement.spacedBy(4.dp),
@@ -103,23 +98,7 @@ internal fun Head(title: String, author: String, cover: String?, score: Score?, 
             textAlign = TextAlign.Center
         )
         SoftText(author.ifBlank { stringResource(R.string.unknown_author) }, textAlign = TextAlign.Center)
-        if (score != null) ScoreDoor(score, onScore)
-    }
-}
-
-@Composable
-private fun ScoreDoor(score: Score, onClick: () -> Unit) {
-    val ratings = ratingsText(score.ratings)
-    val said = scoreText(score.stars) + " " + ratings
-    Row(
-        Modifier.clip(RoundedCornerShape(percent = 50)).clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = said }
-            .heightIn(min = 48.dp).padding(horizontal = 12.dp),
-        Arrangement.spacedBy(6.dp),
-        Alignment.CenterVertically
-    ) {
-        ScoreBadge(score.stars, ratings = ratings)
-        Icon(painterResource(UiR.drawable.ic_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        RatingDoor(rating, ways)
     }
 }
 

@@ -25,12 +25,12 @@ import org.bookduet.library.BroughtFiles
 import org.bookduet.library.FreeBooks
 import org.bookduet.library.Listable
 import org.bookduet.library.OwnLists
-import org.bookduet.library.Score
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.ShopSite
 import org.bookduet.library.Shown
 import org.bookduet.library.Undo
 import org.bookduet.library.history.SaidOfOthers
+import org.bookduet.ratings.Rating
 import org.bookduet.server.BookName
 import org.bookduet.server.Offer
 import org.bookduet.server.Offers
@@ -68,7 +68,7 @@ data class ShopsWith(
 data class ElsewhereState(
     val other: Other,
     val country: String,
-    val score: Score? = null,
+    val rating: Rating? = null,
     /** The same book when the reader has it after all. */
     val yours: ShelfBook? = null,
     val shops: ShopsWith = ShopsWith(),
@@ -77,7 +77,7 @@ data class ElsewhereState(
 )
 
 data class ElsewhereTaps(
-    val onScore: () -> Unit,
+    val rating: RatingWays,
     val onCountry: () -> Unit,
     /** Opens the shop, and waits for the reader to come back from it. */
     val onOffer: (Offer) -> Unit,
@@ -101,15 +101,16 @@ class ElsewhereModel(
 
     val state: StateFlow<ElsewhereState?> = flow {
         val other = elsewhere.others.of(id).first() ?: return@flow
-        val facts = combine(more.country.now, score(other), yours(other), listed(), ::ElsewhereFacts)
+        val rating = more.ratings.of(other.bookName())
+        val facts = combine(more.country.now, rating, yours(other), listed(), ::ElsewhereFacts)
         emitAll(
             combine(facts, if (other.free) flowOf(ShopsWith()) else shops(other), free(other)) { facts, shops, free ->
-                ElsewhereState(other, facts.country, facts.score, facts.yours, shops, facts.listed, free)
+                ElsewhereState(other, facts.country, facts.rating, facts.yours, shops, facts.listed, free)
             }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
-    private class ElsewhereFacts(val country: String, val score: Score?, val yours: ShelfBook?, val listed: Boolean)
+    private class ElsewhereFacts(val country: String, val rating: Rating, val yours: ShelfBook?, val listed: Boolean)
 
     /** Asks the shops and the free libraries again. */
     fun again() = tries.update { it + 1 }
@@ -130,10 +131,6 @@ class ElsewhereModel(
         val wanted = elsewhere.lists.wanted()
         emitAll(elsewhere.lists.with(Listable(others = listOf(id))).map { wanted in it })
     }
-
-    private fun score(other: Other): Flow<Score?> = more.advice.scores(listOf(other.bookName()))
-        .map { told -> told.what.scores.firstOrNull()?.let { Score(it.score, it.ratings) } }.onStart { emit(null) }
-        .settled { it == null }
 
     /** Looked for again when a book comes or goes. */
     private fun yours(other: Other): Flow<ShelfBook?> = parts.shelf.count(Shown()).flatMapLatest {

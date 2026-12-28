@@ -33,6 +33,7 @@ T = {
     "D5": ("Finished", "Book and narrator rated separately.", s.done), "D6": ("Book menu", "Checking other devices comes first.", m.d6),
     "D7": ("About this book", "", m.d7), "D8": ("AI voice", "Listen at once, or save chapters.", m.d8), "D9": ("A free book", "One tap to read. The source can be changed.", m.d9),
     "D10": ("Back from a shop", "Asked once, when you return.", m.d10), "D11": ("Other editions", "", m.d11),
+    "D12": ("A book nobody rated", "The line under the title can be tapped.", m.d12), "D13": ("Why there is no score", "What each site said, and who else to ask.", m.d13),
     "E1": ("Just the page", "Tap the middle for controls.", s.e1), "E2": ("Tap: play is at the bottom", "Hold play to choose a narrator (D4).", s.e2),
     "E3": ("Playing", "", s.e3), "E4": ("Aa", "", s.e5), "E5": ("Contents", "", s.e6), "E6": ("Selected words", "Copy, highlight and translate happen in place.", s.e7),
     "E7": ("Audio only", "For audiobooks, or with the screen away.", s.e8), "E8": ("Two devices", "Asks by itself when they disagree.", s.e9),
@@ -62,7 +63,7 @@ T = {
 HERE, WEB, PHONE, UNDO = "here", "browser or other app", "Android's own screen", "at once, with undo (C12)"
 # Same label, same place, wherever it appears.
 ALL = {"Get": "D2", "Find": "D2", "[sort icon]": "C4", "[more menu]": "D6", "Title, author, or a mood": "C5", "Search everything": "C5",
-       "The Guns of Avalon": "D1", "The Courts of Chaos": "D2", "Черный маг": "D1", "Nine Princes in Amber": "D1", "Ананасная вода": "D1", "Ампир «В»": "D1",
+       "The Guns of Avalon": "D1", "The Academy": "D12", "The Courts of Chaos": "D2", "Черный маг": "D1", "Nine Princes in Amber": "D1", "Ананасная вода": "D1", "Ампир «В»": "D1",
        "Омон Ра": "D2", "Generation «П»": "D2", "Bestseller one": "D2", "Виктор Пелевин": "B11", "Михаил Булгаков": "B11", "Янн Мартел": "B11", "Roger Zelazny": "B11",
        "Terry Pratchett": "B11", "Сергей Лукьяненко": "B11", "−15": HERE, "+15": HERE, "1.0×": "E12", "[sleep timer]": "E13", "[pause]": HERE,
        "Done": HERE, "Save": HERE, "Mine": "C1", "Free": "C7", "Shops": "C8", "All": "C2", "Add to a list": "B12", "Mark as finished": "D5"}
@@ -103,6 +104,8 @@ GO = {
     "D7": {"Классика": "C3", "Исторический роман": "C3", "Author": "B11", **here("Length", "First published", "Language")},
     "D8": {**here("Stop", "Save the whole book"), "Listen now": "E3"}, "D9": {"Get and read": "E1", "LibriVox audiobook": "D4", "Get": "F7"},
     "D10": {"Choose the file": PHONE, "Not yet": HERE, "I read it in their app": UNDO},
+    "D12": {"No ratings yet": "D13", "Read": "E1", "Book": "D11", "Listen": "D4", "About this book": "D7"},
+    "D13": {"Hardcover": "I7", "Sign in": "I7", "Goodreads": "I8", "LiveLib": "I8", "Turn on": "I8", "Ask again": HERE},
     "D11": {"FB2, Русский": "E1", "EPUB, Русский": "E1", "Audiobook": "E7", "The White Guard, English": "D2", "Second narrator": "D2"},
     "E2": {"Aa": "E4", "[search]": "E11", "[more menu]": "E10", "[play]": "E3", "310 MB": "F7"}, "E3": {"Saved": "F7"},
     "E4": {**here("Sans", "PT Serif", "Text size", "Line spacing", "Margins"), "When unfolded": "E16", "More page settings": "H3"},
@@ -151,7 +154,7 @@ GO = {
 GO["E11"] = {n: ("E1" if n != "звезда" else HERE) for n in taps(m.e11)}
 GO["D8"].update({n: HERE for n in ("Глава 1", "Глава 2", "Глава 3")})
 # Ways in that aren't a tap on a listed element.
-WAYS = {"A1": "first start", "B1": "the Home tab", "B2": "the Library tab", "C1": "the Discover tab", "F1": "the More tab", "B4": "long-press a book in B2", "B14": "the Library tab without a server", "B5": "Home without a connection",
+WAYS = {"A1": "first start", "B1": "the Home tab", "B2": "the Library tab", "C1": "the Discover tab", "F1": "the More tab", "B4": "long-press a book in B2", "B14": "the Library tab without a server", "B5": "Home without a connection", "D12": "a book in B2 that nobody rated",
         "C6": "long-press a suggestion in C1 or C2", "C12": "after any action with undo", "C13": "a search with no result", "E2": "tap the middle of E1", "E6": "long-press a word in E1", "E8": "opening a book that is further along elsewhere",
         "D9": "a free cover in C7", "B13": "leaving a book that is playing", "I9": "a switch in the lower group of I8", "A3": "Home without books", "D10": "coming back from a shop", "I18": "Ratings in I1 without a server", "H13": "any setting with a few values"}
 

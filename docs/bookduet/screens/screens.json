@@ -3472,6 +3472,153 @@
   "sheet": false
  },
  {
+  "code": "D12",
+  "title": "A book nobody rated",
+  "about": "The line under the title can be tapped.",
+  "way": "a book in B2 that nobody rated",
+  "taps": [
+   {
+    "label": "[more menu]",
+    "leads": "screen",
+    "to": [
+     "D6"
+    ]
+   },
+   {
+    "label": "No ratings yet",
+    "leads": "screen",
+    "to": [
+     "D13"
+    ]
+   },
+   {
+    "label": "Read",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Book",
+    "leads": "screen",
+    "to": [
+     "D11"
+    ]
+   },
+   {
+    "label": "Listen",
+    "leads": "screen",
+    "to": [
+     "D4"
+    ]
+   },
+   {
+    "label": "About this book",
+    "leads": "screen",
+    "to": [
+     "D7"
+    ]
+   }
+  ],
+  "texts": [
+   "The Academy",
+   "Nathan Hystad",
+   "No ratings yet",
+   "Read",
+   "Book",
+   "EPUB, on this phone",
+   "Listen",
+   "A voice reads it to you",
+   "About this book"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "The Academy"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D13",
+  "title": "Why there is no score",
+  "about": "What each site said, and who else to ask.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Hardcover",
+    "leads": "screen",
+    "to": [
+     "I7"
+    ]
+   },
+   {
+    "label": "Sign in",
+    "leads": "screen",
+    "to": [
+     "I7"
+    ]
+   },
+   {
+    "label": "Goodreads",
+    "leads": "screen",
+    "to": [
+     "I8"
+    ]
+   },
+   {
+    "label": "Turn on",
+    "leads": "screen",
+    "to": [
+     "I8"
+    ]
+   },
+   {
+    "label": "LiveLib",
+    "leads": "screen",
+    "to": [
+     "I8"
+    ]
+   },
+   {
+    "label": "Ask again",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Ratings",
+   "No ratings yet",
+   "Your server asked 2 sites today.",
+   "What they said",
+   "Open Library",
+   "Has the book, nobody rated it",
+   "FantLab",
+   "Doesn't have it",
+   "These may know it",
+   "Hardcover",
+   "Free account needed",
+   "Sign in",
+   "Goodreads",
+   "Off until you choose",
+   "Turn on",
+   "LiveLib",
+   "Yours",
+   "Ask again"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
   "code": "E1",
   "title": "Just the page",
   "about": "Tap the middle for controls.",

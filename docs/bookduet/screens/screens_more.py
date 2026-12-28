@@ -116,6 +116,14 @@ i18 = f'''{P}{head("Ratings")}{li("","Show ratings","",tog(1),True)}
 {h("This phone asks")}{li("","Open Library","Books in every language",tog(1))}{li("","FantLab","Science fiction, fantasy, Russian books",tog(1))}{li("","Hardcover","Free account needed",SIGN,True)}
 {h("Only a server can ask")}{li("lo","Goodreads, LiveLib, Amazon, Audible")}{li("in","What a server adds","",CH,True)}
 <div class="note">Looked up when a book comes into view, and for the rest of your library a few hundred a day. Then kept on the phone for a month.</div></div>'''
+TURN = '<span class="lk">Turn on</span>'
+d12 = f'''{P}<div class="hd">{ic("bk")}<b></b><span style="margin-left:auto">{ic("mo")}</span></div><div class="hero">{tcov("The Academy",92,140)}<div class="t">The Academy</div><div class="s">Nathan Hystad</div><div class="meta"><span class="s">No ratings yet</span>{CH}</div></div>
+<div style="height:11px"></div>{btn("Read")}
+{li("bo","Book","EPUB, on this phone",ic("ck","go"))}{li("hp","Listen","A voice reads it to you",CH)}{li("in","About this book","","",True)}</div>'''
+d13 = f'''{P}{head("Ratings")}<div class="t" style="margin-top:14px">No ratings yet</div><div class="s">Your server asked 2 sites today.</div>
+{h("What they said")}{point("","Open Library","Has the book, nobody rated it")}{point("","FantLab","Doesn't have it")}
+{h("These may know it")}{li("","Hardcover","Free account needed",SIGN)}{li("","Goodreads","Off until you choose",TURN)}{li("","LiveLib","Off until you choose",TURN,True)}
+{h("Yours")}<div class="stars">{ic("st","star e")*5}</div><div class="ce"><span class="lk">Ask again</span></div></div>'''
 i19 = f'''{P}{head("What a server adds")}<div class="s" style="margin-top:9px;font-size:11px">BookDuet works without one. It is a free program for a computer of yours that is always on.</div>
 {point("st","More rating sites","Goodreads, LiveLib and others, if you want")}{point("li","Your whole library rated","Looked up ahead of time")}{point("tr","Bestsellers and best lists","And prices in shops")}{point("co","Suggestions","From what other readers loved")}{point("ph","Your place kept on all devices")}
 <div class="why"><b>Your books stay put</b><span class="s">For a rating it gets the title, author and ISBN, never the book.</span></div>

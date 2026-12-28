@@ -134,8 +134,48 @@
     <string name="of_most">%1$s of %2$s, %3$s</string>
     <string name="same_scale">Some sites rate higher than others, so each score is put on the same scale first.</string>
     <string name="narrators">Narrators</string>
-    <string name="no_ratings">Nobody we know of has rated it yet, or your server doesn\'t answer now.</string>
-    <string name="scores_need_server">What other readers think comes from your own BookDuet server.</string>
+
+    <!-- Where the rating of a book goes, when there is none or it is old -->
+    <!-- "48K, from 12 December" -->
+    <string name="count_from">%1$s, from %2$s</string>
+    <string name="looking_for_ratings">Looking for ratings…</string>
+    <string name="no_ratings_yet">No ratings yet</string>
+    <string name="no_answer_about_ratings">No answer about ratings now</string>
+    <string name="ratings_when_online">Ratings come when you are online</string>
+    <string name="sign_in_for_ratings">Sign in to your server for ratings</string>
+    <string name="ratings_are_off">Ratings are off</string>
+    <string name="turn_on">Turn on</string>
+
+    <!-- Why there is none -->
+    <plurals name="server_asked">
+        <item quantity="one">Your server asked %1$s site %2$s.</item>
+        <item quantity="other">Your server asked %1$s sites %2$s.</item>
+    </plurals>
+    <plurals name="phone_asked">
+        <item quantity="one">This phone asked %1$s site %2$s.</item>
+        <item quantity="other">This phone asked %1$s sites %2$s.</item>
+    </plurals>
+    <!-- "asked 2 sites today", "asked 2 sites on 12 December" -->
+    <string name="today">today</string>
+    <string name="on_day">on %1$s</string>
+    <string name="nobody_asked_yet">No site was asked yet.</string>
+    <string name="no_author_to_ask">This book doesn\'t say who wrote it, so no site can tell which one it is.</string>
+    <string name="what_they_said">What they said</string>
+    <string name="site_rated">Has ratings</string>
+    <string name="site_unrated">Has the book, nobody rated it</string>
+    <string name="site_missing">Doesn\'t have it</string>
+    <string name="site_silent">Doesn\'t answer now</string>
+    <string name="site_not_asked">Not asked yet</string>
+    <string name="may_know_it">These may know it</string>
+    <string name="off_until_chosen">Off until you choose</string>
+    <string name="needs_key">Needs a key of yours</string>
+    <string name="free_account">Free account needed</string>
+    <string name="sign_in">Sign in</string>
+    <string name="cant_sign_in_yet">This version can\'t sign in there yet</string>
+    <string name="only_server_sites">Goodreads, LiveLib, Amazon, Audible</string>
+    <string name="only_server_can">Only a server can ask them</string>
+    <string name="ask_again">Ask again</string>
+    <string name="asking_again">Asking again…</string>
 
     <!-- Back from a shop -->
     <string name="did_you_buy">Did you buy it?</string>

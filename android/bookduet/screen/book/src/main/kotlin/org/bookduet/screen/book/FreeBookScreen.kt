@@ -33,7 +33,7 @@ sealed interface Fetching {
 }
 
 data class FreeTaps(
-    val onScore: () -> Unit,
+    val rating: RatingWays,
     /** Gets it and opens it. */
     val onRead: (FreeBook) -> Unit,
     /** The reader has it already. */
@@ -52,7 +52,7 @@ internal fun FreeBookScreen(state: ElsewhereState, fetching: Fetching?, year: In
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val text = free.texts.find { it.key == chosen } ?: free.texts.firstOrNull()
     Page("D9", stringResource(R.string.free_book), taps.onBack) {
-        item { Head(other.title, other.author, other.cover, state.score, taps.onScore) }
+        item { Head(other.title, other.author, other.cover, state.rating, taps.rating) }
         when {
             state.yours?.hasText == true && fetching == null -> item {
                 Wide(

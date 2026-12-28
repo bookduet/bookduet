@@ -33,7 +33,7 @@ internal fun ElsewhereScreen(state: ElsewhereState, today: LocalDate, taps: Else
     val other = state.other
     val shops = state.shops
     Page("D2", stringResource(R.string.not_in_library), taps.onBack) {
-        item { Head(other.title, byline(other), other.cover, state.score, taps.onScore) }
+        item { Head(other.title, byline(other), other.cover, state.rating, taps.rating) }
         if (state.yours != null) {
             item {
                 GoRow(stringResource(R.string.in_library), taps.onYours, icon = UiR.drawable.ic_library)

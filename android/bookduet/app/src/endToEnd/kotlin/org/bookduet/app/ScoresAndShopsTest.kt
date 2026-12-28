@@ -4,7 +4,6 @@ package org.bookduet.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
-import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.SourcesArea.told
@@ -179,10 +178,5 @@ class ScoresAndShopsTest : Checks() {
         tap("I7", "Sign in with the browser")
         see("I7", "Signed in")
         assertThat(runBlocking { world.database.pastBooks().imports().first() }).isEmpty()
-    }
-
-    private fun Walker.see(code: String, vararg texts: String) {
-        expect(code)
-        texts.forEach { assertWithMessage("$it on $code").that(sees(code, it)).isTrue() }
     }
 }

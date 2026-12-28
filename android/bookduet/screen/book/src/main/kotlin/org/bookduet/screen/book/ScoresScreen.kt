@@ -1,10 +1,12 @@
 package org.bookduet.screen.book
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,32 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import java.text.NumberFormat
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.WhileSubscribed
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import org.bookduet.nav.BookRef
-import org.bookduet.server.BookName
+import org.bookduet.ratings.Rating
 import org.bookduet.server.ScoreDetails
-import org.bookduet.server.asked
-import org.bookduet.server.bookName
-import org.bookduet.server.settled
 import org.bookduet.ui.ActionRow
 import org.bookduet.ui.Heading
 import org.bookduet.ui.LinkText
@@ -55,99 +34,39 @@ import org.bookduet.ui.numberText
 import org.bookduet.ui.ratingsText
 import org.bookduet.ui.scoreText
 
-data class ScoresState(
-    val details: ScoreDetails? = null,
-    /** The reader's own. */
-    val stars: Int? = null,
-    val there: Boolean = true,
-    val busy: Boolean = true,
-    val failed: Boolean = false
-)
-
-@OptIn(ExperimentalCoroutinesApi::class)
-class ScoresModel(
-    private val parts: BookParts,
-    private val more: BookAdvice,
-    private val elsewhere: ElsewhereParts,
-    private val book: BookRef
-) : ViewModel() {
-    private val tries = MutableStateFlow(0)
-
-    /** Null for the moment most answers take. */
-    val state: StateFlow<ScoresState?> = flow {
-        val name = nameOf() ?: return@flow
-        val told = tries.flatMapLatest { more.advice.score(name).asked().settled { it.busy && it.told == null } }
-        emitAll(
-            combine(told, stars(), more.advice.there) { asked, stars, there ->
-                ScoresState(asked.what, stars, there, there && asked.busy, there && asked.failed)
-            }
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
-
-    fun again() = tries.update { it + 1 }
-
-    /** The screen may be left right after a tap, which counts all the same. */
-    fun rate(stars: Int?) {
-        viewModelScope.launch(NonCancellable) {
-            when (book) {
-                is BookRef.Yours -> more.opinions.rate(book.work, stars)
-                is BookRef.Elsewhere -> elsewhere.others.of(book.id).first()?.let { elsewhere.said.rate(it, stars) }
-            }
-        }
-    }
-
-    private suspend fun nameOf(): BookName? = when (book) {
-        is BookRef.Yours -> parts.shelf.book(book.work).first()?.work?.bookName()
-        is BookRef.Elsewhere -> elsewhere.others.of(book.id).first()?.bookName()
-    }
-
-    private fun stars(): Flow<Int?> = when (book) {
-        is BookRef.Yours -> parts.shelf.book(book.work).map { it?.reading?.stars }
-        is BookRef.Elsewhere -> flow {
-            val other = elsewhere.others.of(book.id).first() ?: return@flow emit(null)
-            emitAll(elsewhere.said.of(other).map { it?.stars?.toInt() })
-        }
-    }
-}
-
-data class ScoresTaps(
-    /** Opens the page of the book at one of the sites. */
-    val onSite: (String) -> Unit,
-    val onRate: (Int?) -> Unit,
-    val onServer: () -> Unit,
-    val onAgain: () -> Unit,
-    val onBack: () -> Unit
-)
-
-/** D3 */
+/** D3, or D13 when nobody rated the book. */
 @Composable
 internal fun ScoresScreen(state: ScoresState?, taps: ScoresTaps) {
     val details = state?.details
-    Page("D3", stringResource(R.string.ratings), taps.onBack) {
-        if (state == null) return@Page item { Busy() }
-        if (details != null) {
-            item { InAll(details) }
-            details.sources.forEach { site -> item(key = site.id) { Site(site, taps.onSite) } }
-            item { Note(stringResource(R.string.same_scale)) }
-            if (details.narrations.isNotEmpty()) item { Heading(stringResource(R.string.narrators)) }
-            details.narrations.forEach { one -> item { Narration(one) } }
-        }
+    Page(if (state?.isUnrated == true) "D13" else "D3", stringResource(R.string.ratings), taps.onBack) {
         when {
-            !state.there -> item {
-                Note(stringResource(R.string.scores_need_server))
-                LinkText(stringResource(R.string.add_server), taps.onServer, Modifier.padding(start = 8.dp))
-            }
-            state.failed -> item {
-                Note(stringResource(if (details == null) R.string.no_ratings else R.string.server_silent))
-                LinkText(stringResource(R.string.try_again), taps.onAgain, Modifier.padding(start = 8.dp))
-            }
-            state.busy && details == null -> item { Busy() }
+            state == null -> return@Page item { Busy() }
+            details != null -> behind(details, taps)
+            state.isUnrated -> whyUnrated(state.why, taps)
+            state.rating is Rating.Known || state.rating == Rating.Looking -> if (!state.failed) item { Busy() }
+            else -> item { Box(Modifier.padding(horizontal = Side)) { RatingDoor(state.rating, taps.ways) } }
         }
+        if (state.failed && (details != null || state.rating is Rating.Known)) item { ServerSilent(taps.onAgain) }
         item {
             Heading(stringResource(R.string.yours))
             StarRow(state.stars, taps.onRate, Modifier.padding(horizontal = 12.dp))
         }
+        if (state.isUnrated && state.why.canAsk) item { AskAgain(state.why.isAsking, taps.onAskAgain) }
     }
+}
+
+private fun LazyListScope.behind(details: ScoreDetails, taps: ScoresTaps) {
+    item { InAll(details) }
+    details.sources.forEach { site -> item(key = site.id) { Site(site, taps.onSite) } }
+    item { Note(stringResource(R.string.same_scale)) }
+    if (details.narrations.isNotEmpty()) item { Heading(stringResource(R.string.narrators)) }
+    details.narrations.forEach { one -> item { Narration(one) } }
+}
+
+@Composable
+internal fun ServerSilent(onAgain: () -> Unit) {
+    Note(stringResource(R.string.server_silent))
+    LinkText(stringResource(R.string.try_again), onAgain, Modifier.padding(start = 8.dp))
 }
 
 @Composable

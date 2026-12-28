@@ -11,6 +11,7 @@ import org.bookduet.app.world.HomeServer
 import org.bookduet.app.world.OtherReaders
 import org.bookduet.app.world.PiHeard
 import org.bookduet.app.world.ReadLately
+import org.bookduet.app.world.UnratedAcademy
 import org.bookduet.app.world.work
 import org.bookduet.nav.To
 
@@ -30,6 +31,7 @@ object BookArea : Area('D') {
         from("D1", "D11", "Book", parts = listOf(GuardInShops))
 
         elsewhere()
+        unrated()
 
         tapping("D6", "Not my taste", "keep it out of suggestions") { reading("Белая гвардия")?.notMyTaste == true }
         tapping("D6", "Remove from this phone", "take the server's file from the phone") {
@@ -60,6 +62,14 @@ object BookArea : Area('D') {
         tapping("D8", "Stop", "end the making") { !exists("Being made, 40%") }
         tapping("D8", "Save", "ask for the chapter") { sees("D8", "Waiting for its turn") }
         tapping("D8", "Save the whole book", "ask for the rest") { sees("D8", "Waiting for its turn") }
+    }
+
+    private fun unrated() {
+        walkFrom("B2", "D12", OtherReaders, UnratedAcademy) { tap("B2", "The Academy") }
+        from("D12", "D13", "No ratings yet")
+        tapping("D13", "Ask again", "have the server ask those that had no rating") {
+            soon { world.serverTold.any { (about, said) -> about == "sites" && """"again":true""" in said } }
+        }
     }
 
     private fun elsewhere() {

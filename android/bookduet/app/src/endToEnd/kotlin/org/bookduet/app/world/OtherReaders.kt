@@ -21,7 +21,8 @@ import org.bookduet.store.TasteKind
 
 private const val Ours = "/api/v1/bookduet"
 
-private fun sample(name: String) = checkNotNull(World::class.java.getResource("/$name.json")).readText()
+/** An answer of our server, as docs/bookduet/api has it. */
+internal fun sample(name: String) = checkNotNull(World::class.java.getResource("/$name.json")).readText()
 
 /** Our server with what other readers think, as docs/bookduet/api has it. */
 val OtherReaders = World.Part {
@@ -43,7 +44,7 @@ val OtherReaders = World.Part {
         if (request.target != "$Ours/scores") return@add null
         val asked = Json.decodeFromString<ScoresAsked>(request.body!!.utf8())
         val scores = asked.books.map { Known[it.title] }
-        MockResponse(body = Json.encodeToString(Scores(scores)))
+        MockResponse(body = Json.encodeToString(Scores(scores, settled = scores.indices.toList())))
     }
 }
 

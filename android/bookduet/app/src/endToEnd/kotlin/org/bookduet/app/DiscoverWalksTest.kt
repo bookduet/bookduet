@@ -381,9 +381,4 @@ class DiscoverWalksTest : Checks() {
         }
         assertWithMessage(labels.joinToString()).that(isThere).isTrue()
     }
-
-    private fun Walker.see(code: String, vararg labels: String) {
-        expect(code)
-        labels.forEach { assertWithMessage("$it on $code").that(sees(code, it)).isTrue() }
-    }
 }

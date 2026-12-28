@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertWithMessage
 import org.bookduet.nav.To
 import org.junit.Assert.fail
 
@@ -50,6 +51,12 @@ class Walker(val app: ComposeTestRule, val world: World) {
 
     /** Whether [label] is on [code], after scrolling to it when it must. */
     fun sees(code: String, label: String): Boolean = find(code, has(label)) != null
+
+    /** Every one of [labels] is on [code]. */
+    fun see(code: String, vararg labels: String) {
+        expect(code)
+        labels.forEach { assertWithMessage("$it on $code").that(sees(code, it)).isTrue() }
+    }
 
     fun tap(code: String, label: String, which: SemanticsMatcher = hasClickAction() and isEnabled()) {
         val named = hasText(label) and which

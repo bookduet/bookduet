@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import kotlinx.serialization.json.Json
+import mockwebserver3.MockResponse
 import org.bookduet.app.World
 import org.bookduet.server.AuthorBooks
 import org.bookduet.server.BookName
@@ -33,8 +34,6 @@ private const val MB = 1_000_000L
 
 /** What our server answered the last time it was asked. */
 private suspend fun World.told(question: String, body: String) = database.answers().put(Answer(question, body, day(24)))
-
-private fun sample(name: String) = checkNotNull(World::class.java.getResource("/$name.json")).readText()
 
 /** [count] books nobody draws, to make a number come out. */
 private fun many(
@@ -108,6 +107,25 @@ val RatedBooks = World.Part {
 
 /** All who know books were asked, and nobody has rated this one. */
 val NobodyRated = World.Part { database.books().setScore(work("Черный маг"), null, 0, at = clock.millis()) }
+
+/** A book from a file, opened last, that nobody has rated: our server says who was asked. */
+val UnratedAcademy = World.Part {
+    val academy = FoundBook("academy", "The Academy", "Nathan Hystad", listOf(FoundFile("epub", MB)), language = "en")
+    database.books().add(HomeServer.Id, listOf(academy), day(2))
+    saveOnPhone("The Academy", "/files/academy.epub")
+    reading("The Academy") { it.copy(openedAt = day(24, 22)) }
+    database.books().setScore(work("The Academy"), null, 0, at = clock.millis())
+    val said = sample("sites").replace(Regex("\"at\": \\d+"), "\"at\": ${clock.millis()}")
+    network.add(0) { request ->
+        val isAbout = request.target.endsWith("/bookduet/score") && "The Academy" in request.body!!.utf8()
+        MockResponse(code = 404).takeIf { isAbout }
+    }
+    network.add(0) { request ->
+        if (!request.target.endsWith("/bookduet/sites")) return@add null
+        serverTold += "sites" to request.body!!.utf8()
+        MockResponse(body = said)
+    }
+}
 
 /** Two books that take 640 MB, one of them with audio. */
 val LargeBooks = World.Part {

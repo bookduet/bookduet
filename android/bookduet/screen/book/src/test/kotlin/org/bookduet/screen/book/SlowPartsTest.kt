@@ -106,6 +106,8 @@ class SlowPartsTest {
         next,
         silent(),
         KeptScores(silent(), database.books(), clock, scope),
+        silent(),
+        emptySet(),
         syncing(),
         Country(Settings(database.settings()), ApplicationProvider.getApplicationContext())
     )

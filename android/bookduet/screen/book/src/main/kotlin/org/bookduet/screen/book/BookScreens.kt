@@ -84,7 +84,7 @@ class BookScreens(
                 onOpen = { listen ->
                     if (listen) go.listen(book.work, shown.book.hasText) else go.to(To.Read(book.work))
                 },
-                onScore = { go.to(To.Scores(book)) },
+                rating = go.ratingWays(book, shown.today),
                 onEditions = { go.to(To.Editions(book.work)) },
                 onNarrators = { go.to(To.Narrators(book.work)) },
                 onSave = {
