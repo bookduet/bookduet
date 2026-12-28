@@ -51,10 +51,17 @@ export class LibraryService {
     const works = await this.works.of(books.map(({ book }) => book));
     // Nobody's choices: only the sites that are on for everyone.
     const used = this.info.usedByNobody();
+    const failed: number[] = [];
+    let answered = false;
     for (const [at, { id }] of books.entries()) {
       const work = works[at];
-      if (work && !(await this.info.ahead(work, used))) return;
-      await this.repository.done([id]);
+      const went = work ? await this.info.ahead(work, used) : 'known';
+      if (went === 'closed') return;
+      answered ||= went === 'asked';
+      if (went === 'failed') failed.push(id);
+      else await this.repository.done([id]);
     }
+    // A site that answers others breaks over these books themselves. When it answers nobody, they wait for a better time.
+    if (answered) await this.repository.done(failed);
   }
 }

@@ -120,16 +120,24 @@ export function likeness(one: string, other: string): number {
 const BRACKETS = /[([][^)\]]*[)\]]/g;
 /** Another book than the one it is made from, or several books in one. */
 const OTHER_BOOK =
-  /(?<!\p{L})(?:graphic|comics?|manga|companion|guide|summary|workbook|cookbook|journal|collection|box set|omnibus|stories|novels|young readers edition|графическ\p{L}*|комикс\p{L}*|повести|рассказы|сборник|собрание)(?!\p{L})|\d\s*[-–]\s*\d/iu;
+  /(?<!\p{L})(?:graphic|comics?|manga|companion|guide|summary|workbook|cookbook|journal|collection|box set|omnibus|stories|novels|young\s+(?:readers?['’]?s?|adult)\s+edition|графическ\p{L}*|комикс\p{L}*|повести|рассказы|сборник|собрание)(?!\p{L})|\d\s*[-–]\s*\d/iu;
 /** Words that say what kind of book it is, or praise it. */
 const PRAISE =
-  /(?<!\p{L})(?:novel|novella|thriller|mystery|memoir|sequel|best-?sell\w*|gripping|edition|unabridged|netflix|short story|роман|повесть|издание)(?!\p{L})/iu;
+  /(?<!\p{L})(?:novel|novella|thriller|memoir|sequel|best-?sell\w*|gripping|edition|unabridged|netflix|short story|роман|повесть|издание)(?!\p{L})/iu;
+/** "A Mystery" says what kind of book it is, and "The Mystery at Lilac Inn" is one of a series. */
 const EXPLAINS =
-  /^(?:how|why)\s|^(?:the|an?)\s+(?:\p{L}+\s+){0,3}(?:tale|story|history|biography|introduction|science|art|making)\s+(?:of|to|behind)\s/iu;
+  /^an?\s(?:.*\s)?mystery(?=$|[.,(])|^(?:how(?!\s+to\s)|why)\s|^(?:the|an?)\s+(?:\p{L}+\s+){0,3}(?:tale|story|history|biography|introduction|science|art|making)\s+(?:of|to|behind)\s/iu;
 const VOLUME = 'book|vol\\.?|volume|part|книга|том|часть';
 const IN_SERIES = new RegExp(`\\S\\s+(?:${VOLUME})\\s+\\S+$|^(?:\\p{L}\\S*\\s+){1,4}\\d{1,2}$`, 'iu');
 /** "Volume 2", "Роман. Том 2": a part of the book, not its place in a series. */
 const PART_OF_IT = new RegExp(`^(?:(?:an?\\s+)?(?:novel|роман)[.,]?\\s+)?(?:${VOLUME})\\s+\\S`, 'iu');
+/** In brackets "Book 2" is mostly a place in a series, and "Volume 2" is not. */
+const PART_INSIDE = /[([]\s*(?:vol\.?|volume|part|том|часть)\s+\S/iu;
+/** "Book Four", "Book IV", "Книга вторая" */
+const NUMBER_IN_WORDS = new RegExp(
+  `(?<!\\p{L})(?:${VOLUME})\\s+(?:[ivx]+(?!\\p{L})|one|two|three|four|five|six|seven|eight|nine|ten|перв|втор|трет|четв|пят|шест|седьм|восьм|девят|десят)`,
+  'iu',
+);
 
 /** Whether a subtitle only says what kind of book it is, or its place in a series, and so is no part of its name. */
 function describes(subtitle: string): boolean {
@@ -167,8 +175,9 @@ export function bareTitle(title: string): string {
 
 /** One author finds more than several. "Аркадий и Борис Стругацкие" stay together, as the first alone has no surname. */
 function searchedAuthor(author: string): string {
-  const first = firstAuthor(author);
-  return plainWords(first).length === 1 ? author : first;
+  const [together] = author.split(/\s*[;/]/);
+  const first = firstAuthor(together);
+  return plainWords(first).length === 1 ? together : first;
 }
 
 const MOST_SEARCHED = 2;
@@ -197,6 +206,12 @@ function otherVolume(one: string, other: string): boolean {
 
 /** A subtitle may be missing and a letter may be wrong, but volume 2 isn't volume 3. */
 export function titlesAlike(one: string, other: string): Likeness {
+  const likeness = namesAlike(one, other);
+  const isOther = (title: string) => (title.match(BRACKETS) ?? []).some((inside) => OTHER_BOOK.test(inside) || PART_INSIDE.test(inside));
+  return isOther(one) === isOther(other) ? likeness : weaker(likeness, 'maybe');
+}
+
+function namesAlike(one: string, other: string): Likeness {
   const [a, b] = [titleKey(one), titleKey(other)];
   if (!a || !b) return 'no';
   if (a === b) return otherVolume(one, other) ? 'no' : 'sure';
@@ -207,7 +222,7 @@ export function titlesAlike(one: string, other: string): Likeness {
     // Two books of a series may differ only in how they are described.
     if (a !== bareA && b !== bareB) return 'maybe';
     // "Queste: Septimus Heap Book 4" is Queste, and "The Dark Tower: Wizard and Glass Book 4" isn't The Dark Tower.
-    const numbered = [apartA, apartB].filter(({ behind }) => numbers(behind.replace(EDITION, ' ')));
+    const numbered = [apartA, apartB].filter(({ behind }) => numbers(behind.replace(EDITION, ' ')) || NUMBER_IN_WORDS.test(behind));
     return numbered.length === 0 || (numbers(apartA.inside) && numbers(apartB.inside)) ? 'sure' : 'maybe';
   }
   if (numbers(a) !== numbers(b)) return 'no';

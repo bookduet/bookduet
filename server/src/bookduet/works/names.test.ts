@@ -55,8 +55,14 @@ describe('names', () => {
     ]);
   });
 
-  it('keeps two authors with one surname together', () =>
-    expect(searchedBy([{ title: 'Roadside Picnic', author: 'Arkady and Boris Strugatsky' }])[0].author).toBe('Arkady and Boris Strugatsky'));
+  it.each([
+    // Two with one surname stay together.
+    ['Arkady and Boris Strugatsky', 'Arkady and Boris Strugatsky'],
+    ['Arkady & Boris Strugatsky; A translator', 'Arkady & Boris Strugatsky'],
+    ['Homer; Emily Wilson', 'Homer'],
+    ['King, Stephen; Straub, Peter', 'King, Stephen'],
+    ['Terry Pratchett and Neil Gaiman', 'Terry Pratchett'],
+  ])('%s is searched as %s', (author, searched) => expect(searchedBy([{ title: 'A book', author }])[0].author).toBe(searched));
 
   it.each([
     ['Михаил Булгаков', 'Bulgakov, Mikhail', 'sure'],
@@ -140,6 +146,32 @@ describe('names', () => {
     ['two numbers in the series', book('Queste: Septimus Heap Book 4', 'Angie Sage'), book('Queste (Septimus Heap, #3)', 'Angie Sage'), 'no'],
     ['two different descriptions', book('Sara: A gripping novel', 'Esther Hicks'), book('Sara: A novel of the law', 'Esther Hicks'), 'maybe'],
     ['a part that has a name', book('Extinction Point: Kings', 'Paul Jones'), book('Extinction Point', 'Paul Jones'), 'maybe'],
+    [
+      'a book of a series named after its first',
+      book('How to Train Your Dragon: How to Be a Pirate', 'Cressida Cowell'),
+      book('How to Train Your Dragon', 'Cressida Cowell'),
+      'maybe',
+    ],
+    ['a part that is a mystery', book('Nancy Drew: The Mystery at Lilac Inn', 'Carolyn Keene'), book('Nancy Drew', 'Carolyn Keene'), 'maybe'],
+    ['a description as a mystery', book('Still Life: A Cozy Mystery', 'Louise Penny'), book('Still Life', 'Louise Penny'), 'sure'],
+    ['a part numbered in words', book('The Dark Tower: Wizard and Glass Book Four', 'Stephen King'), book('The Dark Tower', 'Stephen King'), 'maybe'],
+    ['a part with a Roman number', book('The Dark Tower: Wizard and Glass Book IV', 'Stephen King'), book('The Dark Tower', 'Stephen King'), 'maybe'],
+    [
+      'a Russian part numbered in words',
+      book('Тихий Дон: Роман в четырех книгах. Книга вторая', 'Михаил Шолохов'),
+      book('Тихий Дон', 'Михаил Шолохов'),
+      'maybe',
+    ],
+    ['a graphic novel in brackets', book('Dune (The Graphic Novel)', 'Frank Herbert'), book('Dune', 'Frank Herbert'), 'maybe'],
+    ['two graphic novels', book('Dune (The Graphic Novel)', 'Frank Herbert'), book('Dune (Graphic Novel)', 'Frank Herbert'), 'sure'],
+    ['a volume in brackets and the whole', book('War and Peace (Volume 2)', 'Leo Tolstoy'), book('War and Peace', 'Leo Tolstoy'), 'maybe'],
+    [
+      'one for children, in curly quotes',
+      book('Hidden Figures: Young Readers’ Edition', 'Margot Shetterly'),
+      book('Hidden Figures', 'Margot Shetterly'),
+      'maybe',
+    ],
+    ['one for the young', book('Unbroken: The Young Adult Edition', 'Laura Hillenbrand'), book('Unbroken', 'Laura Hillenbrand'), 'maybe'],
     ['another volume', book('Amber 2', 'Roger Zelazny'), book('Amber 3', 'Roger Zelazny'), 'no'],
     ['another book of the author', book('Dune', 'Frank Herbert'), book('Dune Messiah', 'Frank Herbert'), 'no'],
     ['the same title by another', book('Избранное', 'Михаил Булгаков'), book('Избранное', 'Антон Чехов'), 'no'],
@@ -169,7 +201,7 @@ describe('names', () => {
     ],
     ['a Russian title with a number', book('Метро 2033 (Метро, #1)', 'Дмитрий Глуховский'), book('Метро 2033', 'Дмитрий Глуховский'), 'sure'],
     ['a volume and an edition', book('Dune (Dune Chronicles #1)', 'Frank Herbert'), book('Dune (40th Anniversary Edition)', 'Frank Herbert'), 'sure'],
-    ['a volume and a Russian edition', book('Дюна (том 1)', 'Фрэнк Герберт'), book('Дюна (5-е издание)', 'Фрэнк Герберт'), 'sure'],
+    ['a volume and a Russian edition', book('Дюна (книга 1)', 'Фрэнк Герберт'), book('Дюна (5-е издание)', 'Фрэнк Герберт'), 'sure'],
     ['volumes with ordinals', book('Дозор (1-я книга)', 'Сергей Лукьяненко'), book('Дозор (2-я книга)', 'Сергей Лукьяненко'), 'no'],
     ['volumes of a title with a number', book('Метро 2033 (том 1)', 'Дмитрий Глуховский'), book('Метро 2033 (том 2)', 'Дмитрий Глуховский'), 'no'],
     ['editions of two years', book('Emma (1815)', 'Jane Austen'), book('Emma (2003)', 'Jane Austen'), 'sure'],

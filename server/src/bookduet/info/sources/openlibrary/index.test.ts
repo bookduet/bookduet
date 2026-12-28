@@ -1,4 +1,5 @@
 import { fakeAsk, wanted } from '../../../../../test/bookduet/fake-ask';
+import { SiteProblem } from '../../info-source';
 import { OpenLibrary } from '.';
 
 const doc = { key: '/works/OL28W', title: 'Wager', author_name: ['David Green'], editions: { docs: [{ title: 'The Wager' }] } };
@@ -20,5 +21,27 @@ describe('Open Library', () => {
     const { ask, asked } = fakeAsk({ 'isbn:': { docs: [] }, 'search.json': { docs: [doc] } });
     expect(await library.find(wanted('The Wager', 'David Green', { isbns: ['9780000000033'] }), ask)).toMatchObject({ id: 'OL28W' });
     expect(asked).toHaveLength(2);
+  });
+
+  describe('reading its file', () => {
+    const rows = Array.from({ length: 400 }, (_, at) => ({ id: at + 1 }));
+    const where = () => Object.assign(Promise.resolve([]), { orderBy: () => Promise.resolve(rows) });
+    const full = { $count: () => Promise.resolve(0), transaction: () => Promise.resolve(), select: () => ({ from: () => ({ where }) }) };
+    /** How many of the 8 answers came when [isBroken] says which didn't. */
+    const read = async (isBroken: (at: number) => boolean, kind: 'broken' | 'busy' = 'broken') => {
+      const { ask } = fakeAsk({ dump: [] });
+      let at = 0;
+      ask.json = <T>() => (isBroken(at++) ? Promise.reject(new SiteProblem(kind, 'status')) : Promise.resolve({ docs: [doc] } as T));
+      let answers = 0;
+      for await (const some of new OpenLibrary(full as never).file.read(ask)) answers += some.length;
+      return answers;
+    };
+
+    it('leaves out what one bad answer had', async () => expect(await read((at) => at === 3 || at === 5)).toBe(6));
+
+    it('stops when the site is down or has had enough', async () => {
+      await expect(read((at) => at > 1)).rejects.toThrow('status');
+      await expect(read((at) => at === 1, 'busy')).rejects.toThrow('status');
+    });
   });
 });

@@ -15,6 +15,8 @@ const FIELDS =
 /** Rated often enough to be known before anyone has the book: some 74,000 books, in half an hour. Asked for one by one they would take days. */
 const WORTH_KNOWING = 2;
 const PER_REQUEST = 50;
+/** One bad answer in between leaves out its 50 books, and so many in a row mean that the site is down. */
+const MOST_BROKEN = 5;
 
 export interface Doc {
   key: string;
@@ -120,9 +122,19 @@ export class OpenLibrary implements InfoSource {
       .from(openLibraryCounts)
       .where(sql`${openLibraryCounts.ratings} >= ${WORTH_KNOWING}`)
       .orderBy(sql`${openLibraryCounts.ratings} desc`);
+    let broken = 0;
     for (let at = 0; at < best.length; at += PER_REQUEST) {
       const keys = best.slice(at, at + PER_REQUEST).map((row) => `"/works/OL${row.id}W"`);
-      yield await this.withNumbers(await this.docs({ q: `key:(${keys.join(' OR ')})`, limit: String(PER_REQUEST) }, ask));
+      let docs: Found[];
+      try {
+        docs = await this.docs({ q: `key:(${keys.join(' OR ')})`, limit: String(PER_REQUEST) }, ask);
+        broken = 0;
+      } catch (error) {
+        const goesOn = !(error instanceof SiteProblem) || error.kind === 'broken';
+        if (!goesOn || ++broken === MOST_BROKEN) throw error;
+        continue;
+      }
+      yield await this.withNumbers(docs);
     }
   }
 

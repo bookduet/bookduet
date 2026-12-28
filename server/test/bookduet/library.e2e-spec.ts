@@ -54,16 +54,28 @@ describe('Looking up the whole library', () => {
     expect(fantlab()).toBe(before);
   });
 
+  it('looks a book up again when the site broke down, and passes one by that breaks it every time', async () => {
+    await add('Владения Хаоса', 'Роджер Желязны');
+    const { 'api.fantlab.ru': usual } = world.sites;
+    world.sites['api.fantlab.ru'] = () => new Response('', { status: 500 });
+    await library.everyMinute();
+    expect(await state()).toMatchObject({ done: 2, all: 3 });
+    await add('Ампир «В»', 'Виктор Пелевин');
+    world.sites['api.fantlab.ru'] = usual;
+    await library.everyMinute();
+    expect(await state()).toMatchObject({ done: 4, all: 4 });
+  });
+
   it('goes on with the same book when the site was silent, and stops when it is turned off', async () => {
     await add('Знак Единорога', 'Роджер Желязны');
     const { 'api.fantlab.ru': usual } = world.sites;
     world.sites['api.fantlab.ru'] = () => new Response('', { status: 429 });
     await library.everyMinute();
     await library.everyMinute();
-    expect(await state()).toMatchObject({ on: true, done: 2, all: 3 });
+    expect(await state()).toMatchObject({ on: true, done: 4, all: 5 });
     world.sites['api.fantlab.ru'] = usual;
     expect((await world.ask('PUT', 'library', { on: false })).status).toBe(204);
     await library.everyMinute();
-    expect(await state()).toMatchObject({ on: false, done: 2, all: 3 });
+    expect(await state()).toMatchObject({ on: false, done: 4, all: 5 });
   });
 });

@@ -25,6 +25,9 @@ const AT_ONCE = 6;
 /** What a site said of a book: nobody rated it there, it doesn't have it, it wasn't asked yet, or it can't be asked. */
 export type Reply = 'Rated' | 'Unrated' | 'Missing' | 'NotYet' | 'Silent' | 'Off' | 'SignIn';
 
+/** How looking a book up went: a site was asked, there was nothing to ask, a site broke down, or one has had enough for today. */
+export type Ahead = 'asked' | 'known' | 'failed' | 'closed';
+
 /** Asks the sites a reader uses, and remembers what they say. */
 @Injectable()
 export class InfoService {
@@ -59,6 +62,8 @@ export class InfoService {
   async change(userId: number, id: string, change: Change): Promise<boolean> {
     if (!this.sources.find(id)) return false;
     await this.choices.change(userId, id, change);
+    // What waits is with the choices of when it was asked for. It is asked for again when someone sees the book.
+    if (change.on === false || change.lists === false) this.waiting.clear();
     // One that was just turned on may need its file first.
     this.filesCheckedAt = 0;
     this.readFiles();
@@ -97,22 +102,24 @@ export class InfoService {
         if (!answers(each)) return { source, reply: 'SignIn' };
         if (fact)
           return { source, fact, reply: fact.ratings > 0 ? 'Rated' : work.ids.some((one) => one.source === source.id) ? 'Unrated' : 'Missing' };
-        const silent = !this.sites.open(source, each.token) || Date.now() < (this.failed.get(findOf(work, each)) ?? 0);
+        const silent = !this.sites.open(source, each.token) || this.hasFailed(work, each);
         return { source, reply: silent ? 'Silent' : 'NotYet' };
       });
   }
 
-  /** For a book of the library nobody has looked at. False when a site has had enough for today. */
-  async ahead(work: Work, used: readonly Used[]): Promise<boolean> {
+  /** For a book of the library nobody has looked at. */
+  async ahead(work: Work, used: readonly Used[]): Promise<Ahead> {
     // What a site gives in a file is known already.
     const able = used.filter(({ source }) => source.kind === 'Ratings' && !source.askFirst && !source.needsLogin && !source.file);
     const known = await this.repository.facts([work.id]);
-    for (const each of able.filter((one) => due(one, known, false))) {
+    const asking = able.filter((one) => due(one, known, false));
+    for (const each of asking) {
       const isOpen = () => this.sites.open(each.source, each.token, false);
       if (isOpen()) await this.look(work, each, false);
-      if (!isOpen()) return false;
+      if (!isOpen()) return 'closed';
     }
-    return true;
+    if (asking.some((each) => this.hasFailed(work, each))) return 'failed';
+    return asking.length > 0 ? 'asked' : 'known';
   }
 
   /** For many books at once: asks the sites that allow it in the background, book by book. Gives the ones it is still busy with. */
@@ -122,7 +129,8 @@ export class InfoService {
     const facts = new Map(works.map((work): [number, Fact[]] => [work.id, []]));
     for (const fact of known) facts.get(fact.workId)?.push(fact);
     for (const work of works) {
-      const isDue = (each: Used) => due(each, facts.get(work.id) ?? [], false) && this.sites.open(each.source, each.token, false);
+      const isDue = (each: Used) =>
+        due(each, facts.get(work.id) ?? [], false) && this.sites.open(each.source, each.token, false) && !this.hasFailed(work, each);
       if (this.waiting.has(work.id) || this.working.has(work.id) || !allowed.some(isDue)) continue;
       const [oldest] = this.waiting.keys();
       if (this.waiting.size >= MOST_WAITING) this.waiting.delete(oldest);
@@ -226,6 +234,11 @@ export class InfoService {
     await this.once(findOf(work, used), used, ask, opened);
   }
 
+  /** So lately that it isn't asked again yet. */
+  private hasFailed(work: Work, used: Used): boolean {
+    return Date.now() < (this.failed.get(findOf(work, used)) ?? 0);
+  }
+
   private async work(): Promise<void> {
     this.busy++;
     try {
@@ -276,7 +289,8 @@ export class InfoService {
     if (Date.now() < (this.failed.get(question) ?? 0) || !this.sites.open(source, token, urgent)) return Promise.resolve();
     const running = this.quietly(used, question.split('|')[0], run)
       .then((well) => {
-        if (well) return;
+        // When lists have had their part of the day, someone who opens the book may still ask.
+        if (well || (!urgent && this.sites.open(source, token) && !this.sites.open(source, token, false))) return;
         if (this.failed.size > MOST_WAITING) this.failed.clear();
         // A large file isn't fetched again and again.
         this.failed.set(question, Date.now() + (question.startsWith('file|') ? DAY : HOUR));

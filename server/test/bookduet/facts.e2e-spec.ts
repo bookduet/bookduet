@@ -104,6 +104,33 @@ describe("The server's facts about books", () => {
     await vi.waitFor(() => expect(asked()).toBe(1));
   });
 
+  it('is no longer looking when a site broke down, and asks nobody whom the reader has just turned off', async () => {
+    const { 'api.fantlab.ru': fantlab, 'www.goodreads.com': goodreads } = world.sites;
+    const mine = await someone();
+    const looking = async (book: object) => ((await world.ask('POST', 'scores', { books: [book] }, mine)).body as Scores).looking;
+    const count = (host: string) => world.asked.filter((address) => address.includes(host)).length;
+    world.asked.length = 0;
+    world.sites['api.fantlab.ru'] = () => new Response('', { status: 500 });
+    const broken = { title: 'A site breaks over it', author: 'Nobody Knows' };
+    expect(await looking(broken)).toEqual([0]);
+    await vi.waitFor(async () => expect(await looking(broken)).toEqual([]), 10_000);
+    expect(count('fantlab')).toBe(1);
+    // All that work in the background are kept busy, so what comes after them waits.
+    let goOn = () => {};
+    const held = new Promise<void>((go) => (goOn = go));
+    world.sites['api.fantlab.ru'] = async (address, init) => held.then(() => fantlab(address, init));
+    world.sites['www.goodreads.com'] = () => [];
+    await world.ask('PUT', 'sources/goodreads', { on: true, lists: true }, mine);
+    const many = Array.from({ length: 12 }, (_, at) => ({ title: `One of ${'abcdefghijkl'[at]} many`, author: 'Nobody Knows' }));
+    await world.ask('POST', 'scores', { books: many }, mine);
+    await world.ask('PUT', 'sources/goodreads', { on: false }, mine);
+    goOn();
+    await vi.waitFor(() => expect(count('goodreads')).toBeGreaterThan(0), 10_000);
+    await new Promise((later) => setTimeout(later, 300));
+    expect(count('goodreads')).toBeLessThanOrEqual(6);
+    Object.assign(world.sites, { 'api.fantlab.ru': fantlab, 'www.goodreads.com': goodreads });
+  });
+
   it('knows a book by its translation, its spelling, its number and its key', async () => {
     const [{ key }] = (await scores([GUNS])) as [{ key: string }];
     const same = [
