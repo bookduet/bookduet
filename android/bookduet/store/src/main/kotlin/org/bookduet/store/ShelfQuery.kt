@@ -25,7 +25,10 @@ object ShelfQuery {
         Title("works.sortTitle, works.id"),
         Author("works.sortAuthor, works.sortTitle, works.id"),
         Score("works.score DESC, works.ratings DESC, works.id"),
-        Added("works.addedAt DESC, works.id DESC")
+        Added("works.addedAt DESC, works.id DESC"),
+
+        /** For a search that finds no more than a few thousand: what is called just that, then what begins with it. */
+        Closest("works.called = ? DESC, works.sortTitle LIKE ? || '%' DESC, works.sortTitle, works.id")
     }
 
     /** The same choice of books, asked for in three ways. */
@@ -91,11 +94,19 @@ object ShelfQuery {
         if (ratings != null) where += "works.ratings BETWEEN ${ratings.first} AND ${ratings.last}"
         if (rated != null) where += "works.score >= ${rated - Rounded}"
         val from = "FROM works LEFT JOIN readings ON readings.work = works.id WHERE ${where.joinToString(" AND ")}"
+        val (sorted, asked) = sorting(order, text)
         return Question(
-            question("SELECT works.* $from ORDER BY ${order.sql}", bound),
+            question("SELECT works.* $from ORDER BY ${sorted.sql}", bound + asked),
             question("SELECT count(*) $from", bound),
             question("SELECT works.id $from", bound)
         )
+    }
+
+    /** The order, and what is bound in it. Nothing is close to no search. */
+    private fun sorting(order: Order, text: String): Pair<Order, List<Any>> = when {
+        order != Order.Closest -> order to emptyList()
+        matchOf(text) == null -> Order.Title to emptyList()
+        else -> order to listOf(calledOf(text), plainText(text))
     }
 
     /** What a name must be like to start one of its words with [text]. */

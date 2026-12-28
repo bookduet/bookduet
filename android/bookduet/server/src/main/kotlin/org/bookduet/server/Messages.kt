@@ -104,10 +104,18 @@ data class KnownBook(
     val minutes: Int? = null,
     /** Names of the shops that have it. */
     val shops: List<String> = emptyList(),
+    /** What else it is called in this language. */
+    val names: List<Name> = emptyList(),
     /** Why it is suggested, in words that follow "You liked". Null outside suggestions. */
     val because: List<String> = emptyList(),
     val themes: List<String> = emptyList()
-)
+) {
+    @Serializable
+    data class Name(val title: String, val author: String)
+
+    /** Every title and author the reader's own may have. */
+    val called: List<Pair<String, String>> get() = listOf(title to author) + names.map { it.title to it.author }
+}
 
 @Serializable
 data class KnownAuthor(val name: String, val books: Int, val score: Double? = null)

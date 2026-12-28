@@ -1,5 +1,6 @@
 package org.bookduet.screen.discover
 
+import org.bookduet.library.ShelfBook
 import org.bookduet.nav.To
 
 /** What a tap on a book in a row does. */
@@ -27,5 +28,7 @@ data class SearchTaps(
     val onRemember: (String) -> Unit,
     val onForget: (String) -> Unit,
     /** Looks for the words in the reader's browser. */
-    val onElsewhere: (String) -> Unit
+    val onElsewhere: (String) -> Unit,
+    /** One of the reader's own is on the screen. */
+    val onSeen: (ShelfBook) -> Unit
 )

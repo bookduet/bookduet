@@ -27,6 +27,8 @@ enum class Order { Opened, Title, Author, Score, Added }
 data class Shown(
     val order: Order = Order.Opened,
     val text: String = "",
+    /** Whether what is called just like [text] comes first, whatever the [order]. */
+    val closest: Boolean = false,
     val saved: Boolean = false,
     val audio: Boolean = false,
     val unread: Boolean = false,

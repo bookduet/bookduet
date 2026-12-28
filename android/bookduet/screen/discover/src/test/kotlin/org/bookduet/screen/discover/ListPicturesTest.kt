@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 class ListPicturesTest {
     private val today = LocalDate.of(2026, 12, 24)
     private val done = LoadState.NotLoading(endOfPaginationReached = true)
-    private val taps = SearchTaps({}, {}, {}, {}, {}, {})
+    private val taps = SearchTaps({}, {}, {}, {}, {}, {}, {})
 
     private fun <T : Any> pages(all: List<T>) = flowOf(PagingData.from(all, LoadStates(done, done, done)))
 
@@ -99,7 +99,7 @@ class ListPicturesTest {
         val state = SearchState(
             "пелевин",
             other = listOf(
-                Suggestion(known("Омон Ра") { copy(shops = listOf("A shop"), audio = true) }),
+                Suggestion(known("Омон Ра") { copy(shops = listOf("A shop"), audio = true, score = 4.2, ratings = 52_000) }),
                 Suggestion(known("Generation «П»") { copy(shops = listOf("A shop", "Another shop")) })
             ),
             authors = listOf(AuthorAtHand(KnownAuthor("Виктор Пелевин", 42), 2)),

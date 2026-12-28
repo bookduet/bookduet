@@ -79,7 +79,7 @@ class NewsFinder(
         remember(topic, (before.orEmpty() + out.map { it.key }).distinct())
         if (before == null) return emptyList()
         val new = out.filter { it.key !in before }
-        val had = nexts.yours(new.map { it.title to it.author })
+        val had = nexts.yoursOfAny(new.map { it.called })
         return new.filterIndexed { index, _ -> index !in had }
     }
 

@@ -78,7 +78,7 @@ class SeriesViewModel(
         parts.shelf.inSeries(name, author).onEach { all -> parts.scores.wanted(all.map { it.work }) },
         known
     ) { yours, books ->
-        val same = next.yours(books.map { it.title to it.author })
+        val same = next.yoursOfAny(books.map { it.called })
         SeriesState(name, author, partsOf(yours, books, same), LocalDate.now(clock))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 }

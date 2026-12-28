@@ -127,6 +127,13 @@ abstract class Nexts {
         return books.indices.mapNotNull { at -> (same[names[at]] ?: alike[books[at]])?.let { at to it } }.toMap()
     }
 
+    /** The same of books that each go by several names. The first of them that the reader has counts. */
+    suspend fun yoursOfAny(books: List<List<Pair<String, String>>>): Map<Int, Long> {
+        val names = books.flatMapIndexed { at, all -> all.map { at to it } }
+        val found = yours(names.map { it.second })
+        return buildMap { names.forEachIndexed { index, (at, _) -> found[index]?.let { putIfAbsent(at, it) } } }
+    }
+
     /** Books from before [Work.called] was kept. */
     @Query("SELECT '' AS called, id, title, author FROM works WHERE called IS NULL LIMIT :limit")
     protected abstract suspend fun uncalled(limit: Int): List<Called>

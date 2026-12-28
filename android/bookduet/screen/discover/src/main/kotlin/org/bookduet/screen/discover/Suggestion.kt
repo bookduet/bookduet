@@ -70,7 +70,7 @@ class BooksAtHand(private val next: NextReads, private val others: Others, said:
         .distinctUntilChanged()
 
     suspend fun suggestions(books: List<KnownBook>): List<Suggestion> {
-        val yours = next.yoursOnShelf(books.map { it.title to it.author })
+        val yours = next.yoursOnShelf(books.map { it.called })
         return books.mapIndexed { index, book -> Suggestion(book, yours[index]) }
     }
 

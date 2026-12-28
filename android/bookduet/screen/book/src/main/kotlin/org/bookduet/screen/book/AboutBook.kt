@@ -129,7 +129,7 @@ class AboutViewModel(
 
     private suspend fun alikeOf(about: About?): List<AlikeBook> {
         val books = about?.alike.orEmpty()
-        val yours = more.next.yours(books.map { it.title to it.author })
+        val yours = more.next.yoursOfAny(books.map { it.called })
         return books.mapIndexed { index, book -> AlikeBook(book.title, book.cover, yours[index], book) }
     }
 

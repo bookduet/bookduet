@@ -99,7 +99,10 @@ private fun Results(state: SearchState, yours: LazyPagingItems<ShelfBook>, taps:
         part(Part.Yours, yours.itemCount) {
             val count = if (Part.Yours in open) yours.itemCount else minOf(yours.itemCount, Few)
             items(count, key = yours.itemKey { "yours ${it.work.id}" }) { index ->
-                yours[index]?.let { OwnRow(it, taps.go) }
+                yours[index]?.let { book ->
+                    LaunchedEffect(book.work.id) { taps.onSeen(book) }
+                    OwnRow(book, taps.go)
+                }
             }
         }
         part(Part.Free, state.free.size) {
@@ -158,7 +161,8 @@ private fun FreeRow(one: Suggestion, onOpen: (Suggestion) -> Unit) = PlainRow(
         one.book.author.ifBlank { null },
         if (one.book.audio) stringResource(R.string.audiobook) else null
     ).joinToString(", "),
-    start = { Cover(one.book.title, one.cover, width = 44.dp, square = one.book.audio) }
+    start = { Cover(one.book.title, one.cover, width = 44.dp, square = one.book.audio) },
+    below = one.score?.let { { Rating(one) } }
 ) { LinkText(stringResource(R.string.get), { onOpen(one) }) }
 
 /** Its shops say whether it is worth a look, so they are there instead of who wrote it when they are known. */
@@ -169,7 +173,8 @@ private fun OtherRow(one: Suggestion, onOpen: (Suggestion) -> Unit) = PlainRow(
     (
         one.book.shops.ifEmpty { listOf(one.book.author) } +
             listOfNotNull(if (one.book.audio) stringResource(R.string.book_and_audio) else null)
-        ).joinToString(", ")
+        ).joinToString(", "),
+    below = one.score?.let { { Rating(one) } }
 ) { LinkText(stringResource(R.string.get), { onOpen(one) }) }
 
 @Composable

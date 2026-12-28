@@ -8,7 +8,7 @@ import type { Counted, Order } from '../score/order';
 import { narrationScore, onOurScale, scoreOf, TYPICAL, type Mark } from '../score/score';
 import { genreName, genreOf } from '../works/genres';
 import { isbnsOf, languageOf } from '../works/names';
-import { keyOf, seriesOf, shownName, type Author, type Work } from '../works/work';
+import { keyOf, otherNames, seriesOf, shownName, type Author, type Work } from '../works/work';
 import { WorksService, type Asked } from '../works/works.service';
 import { AdviceRepository, type Wish } from './advice.repository';
 import { Kept } from './kept';
@@ -277,12 +277,15 @@ export class AdviceService {
     return works.map((work) => {
       const counted = facts.get(work.id)!.filter((fact) => !only || only.some((each) => each.source === fact.source));
       const score = scoreOf(marksOf(counted));
-      const { title, author, language } = shownName(work, languages);
+      const shown = shownName(work, languages);
+      const { title, author, language } = shown;
+      const names = otherNames(work, shown);
       const sold = shops.filter((shop) => work.ids.some((each) => each.source === shop.id)).map((shop) => shop.name);
       const { number, year, cover, minutes } = work;
       return said<KnownBook>({
         ...{ key: keyOf(work.id), title, author, series: seriesOf(work, language), number, language: language ?? work.language, year, cover },
         ...{ score: score?.score, ratings: score?.ratings, audio: work.audio || undefined, minutes, shops: sold.length > 0 ? sold : undefined },
+        ...{ names: names.length > 0 ? names : undefined },
       });
     });
   }

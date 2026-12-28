@@ -181,6 +181,15 @@ class BooksTest {
         assertThat(first(books.shelf(ShelfQuery.of(ShelfQuery.Order.Added))).first()).isEqualTo(about.title)
     }
 
+    @Test
+    fun `a search has first what is called just that, then what begins with it`() = runTest {
+        fun of(title: String) = FoundBook(title, title, "Hugh Howey", listOf(FoundFile("epub")))
+        val all = listOf("Died in the Wool", "Wool Omnibus", "Wool (Wool Trilogy Series)", "Dust (Wool Trilogy Series)")
+        books.add("s", all.map(::of), now = 1)
+        assertThat(first(books.shelf(ShelfQuery.of(ShelfQuery.Order.Closest, "wool"))))
+            .containsExactly(all[2], all[1], all[0], all[3]).inOrder()
+    }
+
     private suspend fun titles(text: String) = books.search(text).map { it.title }
 
     private suspend fun first(list: PagingSource<Int, WorkOnShelf>): List<String> {

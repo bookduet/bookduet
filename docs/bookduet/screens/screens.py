@@ -112,7 +112,7 @@ filt = f'''{P}<div class="h" style="margin-top:6px">Best fantasy</div></div><div
 search = f'''{P}<div class="tb"><div class="search" style="color:var(--ink)">{ic("se")}пелевин</div></div>{h("Yours")}
 <div class="cont">{cov("ampir",34,52)}<div class="fx"><b class="b">Ампир «В»</b><div class="meta">{rate("4.0","44K")}</div></div><em>On phone</em></div>
 <div class="cont" style="margin-top:9px">{cov("anan",34,52)}<div class="fx"><b class="b">Ананасная вода</b><div class="meta">{rate("4.1","31K")}</div></div><em>On server</em></div>
-{h("Other books")}{li("bo","Омон Ра","Litres, book and audiobook",GET)}{li("bo","Generation «П»","Litres, Yandex Books",GET)}
+{h("Other books")}{li("bo","Омон Ра","Litres, book and audiobook" + rate("4.2","52K"),GET)}{li("bo","Generation «П»","Litres, Yandex Books" + rate("4.1","90K"),GET)}
 {h("Authors")}{li("us","Виктор Пелевин","2 yours, 40 more",CH,True)}</div>''' + nav("Discover")
 why = f'''{P}<div class="h" style="margin-top:22px">Loved in your genres</div><div class="shelf">{cov("anan",66,100)}{cov("ampir",66,100)}{cov("courts",66,100)}</div></div><div class="dim"></div>
 <div class="sheet"><div class="cont">{cov("anan",42,64)}<div class="fx"><b class="b">Ананасная вода для прекрасной дамы</b><div class="meta">{rate("4.1","31K")}</div></div></div>

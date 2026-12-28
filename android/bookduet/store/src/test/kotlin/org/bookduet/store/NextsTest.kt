@@ -84,6 +84,19 @@ class NextsTest {
     }
 
     @Test
+    fun `a book is the reader's own by any of its names`() = runTest {
+        add(book("The Hobbit", author = "J. R. R. Tolkien"), book("Emma", author = "Jane Austen"))
+        val yours = nexts.yoursOfAny(
+            listOf(
+                listOf("Dracula" to "Bram Stoker"),
+                listOf("The Hobbit or There and Back Again", "The Hobbit").map { it to "J.R.R. Tolkien" },
+                listOf("The Hobbit" to "Jude Fisher")
+            )
+        )
+        assertThat(yours).containsExactly(1, id("The Hobbit"))
+    }
+
+    @Test
     fun `the one that is written the same goes first`() = runTest {
         add(book("Wool (Silo, #1)", author = "Hugh Howey"), book("Wool", author = "Hugh Howey"))
         assertThat(nexts.yours(listOf("Wool" to "Hugh Howey"))).containsExactly(0, id("Wool"))

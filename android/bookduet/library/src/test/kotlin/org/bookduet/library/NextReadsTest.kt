@@ -149,7 +149,7 @@ class NextReadsTest {
     @Test
     fun `finds the reader's own among books named by title and author`() = runTest {
         add(book("Emma", "Jane Austen"))
-        val found = next.yoursOnShelf(listOf("Dracula" to "Bram Stoker", "EMMA" to "Austen, Jane"))
+        val found = next.yoursOnShelf(listOf(listOf("Dracula" to "Bram Stoker"), listOf("EMMA" to "Austen, Jane")))
         assertThat(found.mapValues { it.value.work.title }).containsExactly(1, "Emma")
     }
 }

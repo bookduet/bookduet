@@ -136,7 +136,7 @@ describe("The server's facts about books", () => {
   });
 
   it('knows a book by its translation, its spelling, its number and its key', async () => {
-    const [{ key }] = (await scores([GUNS])) as [{ key: string }];
+    const [{ key }] = (await scores([GUNS])) as { key: string }[];
     const same = [
       { title: 'Ружья Авалона', author: 'Роджер Желязны' },
       { title: 'Guns of Avalon', author: 'Zelazny, Roger' },
@@ -144,7 +144,7 @@ describe("The server's facts about books", () => {
       { title: 'anything', author: 'at all', key },
     ];
     expect((await scores(same)).map((each) => each?.key)).toEqual(same.map(() => key));
-    const [{ key: guard }] = (await scores([GUARD])) as [{ key: string }];
+    const [{ key: guard }] = (await scores([GUARD])) as { key: string }[];
     expect((await scores([{ title: 'Belaya gvardiya', author: 'Mikhail Bulgakov' }]))[0]?.key).toBe(guard);
     expect((await scores([{ title: 'The Guns of Avalon', author: 'Somebody Else' }]))[0]).toBeNull();
   });

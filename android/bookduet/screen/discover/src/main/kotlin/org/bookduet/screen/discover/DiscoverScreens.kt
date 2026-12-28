@@ -237,7 +237,8 @@ class DiscoverScreens(
                 onElsewhere = { text ->
                     val address = "https://duckduckgo.com/?q=${Uri.encode(text)}"
                     if (!outside.open(address)) messages.say(address)
-                }
+                },
+                onSeen = model::seen
             )
         )
     }

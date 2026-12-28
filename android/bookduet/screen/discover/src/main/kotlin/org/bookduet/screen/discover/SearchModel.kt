@@ -28,6 +28,7 @@ import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Shown
 import org.bookduet.library.Undo
+import org.bookduet.ratings.KeptScores
 import org.bookduet.server.Advice
 import org.bookduet.server.Found
 import org.bookduet.server.KnownAuthor
@@ -47,7 +48,8 @@ class SearchParts(
     val advice: Advice,
     val hand: BooksAtHand,
     val ways: ReadersWays,
-    val later: Later
+    val later: Later,
+    val scores: KeptScores
 )
 
 /** What there is for what was typed, beside the reader's own books. */
@@ -82,7 +84,10 @@ class SearchModel(private val parts: SearchParts, start: String) : ViewModel() {
         .map { it.trim() }.distinctUntilChanged()
 
     val yours: Flow<PagingData<ShelfBook>> = asked.flatMapLatest { text ->
-        if (text.isEmpty()) flowOf(PagingData.empty()) else parts.shelf.books(Shown(text = text))
+        if (text.isEmpty()) return@flatMapLatest flowOf(PagingData.empty())
+        // All that fit have to be sorted for it, which takes long for a word that most books have.
+        val isQuick = parts.shelf.count(Shown(text = text)).first() <= QuicklySorted
+        parts.shelf.books(Shown(text = text, closest = isQuick))
     }.cachedIn(viewModelScope)
 
     val state: StateFlow<SearchState> = asked.flatMapLatest { text ->
@@ -95,6 +100,9 @@ class SearchModel(private val parts: SearchParts, start: String) : ViewModel() {
 
     val genres: StateFlow<List<String>> = parts.ways.genres.stateIn(viewModelScope, whileShown, emptyList())
     val wishes: StateFlow<List<Wish>> = parts.later.wishes.stateIn(viewModelScope, whileShown, emptyList())
+
+    /** Its rating is looked up when that is due. */
+    fun seen(book: ShelfBook) = parts.scores.wanted(listOf(book.work))
 
     fun type(text: String) {
         typed.value = text
@@ -161,6 +169,7 @@ class SearchModel(private val parts: SearchParts, start: String) : ViewModel() {
         const val MoodMillis = 700L
         const val InMood = 20
         const val MostAuthors = 5
+        const val QuicklySorted = 3_000
     }
 }
 

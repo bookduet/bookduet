@@ -78,7 +78,7 @@ class AuthorViewModel(
         parts.advice.author(name).map { it.what.books }.onStart { emit(emptyList()) },
         yours
     ) { known, _ ->
-        val had = next.yours(known.map { it.title to it.author })
+        val had = next.yoursOfAny(known.map { it.called })
         known.filterIndexed { index, _ -> index !in had }
             .sortedWith(compareByDescending(nullsFirst<Double>()) { it.score })
     }

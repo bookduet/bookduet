@@ -65,7 +65,7 @@ class RoomShelf(private val books: Books, private val readings: Readings) : Shel
         books.lastOpened(saved).distinctUntilChanged().flatMapLatest { it?.let(::book) ?: flowOf(null) }
 
     private fun queryOf(shown: Shown) = ShelfQuery.of(
-        order = when (shown.order) {
+        order = if (shown.closest) ShelfQuery.Order.Closest else when (shown.order) {
             Order.Opened -> ShelfQuery.Order.Opened
             Order.Title -> ShelfQuery.Order.Title
             Order.Author -> ShelfQuery.Order.Author

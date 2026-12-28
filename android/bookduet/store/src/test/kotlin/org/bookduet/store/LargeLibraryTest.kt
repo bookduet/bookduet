@@ -37,6 +37,10 @@ class LargeLibraryTest {
             println("Page 2,500 by $order: $taken ms")
             assertWithMessage("milliseconds to jump to the end of a list").that(taken).isLessThan(MostMillis)
         }
+        val closest = books.shelf(ShelfQuery.of(ShelfQuery.Order.Closest, "книга 154"))
+        val sorted = quickest { firstOf(closest) }
+        println("A thousand books, the closest first: $sorted ms")
+        assertWithMessage("milliseconds to sort a thousand").that(sorted).isLessThan(MostMillis)
         mapOf(
             "the series" to suspend { firstOf(books.series(null)) },
             "the authors" to suspend { firstOf(books.authors("")) },

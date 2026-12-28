@@ -1,4 +1,4 @@
-import type { Name, Recognisable } from './names';
+import { titleKey, type Name, type Recognisable } from './names';
 
 /** What a site tells about a book, apart from its ratings. The first of [names] is the book's own title and author. */
 export interface Told extends Recognisable {
@@ -72,4 +72,24 @@ export function shownName(work: Work, languages: readonly string[]): Name {
     if (name) return { ...name, author: name.author || work.author };
   }
   return own;
+}
+
+const MOST_OTHER_NAMES = 10;
+const isCyrillic = (title: string) => /\p{Script=Cyrillic}/u.test(title);
+
+/**
+ * What else a book with this name is called in the same language: "The Hobbit" beside "The Hobbit or There and Back
+ * Again". A translation isn't among them, as a reader may have only the one or want the other too.
+ */
+export function otherNames(work: Work, shown: Name): Pick<Name, 'title' | 'author'>[] {
+  const language = shown.language ?? work.language;
+  const seen = new Set([titleKey(shown.title)]);
+  const others = work.names.filter((name) => {
+    const key = titleKey(name.title);
+    const isSame = (!name.language || !language || name.language === language) && isCyrillic(name.title) === isCyrillic(shown.title);
+    if (!key || !isSame || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return others.slice(0, MOST_OTHER_NAMES).map(({ title, author }) => ({ title, author: author || shown.author }));
 }

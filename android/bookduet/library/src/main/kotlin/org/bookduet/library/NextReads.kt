@@ -100,9 +100,12 @@ class NextReads(private val nexts: Nexts, private val tastes: Tastes) {
     /** Which of the books named by title and author the reader has, by its place in [books]. */
     suspend fun yours(books: List<Pair<String, String>>): Map<Int, Long> = nexts.yours(books)
 
+    /** The same of books that each go by several names. */
+    suspend fun yoursOfAny(books: List<List<Pair<String, String>>>): Map<Int, Long> = nexts.yoursOfAny(books)
+
     /** The same, with what the shelf knows of each. */
-    suspend fun yoursOnShelf(books: List<Pair<String, String>>): Map<Int, ShelfBook> {
-        val found = yours(books)
+    suspend fun yoursOnShelf(books: List<List<Pair<String, String>>>): Map<Int, ShelfBook> {
+        val found = yoursOfAny(books)
         val shelf = onShelf(found.values.distinct()).associateBy { it.work.id }
         return found.mapNotNull { (index, work) -> shelf[work]?.let { index to it } }.toMap()
     }

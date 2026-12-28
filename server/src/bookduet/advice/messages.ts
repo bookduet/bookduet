@@ -49,6 +49,8 @@ export interface KnownBook {
   audio?: boolean;
   minutes?: number;
   shops?: string[];
+  /** What else it is called in this language, by which the app finds the reader's own. */
+  names?: { title: string; author: string }[];
   because?: string[];
   themes?: string[];
 }
