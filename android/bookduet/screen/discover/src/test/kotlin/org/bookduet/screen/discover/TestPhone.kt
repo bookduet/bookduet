@@ -149,6 +149,7 @@ internal class TestServer(private val clock: Clock) : Advice {
     override fun scores(books: List<BookName>) = tell { Scores(books.map { scores[it.title] }) }
 
     override fun score(book: BookName): Flow<Told<ScoreDetails>> = emptyFlow()
+    override suspend fun scoresNow(books: List<BookName>, look: Boolean): Scores? = null
     override fun about(book: BookName): Flow<Told<About>> = emptyFlow()
     override fun authors(genre: String?): Flow<Told<Authors>> = emptyFlow()
     override fun author(name: String): Flow<Told<AuthorBooks>> = emptyFlow()

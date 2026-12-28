@@ -1,0 +1,112 @@
+package org.bookduet.ratings
+
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.bookduet.server.ScoreOf
+import org.bookduet.store.Work
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class KeptScoresTest {
+
+    private val phone = TestPhone()
+    private val books = phone.books
+    private val sites = phone.ratings
+
+    @After
+    fun close() = phone.database.close()
+
+    private suspend fun two(): List<Work> = phone.add("War", "Emma")
+
+    private suspend fun Work.now() = books.work(id).first()!!
+
+    @Test
+    fun `books on the screen are asked about once, together, and their scores kept`() = runTest {
+        val (war, emma) = two()
+        sites.scores["War"] = ScoreOf("k", 4.3, 100)
+        val scores = phone.keptScores(backgroundScope)
+        scores.wanted(listOf(war))
+        scores.wanted(listOf(war, emma))
+        eventually { emma.now().scoredAt != null }
+        scores.wanted(listOf(war.now(), emma.now()))
+        never { sites.questions.size > 1 }
+        assertThat(sites.questions.single().map { it.title }).containsExactly("War", "Emma")
+        assertThat(war.now().run { Triple(score, ratings, scoredAt) }).isEqualTo(Triple(4.3, 100, phone.clock.millis()))
+        assertThat(emma.now().score).isNull()
+    }
+
+    @Test
+    fun `it asks again while sites are being asked, and only then is a book without ratings`() = runTest {
+        val (war, emma) = two()
+        sites.looking += listOf("War", "Emma")
+        sites.scores["War"] = ScoreOf("k", 4.0, 5)
+        val meanwhile = mutableListOf<Work>()
+        sites.beforeAnswer = {
+            if (sites.questions.size == 2) {
+                meanwhile += listOf(war.now(), emma.now())
+                sites.looking.clear()
+                sites.scores["War"] = ScoreOf("k", 4.3, 100)
+            }
+        }
+        phone.keptScores(backgroundScope).wanted(listOf(war, emma))
+        eventually { emma.now().scoredAt != null }
+        assertThat(meanwhile.map { it.score to it.scoredAt }).containsExactly(4.0 to null, null to null).inOrder()
+        assertThat(war.now().score).isEqualTo(4.3)
+        assertThat(sites.questions).hasSize(2)
+    }
+
+    @Test
+    fun `a book that lost its ratings loses its score`() = runTest {
+        val war = two().first()
+        books.setScore(war.id, 4.0, 5)
+        phone.keptScores(backgroundScope).wanted(listOf(war))
+        eventually { war.now().scoredAt != null }
+        assertThat(war.now().score).isNull()
+    }
+
+    @Test
+    fun `without an answer the old score stays, and it is asked again when it is next seen`() = runTest {
+        val war = two().first()
+        books.setScore(war.id, 4.0, 5)
+        sites.scores["War"] = ScoreOf("k", 4.3, 100)
+        sites.reachable = false
+        val scores = phone.keptScores(backgroundScope)
+        scores.wanted(listOf(war))
+        eventually { sites.questions.size == 1 }
+        assertThat(war.now().run { score to scoredAt }).isEqualTo(4.0 to null)
+        sites.reachable = true
+        eventually {
+            scores.wanted(listOf(war))
+            war.now().score == 4.3
+        }
+    }
+
+    @Test
+    fun `a day later it is asked again`() = runTest {
+        val war = two().first()
+        val scores = phone.keptScores(backgroundScope)
+        scores.wanted(listOf(war))
+        eventually { war.now().scoredAt != null }
+        phone.clock.pass(days = 2)
+        sites.scores["War"] = ScoreOf("k", 4.3, 100)
+        eventually {
+            scores.wanted(listOf(war.now()))
+            war.now().score == 4.3
+        }
+    }
+
+    @Test
+    fun `when others are asked from now on, the books on the screen are asked about anew`() = runTest {
+        val war = two().first()
+        val scores = phone.keptScores(backgroundScope)
+        scores.wanted(listOf(war))
+        eventually { war.now().scoredAt != null }
+        sites.scores["War"] = ScoreOf("k", 4.3, 100)
+        sites.by.value = AskedBy.Server
+        eventually { war.now().score == 4.3 }
+    }
+}

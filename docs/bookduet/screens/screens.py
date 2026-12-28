@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from kit import CH, D, cov, fig, head, ic, li, nav, page, radio, rate, sec, tick, tog  # noqa: E402
+from kit import CH, D, cov, fig, head, ic, li, nav, page, radio, rate, sec, tick, tog, under  # noqa: E402
 
 P = '<div class="pad">'
 E = "</div>"
@@ -50,15 +50,21 @@ a2 = f'''{P}{head("Books on this phone")}{h("Folders")}{li("fo","Books","",'<spa
 <div class="card" style="margin-top:8px"><b style="font-weight:600">214 books found</b><div class="s">120 FB2, 71 EPUB, 9 AZW3, 14 audiobooks</div></div>
 {li("lo","3 can't be opened","Protected by Amazon. Read them in Kindle.",CH,True)}</div><div class="ab">{btn("Done")}</div>'''
 
+
+
+def rated(*books):
+    return '<div class="shelf">' + "".join(f"<div>{cov(c, badge=b)}{under(v, n)}</div>" for c, v, n, b in books) + "</div>"
+
+
 # B. Home and library -------------------------------------------------------------
 home = f'''{P}<div class="tb"><div class="search">{ic("se")}Search everything</div></div>
 {h("Continue")}<div class="cont">{cov("pi",66,103)}<div class="fx"><div class="t">Жизнь Пи</div><div class="s">Янн Мартел</div><div class="bar"><i style="width:34%"></i></div><div class="acts"><span class="pill on">{ic("pl","fill")}Listen</span><span class="pill">Read</span></div></div></div>
-{h("Next in your series")}<div class="cont">{cov("avalon",42,64)}<div class="fx"><b class="b">The Guns of Avalon</b><div class="s">Amber 2, after Nine Princes in Amber</div></div></div>
-{h("Unread, close to Белая гвардия")}<div class="shelf">{cov("magh")}{cov("ampir",badge=1)}{cov("anan")}</div></div>''' + nav("Home")
+{h("Next in your series")}<div class="cont">{cov("avalon",42,64)}<div class="fx"><b class="b">The Guns of Avalon</b><div class="s">Amber 2, after Nine Princes in Amber</div><div class="meta">{rate("4.3","62K")}</div></div></div>
+{h("Unread, close to Белая гвардия")}{rated(("magh","4.1","9K",""),("ampir","4.0","44K",1),("anan","4.1","31K",""))}</div>''' + nav("Home")
 lib = f'''{P}<div class="tb"><div class="search">{ic("se")}Search my books</div><span class="me">{ic("ge")}</span></div>
 <div class="tabs"><span class="on">Books</span><span>Series</span><span>Authors</span><span>Lists</span></div>
 <div class="chips" style="margin-top:10px"><span class="on">All</span><span>On this phone</span><span>Audiobooks</span><span>Unread</span></div>
-<div class="grid">{"".join(f'<div>{cov(c,60,91,b)}<div class="s">{t}</div></div>' for c,t,b in [("guard","2%, saved",1),("pi","34%",1),("avalon","Unread",""),("ampir","Unread",1),("anan","Finished",""),("magh","Unread","")])}</div></div>''' + nav("Library")
+<div class="grid">{"".join(f'<div>{cov(c,60,91,b)}{under(v,t)}</div>' for c,v,t,b in [("guard","4.3","2%",1),("pi","4.2","34%",1),("avalon","4.3","",""),("ampir","4.0","",1),("anan","4.1",ic("ck","go"),""),("magh","","","")])}</div></div>''' + nav("Library")
 series = f'''{P}{head("Chronicles of Amber")}<div class="s mt">Roger Zelazny. You have 2 of 10.</div>
 <div class="rk"><i>1</i><div class="fx"><b class="b">Nine Princes in Amber</b><div class="s">Finished 14 December</div></div>{ic("ck","go")}</div>
 <div class="rk"><i>2</i>{cov("avalon",34,52)}<div class="fx"><b class="b">The Guns of Avalon</b><div class="meta">{rate("4.3","62K")}</div></div><span class="lk">Read</span></div>
@@ -277,7 +283,7 @@ hard = f'''{P}{head("Hardcover")}<div class="s mt" style="font-size:11.5px">Adds
 # J. When things go wrong ------------------------------------------------------------
 off = f'''{P}<div class="tb"><div class="search">{ic("se")}Search everything</div></div><div class="ban">{ic("wi")}<span>Offline. Showing what's on this phone.</span></div>
 {h("Continue")}<div class="cont">{cov("pi",66,103)}<div class="fx"><div class="t">Жизнь Пи</div><div class="s">Янн Мартел</div><div class="bar"><i style="width:34%"></i></div><div class="acts"><span class="pill on">{ic("pl","fill")}Listen</span><span class="pill">Read</span></div></div></div>
-{h("Saved on this phone")}<div class="shelf">{cov("guard",badge=1)}{cov("avalon")}{cov("ampir")}</div><div class="s" style="margin-top:9px">Your place syncs later.</div></div>''' + nav("Home")
+{h("Saved on this phone")}{rated(("guard","4.3","48K",1),("avalon","4.3","62K",""),("ampir","4.0","44K",""))}<div class="s" style="margin-top:9px">Your place syncs later.</div></div>''' + nav("Home")
 empty = f'''{P}<div class="tb"><div class="search">{ic("se")}Search everything</div></div><div class="hero" style="margin-top:66px"><span class="go">{ic("bo")}</span><div class="t">No books yet</div><div class="s" style="margin:4px 0 16px">Start with your own, or a free one.</div></div>{btn("Choose a folder")}{btn("Connect a server",True)}{btn("Find a free book",True)}</div>''' + nav("Home")
 lock = f'''{P}{head("Can't open this book")}<div class="hero" style="margin-top:30px"><span class="go">{ic("lo")}</span><div class="t">Protected by Amazon</div><div class="s" style="margin-top:6px;font-size:11.5px">This AZW file opens only in the Kindle app. AZW and AZW3 files without protection open here.</div></div><div style="height:18px"></div>{btn("Open in Kindle")}{btn("Find it elsewhere",True)}</div>'''
 

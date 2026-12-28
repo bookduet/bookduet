@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import java.time.LocalDate
 import org.bookduet.library.AuthorOnShelf
+import org.bookduet.library.Order
 import org.bookduet.library.Score
 import org.bookduet.library.SeriesOnShelf
 import org.bookduet.library.Shown
@@ -67,7 +68,7 @@ class LibraryPicturesTest {
     @Test
     fun sort() = checkPictures("sort") {
         val server = Connected("home", "calibre", "Home server", addedAt = 0)
-        SortAndFilter(SortState(Shown(unread = true), 212, listOf(server)), {}, {})
+        SortAndFilter(SortState(Shown(Order.Score, unread = true), 212, listOf(server), rated = 180), {}, {})
     }
 
     @Test

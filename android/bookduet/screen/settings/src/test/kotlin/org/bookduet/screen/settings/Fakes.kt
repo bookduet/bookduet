@@ -89,6 +89,7 @@ internal class ToldAdvice : Advice {
     override fun scores(books: List<BookName>): Flow<Told<Scores>> = emptyFlow()
 
     override fun score(book: BookName): Flow<Told<ScoreDetails>> = emptyFlow()
+    override suspend fun scoresNow(books: List<BookName>, look: Boolean): Scores? = null
 
     override fun about(book: BookName): Flow<Told<About>> = emptyFlow()
 

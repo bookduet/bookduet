@@ -31,7 +31,7 @@ import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Shown
 import org.bookduet.library.sync.Syncing
-import org.bookduet.server.KeptScores
+import org.bookduet.ratings.KeptScores
 import org.bookduet.sources.Sources
 import org.bookduet.store.Work
 

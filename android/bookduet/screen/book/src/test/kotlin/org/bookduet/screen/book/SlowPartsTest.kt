@@ -26,7 +26,7 @@ import org.bookduet.library.Settings
 import org.bookduet.library.sync.SyncParts
 import org.bookduet.library.sync.Syncing
 import org.bookduet.nav.BookRef
-import org.bookduet.server.KeptScores
+import org.bookduet.ratings.KeptScores
 import org.bookduet.sources.ServerClocks
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
@@ -105,7 +105,7 @@ class SlowPartsTest {
         silent(),
         next,
         silent(),
-        KeptScores(silent(), database.books(), scope),
+        KeptScores(silent(), database.books(), clock, scope),
         syncing(),
         Country(Settings(database.settings()), ApplicationProvider.getApplicationContext())
     )

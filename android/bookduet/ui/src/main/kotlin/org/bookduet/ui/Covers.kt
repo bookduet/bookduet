@@ -3,10 +3,12 @@ package org.bookduet.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,7 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
@@ -32,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import java.util.Locale
 import kotlin.math.absoluteValue
@@ -113,6 +118,37 @@ fun ScoreBadge(stars: String, modifier: Modifier = Modifier, ratings: String? = 
     }
 }
 
+/**
+ * One line below the cover of a book: what readers think of it, and at the end how many they are or how far this reader
+ * is, which goes to a second line where large text leaves no room. The line is there while nothing is known yet, so
+ * that nothing moves when the rating comes.
+ */
+@Composable
+fun UnderCover(score: Double?, isUnrated: Boolean, end: String? = null, isFinished: Boolean = false) = FlowRow(
+    Modifier.fillMaxWidth(),
+    Arrangement.SpaceBetween,
+    itemVerticalAlignment = Alignment.CenterVertically
+) {
+    Box(Modifier.heightIn(min = with(LocalDensity.current) { LineHeight.toDp() }), Alignment.CenterStart) {
+        if (score != null) ScoreBadge(score) else if (isUnrated) CoverText(stringResource(R.string.not_rated))
+    }
+    if (isFinished) {
+        val finished = stringResource(R.string.finished)
+        Icon(painterResource(R.drawable.ic_check), finished, Modifier.size(16.dp), MaterialTheme.colorScheme.primary)
+    } else if (end != null) {
+        CoverText(end)
+    }
+}
+
+@Composable
+private fun CoverText(text: String) = Text(
+    text,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.labelMedium,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis
+)
+
 /** "4.3", and "4" for a reader's own whole stars is left to the caller. */
 fun scoreText(stars: Double): String = String.format(Locale.ROOT, "%.1f", stars)
 
@@ -125,6 +161,7 @@ fun countText(count: Int): String = when {
 
 private fun colourOf(title: String) = Color(CoverColours[title.hashCode().absoluteValue % CoverColours.size])
 
+private val LineHeight = 22.sp
 const val BookShape = 0.66f
 private const val Thousand = 1_000
 private const val Million = 1_000_000

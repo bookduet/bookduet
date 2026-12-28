@@ -21,7 +21,7 @@ def lk(t):
 a4 = f'''{P}{head("Can't be opened")}{li("lo","Dune.azw","Protected by Amazon",CH)}{li("lo","Emma.azw3","Protected by Amazon",CH)}{li("al","old-scan.fb2","The file is damaged",CH,True)}<div class="note">These files stay where they are. They just aren't shown in your library.</div></div>'''
 
 # B
-b7 = over(lib, f'''<div class="t">Sort and filter</div>{h("Sort by")}<div class="chips wrap"><span class="on">Last opened</span><span>Title</span><span>Author</span><span>Score</span><span>Added</span></div>{h("Show")}<div class="chips wrap"><span>Unread</span><span>Finished</span><span>Has audiobook</span><span>Not my taste</span></div>{h("From")}<div class="chips wrap"><span class="on">All sources</span><span>This phone</span><span>Home server</span></div><div style="height:12px"></div>{btn("Show 403 books")}''')
+b7 = over(lib, f'''<div class="t">Sort and filter</div>{h("Sort by")}<div class="chips wrap"><span>Last opened</span><span>Title</span><span>Author</span><span class="on">Rating</span><span>Added</span></div>{h("Rated at least")}<div class="chips wrap"><span class="on">Any</span><span>3.5</span><span>4.0</span><span>4.3</span></div><div class="s" style="margin-top:6px">312 of your 403 books have a rating. The others come last.</div>{h("Show")}<div class="chips wrap"><span>Unread</span><span>Finished</span><span>Has audiobook</span><span>Not my taste</span></div>{h("From")}<div class="chips wrap"><span class="on">All sources</span><span>This phone</span><span>Home server</span></div><div style="height:12px"></div>{btn("Show 403 books")}''')
 
 
 def libtab(on, body):

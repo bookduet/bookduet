@@ -336,6 +336,10 @@ abstract class Books {
     open suspend fun setScores(scores: List<Scored>) =
         scores.forEach { setScore(it.work, it.score, it.ratings, it.at) }
 
+    /** Others are asked from now on, who may know what those before didn't. */
+    @Query("UPDATE works SET scoredAt = NULL WHERE scoredAt IS NOT NULL")
+    abstract suspend fun forgetWhenScored()
+
     /** The names of the books after [after], for asking about all of them, a part at a time. */
     @Query(
         "SELECT id, title, author, isbn, language, score, ratings FROM works " +

@@ -17,7 +17,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.bookduet.library.Order
@@ -31,18 +33,28 @@ import org.bookduet.ui.Heading
 import org.bookduet.ui.MainButton
 import org.bookduet.ui.SheetContent
 import org.bookduet.ui.Side
+import org.bookduet.ui.SoftText
 import org.bookduet.ui.numberText
+import org.bookduet.ui.scoreText
 
-data class SortState(val shown: Shown, val count: Int, val sources: List<Connected>)
+/** [rated] of [all] books have a rating, before [Shown.rated] leaves any out. */
+data class SortState(
+    val shown: Shown,
+    val count: Int,
+    val sources: List<Connected>,
+    val rated: Int = 0,
+    val all: Int = count
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SortViewModel(private val books: ShownBooks, shelf: Shelf, connections: Connections) : ViewModel() {
     /** With what the reader looks for: the button leads back to those books. */
-    private val count = combine(books.shown, books.text) { shown, text -> shown.copy(text = text) }
-        .flatMapLatest(shelf::count)
+    private val asked = combine(books.shown, books.text) { shown, text -> shown.copy(text = text) }
+    private val rated = asked.map { it.copy(rated = 0.0) }.distinctUntilChanged().flatMapLatest(shelf::count)
+    private val all = asked.map { it.copy(rated = null) }.distinctUntilChanged().flatMapLatest(shelf::count)
 
     val state: StateFlow<SortState?> =
-        combine(books.shown, count, connections.all(), ::SortState)
+        combine(books.shown, asked.flatMapLatest(shelf::count), connections.all(), rated, all, ::SortState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
     fun change(how: (Shown) -> Shown) {
@@ -66,6 +78,15 @@ fun SortAndFilter(state: SortState, onChange: ((Shown) -> Shown) -> Unit, onShow
                 { onChange { s -> s.copy(order = it) } },
                 wrap = true
             )
+            Heading(stringResource(R.string.rated_at_least))
+            Chips(
+                AtLeast,
+                setOf(shown.rated),
+                { it?.let(::scoreText) ?: stringResource(R.string.any) },
+                { onChange { s -> s.copy(rated = it) } },
+                wrap = true
+            )
+            SoftText(ratedText(state), Modifier.padding(horizontal = Side, vertical = 4.dp))
             Heading(stringResource(R.string.show))
             Chips(Filter.entries, filtersOf(shown), { nameOf(it) }, { onChange { s -> s.with(it) } }, wrap = true)
             Heading(stringResource(R.string.from))
@@ -84,6 +105,21 @@ fun SortAndFilter(state: SortState, onChange: ((Shown) -> Shown) -> Unit, onShow
         )
     }
 }
+
+/** "312 of your 403 books have a rating. The others come last." */
+@Composable
+private fun ratedText(state: SortState): String {
+    val rated = stringResource(R.string.have_a_rating, numberText(state.rated), numberText(state.all))
+    val others = when {
+        state.rated == state.all -> null
+        state.shown.rated != null -> R.string.others_left_out
+        state.shown.order == Order.Score -> R.string.others_come_last
+        else -> null
+    }
+    return listOfNotNull(rated, others?.let { stringResource(it) }).joinToString(" ")
+}
+
+private val AtLeast = listOf(null, 3.5, 4.0, 4.3)
 
 private fun filtersOf(shown: Shown): Set<Filter> = listOfNotNull(
     Filter.Unread.takeIf { shown.unread },

@@ -78,7 +78,7 @@ GO = {
     "A3": {"Choose a folder": "A2", "Connect a server": "I2", "Find a free book": "C7"},
     "A4": {"Dune.azw": "B6", "Emma.azw3": "B6", "old-scan.fb2": "B6"},
     "B1": {"Listen": "E3", "Read": "E1"}, "B5": {"Listen": "E3", "Read": "E1"}, "B13": {"Listen": "E3", "Read": "E1", "[mini player]": "E3"},
-    "B2": {**TABS, **here("On this phone", "Audiobooks", "Unread")}, "B7": {**here("Title", "Author", "Score", "Added", "Unread", "Finished", "Has audiobook", "Not my taste", "This phone", "Home server"), "Show 403 books": "B2"},
+    "B2": {**TABS, **here("On this phone", "Audiobooks", "Unread")}, "B7": {**here("Last opened", "Title", "Author", "Added", "3.5", "4.0", "4.3", "Unread", "Finished", "Has audiobook", "Not my taste", "This phone", "Home server"), "Show 403 books": "B2"},
     "B3": {"Read": "E1", "Sign of the Unicorn": "D2", "The Hand of Oberon": "D2"},
     "B4": {**here("All"), "Save to this phone": "F7", "Mark as finished": UNDO, "Not my taste": UNDO},
     "B6": {"Open in Kindle": WEB, "Find it elsewhere": "D2"},

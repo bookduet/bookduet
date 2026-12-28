@@ -23,11 +23,12 @@ Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's 
 | `sources`                     | The list of sources and their contracts                          | `store`                             |
 | `library`                     | One book from many copies: matching, search, sorting. Reading histories: contract and import | `store`, `sources`                  |
 | `server`                      | Asks our server for scores, shops and suggestions                | `store`, `sources`                  |
+| `ratings`                     | Keeps what readers think of the books, looked up ahead for the lists | `store`, `server`                   |
 | `file`                        | Opens the file of a book, whatever its format, for the page and the voice | nothing                    |
 | `player`                      | Plays audiobooks, reads any book with a text aloud, also in the background | `file`, `library`, `sources`, `store` |
 | `source/<name>`               | One place that has books                                         | `sources`, `server` (only our own)  |
 | `history/<name>`              | One reading history format                                       | `library`, `sources`, `store`       |
-| `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `file`, `library`, `server`, `sources`, `store` |
+| `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `file`, `library`, `ratings`, `server`, `sources`, `store` |
 | `testing`                     | Test support, never shipped                                      | `ui`, `sources`                     |
 
 A source, a history format and an area of screens join the app by being there: `settings.gradle.kts` finds the first two, and each adds itself to the app's sets with `@ContributesIntoSet`. An area's build file is one line, `plugins { id("bookduet.screens") }`.

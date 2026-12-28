@@ -254,7 +254,14 @@
    "Next in your series",
    "The Guns of Avalon",
    "Amber 2, after Nine Princes in Amber",
-   "Unread, close to Белая гвардия"
+   "4.3",
+   "62K",
+   "Unread, close to Белая гвардия",
+   "4.1",
+   "9K",
+   "4.0",
+   "44K",
+   "31K"
   ],
   "switches": [],
   "choices": [],
@@ -328,10 +335,13 @@
   ],
   "texts": [
    "Search my books",
-   "2%, saved",
+   "4.3",
+   "2%",
+   "4.2",
    "34%",
-   "Unread",
-   "Finished"
+   "4.0",
+   "4.1",
+   "Not rated"
   ],
   "switches": [],
   "choices": [
@@ -594,6 +604,11 @@
    "Listen",
    "Read",
    "Saved on this phone",
+   "4.3",
+   "48K",
+   "62K",
+   "4.0",
+   "44K",
    "Your place syncs later."
   ],
   "switches": [],
@@ -652,6 +667,11 @@
   "way": null,
   "taps": [
    {
+    "label": "Last opened",
+    "leads": "here",
+    "to": []
+   },
+   {
     "label": "Title",
     "leads": "here",
     "to": []
@@ -662,12 +682,22 @@
     "to": []
    },
    {
-    "label": "Score",
+    "label": "Added",
     "leads": "here",
     "to": []
    },
    {
-    "label": "Added",
+    "label": "3.5",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "4.0",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "4.3",
     "leads": "here",
     "to": []
    },
@@ -712,6 +742,8 @@
   "texts": [
    "Sort and filter",
    "Sort by",
+   "Rated at least",
+   "312 of your 403 books have a rating. The others come last.",
    "Show",
    "From",
    "Show 403 books"
@@ -720,7 +752,7 @@
   "choices": [
    {
     "label": "Last opened",
-    "on": true
+    "on": false
    },
    {
     "label": "Title",
@@ -731,11 +763,27 @@
     "on": false
    },
    {
-    "label": "Score",
-    "on": false
+    "label": "Rating",
+    "on": true
    },
    {
     "label": "Added",
+    "on": false
+   },
+   {
+    "label": "Any",
+    "on": true
+   },
+   {
+    "label": "3.5",
+    "on": false
+   },
+   {
+    "label": "4.0",
+    "on": false
+   },
+   {
+    "label": "4.3",
     "on": false
    },
    {
@@ -1272,7 +1320,14 @@
    "Next in your series",
    "The Guns of Avalon",
    "Amber 2, after Nine Princes in Amber",
+   "4.3",
+   "62K",
    "Unread, close to Белая гвардия",
+   "4.1",
+   "9K",
+   "4.0",
+   "44K",
+   "31K",
    "Глава 31, 19 min left"
   ],
   "switches": [],

@@ -182,7 +182,7 @@ class HttpAdviceTest {
     private fun answerAsMany(answer: (String) -> String, name: String) {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                val asked = Json.decodeFromString<MatchAsked>(request.body!!.utf8()).books
+                val asked = Json { ignoreUnknownKeys = true }.decodeFromString<MatchAsked>(request.body!!.utf8()).books
                 if (asked.size > 2_000) return MockResponse(code = 400)
                 return MockResponse(body = """{"$name":[${asked.joinToString { answer(it.title) }}]}""")
             }
@@ -199,8 +199,22 @@ class HttpAdviceTest {
         assertThat(server.requestCount).isEqualTo(3)
         assertThat(advice.scores(all).first().old).isTrue()
 
+        // What is asked for now isn't kept: the books keep their scores.
+        assertThat(advice.scoresNow(all, look = false)!!.scores.map { it?.key }).isEqualTo(all.map { it.title })
+
         answerAsMany({ """{"book":{"key":"$it","title":"$it","author":"Ann"},"sure":true}""" }, "matches")
         assertThat(advice.match(all)!!.matches.map { it.book?.key }).isEqualTo(all.map { it.title })
+    }
+
+    @Test
+    fun `it is told which books of all are still being looked up`() = runTest {
+        repeat(2) { server.enqueue(MockResponse(body = """{"scores":[null,null],"looking":[1]}""")) }
+        assertThat(advice.scoresNow(names(2_001), look = true)!!.looking).containsExactly(1, 2_001)
+        assertThat(server.takeRequest().body!!.utf8()).contains(""""books":[""")
+        server.enqueue(MockResponse(code = 500))
+        assertThat(advice.scoresNow(names(1), look = false)).isNull()
+        val _ = server.takeRequest()
+        assertThat(server.takeRequest().body!!.utf8()).contains(""""look":false""")
     }
 
     @Test

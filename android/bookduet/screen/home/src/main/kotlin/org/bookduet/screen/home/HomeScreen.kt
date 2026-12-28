@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -50,9 +51,12 @@ import org.bookduet.ui.Note
 import org.bookduet.ui.PlainRow
 import org.bookduet.ui.ProgressLine
 import org.bookduet.ui.R as UiR
+import org.bookduet.ui.ScoreBadge
 import org.bookduet.ui.SearchDoor
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
+import org.bookduet.ui.UnderCover
+import org.bookduet.ui.countText
 import org.bookduet.ui.drawn
 
 /** From here on, what to go on with and what to begin stand side by side. */
@@ -178,7 +182,8 @@ private fun NextInSeries(part: NextPart, taps: HomeTaps) {
             NumberFormat.getInstance().format(work.seriesNumber ?: 0.0),
             part.last.title
         ),
-        start = { Cover(work.title, work.cover, width = 64.dp, audio = part.book.hasAudio) }
+        start = { Cover(work.title, work.cover, width = 64.dp, audio = part.book.hasAudio) },
+        below = part.book.score?.let { { ScoreBadge(it.stars, Modifier.padding(top = 4.dp), countText(it.ratings)) } }
     )
 }
 
@@ -225,11 +230,9 @@ private fun SavedHere(saved: LazyPagingItems<ShelfBook>, syncs: Boolean, taps: H
 
 @Composable
 private fun CoverDoor(book: ShelfBook, taps: HomeTaps) {
-    Cover(
-        book.work.title,
-        book.work.cover,
-        Modifier.clickable { taps.onOpen(book.work.id) },
-        width = 96.dp,
-        audio = book.hasAudio
-    )
+    val work = book.work
+    Column(Modifier.width(96.dp).clickable { taps.onOpen(work.id) }, Arrangement.spacedBy(4.dp)) {
+        Cover(work.title, work.cover, width = null, audio = book.hasAudio)
+        UnderCover(book.score?.stars, book.unrated, end = book.score?.let { countText(it.ratings) })
+    }
 }

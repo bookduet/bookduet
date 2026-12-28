@@ -20,6 +20,8 @@
     <string name="skip_forward">Skip forward</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="on">On</string>
+    <string name="not_rated">Not rated</string>
+    <string name="finished">Finished</string>
     <plurals name="ratings">
         <item quantity="one">%1$s rating</item>
         <item quantity="other">%1$s ratings</item>

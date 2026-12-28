@@ -52,8 +52,16 @@ class HttpAdvice(
 
     override fun scores(books: List<BookName>): Flow<Told<Scores>> =
         combine(books.chunked(MostBooks).map { post<_, Scores>("scores", ScoresAsked(it.short())) }) { told ->
-            Told(Scores(told.flatMap { it.what.scores }), told.minOf { it.at }, told.any { it.old })
+            Told(told.map { it.what }.together(), told.minOf { it.at }, told.any { it.old })
         }
+
+    override suspend fun scoresNow(books: List<BookName>, look: Boolean): Scores? = books.chunked(MostBooks)
+        .map { fetched<_, Scores>("scores", ScoresAsked(it.short(), look)) ?: return null }.together()
+
+    private fun List<Scores>.together() = Scores(
+        flatMap { it.scores },
+        flatMapIndexed { part, scores -> scores.looking.map { place -> part * MostBooks + place } }
+    )
 
     override fun score(book: BookName): Flow<Told<ScoreDetails>> = post("score", book.short())
 
@@ -91,12 +99,13 @@ class HttpAdvice(
     override fun suggestions(ask: SuggestionsAsked): Flow<Told<Suggestions>> = post("suggestions", ask)
 
     override suspend fun match(books: List<BookName>): Matches? = Matches(
-        books.chunked(MostBooks).flatMap { some ->
-            val answer =
-                fetch("POST", "match", emptyList(), json.encodeToString(MatchAsked(some.short()))) ?: return null
-            read(serializer<Matches>(), answer)?.matches ?: return null
+        books.chunked(MostBooks).flatMap {
+            fetched<_, Matches>("match", MatchAsked(it.short()))?.matches ?: return null
         }
     )
+
+    private suspend inline fun <reified A, reified T> fetched(path: String, asked: A): T? =
+        fetch("POST", path, emptyList(), json.encodeToString(asked))?.let { read(serializer(), it) }
 
     override fun sources(): Flow<Told<InfoSources>> = get("sources")
 

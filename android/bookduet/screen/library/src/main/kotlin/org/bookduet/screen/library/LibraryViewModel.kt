@@ -38,8 +38,8 @@ import org.bookduet.library.Shown
 import org.bookduet.library.ShownBooks
 import org.bookduet.library.Undo
 import org.bookduet.library.toSave
+import org.bookduet.ratings.KeptScores
 import org.bookduet.server.Advice
-import org.bookduet.server.KeptScores
 import org.bookduet.sources.Saver
 import org.bookduet.store.Books
 import org.bookduet.store.CountedList

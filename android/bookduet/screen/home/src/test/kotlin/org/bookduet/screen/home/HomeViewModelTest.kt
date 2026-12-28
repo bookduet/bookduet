@@ -31,7 +31,7 @@ import org.bookduet.library.Settings
 import org.bookduet.library.WhySilent
 import org.bookduet.library.sync.SyncParts
 import org.bookduet.library.sync.Syncing
-import org.bookduet.server.KeptScores
+import org.bookduet.ratings.KeptScores
 import org.bookduet.sources.ServerClocks
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
@@ -107,7 +107,7 @@ class HomeViewModelTest {
             next,
             silent(),
             syncing(),
-            KeptScores(silent(), database.books(), scope),
+            KeptScores(silent(), database.books(), Clock.systemUTC(), scope),
             aloud
         ),
         flowOf(true)

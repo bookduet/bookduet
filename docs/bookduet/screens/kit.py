@@ -129,6 +129,11 @@ def rate(v, n=""):
     return f'<span class="rt">{ic("st", "fill")}{v}</span>' + (f'<span class="s">{n}</span>' if n else "")
 
 
+def under(score="", end=""):
+    """The line below a cover: its rating, and how far the reader is or how many readers rated it."""
+    return f'<div class="cp">{rate(score) if score else "<span>Not rated</span>"}<span>{end}</span></div>'
+
+
 def tick(on):
     return f'<span class="ck{" on" if on else ""}">{ic("ck") if on else ""}</span>'
 
@@ -152,7 +157,8 @@ CSS += '''
 .set>h2{font-size:17px}.set>h2 small{display:block;font-weight:400;font-size:13px;color:var(--muted-foreground,#666);margin-top:2px}
 .pad{padding-bottom:0}.ck{width:17px;height:17px;border-radius:5px;border:1.5px solid var(--soft);display:grid;place-items:center;flex:none}.ck.on{background:var(--accent);border-color:var(--accent);color:var(--on)}.ph .ck svg{width:12px;height:12px;stroke-width:3}
 .rd{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--soft);flex:none}.rd.on{border:5px solid var(--accent)}
-.meta{display:flex;align-items:center;gap:6px;margin-top:3px}.big2{font-size:22px;font-weight:600;line-height:1.1}.card{background:var(--fld);border-radius:13px;padding:11px 12px}
+.meta{display:flex;align-items:center;gap:6px;margin-top:3px}.cp{display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:9.5px;color:var(--soft);white-space:nowrap;gap:2px}.cp .rt{font-size:9.5px;padding:0 3px}.ph .cp svg{width:9px;height:9px}.ph .cp .go{width:12px;height:12px}
+.big2{font-size:22px;font-weight:600;line-height:1.1}.card{background:var(--fld);border-radius:13px;padding:11px 12px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .card b{display:block;font-size:14.5px;font-weight:600}
 .bars{display:flex;gap:7px;align-items:flex-end;height:74px;margin:10px 0 0}.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;height:100%;font-size:9.5px;color:var(--soft);text-align:center}.bars i{display:block;border-radius:3px;background:var(--accent)}.bars i.a{background:var(--star)}
 .lg{display:flex;gap:12px;font-size:10.5px;color:var(--soft);margin-top:7px}.lg span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--accent);margin-right:5px}.lg .a::before{background:var(--star)}

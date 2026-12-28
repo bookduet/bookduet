@@ -9,11 +9,18 @@ data class Told<T>(val what: T, val at: Long, val old: Boolean = false)
  * What our server knows about books. Every question first gives the last answer, then a new one when the server can be
  * reached. Without a server nothing comes at all, and the screens do without: see [there].
  */
+@Suppress("TooManyFunctions") // One for each question.
 interface Advice {
     /** Whether the reader has connected a server that can answer. */
     val there: Flow<Boolean>
 
     fun scores(books: List<BookName>): Flow<Told<Scores>>
+
+    /**
+     * The same, but only what the server says now, or null when it can't be reached. With [look] it asks the sites
+     * about books it knows no scores of, and says which those are.
+     */
+    suspend fun scoresNow(books: List<BookName>, look: Boolean): Scores?
 
     fun score(book: BookName): Flow<Told<ScoreDetails>>
 

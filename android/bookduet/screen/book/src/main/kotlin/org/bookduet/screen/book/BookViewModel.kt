@@ -26,8 +26,8 @@ import org.bookduet.library.ShelfBook
 import org.bookduet.library.Undo
 import org.bookduet.library.WhySilent
 import org.bookduet.library.sync.Syncing
+import org.bookduet.ratings.KeptScores
 import org.bookduet.server.Advice
-import org.bookduet.server.KeptScores
 import org.bookduet.sources.Saver
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.Sources

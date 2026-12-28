@@ -35,7 +35,7 @@ import androidx.paging.compose.itemKey
 import org.bookduet.library.ShelfBook
 import org.bookduet.ui.Cover
 import org.bookduet.ui.Side
-import org.bookduet.ui.SoftText
+import org.bookduet.ui.UnderCover
 import org.bookduet.ui.percentText
 
 /** Books by their covers: three beside each other on a phone, more where there is room. */
@@ -94,19 +94,12 @@ private fun BookDoor(book: ShelfBook, taps: BookTaps) {
         Arrangement.spacedBy(4.dp)
     ) {
         Cover(work.title, work.cover, width = null, audio = book.hasAudio)
-        SoftText(stateOf(book))
-    }
-}
-
-/** "2%, saved", "Unread" */
-@Composable
-private fun stateOf(book: ShelfBook): String {
-    val read = percentText(book.reading?.fraction ?: 0.0)
-    return when {
-        book.finished -> stringResource(R.string.finished)
-        !book.started -> stringResource(R.string.unread)
-        book.saved -> stringResource(R.string.percent_saved, read)
-        else -> read
+        UnderCover(
+            book.score?.stars,
+            book.unrated,
+            end = if (book.started) percentText(book.reading?.fraction ?: 0.0) else null,
+            isFinished = book.finished
+        )
     }
 }
 

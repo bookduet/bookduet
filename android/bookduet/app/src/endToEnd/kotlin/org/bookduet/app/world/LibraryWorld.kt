@@ -22,6 +22,7 @@ import org.bookduet.store.Listed
 import org.bookduet.store.Other
 import org.bookduet.store.PlaceKind
 import org.bookduet.store.Reading
+import org.bookduet.store.Scored
 import org.bookduet.store.Setting
 import org.bookduet.store.Sitting
 
@@ -97,6 +98,16 @@ val InFlight = World.Part {
 }
 
 val FourHundredBooks = World.Part { database.books().add(HomeServer.Id, many(396) { book, _ -> book }, day(1)) }
+
+/** 312 of them have a rating, by which they are sorted. */
+val RatedBooks = World.Part {
+    val (unrated, rated) = database.books().names(after = 0, limit = 500).partition { it.score == null }
+    database.books().setScores(unrated.take(312 - rated.size).map { Scored(it.id, 3.9, 50, at = clock.millis()) })
+    database.settings().put(Setting("library.shown", "Score"))
+}
+
+/** All who know books were asked, and nobody has rated this one. */
+val NobodyRated = World.Part { database.books().setScore(work("Черный маг"), null, 0, at = clock.millis()) }
 
 /** Two books that take 640 MB, one of them with audio. */
 val LargeBooks = World.Part {

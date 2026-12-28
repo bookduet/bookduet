@@ -11,7 +11,6 @@
     <string name="audiobooks">Audiobooks</string>
     <string name="unread">Unread</string>
     <string name="finished">Finished</string>
-    <string name="percent_saved">%1$s, saved</string>
     <string name="unknown_author">Unknown author</string>
     <string name="nothing_found">No book here fits</string>
     <string name="nothing_found_text">Try another word, or show more in Sort and filter.</string>
@@ -50,7 +49,12 @@
     <string name="by_opened">Last opened</string>
     <string name="by_title">Title</string>
     <string name="by_author">Author</string>
-    <string name="by_score">Score</string>
+    <string name="by_score">Rating</string>
+    <string name="rated_at_least">Rated at least</string>
+    <string name="any">Any</string>
+    <string name="have_a_rating">%1$s of your %2$s books have a rating.</string>
+    <string name="others_come_last">The others come last.</string>
+    <string name="others_left_out">The others are left out.</string>
     <string name="by_added">Added</string>
     <string name="show">Show</string>
     <string name="has_audiobook">Has audiobook</string>

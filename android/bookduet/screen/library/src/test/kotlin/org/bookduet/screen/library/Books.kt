@@ -20,9 +20,10 @@ internal fun book(
     score: Score? = null,
     number: Double? = null,
     reading: Reading? = null,
-    format: String = "epub"
+    format: String = "epub",
+    scoredAt: Long? = null
 ) = ShelfBook(
-    Work(id, title, author, seriesNumber = number, addedAt = 0),
+    Work(id, title, author, seriesNumber = number, addedAt = 0, scoredAt = scoredAt),
     listOf(Copy(id, id, "home", title, format, saved = "/files/$id".takeIf { id % 2 == 0L })),
     reading,
     score
@@ -33,7 +34,7 @@ internal val someBooks = listOf(
     book(2, "Жизнь Пи", "Янн Мартел", Score(4.0, 1_600_000), format = "m4b"),
     book(3, "Ампир «В»", "Виктор Пелевин", Score(3.9, 12_000)),
     book(4, "Nine Princes in Amber", reading = Reading(4, 1.0, finishedAt = 1), score = Score(4.1, 60_000)),
-    book(5, "The Guns of Avalon")
+    book(5, "The Guns of Avalon", scoredAt = 1)
 )
 
 @Composable

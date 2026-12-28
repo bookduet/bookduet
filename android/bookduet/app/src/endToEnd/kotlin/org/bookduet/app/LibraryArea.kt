@@ -6,12 +6,14 @@ import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.Walker.Companion.has
+import org.bookduet.app.world.NobodyRated
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.DrawnPlace
 import org.bookduet.app.world.FourAuthors
 import org.bookduet.app.world.FourHundredBooks
 import org.bookduet.app.world.InFlight
 import org.bookduet.app.world.LargeBooks
+import org.bookduet.app.world.RatedBooks
 import org.bookduet.app.world.ReadLately
 import org.bookduet.app.world.Refused161
 import org.bookduet.app.world.ThreeSeries
@@ -25,7 +27,7 @@ object LibraryArea : Area('B') {
         from("A4", "B6", "Dune.azw")
         at("B1", DrawnLibrary, ReadLately) {}
         at("B5", DrawnLibrary, ReadLately, InFlight) {}
-        at("B2", DrawnLibrary) { tab("Library") }
+        at("B2", DrawnLibrary, NobodyRated) { tab("Library") }
         walkFrom("B2", "B4", LargeBooks) {
             // It is found by scrolling, which can't begin before the books are there.
             soon { exists("Белая гвардия") }
@@ -33,7 +35,7 @@ object LibraryArea : Area('B') {
             expect("B4")
             tap("B4", "Черный маг")
         }
-        from("B2", "B7", "[sort icon]", parts = listOf(FourHundredBooks))
+        from("B2", "B7", "[sort icon]", parts = listOf(FourHundredBooks, RatedBooks))
         from("B2", "B8", "Series", parts = listOf(ThreeSeries))
         from("B8", "B3", "Chronicles of Amber 1 of 10 read, you have 2")
         from("B2", "B9", "Authors", parts = listOf(FourAuthors))
@@ -65,8 +67,8 @@ object LibraryArea : Area('B') {
             listOf("The Guns of Avalon", "Черный маг").all { reading(it)?.notMyTaste == true }
         }
         listOf(
-            "Title", "Author", "Score", "Added", "Unread", "Finished", "Has audiobook", "Not my taste", "This phone",
-            "Home server"
+            "Last opened", "Title", "Author", "Added", "3.5", "4.0", "4.3", "Unread", "Finished", "Has audiobook",
+            "Not my taste", "This phone", "Home server"
         ).forEach { label -> tapping("B7", label, "switch on") { isOn("B7", label) == true } }
         tapping("B11", "Follow", "follow him") { exists("Following") }
         tapping("B11", "Yours", "leave out the rest") { isOn("B11", "Yours") == true && !exists("Омон Ра") }

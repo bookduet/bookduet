@@ -6,7 +6,7 @@ plugins {
 }
 
 dependencies {
-    listOf("library", "nav", "server", "sources", "store", "ui")
+    listOf("library", "nav", "ratings", "server", "sources", "store", "ui")
         .forEach { add("implementation", project(":bookduet:$it")) }
     listOf("androidx-lifecycle-runtime-compose", "androidx-paging-compose", "coil-compose")
         .forEach { add("implementation", libs.library(it)) }
