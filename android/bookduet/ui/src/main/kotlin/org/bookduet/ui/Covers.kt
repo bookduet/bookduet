@@ -130,7 +130,11 @@ fun UnderCover(score: Double?, isUnrated: Boolean, end: String? = null, isFinish
     itemVerticalAlignment = Alignment.CenterVertically
 ) {
     Box(Modifier.heightIn(min = with(LocalDensity.current) { LineHeight.toDp() }), Alignment.CenterStart) {
-        if (score != null) ScoreBadge(score) else if (isUnrated) CoverText(stringResource(R.string.not_rated))
+        if (score != null) {
+            ScoreBadge(score)
+        } else if (isUnrated) {
+            CoverText(stringResource(R.string.not_rated), lines = 2)
+        }
     }
     if (isFinished) {
         val finished = stringResource(R.string.finished)
@@ -141,11 +145,11 @@ fun UnderCover(score: Double?, isUnrated: Boolean, end: String? = null, isFinish
 }
 
 @Composable
-private fun CoverText(text: String) = Text(
+private fun CoverText(text: String, lines: Int = 1) = Text(
     text,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     style = MaterialTheme.typography.labelMedium,
-    maxLines = 1,
+    maxLines = lines,
     overflow = TextOverflow.Ellipsis
 )
 

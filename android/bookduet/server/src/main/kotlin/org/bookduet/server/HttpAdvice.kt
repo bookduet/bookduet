@@ -60,7 +60,8 @@ class HttpAdvice(
 
     private fun List<Scores>.together() = Scores(
         flatMap { it.scores },
-        flatMapIndexed { part, scores -> scores.looking.map { place -> part * MostBooks + place } }
+        flatMapIndexed { part, scores -> scores.looking.map { part * MostBooks + it } },
+        flatMapIndexed { part, scores -> scores.settled.map { part * MostBooks + it } }
     )
 
     override fun score(book: BookName): Flow<Told<ScoreDetails>> = post("score", book.short())

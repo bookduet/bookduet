@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertWithMessage
+import java.lang.reflect.Proxy
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.withContext
 import org.bookduet.library.Settings
+import org.bookduet.server.Advice
 import org.bookduet.server.BookName
 import org.bookduet.server.ScoreOf
 import org.bookduet.server.Scores
@@ -51,6 +53,9 @@ internal class TestRatings : Ratings {
 
     /** The titles sites are still being asked about. */
     val looking = mutableSetOf<String>()
+
+    /** The titles some site can't be asked about now. */
+    val silent = mutableSetOf<String>()
     val questions = CopyOnWriteArrayList<List<BookName>>()
     var reachable = true
 
@@ -61,9 +66,28 @@ internal class TestRatings : Ratings {
         questions += books
         beforeAnswer()
         val busy = books.indices.filter { look && books[it].title in looking }
-        return Scores(books.map { scores[it.title] }, busy).takeIf { reachable }
+        val settled = books.indices.filter { books[it].title !in looking + silent }
+        return Scores(books.map { scores[it.title] }, busy, settled).takeIf { reachable }
     }
 }
+
+/** A server that knows no scores. */
+internal class TestAdvice : Advice by AsksNothing {
+    override val there = MutableStateFlow(false)
+    var asked = 0
+
+    override suspend fun scoresNow(books: List<BookName>, look: Boolean): Scores {
+        asked++
+        return Scores(books.map { null })
+    }
+}
+
+private val AsksNothing = Proxy.newProxyInstance(
+    Advice::class.java.classLoader,
+    arrayOf(Advice::class.java)
+) { _, asked, _ ->
+    error("${asked.name} isn't expected")
+} as Advice
 
 internal class TestClock : Clock() {
     private var now = Instant.parse("2026-12-28T10:00:00Z")

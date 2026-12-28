@@ -208,8 +208,10 @@ class HttpAdviceTest {
 
     @Test
     fun `it is told which books of all are still being looked up`() = runTest {
-        repeat(2) { server.enqueue(MockResponse(body = """{"scores":[null,null],"looking":[1]}""")) }
-        assertThat(advice.scoresNow(names(2_001), look = true)!!.looking).containsExactly(1, 2_001)
+        repeat(2) { server.enqueue(MockResponse(body = """{"scores":[null,null],"looking":[1],"settled":[0]}""")) }
+        val told = advice.scoresNow(names(2_001), look = true)!!
+        assertThat(told.looking).containsExactly(1, 2_001)
+        assertThat(told.settled).containsExactly(0, 2_000)
         assertThat(server.takeRequest().body!!.utf8()).contains(""""books":[""")
         server.enqueue(MockResponse(code = 500))
         assertThat(advice.scoresNow(names(1), look = false)).isNull()

@@ -114,7 +114,7 @@ describe('Which book is which', () => {
     expect((await ids({ title: 'Ulysses', author: '' }))[0]).not.toBe((await ids({ title: 'Ulysses', author: 'James Joyce' }))[0]);
     for (const path of ['scores', 'match'])
       expect((await world.ask('POST', path, { books: [books[2]] })).body).toEqual(
-        path === 'scores' ? { scores: [null], looking: [] } : { matches: [{ sure: false }] },
+        path === 'scores' ? { scores: [null], looking: [], settled: [] } : { matches: [{ sure: false }] },
       );
     for (const path of ['score', 'about']) expect((await world.ask('POST', path, books[2])).status).toBe(404);
     expect((await world.ask('POST', 'offers', { book: books[2], country: 'GB' })).status).toBe(200);

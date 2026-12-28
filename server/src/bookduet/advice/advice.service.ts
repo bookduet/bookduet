@@ -59,8 +59,11 @@ export class AdviceService {
     const there = works.flatMap((work) => work ?? []);
     const facts = await this.info.facts(there, used);
     const busy = look ? await this.later(there, used) : new Set<number>();
+    const settled = await this.info.settled(there, used);
+    const placesOf = (some: Set<number>) => works.flatMap((work, at) => (work && some.has(work.id) ? at : []));
     return {
-      looking: works.flatMap((work, at) => (work && busy.has(work.id) ? at : [])),
+      looking: placesOf(busy),
+      settled: placesOf(settled),
       scores: works.map((work) => {
         const score = work && scoreOf(marksOf(facts.get(work.id)));
         return score && { key: keyOf(work.id), score: score.score, ratings: score.ratings };

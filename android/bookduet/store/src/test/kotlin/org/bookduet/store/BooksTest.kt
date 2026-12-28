@@ -238,6 +238,10 @@ class BooksTest {
         suspend fun count(rated: Double?) =
             books.shelfCount(ShelfQuery.of(ShelfQuery.Order.Score, rated = rated)).first()
         assertThat(listOf(null, 0.0, 4.0, 4.3).map { count(it) }).containsExactly(3, 2, 1, 0).inOrder()
+        // Under their covers it says 4.3 and 4.2.
+        books.setScore(books.search("елка").single().id, 4.25, 9)
+        books.setScore(books.search("эйхенбаум").single().id, 4.24, 9)
+        assertThat(count(4.3)).isEqualTo(1)
     }
 
     @Test

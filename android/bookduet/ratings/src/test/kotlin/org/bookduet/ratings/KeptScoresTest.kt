@@ -2,6 +2,7 @@ package org.bookduet.ratings
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.bookduet.server.ScoreOf
 import org.bookduet.store.Work
@@ -57,6 +58,46 @@ class KeptScoresTest {
         assertThat(meanwhile.map { it.score to it.scoredAt }).containsExactly(4.0 to null, null to null).inOrder()
         assertThat(war.now().score).isEqualTo(4.3)
         assertThat(sites.questions).hasSize(2)
+    }
+
+    @Test
+    fun `a book isn't without ratings when a site could not be asked`() = runTest {
+        val war = two().first()
+        sites.silent += "War"
+        val scores = phone.keptScores(backgroundScope)
+        scores.wanted(listOf(war))
+        never { sites.questions.size > 1 || war.now().scoredAt != null }
+        sites.silent.clear()
+        eventually {
+            scores.wanted(listOf(war))
+            war.now().scoredAt != null
+        }
+    }
+
+    @Test
+    fun `what a book had already isn't written again, which would make every list read its books again`() = runTest {
+        val war = two().first()
+        sites.scores["War"] = ScoreOf("k", 4.3, 100)
+        sites.looking += "War"
+        val seen = mutableListOf<Work?>()
+        backgroundScope.launch { books.work(war.id).collect { seen += it } }
+        eventually { seen.isNotEmpty() }
+        phone.keptScores(backgroundScope).wanted(listOf(war))
+        eventually { sites.questions.size == 5 }
+        assertThat(seen.map { it?.score }).containsExactly(null, 4.3).inOrder()
+    }
+
+    @Test
+    fun `the books that were seen last are asked about anew, though they were seen before`() = runTest {
+        val works = phone.add(*Array(45) { "Book $it" })
+        val scores = phone.keptScores(backgroundScope)
+        scores.wanted(works)
+        eventually { works.last().now().scoredAt != null }
+        // Back at the top.
+        scores.wanted(works.take(3).map { it.now() })
+        sites.scores["Book 1"] = ScoreOf("k", 4.3, 100)
+        sites.by.value = AskedBy.Server
+        eventually { works[1].now().score == 4.3 }
     }
 
     @Test

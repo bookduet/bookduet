@@ -31,6 +31,9 @@ class HomePicturesTest {
     private val taps = HomeTaps({}, {}, {}, {}, {}, {})
 
     @Suppress("LongParameterList") // What the pictures show of a book.
+    private val unrated = book(7, "The Academy", "Nathan Hystad").let { it.copy(work = it.work.copy(scoredAt = 1)) }
+
+    @Suppress("LongParameterList") // What a test may say of a book.
     private fun book(
         id: Long,
         title: String,
@@ -76,7 +79,7 @@ class HomePicturesTest {
     }
 
     @Test
-    fun firstBooks() = checkPictures("first_books") { Home(HomeState(unread = listOf(pi, ampir, avalon, guard))) }
+    fun firstBooks() = checkPictures("first_books") { Home(HomeState(unread = listOf(pi, unrated, ampir, avalon))) }
 
     @Test
     fun offline() = checkPictures("offline") { Home(HomeState(online = false, last = guard), listOf(guard, pi, ampir)) }

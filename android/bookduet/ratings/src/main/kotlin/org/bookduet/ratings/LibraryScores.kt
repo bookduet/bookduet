@@ -7,7 +7,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import java.time.Clock
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,11 +17,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.bookduet.library.AtStart
 import org.bookduet.library.Choice
+import org.bookduet.library.Choices
 import org.bookduet.library.Settings
 import org.bookduet.server.BookName
 import org.bookduet.server.short
 import org.bookduet.store.Books
-import org.bookduet.store.Scored
+import org.bookduet.store.NewScore
 import org.bookduet.store.WorkName
 
 /**
@@ -40,7 +41,11 @@ class LibraryScores(
 ) : AtStart {
     override fun start() {
         scope.launch(Dispatchers.Default) {
+            var before: AskedBy? = null
             ratings.by.collectLatest { by ->
+                // Another server knows other scores.
+                if (before != null) settings.set(Way, Way.atFirst)
+                before = by
                 while (by == AskedBy.Server) {
                     fetch()
                     delay(LookEvery)
@@ -49,37 +54,44 @@ class LibraryScores(
         }
     }
 
-    /** Goes on where it was stopped: a large library takes minutes. */
+    /** Goes on where it was stopped, as a large library takes minutes, and with the books that came since. */
     internal suspend fun fetch() {
-        var at = settings.of(Way).first()
-        if (at.after == 0L && clock.millis() - at.finishedAt < FreshFor) return
-        val found = mutableListOf<Scored>()
+        val last = settings.of(Way).first()
+        var at = if (last.finishedAt > 0 && clock.millis() - last.finishedAt > FreshFor) Way.atFirst else last
+        val found = mutableListOf<NewScore>()
         var parts = 0
         do {
             val part = books.names(at.after, PartSize)
-            found += newOf(part) ?: return
-            val isLast = part.size < PartSize
-            at = if (isLast) Way(0, clock.millis()) else Way(part.last().id, 0)
+            val new = newOf(part)
+            val goesOn = new != null && part.size == PartSize
+            found += new.orEmpty()
+            if (new != null) at = at.past(part, isAll = !goesOn)
             // Many at once, as every screen with books on it then reads them again.
-            if (isLast || ++parts % PartsAtOnce == 0) {
-                books.setScores(found)
+            if (!goesOn || ++parts % PartsAtOnce == 0) {
+                books.setNewScores(found)
                 settings.set(Way, at)
                 found.clear()
             }
-            if (!isLast) delay(Pause)
-        } while (!isLast)
+            if (goesOn) delay(Pause)
+        } while (goesOn)
     }
 
+    private fun Way.past(part: List<WorkName>, isAll: Boolean) = Way(
+        part.lastOrNull()?.id ?: after,
+        if (isAll && finishedAt == 0L) clock.millis() else finishedAt
+    )
+
     /** Only what changed. That there is no score says nothing: the server may not have asked yet. */
-    private suspend fun newOf(part: List<WorkName>): List<Scored>? {
+    private suspend fun newOf(part: List<WorkName>): List<NewScore>? {
+        if (part.isEmpty()) return emptyList()
         val names = part.map { BookName(it.title, it.author, it.isbn, it.language).short() }
         return ratings.scores(names, look = false)?.scores?.zip(part)?.mapNotNull { (score, work) ->
             score?.takeIf { it.score != work.score || it.ratings != work.ratings }
-                ?.let { Scored(work.id, it.score, it.ratings) }
+                ?.let { NewScore(work, it.score, it.ratings) }
         }
     }
 
-    /** The last book that was asked about, and when all had been. */
+    /** The last book that was asked about, and when all had been: 0 while there are some left. */
     internal data class Way(val after: Long, val finishedAt: Long)
 
     internal companion object {
@@ -87,8 +99,12 @@ class LibraryScores(
         private const val PartsAtOnce = 10
         private val Pause = 1.seconds
         private val FreshFor = 3.days.inWholeMilliseconds
-        private val LookEvery = 6.hours
-        val Way = Choice("ratings.library", Way(0, 0), { "${it.after} ${it.finishedAt}" }) { text ->
+        private val LookEvery = 5.minutes
+        val Way = Choice(
+            "${Choices.OnThisPhone}ratings.library",
+            Way(0, 0),
+            { "${it.after} ${it.finishedAt}" }
+        ) { text ->
             text.split(' ').mapNotNull { it.toLongOrNull() }.takeIf { it.size == 2 }?.let { Way(it[0], it[1]) }
         }
     }

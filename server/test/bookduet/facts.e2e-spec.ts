@@ -63,8 +63,8 @@ describe("The server's facts about books", () => {
     world.asked.length = 0;
     expect(await ask({ books: [GUARD, book], look: false })).toMatchObject({ scores: [{ ratings: 3100 }, null], looking: [] });
     expect(world.asked).toEqual([]);
-    expect((await ask({ books: [GUARD, book] })).looking).toEqual([1]);
-    await vi.waitFor(async () => expect((await ask({ books: [GUARD, book] })).looking).toEqual([]), 10_000);
+    expect(await ask({ books: [GUARD, book] })).toMatchObject({ looking: [1], settled: [0] });
+    await vi.waitFor(async () => expect(await ask({ books: [GUARD, book] })).toMatchObject({ looking: [], settled: [0, 1] }), 10_000);
     expect(hosts()).toContain('api.fantlab.ru');
   });
 
@@ -104,10 +104,14 @@ describe("The server's facts about books", () => {
     await vi.waitFor(() => expect(asked()).toBe(1));
   });
 
-  it('is no longer looking when a site broke down, and asks nobody whom the reader has just turned off', async () => {
+  it('is no longer looking when a site broke down, but says of no book that nobody rated it, and asks nobody whom the reader has just turned off', async () => {
     const { 'api.fantlab.ru': fantlab, 'www.goodreads.com': goodreads } = world.sites;
     const mine = await someone();
-    const looking = async (book: object) => ((await world.ask('POST', 'scores', { books: [book] }, mine)).body as Scores).looking;
+    const looking = async (book: object) => {
+      const { looking, settled } = (await world.ask('POST', 'scores', { books: [book] }, mine)).body as Scores;
+      expect(settled).toEqual([]);
+      return looking;
+    };
     const count = (host: string) => world.asked.filter((address) => address.includes(host)).length;
     world.asked.length = 0;
     world.sites['api.fantlab.ru'] = () => new Response('', { status: 500 });

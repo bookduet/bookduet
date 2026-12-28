@@ -147,6 +147,17 @@ export class InfoService {
     return new Set(works.map((work) => work.id).filter((id) => this.waiting.has(id) || this.working.has(id)));
   }
 
+  /** The works that every site it may ask about books in lists has answered about. */
+  async settled(works: readonly Work[], used: readonly Used[]): Promise<Set<number>> {
+    const asked = used.filter((each) => each.lists && each.source.kind === 'Ratings' && !!each.source.find && answers(each));
+    if (asked.length === 0) return new Set();
+    const unsettled = new Set<number>();
+    const facts = new Map(works.map((work): [number, Fact[]] => [work.id, []]));
+    for (const fact of await this.repository.facts([...facts.keys()])) facts.get(fact.workId)?.push(fact);
+    for (const [id, known] of facts) if (asked.some((each) => due(each, known, false))) unsettled.add(id);
+    return new Set([...facts.keys()].filter((id) => !unsettled.has(id)));
+  }
+
   /** Lets the sites search, once a week for the same words, and takes in what they find. False when some are still at it. */
   async search(search: Search, used: readonly Used[]): Promise<boolean> {
     const question = 'author' in search ? `author:${plainWords(search.author).join(' ')}` : `text:${plainWords(search.text).join(' ')}`;

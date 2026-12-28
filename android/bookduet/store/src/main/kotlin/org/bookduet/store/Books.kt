@@ -53,6 +53,9 @@ data class CopyOfWork(
 /** The [score] of a work, or that it has none. */
 data class Scored(val work: Long, val score: Double?, val ratings: Int, val at: Long? = null)
 
+/** The score a work has now. [work] says what it was when it was asked about. */
+data class NewScore(val work: WorkName, val score: Double, val ratings: Int)
+
 /** What others call a book, and what they were last said to think of it. */
 data class WorkName(
     val id: Long,
@@ -335,6 +338,22 @@ abstract class Books {
     @Transaction
     open suspend fun setScores(scores: List<Scored>) =
         scores.forEach { setScore(it.work, it.score, it.ratings, it.at) }
+
+    @Query(
+        "UPDATE works SET score = :score, ratings = :ratings " +
+            "WHERE id = :work AND score IS :was AND ratings = :ratingsWere"
+    )
+    protected abstract suspend fun changeScore(work: Long, was: Double?, ratingsWere: Int, score: Double, ratings: Int)
+
+    /** Not over what came in the meantime. */
+    suspend fun setNewScores(scores: List<NewScore>) {
+        if (scores.isNotEmpty()) changeScores(scores)
+    }
+
+    @Transaction
+    protected open suspend fun changeScores(scores: List<NewScore>) = scores.forEach { (work, score, ratings) ->
+        changeScore(work.id, work.score, work.ratings, score, ratings)
+    }
 
     /** Others are asked from now on, who may know what those before didn't. */
     @Query("UPDATE works SET scoredAt = NULL WHERE scoredAt IS NOT NULL")

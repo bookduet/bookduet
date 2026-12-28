@@ -28,7 +28,9 @@ data class ScoresAsked(val books: List<BookName>, val look: Boolean = true)
 data class Scores(
     val scores: List<ScoreOf?>,
     /** The places in the question of those that sites are still asked about. */
-    val looking: List<Int> = emptyList()
+    val looking: List<Int> = emptyList(),
+    /** The places of those that every site has answered about: of the others it isn't known that nobody rated them. */
+    val settled: List<Int> = emptyList()
 )
 
 /** POST sites: what each site says of a book. With [again] those that had no rating are asked once more. */

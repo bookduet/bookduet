@@ -89,7 +89,7 @@ object ShelfQuery {
             bound.addAll(languages)
         }
         if (ratings != null) where += "works.ratings BETWEEN ${ratings.first} AND ${ratings.last}"
-        if (rated != null) where += "works.score >= $rated"
+        if (rated != null) where += "works.score >= ${rated - Rounded}"
         val from = "FROM works LEFT JOIN readings ON readings.work = works.id WHERE ${where.joinToString(" AND ")}"
         return Question(
             question("SELECT works.* $from ORDER BY ${order.sql}", bound),
@@ -110,3 +110,6 @@ object ShelfQuery {
         }
     }
 }
+
+/** Under a cover 4.25 is "4.3", so it counts as rated 4.3. */
+private const val Rounded = 0.05

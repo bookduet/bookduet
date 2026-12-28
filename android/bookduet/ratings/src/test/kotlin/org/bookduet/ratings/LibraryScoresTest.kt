@@ -49,11 +49,48 @@ class LibraryScoresTest {
     }
 
     @Test
-    fun `what was interrupted goes on where it was`() = runTest {
-        val books = library()
-        phone.settings.set(LibraryScores.Way, LibraryScores.Way(books[LibraryScores.PartSize - 1].id, 0))
+    fun `a book that came since is asked about soon, also when there was none before`() = runTest {
         scores().fetch()
-        assertThat(sites.questions.single()).hasSize(20)
+        phone.add("One")
+        sites.scores["One"] = ScoreOf("a", 4.3, 100)
+        scores().fetch()
+        val two = phone.add("One", "Two").last()
+        sites.scores["Two"] = ScoreOf("b", 3.9, 7)
+        scores().fetch()
+        assertThat(sites.questions.map { part -> part.map { it.title } }).containsExactly(listOf("One"), listOf("Two"))
+        assertThat(phone.books.work(two.id).first()!!.score).isEqualTo(3.9)
+    }
+
+    @Test
+    fun `what was interrupted keeps what it had, and goes on where it was`() = runTest {
+        val books = library()
+        sites.scores["Book 3"] = ScoreOf("a", 4.3, 100)
+        sites.beforeAnswer = { sites.reachable = sites.questions.size != 2 }
+        scores().fetch()
+        assertThat(phone.books.work(books[3].id).first()!!.score).isEqualTo(4.3)
+        scores().fetch()
+        assertThat(sites.questions.map { it.size }).containsExactly(LibraryScores.PartSize, 20, 20).inOrder()
+    }
+
+    @Test
+    fun `it doesn't take the place of what came in the meantime`() = runTest {
+        val book = phone.add("One").single()
+        sites.scores["One"] = ScoreOf("a", 4.0, 5)
+        sites.beforeAnswer = { phone.books.setScore(book.id, 4.3, 100, at = 1) }
+        scores().fetch()
+        assertThat(phone.books.work(book.id).first()!!.score).isEqualTo(4.3)
+    }
+
+    @Test
+    fun `another server is asked about all of them again`() = runTest {
+        phone.add("One")
+        LibraryScores(sites, phone.books, phone.settings, phone.clock, backgroundScope).start()
+        sites.by.value = AskedBy.Server
+        eventually { sites.questions.size == 1 }
+        sites.by.value = AskedBy.Undecided
+        never { sites.questions.size > 1 }
+        sites.by.value = AskedBy.Server
+        eventually { sites.questions.size == 2 }
     }
 
     @Test

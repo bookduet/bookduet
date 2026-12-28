@@ -16,7 +16,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import org.bookduet.server.Scores
+import org.bookduet.server.ScoreOf
 import org.bookduet.server.bookName
 import org.bookduet.store.Books
 import org.bookduet.store.Scored
@@ -25,7 +25,7 @@ import org.bookduet.store.Work
 /**
  * Brings the scores of the books on the screen up to date, and keeps them with the books: a list shows them without a
  * connection, and can be sorted by them. Sites answer slowly, so it asks again until all have. Then a book without a
- * score is known to have none, and is left alone for a day.
+ * score is known to have none, and is left alone for a day. While a site can't be asked, nothing is known.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -40,7 +40,7 @@ class KeptScores(
 
     /** Those on the screen are among the last that were wanted. */
     private val lately = Collections.synchronizedMap(
-        object : LinkedHashMap<Long, Work>() {
+        object : LinkedHashMap<Long, Work>(OnScreen, FillsAt, true) {
             override fun removeEldestEntry(eldest: Map.Entry<Long, Work>) = size > OnScreen
         }
     )
@@ -80,26 +80,30 @@ class KeptScores(
         asking -= works.map { it.id }.toSet()
     }
 
-    /** Keeps what is known of [works], and gives those that sites are still asked about. */
+    /** Keeps what is new of [works], and gives those that sites are still asked about. */
     private suspend fun stillLookedUp(works: List<Work>): List<Work> {
         val told = ratings.scores(works.map { it.bookName() })?.takeIf { it.scores.size == works.size }
             ?: return emptyList()
-        books.setScores(scored(works, told))
-        return works.filterIndexed { index, _ -> index in told.looking }
+        val settled = told.settled.toSet()
+        val now = works.mapIndexed { at, work -> work.with(told.scores[at], isSettled = at in settled) }
+        // Every write makes the lists on the screen read their books again.
+        val changed = (now.toSet() - works.toSet()).map { Scored(it.id, it.score, it.ratings, it.scoredAt) }
+        if (changed.isNotEmpty()) books.setScores(changed)
+        return (told.looking - settled).map { now[it] }
     }
 
-    /** A site that is still being asked may know more, but what the others said is shown already. */
-    private fun scored(works: List<Work>, told: Scores): List<Scored> = works.zip(told.scores)
-        .mapIndexedNotNull { index, (work, score) ->
-            val isLast = index !in told.looking
-            Scored(work.id, score?.score, score?.ratings ?: 0, clock.millis().takeIf { isLast })
-                .takeIf { isLast || score != null }
-        }
+    /** What the others said is shown while a site is still being asked. That nobody rated it they must all say. */
+    private fun Work.with(score: ScoreOf?, isSettled: Boolean): Work = when {
+        isSettled -> copy(score = score?.score, ratings = score?.ratings ?: 0, scoredAt = clock.millis())
+        score != null -> copy(score = score.score, ratings = score.ratings)
+        else -> this
+    }
 
     private companion object {
         val Pause = 300.milliseconds
         const val AtOnce = 100
         const val OnScreen = 40
+        const val FillsAt = 0.75f
         val FreshFor = 1.days.inWholeMilliseconds
         val Waits = listOf(Duration.ZERO, 10.seconds, 30.seconds, 2.minutes, 10.minutes)
     }

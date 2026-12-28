@@ -14,6 +14,8 @@ export interface Scores {
   scores: (ScoreOf | null)[];
   /** Which of them the sites are still asked about, by their place in the question. */
   looking: number[];
+  /** The places of those that every site has answered about. Without a score nobody rated them, and no other place may say so. */
+  settled: number[];
 }
 
 export interface Sites {

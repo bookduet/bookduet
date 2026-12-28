@@ -23,7 +23,7 @@ Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's 
 | `sources`                     | The list of sources and their contracts                          | `store`                             |
 | `library`                     | One book from many copies: matching, search, sorting. Reading histories: contract and import | `store`, `sources`                  |
 | `server`                      | Asks our server for scores, shops and suggestions                | `store`, `sources`                  |
-| `ratings`                     | Keeps what readers think of the books, looked up ahead for the lists | `store`, `server`                   |
+| `ratings`                     | Keeps what readers think of the books, looked up ahead for the lists | `library`, `server`, `store`        |
 | `file`                        | Opens the file of a book, whatever its format, for the page and the voice | nothing                    |
 | `player`                      | Plays audiobooks, reads any book with a text aloud, also in the background | `file`, `library`, `sources`, `store` |
 | `source/<name>`               | One place that has books                                         | `sources`, `server` (only our own)  |

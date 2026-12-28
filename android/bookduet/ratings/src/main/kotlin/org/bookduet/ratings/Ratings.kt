@@ -7,6 +7,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import org.bookduet.library.Settings
 import org.bookduet.library.choice
 import org.bookduet.server.Advice
@@ -53,5 +54,6 @@ class ChosenRatings(private val advice: Advice, settings: Settings) : Ratings {
         }
     }.distinctUntilChanged()
 
-    override suspend fun scores(books: List<BookName>, look: Boolean): Scores? = advice.scoresNow(books, look)
+    override suspend fun scores(books: List<BookName>, look: Boolean): Scores? =
+        if (by.first() == AskedBy.Nobody) null else advice.scoresNow(books, look)
 }
