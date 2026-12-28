@@ -359,6 +359,17 @@ abstract class Books {
     @Query("UPDATE works SET scoredAt = NULL WHERE scoredAt IS NOT NULL")
     abstract suspend fun forgetWhenScored()
 
+    /** The reader wants no ratings any more. */
+    @Query(
+        "UPDATE works SET score = NULL, ratings = 0, scoredAt = NULL " +
+            "WHERE score IS NOT NULL OR scoredAt IS NOT NULL"
+    )
+    abstract suspend fun forgetScores()
+
+    /** Books nobody was asked about yet, the newest first. */
+    @Query("SELECT * FROM works WHERE gone = 0 AND scoredAt IS NULL ORDER BY addedAt DESC, id DESC LIMIT :limit")
+    abstract suspend fun unscored(limit: Int): List<Work>
+
     /** The names of the books after [after], for asking about all of them, a part at a time. */
     @Query(
         "SELECT id, title, author, isbn, language, score, ratings FROM works " +

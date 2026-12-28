@@ -16,6 +16,9 @@ else
     case "$file" in
       .github/* | scripts/bookduet/*) app=true; server=true ;;
       android/*) app=true ;;
+      # What the tests of both sides use.
+      docs/bookduet/api/* | docs/bookduet/rules/*) app=true; server=true ;;
+      docs/bookduet/screens/*) app=true ;;
       "" | docs/* | *.md) ;;
       *) server=true ;;
     esac

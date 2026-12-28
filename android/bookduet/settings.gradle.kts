@@ -30,8 +30,8 @@ include(":bookduet:store")
 include(":bookduet:testing")
 include(":bookduet:ui")
 
-// A new source or history format needs nothing here: its folder is enough.
-listOf("source", "history").forEach { kind ->
+// A new source, site with ratings or history format needs nothing here: its folder is enough.
+listOf("source", "rating", "history").forEach { kind ->
     settingsDir.resolve("bookduet/$kind").listFiles().orEmpty().filter { it.resolve("build.gradle.kts").exists() }
         .sorted().forEach { include(":bookduet:$kind:${it.name}") }
 }

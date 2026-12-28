@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.withContext
 import org.bookduet.library.Settings
@@ -23,6 +25,7 @@ import org.bookduet.server.Advice
 import org.bookduet.server.BookName
 import org.bookduet.server.ScoreOf
 import org.bookduet.server.Scores
+import org.bookduet.sources.SourceProblem
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
@@ -39,6 +42,9 @@ internal class TestPhone {
     val clock = TestClock()
     val ratings = TestRatings()
 
+    fun sites(scope: CoroutineScope, vararg sites: RatingSite) =
+        PhoneSites(sites.toSet(), database.answers(), settings, clock, scope)
+
     fun keptScores(scope: CoroutineScope) = KeptScores(ratings, books, clock, scope)
 
     suspend fun add(vararg titles: String): List<Work> {
@@ -49,6 +55,7 @@ internal class TestPhone {
 
 internal class TestRatings : Ratings {
     override val by = MutableStateFlow(AskedBy.Undecided)
+    override val changes = by.drop(1).map {}
     val scores = mutableMapOf<String, ScoreOf>()
 
     /** The titles sites are still being asked about. */
@@ -68,6 +75,25 @@ internal class TestRatings : Ratings {
         val busy = books.indices.filter { look && books[it].title in looking }
         val settled = books.indices.filter { books[it].title !in looking + silent }
         return Scores(books.map { scores[it.title] }, busy, settled).takeIf { reachable }
+    }
+}
+
+/** Knows what a test [says], and is asked in no time. */
+internal class TestSite(override val id: String, override val place: Int) : RatingSite {
+    override val name = id
+    override val about = 0
+    override val outOf = 5
+    override val scale = Scale(usual = 4.0, apart = 0.3, voters = 1.1, floor = 0.1, trust = 0.8)
+    override val pause = 1.seconds
+    override val isReady = MutableStateFlow(true)
+    val says = mutableMapOf<String, Rated>()
+    val asked = CopyOnWriteArrayList<BookName>()
+    var isDown = false
+
+    override suspend fun find(book: BookName): Rated? {
+        asked += book
+        if (isDown) throw SourceProblem.Broken("down")
+        return says[book.title]
     }
 }
 

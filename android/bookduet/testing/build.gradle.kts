@@ -8,6 +8,7 @@ android { buildFeatures { compose = true } }
 
 dependencies {
     api(project(":bookduet:sources"))
+    api(project(":bookduet:ratings"))
     implementation(project(":bookduet:ui"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
@@ -22,3 +23,6 @@ dependencies {
 
 // Apart, because the end-to-end tests on a phone use these too, and nothing else of this module.
 android.sourceSets.getByName("main").kotlin.directories += "src/documents/kotlin"
+
+// The scales that our server has for the same sites.
+android.sourceSets.getByName("main").resources.directories += "$rootDir/../docs/bookduet/rules"

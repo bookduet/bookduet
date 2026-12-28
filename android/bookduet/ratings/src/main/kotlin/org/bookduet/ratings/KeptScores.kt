@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.bookduet.server.ScoreOf
 import org.bookduet.server.bookName
@@ -52,10 +52,15 @@ class KeptScores(
                 delay(Pause)
                 val works = mutableListOf(first)
                 while (works.size < AtOnce) works += waiting.tryReceive().getOrNull() ?: break
-                launch { ask(works) }
+                launch {
+                    lookUp(works)
+                    asking -= works.map { it.id }.toSet()
+                }
             }
         }
-        scope.launch { ratings.by.drop(1).collect { askAnew() } }
+        scope.launch {
+            ratings.changes.collect { if (ratings.by.first() == AskedBy.Nobody) books.forgetScores() else askAnew() }
+        }
     }
 
     fun wanted(works: List<Work>) = works.forEach { work ->
@@ -64,20 +69,20 @@ class KeptScores(
         if (isDue && asking.add(work.id)) waiting.trySend(work)
     }
 
-    /** Other sites are asked from now on, so what a book had or hadn't may change. */
-    suspend fun askAnew() {
+    private suspend fun askAnew() {
         books.forgetWhenScored()
         wanted(synchronized(lately) { lately.values.toList() }.map { it.copy(scoredAt = null) })
     }
 
-    private suspend fun ask(works: List<Work>) {
+    /** Comes back when all sites have answered, or have had time enough. */
+    internal suspend fun lookUp(works: List<Work>) {
         var rest = works
-        for (wait in Waits) {
+        // A question to the phone's own sites costs nothing but a look at what they said.
+        for (wait in if (ratings.by.first() == AskedBy.Phone) PhoneWaits else ServerWaits) {
             delay(wait)
             rest = stillLookedUp(rest)
             if (rest.isEmpty()) break
         }
-        asking -= works.map { it.id }.toSet()
     }
 
     /** Keeps what is new of [works], and gives those that sites are still asked about. */
@@ -105,6 +110,7 @@ class KeptScores(
         const val OnScreen = 40
         const val FillsAt = 0.75f
         val FreshFor = 1.days.inWholeMilliseconds
-        val Waits = listOf(Duration.ZERO, 10.seconds, 30.seconds, 2.minutes, 10.minutes)
+        val ServerWaits = listOf(Duration.ZERO, 10.seconds, 30.seconds, 2.minutes, 10.minutes)
+        val PhoneWaits = listOf(Duration.ZERO) + List(30) { 2.seconds } + List(30) { 10.seconds }
     }
 }

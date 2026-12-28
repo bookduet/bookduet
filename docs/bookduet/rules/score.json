@@ -1,0 +1,19 @@
+{
+  "scales": {
+    "openlibrary": { "outOf": 5, "usual": 4, "apart": 0.3, "voters": 1.1, "floor": 0.1, "trust": 0.8 },
+    "fantlab": { "outOf": 10, "usual": 7.87, "apart": 0.56, "voters": 1.7, "floor": 0.25, "trust": 1 },
+    "hardcover": { "outOf": 5, "usual": 3.95, "apart": 0.27, "voters": 0.95, "floor": 0.15, "trust": 0.7 }
+  },
+  "cases": [
+    { "what": "nobody rated it", "marks": [], "score": null, "ratings": 0 },
+    { "what": "a site has it, and nobody there rated it", "marks": [{ "source": "openlibrary", "value": 0, "ratings": 0 }], "score": null, "ratings": 0 },
+    { "what": "three happy readers", "marks": [{ "source": "openlibrary", "value": 5, "ratings": 3 }], "score": 4.15, "ratings": 3 },
+    { "what": "many readers of one site", "marks": [{ "source": "openlibrary", "value": 4.19, "ratings": 159 }], "score": 4.15, "ratings": 159 },
+    { "what": "another scale", "marks": [{ "source": "fantlab", "value": 8.64, "ratings": 10605 }], "score": 4.34, "ratings": 10605 },
+    { "what": "a site without ratings changes nothing", "marks": [{ "source": "fantlab", "value": 8.64, "ratings": 10605 }, { "source": "openlibrary", "value": 0, "ratings": 0 }], "score": 4.34, "ratings": 10605 },
+    { "what": "two sites agree", "marks": [{ "source": "openlibrary", "value": 4.19, "ratings": 159 }, { "source": "fantlab", "value": 8.64, "ratings": 10605 }], "score": 4.28, "ratings": 10764 },
+    { "what": "three sites", "marks": [{ "source": "openlibrary", "value": 4.02, "ratings": 41 }, { "source": "fantlab", "value": 7.1, "ratings": 312 }, { "source": "hardcover", "value": 4.31, "ratings": 2210 }], "score": 3.91, "ratings": 2563 },
+    { "what": "a bad book", "marks": [{ "source": "fantlab", "value": 2.1, "ratings": 4000 }, { "source": "hardcover", "value": 1.4, "ratings": 900 }], "score": 1.36, "ratings": 4900 },
+    { "what": "no more than five", "marks": [{ "source": "fantlab", "value": 10, "ratings": 90000 }, { "source": "hardcover", "value": 5, "ratings": 90000 }, { "source": "openlibrary", "value": 5, "ratings": 90000 }], "score": 5, "ratings": 270000 }
+  ]
+}

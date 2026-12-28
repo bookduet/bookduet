@@ -1,4 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { scaleOf } from './scales';
 import { authorScore, lovedOrder, narrationScore, onOurScale, scoreOf, type Mark } from './score';
+
+/** A phone without a server does the same sum for the sites it may ask, and its tests read the same file. */
+const shared = JSON.parse(readFileSync(join(__dirname, '../../../../docs/bookduet/rules/score.json'), 'utf8')) as {
+  scales: Record<string, { outOf: number }>;
+  cases: { what: string; marks: Omit<Mark, 'outOf'>[]; score: number | null; ratings: number }[];
+};
 
 const goodreads = (value: number, ratings: number): Mark => ({ source: 'goodreads', value, outOf: 5, ratings });
 const fantlab = (value: number, ratings: number): Mark => ({ source: 'fantlab', value, outOf: 10, ratings });
@@ -35,6 +45,15 @@ describe('score', () => {
     const perfect = score({ source: 'openlibrary', value: 5, outOf: 5, ratings: 3 });
     expect(perfect.score).toBeLessThan(4.2);
     expect(perfect.safe).toBeLessThan(score(fantlab(8.5, 3568)).safe);
+  });
+
+  it.each(shared.cases)('says the same as the phone: $what', ({ marks, score: said, ratings }) => {
+    const found = scoreOf(marks.map((mark) => ({ ...mark, outOf: shared.scales[mark.source].outOf })));
+    expect({ score: found?.score ?? null, ratings: found?.ratings ?? 0 }).toEqual({ score: said, ratings });
+  });
+
+  it.each(Object.entries(shared.scales))('measures %s as the phone does', (source, { outOf, ...scale }) => {
+    expect(scaleOf(source, outOf)).toEqual(scale);
   });
 
   it('gives the usual book of every site the usual score', () => {

@@ -41,9 +41,8 @@ internal class HardcoverRatings(private val api: HardcoverApi) {
     }
 
     private suspend fun named(token: String, book: RatedBook): Int? {
-        val words = buildJsonObject { put("words", "${book.title} ${book.author}") }
         val same = samenessOf(book.title, book.author) ?: return null
-        return api.ask<Found>(token, ByName, words).search?.results?.hits.orEmpty().map { it.document }
+        return api.search(token, "${book.title} ${book.author}")
             .find { found -> found.authors.any { samenessOf(found.title, it) == same } }?.id?.toIntOrNull()
     }
 
@@ -62,25 +61,6 @@ internal class HardcoverRatings(private val api: HardcoverApi) {
 
     @Serializable
     private class Id(val id: Int)
-
-    @Serializable
-    private class Found(val search: Results? = null)
-
-    @Serializable
-    private class Results(val results: Hits? = null)
-
-    @Serializable
-    private class Hits(val hits: List<Hit> = emptyList())
-
-    @Serializable
-    private class Hit(val document: Book)
-
-    @Serializable
-    private class Book(
-        val id: String = "",
-        val title: String = "",
-        @SerialName("author_names") val authors: List<String> = emptyList()
-    )
 
     @Serializable
     private class Mine(val me: List<Me> = emptyList())
@@ -106,8 +86,6 @@ internal class HardcoverRatings(private val api: HardcoverApi) {
         const val LongIsbn = 13
         const val ByNumber = "query ByNumber(\$isbn: String!) " +
             "{ books(where: { editions: { isbn_13: { _eq: \$isbn } } }, limit: 1) { id title } }"
-        const val ByName = "query ByName(\$words: String!) " +
-            "{ search(query: \$words, query_type: \"Book\", per_page: 10, page: 1) { results } }"
         const val OnShelf = "query OnShelf(\$book: Int!) { me { account_privacy_setting_id " +
             "user_books(where: { book_id: { _eq: \$book } }, limit: 1) { id } } }"
         const val Add = "mutation Add(\$book: UserBookCreateInput!) " +

@@ -6,9 +6,7 @@ package org.bookduet.testing
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Response
 import org.bookduet.sources.FreeLibrary
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Signing
@@ -29,11 +27,9 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 abstract class FreeLibraryTest {
 
-    /** Stands for every site: "https://site/path" is asked of it as "/site/path". */
     @get:Rule
     val server = Recorded()
-    protected val http: OkHttpClient =
-        OkHttpClient().newBuilder().addInterceptor(Signing()).addInterceptor(Interceptor(::hereInstead)).build()
+    protected val http: OkHttpClient = server.http
     protected abstract val library: FreeLibrary
 
     /** The library with a client that isn't kept from the real site. */
@@ -43,13 +39,6 @@ abstract class FreeLibraryTest {
     protected abstract fun answers()
 
     protected open val words = "white fang"
-
-    private fun hereInstead(chain: Interceptor.Chain): Response {
-        val asked = chain.request()
-        val here = server.server.url("/${asked.url.host}${asked.url.encodedPath}").newBuilder()
-            .encodedQuery(asked.url.encodedQuery).build()
-        return chain.proceed(asked.newBuilder().url(here).build()).newBuilder().request(asked).build()
-    }
 
     protected fun recorded(name: String) = javaClass.getResource("/${library.id}/$name")!!.readText()
 

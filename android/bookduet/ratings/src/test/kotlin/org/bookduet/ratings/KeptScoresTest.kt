@@ -127,6 +127,18 @@ class KeptScoresTest {
     }
 
     @Test
+    fun `when the reader wants no ratings any more, there are none`() = runTest {
+        val (war, emma) = two()
+        books.setScore(war.id, 4.0, 5, at = 1)
+        phone.keptScores(backgroundScope)
+        never { war.now().score == null }
+        sites.by.value = AskedBy.Nobody
+        eventually { war.now().run { score == null && ratings == 0 && scoredAt == null } }
+        assertThat(emma.now().score).isNull()
+        assertThat(sites.questions).isEmpty()
+    }
+
+    @Test
     fun `a day later it is asked again`() = runTest {
         val war = two().first()
         val scores = phone.keptScores(backgroundScope)

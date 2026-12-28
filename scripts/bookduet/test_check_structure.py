@@ -101,6 +101,13 @@ class StructureTest(unittest.TestCase):
             self.write(f"android/bookduet/{path}/src/main/kotlin/A.kt", code)
         self.assertEqual(app_problems(self.root), ["library/src/main/kotlin/A.kt: names source calibre"])
 
+    def test_one_site_of_two_kinds_may_say_its_name_in_both(self):
+        for kind in ("rating", "history"):
+            self.write(f"android/bookduet/{kind}/fantlab/src/main/kotlin/A.kt", 'val id = "fantlab"')
+        self.assertEqual(app_problems(self.root), [])
+        self.write("android/bookduet/rating/other/src/main/kotlin/A.kt", 'val id = "fantlab"')
+        self.assertEqual(len(app_problems(self.root)), 2)
+
     def test_text_and_http_clients_are_shared(self):
         self.write("android/bookduet/ui/src/main/kotlin/A.kt", 'Text("Hello")\nval c = OkHttpClient()')
         self.write("android/bookduet/ui/src/test/kotlin/B.kt", 'Text("Hello")')

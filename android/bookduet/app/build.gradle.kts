@@ -49,7 +49,7 @@ android {
     lint { checkDependencies = true }
 }
 
-val Joined = Regex("^:bookduet:(screen|source|history):[^:]+$")
+val Joined = Regex("^:bookduet:(screen|source|rating|history):[^:]+$")
 
 // What the app contains and under which licences, written into R.raw.aboutlibraries. The licence texts are Lirelle's
 // (../../config) and ours (../config). The change that ships a font or another part Gradle doesn't know adds its entry
@@ -85,7 +85,7 @@ aboutLibraries {
 dependencies {
     listOf("file", "library", "nav", "player", "ratings", "server", "sources", "store", "ui")
         .forEach { implementation(project(":bookduet:$it")) }
-    // Each area of screens, source and history format joins by being there.
+    // Each area of screens, source, site with ratings and history format joins by being there.
     rootProject.subprojects.map { it.path }.filter { Joined.containsMatchIn(it) }
         .forEach { implementation(project(it)) }
 

@@ -6,6 +6,10 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.Headers.Companion.headersOf
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Response
+import org.bookduet.sources.Signing
 import org.junit.rules.ExternalResource
 
 /** A server with recorded answers. What it wasn't told, it hasn't got: 404. */
@@ -27,6 +31,17 @@ class Recorded : ExternalResource() {
     }
 
     fun answerWith(answer: (RecordedRequest) -> MockResponse?) = answers.add(0, answer)
+
+    /** Asks this server instead of any other: "https://site/path" is asked of it as "/site/path". */
+    val http: OkHttpClient =
+        OkHttpClient().newBuilder().addInterceptor(Signing()).addInterceptor(Interceptor(::hereInstead)).build()
+
+    private fun hereInstead(chain: Interceptor.Chain): Response {
+        val asked = chain.request()
+        val here = server.url("/${asked.url.host}${asked.url.encodedPath}").newBuilder()
+            .encodedQuery(asked.url.encodedQuery).build()
+        return chain.proceed(asked.newBuilder().url(here).build()).newBuilder().request(asked).build()
+    }
 
     override fun before() {
         server.dispatcher = object : Dispatcher() {

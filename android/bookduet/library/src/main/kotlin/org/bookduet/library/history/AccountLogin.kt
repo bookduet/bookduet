@@ -5,6 +5,11 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.time.Clock
 import java.time.Duration
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.bookduet.sources.Secrets
@@ -16,6 +21,7 @@ import org.bookduet.sources.SourceProblem
 class AccountLogin(private val secrets: Secrets, private val clock: Clock) {
     /** A key can be changed for a new one only once, so no two may try. */
     private val one = Mutex()
+    private val changes = MutableStateFlow(0)
 
     data class SignedIn(val toRate: Boolean)
 
@@ -23,16 +29,25 @@ class AccountLogin(private val secrets: Secrets, private val clock: Clock) {
     suspend fun of(account: Account): SignedIn? =
         secrets.of(account.secrets).takeIf { Token in it }?.let { SignedIn(it[Rates].toBoolean()) }
 
-    suspend fun keep(account: Account, tokens: Tokens, toRate: Boolean) = secrets.keep(
-        account.secrets,
-        mapOf(
+    /** Whether the reader is signed in, now and later. */
+    fun isIn(account: Account): Flow<Boolean> = changes.map { of(account) != null }.distinctUntilChanged()
+
+    suspend fun keep(account: Account, tokens: Tokens, toRate: Boolean) {
+        val kept = mapOf(
             Token to tokens.token,
             Renew to tokens.renew,
             Until to "${clock.millis() + tokens.seconds * SecondMillis}",
             At to "${clock.millis()}",
             Rates to "$toRate"
         )
-    )
+        secrets.keep(account.secrets, kept)
+        changes.update { it + 1 }
+    }
+
+    private suspend fun forget(account: Account) {
+        secrets.forget(account.secrets)
+        changes.update { it + 1 }
+    }
 
     /** The key to ask with, a new one each day. Throws a [SourceProblem]. */
     suspend fun token(account: Account): String = one.withLock {
@@ -44,7 +59,7 @@ class AccountLogin(private val secrets: Secrets, private val clock: Clock) {
             keep(account, new, kept[Rates].toBoolean())
             new.token
         } catch (gone: SourceProblem.WrongLogin) {
-            secrets.forget(account.secrets)
+            forget(account)
             throw gone
         } catch (away: SourceProblem) {
             if (clock.millis() < kept.time(Until)) token else throw away
@@ -54,7 +69,7 @@ class AccountLogin(private val secrets: Secrets, private val clock: Clock) {
     /** The phone forgets the key also when the service can't be told. */
     suspend fun leave(account: Account) {
         // One that is being changed for a new one is left once it is changed.
-        val renew = one.withLock { secrets.of(account.secrets)[Renew].also { secrets.forget(account.secrets) } }
+        val renew = one.withLock { secrets.of(account.secrets)[Renew].also { forget(account) } }
         try {
             if (renew != null) account.signIn.leave(renew)
         } catch (_: SourceProblem) {

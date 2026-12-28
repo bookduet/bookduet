@@ -37,7 +37,8 @@ fun List<Work>.named(title: String, author: String): Work? {
     }
 }
 
-private fun isSameAuthor(one: String, other: String): Boolean {
+/** Whether two names are surely those of one person. "Bulgakov" may be any of them. */
+fun isSameAuthor(one: String, other: String): Boolean {
     val (few, many) = listOf(nameWords(one), nameWords(other)).sortedBy { it.size }
     return few.isNotEmpty() && many.containsAll(few) && (few.size > 1 || many.size == 1)
 }

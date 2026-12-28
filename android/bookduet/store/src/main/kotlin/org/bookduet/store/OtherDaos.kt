@@ -242,6 +242,9 @@ interface Answers {
     @Query("SELECT * FROM answers WHERE question = :question")
     fun to(question: String): Flow<Answer?>
 
+    @Query("SELECT * FROM answers WHERE question IN (:questions)")
+    suspend fun toAll(questions: List<String>): List<Answer>
+
     @Upsert
     suspend fun put(answer: Answer)
 

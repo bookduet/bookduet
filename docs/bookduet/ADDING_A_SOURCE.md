@@ -9,6 +9,7 @@
 | A free library without a login                       | Source   | The same folder, see [below](#a-free-library)     |
 | Ratings, readers, bestsellers or prices              | Info     | `server/src/bookduet/info/sources/<name>`         |
 | Ratings, but in your own repository                  | none     | A web service, see [BUILDING_METADATA_PROVIDERS.md](../BUILDING_METADATA_PROVIDERS.md) |
+| Ratings without a server, from a site that lets phones ask | Rating | `android/bookduet/rating/<name>`, besides the one on the server |
 | A reading history file                               | History  | `android/bookduet/history/<name>`                 |
 
 One site can be two kinds. Write two; they don't know each other.
@@ -53,6 +54,15 @@ The reader finds a switch for it, already there and on, and types nothing.
 6. Test it with `fakeAsk` and answers you made up in the site's shape: the book, another book, nothing, and a page that is no answer. `sources.test.ts` checks the rest by itself.
 
 It needs no table: answers are kept for `keepsDays`. A site that offers a file of everything can have one, see `openlibrary`; add it to `schema.ts` in `db` and run the command written there.
+
+## A site with ratings in the app
+
+Only for phones without a server, and only one that lets programs in, needs no key of ours and answers in a few kilobytes.
+
+1. Write the one on the server first. Use the same `id` here.
+2. Make `rating/<name>` and implement `RatingSite` from [ratings](../../android/bookduet/ratings/src/main/kotlin/org/bookduet/ratings/RatingSite.kt), with the numbers of its line in `scales.ts`. Add that line to [score.json](rules/score.json) as well.
+3. Search for `BookName.searched` and choose with `among`: they know what shops add to titles.
+4. Extend `RatingSiteTest`. `LIVE_<ID>="title/author"` tries the real site.
 
 ## A history format
 

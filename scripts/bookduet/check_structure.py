@@ -12,8 +12,8 @@ SERVER = "server/src/bookduet"
 
 # What a module may use of ours. "screen" stands for every module in screen/, and so on.
 MAY_USE = {
-    "app": {"ui", "nav", "store", "sources", "file", "library", "server", "player", "ratings", "source", "history",
-            "screen"},
+    "app": {"ui", "nav", "store", "sources", "file", "library", "server", "player", "ratings", "source", "rating",
+            "history", "screen"},
     "ui": set(),
     "nav": set(),
     "store": set(),
@@ -25,14 +25,15 @@ MAY_USE = {
     "player": {"file", "library", "sources", "store"},
     # "server" for our own: it says where the app's other half is.
     "source": {"sources", "server"},
-    "history": {"library", "sources", "store"},
+    "rating": {"ratings", "server", "sources"},
+    "history": {"library", "ratings", "server", "sources", "store"},
     "screen": {"ui", "nav", "file", "library", "ratings", "server", "sources", "store"},
-    "testing": {"ui", "sources"},
+    "testing": {"ui", "ratings", "server", "sources"},
 }
 # Any module named in a build file, however it is written: project(":x"), project(path = ":x"), over several lines.
 MODULE = re.compile(r'(\w*)\s*\(\s*project\(\s*(?:path\s*=\s*)?":([\w:-]+)"')
 NAMED = re.compile(r'project\(\s*(?:path\s*=\s*)?":')
-SOURCE_PACKAGE = re.compile(r"\borg\.bookduet\.(source|history)\.(\w+)")
+SOURCE_PACKAGE = re.compile(r"\borg\.bookduet\.(source|rating|history)\.(\w+)")
 # Our parts and Material's that show their first text, or a named one.
 TEXT = re.compile(
     r'\b(?:Text|SoftText|TopBar|PlainRow|GoRow|SwitchRow|RadioRow|TickRow|ValueRow|LinkText|Heading|Note|MainButton|SoftButton)\(\s*"|\bEmptyScreen\([^")]*"'
@@ -113,7 +114,8 @@ def code_problems(file: Path, ours: Path, names: set[tuple[str, str]]) -> list[s
     # The shared client is made in one place.
     if CLIENT.search(code) and file.name != "DuetApplication.kt":
         found.append(f"{inside}: use the shared HTTP client")
-    quoted = {(kind, name) for kind, name in names if f'"{name}"' in code}
+    # One site can be of several kinds, under the same name. Its own folders may say it.
+    quoted = {(kind, name) for kind, name in names if f'"{name}"' in code and inside.parts[1:2] != (name,)}
     for kind, name in sorted(quoted | set(SOURCE_PACKAGE.findall(code))):
         if inside.parts[0] != "app" and inside.parts[:2] != (kind, name):
             found.append(f"{inside}: names {kind} {name}")
@@ -139,7 +141,7 @@ def string_problems(ours: Path) -> list[str]:
 
 def app_problems(root: Path) -> list[str]:
     ours = root / APP
-    names = {(kind, folder.name) for kind in ("source", "history") for folder in ours.glob(f"{kind}/*") if folder.is_dir()}
+    names = {(kind, folder.name) for kind in ("source", "rating", "history") for folder in ours.glob(f"{kind}/*") if folder.is_dir()}
     found = []
     for build in files(ours, "build.gradle.kts"):
         found += build_problems(build, ours)

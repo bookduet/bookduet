@@ -1,6 +1,6 @@
 # Architecture
 
-BookDuet is one app and one optional server. Phone books, free books and a Calibre server work with the app alone. Scores, shops, suggestions and syncing between devices need the server.
+BookDuet is one app and one optional server. Phone books, free books and a Calibre server work with the app alone. The app asks a few sites for ratings by itself. More of them, shops, suggestions and syncing between devices need the server.
 
 ## Ours and theirs
 
@@ -23,15 +23,16 @@ Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's 
 | `sources`                     | The list of sources and their contracts                          | `store`                             |
 | `library`                     | One book from many copies: matching, search, sorting. Reading histories: contract and import | `store`, `sources`                  |
 | `server`                      | Asks our server for scores, shops and suggestions                | `store`, `sources`                  |
-| `ratings`                     | Keeps what readers think of the books, looked up ahead for the lists | `library`, `server`, `store`        |
+| `ratings`                     | Keeps what readers think of the books, looked up ahead for the lists. Asks a few sites itself when there is no server | `library`, `server`, `sources`, `store` |
 | `file`                        | Opens the file of a book, whatever its format, for the page and the voice | nothing                    |
 | `player`                      | Plays audiobooks, reads any book with a text aloud, also in the background | `file`, `library`, `sources`, `store` |
 | `source/<name>`               | One place that has books                                         | `sources`, `server` (only our own)  |
-| `history/<name>`              | One reading history format                                       | `library`, `sources`, `store`       |
+| `rating/<name>`               | One site with ratings that a phone may ask itself                 | `ratings`, `server`, `sources`      |
+| `history/<name>`              | One reading history format                                       | `library`, `ratings`, `server`, `sources`, `store` |
 | `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `file`, `library`, `ratings`, `server`, `sources`, `store` |
-| `testing`                     | Test support, never shipped                                      | `ui`, `sources`                     |
+| `testing`                     | Test support, never shipped                                      | `ui`, `ratings`, `server`, `sources` |
 
-A source, a history format and an area of screens join the app by being there: `settings.gradle.kts` finds the first two, and each adds itself to the app's sets with `@ContributesIntoSet`. An area's build file is one line, `plugins { id("bookduet.screens") }`.
+A source, a site with ratings, a history format and an area of screens join the app by being there: `settings.gradle.kts` finds the first three, and each adds itself to the app's sets with `@ContributesIntoSet`. An area's build file is one line, `plugins { id("bookduet.screens") }`.
 
 Screens name each other only as `To`, in `nav`. Each one there has the code of its drawing in [screens](screens/).
 
@@ -42,7 +43,7 @@ For a web address it first asks the sources (`Source.cover`), so that one that n
 
 The reader's devices are kept together by `Syncing` in `library`. The database is the truth of each phone, and `exchanged` in it says what every server has been told, so that nothing is sent twice or lost. Servers are asked through the sources' `Sync`, and our own through `ByName`, which knows a book by its name instead of its source. A place of another device is only written down: the reader is asked before the page moves.
 
-What the app and the server say to each other is in [api](api/): one sample for each question. The tests of both sides use them, so neither can change alone. Both also have to tell when two names are of one book, as in `Names.kt` in `store` and `names.ts` in `works`. [rules](rules/names.json) has what both must answer.
+What the app and the server say to each other is in [api](api/): one sample for each question. The tests of both sides use them, so neither can change alone. Both also have to tell when two names are of one book, as in `Names.kt` in `store` and `names.ts` in `works`. [rules](rules/names.json) has what both must answer. Both make scores too, `OneScore.kt` in `ratings` and `score`, and share [cases](rules/score.json).
 
 ## Server modules
 
@@ -70,7 +71,7 @@ Our tables have their own database schema, migration folder and journal in `db`,
 2. Sources never use each other, and only `app` uses them.
 3. No code names a source outside its own folder. Nothing says "if Calibre".
 4. Upstream code never uses ours. The one exception is `server/src/app.module.ts`, which registers our server modules.
-5. The server's `info` returns the sites' own numbers. Only `score` makes scores.
+5. The server's `info` returns the sites' own numbers, and so does a `RatingSite` in the app. Only `score` and `OneScore.kt` make scores.
 6. Text on screen comes from `strings.xml`, and every request goes through the shared HTTP client. A string's name has the same text in every module, because the app keeps one of each.
-7. A source that can open a book is in the app. One that only tells something about a book is on the server, because rating files are large, keys don't belong in a public app, and slow lookups should be shared.
+7. A source that can open a book is in the app. One that only tells something about a book is on the server, because rating files are large, keys don't belong in a public app, and slow lookups should be shared. A site with ratings can be in the app as well when it lets programs in, needs no key of ours and answers in a few kilobytes: the phone asks it only when there is no server.
 8. Offline first: a screen shows what the phone has, then updates. It never waits for a network to show a book.
