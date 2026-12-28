@@ -55,6 +55,9 @@ describe('names', () => {
     ]);
   });
 
+  it('keeps two authors with one surname together', () =>
+    expect(searchedBy([{ title: 'Roadside Picnic', author: 'Arkady and Boris Strugatsky' }])[0].author).toBe('Arkady and Boris Strugatsky'));
+
   it.each([
     ['Михаил Булгаков', 'Bulgakov, Mikhail', 'sure'],
     ['Михаил Афанасьевич Булгаков', 'Mikhail Bulgakov', 'sure'],
@@ -104,7 +107,36 @@ describe('names', () => {
       book('The Wager: A Tale of Shipwreck, Mutiny and Murder', 'David Grann'),
       'sure',
     ],
-    ['a number in the series behind the title', book('Queste: Septimus Heap Book 4', 'Angie Sage'), book('Queste', 'Angie Sage'), 'sure'],
+    ['a number behind the title, which may be of a part', book('Queste: Septimus Heap Book 4', 'Angie Sage'), book('Queste', 'Angie Sage'), 'maybe'],
+    [
+      'a part named after its series',
+      book('The Chronicles of Narnia: The Lion, the Witch and the Wardrobe', 'C. S. Lewis'),
+      book('The Chronicles of Narnia', 'C. S. Lewis'),
+      'maybe',
+    ],
+    [
+      'a part whose name begins with an article',
+      book('Outlander: A Breath of Snow and Ashes', 'Diana Gabaldon'),
+      book('Outlander', 'Diana Gabaldon'),
+      'maybe',
+    ],
+    ['a volume of the whole', book('Тихий Дон: Роман. Том 2', 'Михаил Шолохов'), book('Тихий Дон', 'Михаил Шолохов'), 'no'],
+    ['a volume and a part of it', book('War and Peace: Volume 2, Part 1', 'Leo Tolstoy'), book('War and Peace', 'Leo Tolstoy'), 'no'],
+    ['a graphic novel', book('Дюна: графический роман', 'Фрэнк Герберт'), book('Дюна', 'Фрэнк Герберт'), 'maybe'],
+    ['a collection', book('Левша: Повести и рассказы', 'Николай Лесков'), book('Левша', 'Николай Лесков'), 'maybe'],
+    ['all of them in one', book('Wool: Omnibus Edition', 'Hugh Howey'), book('Wool', 'Hugh Howey'), 'maybe'],
+    [
+      'one for children',
+      book("The Omnivore's Dilemma: Young Readers Edition", 'Michael Pollan'),
+      book("The Omnivore's Dilemma", 'Michael Pollan'),
+      'maybe',
+    ],
+    [
+      'a numbered part behind its series',
+      book('The Dark Tower: Wizard and Glass Book 4', 'Stephen King'),
+      book('The Dark Tower', 'Stephen King'),
+      'maybe',
+    ],
     ['two numbers in the series', book('Queste: Septimus Heap Book 4', 'Angie Sage'), book('Queste (Septimus Heap, #3)', 'Angie Sage'), 'no'],
     ['two different descriptions', book('Sara: A gripping novel', 'Esther Hicks'), book('Sara: A novel of the law', 'Esther Hicks'), 'maybe'],
     ['a part that has a name', book('Extinction Point: Kings', 'Paul Jones'), book('Extinction Point', 'Paul Jones'), 'maybe'],

@@ -90,6 +90,6 @@ export class AppleBooks implements InfoSource {
 /** Its audiobooks are called "The Fifth Kingdom: Kingdoms, Book 5 (Unabridged)". */
 function calledOf(name: string, author: string): Pick<Found, 'names' | 'series'> {
   const whole = name.replace(/\s*\((?:un)?abridged\)$/i, '');
-  const [, title, series, number] = /^(.+?): (.+), Book ([\d.]+)$/.exec(whole) ?? [];
+  const [, title, series, number] = /^(.+): (.+), Book ([\d.]+)$/.exec(whole) ?? [];
   return title ? { names: [{ title, author }], series: { name: series, number: Number(number) } } : { names: [{ title: whole, author }] };
 }

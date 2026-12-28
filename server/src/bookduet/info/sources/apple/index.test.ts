@@ -30,6 +30,8 @@ describe('Apple Books', () => {
       names: [{ title: 'The Fifth Kingdom', author: 'John Green' }],
       series: { name: 'Kingdoms', number: 5 },
     });
+    const [{ books }] = await apple.lists(fakeAsk({ books: chart('The Point: Kings: The Point, Book 3 (Unabridged)') }).ask);
+    expect(books[0]).toMatchObject({ names: [{ title: 'The Point: Kings' }], series: { name: 'The Point', number: 3 } });
   });
 
   it('has no list where the shop has no chart', async () => {
