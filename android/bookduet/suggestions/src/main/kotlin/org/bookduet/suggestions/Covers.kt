@@ -35,6 +35,7 @@ import org.bookduet.ui.ScoreBadge
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.countText
+import org.bookduet.ui.listFromTop
 
 /**
  * A row of covers under what it is called. Below each is what readers think, and with [standing] whether it is here.
@@ -90,6 +91,7 @@ fun Covers(
 ) {
     val width = coverWidth()
     LazyRow(
+        state = listFromTop(),
         contentPadding = PaddingValues(horizontal = Side, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

@@ -8,8 +8,50 @@
     <string name="next_in_series">Next in your series</string>
     <!-- "Amber 2, after Nine Princes in Amber" -->
     <string name="part_after">%1$s %2$s, after %3$s</string>
-    <string name="close_to">Unread, close to %1$s</string>
-    <string name="unread_yours">Unread in your library</string>
+    <!-- Parts of Home, as they are called where one chooses them. -->
+    <string name="home_week">This week and goal</string>
+    <string name="home_pick">Picked for you</string>
+    <string name="home_because">Because you read …</string>
+    <string name="home_about_because">Up to 3 rows</string>
+    <string name="home_loved">Loved by many, in your library</string>
+    <string name="home_bestsellers">Bestsellers</string>
+    <string name="home_added">Just added</string>
+    <string name="home_wanted">Want to read</string>
+    <string name="home_about_wanted">Books you put on that list</string>
+    <string name="home_authors">Your authors</string>
+    <string name="home_about_authors">Unread books by those you read most</string>
+    <string name="home_short">Short, for one evening</string>
+    <string name="home_about_short">Under 200 pages, or 5 hours to listen</string>
+    <string name="home_audio">Yours, now as audiobooks</string>
+    <string name="home_about_audio">Books you read or own</string>
+    <string name="home_passage">A passage you marked</string>
+    <string name="home_about_passage">Another one each day</string>
+    <string name="home_about_saved">What works without a connection</string>
+    <string name="home_free">Free books others love</string>
+    <string name="home_about_free">From open libraries</string>
+    <string name="also_open">Also open</string>
+    <string name="see_all">See all</string>
+    <!-- For a screen reader, with the title of the row. -->
+    <string name="see_all_of">See all, %1$s</string>
+    <string name="week_read">This week</string>
+    <!-- "9 of 24 books" -->
+    <string name="week_of_goal">%1$d of %2$d books</string>
+    <string name="week_goal">Goal for %1$d</string>
+    <plurals name="week_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="week_finished">Finished in %1$d</string>
+    <string name="arrange_home">Arrange Home</string>
+    <string name="arrange_how">Drag to move, ✕ to take away.</string>
+    <string name="arrange_add">Add to Home</string>
+    <string name="arrange_reset">Back to how it was</string>
+    <string name="arrange_done">Done</string>
+    <string name="arrange_drag">Move %1$s</string>
+    <string name="arrange_up">Move up</string>
+    <string name="arrange_down">Move down</string>
+    <string name="arrange_take">Take away %1$s</string>
+    <string name="arrange_put">Add %1$s</string>
     <string name="saved_here">Saved on this phone</string>
     <string name="syncs_later">Your place syncs later.</string>
     <string name="no_books">No books yet</string>

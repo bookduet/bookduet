@@ -219,7 +219,7 @@
  {
   "code": "B1",
   "title": "Home",
-  "about": "Only your books. Pull down to check all sources and devices.",
+  "about": "Your own parts, in your order. Pull down to check all sources and devices.",
   "way": "the Home tab",
   "taps": [
    {
@@ -242,6 +242,53 @@
     "to": [
      "E1"
     ]
+   },
+   {
+    "label": "2 h 10 min This week",
+    "leads": "screen",
+    "to": [
+     "F2"
+    ]
+   },
+   {
+    "label": "9 of 24 books Goal for 2026",
+    "leads": "screen",
+    "to": [
+     "F5"
+    ]
+   },
+   {
+    "label": "Another",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "See all, Because you are reading Жизнь Пи",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "See all, Loved in your genres",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "See all, Bestsellers",
+    "leads": "screen",
+    "to": [
+     "C10"
+    ]
+   },
+   {
+    "label": "Arrange Home",
+    "leads": "screen",
+    "to": [
+     "B15"
+    ]
    }
   ],
   "texts": [
@@ -251,27 +298,49 @@
    "Янн Мартел",
    "Listen",
    "Read",
+   "Also open",
+   "2 h 10 min",
+   "This week",
+   "9 of 24 books",
+   "Goal for 2026",
+   "Picked for you",
+   "Белая гвардия",
+   "4.3",
+   "48K",
+   "You liked other books by Михаил Булгаков.",
+   "Another",
    "Next in your series",
    "The Guns of Avalon",
    "Amber 2, after Nine Princes in Amber",
-   "4.3",
    "62K",
-   "Unread, close to Белая гвардия",
+   "Because you are reading Жизнь Пи",
+   "See all",
    "4.1",
-   "9K",
+   "31K",
    "4.0",
    "44K",
-   "31K"
+   "210",
+   "Loved in your genres",
+   "Bestsellers",
+   "4.2",
+   "49K",
+   "9K",
+   "Just added",
+   "Arrange Home"
   ],
   "switches": [],
   "choices": [],
   "fields": [],
   "covers": [
    "Жизнь Пи",
-   "The Guns of Avalon",
-   "Черный маг",
    "Ампир «В»",
-   "Ананасная вода"
+   "Белая гвардия",
+   "The Guns of Avalon",
+   "Ананасная вода",
+   "Черный маг",
+   "The Courts of Chaos",
+   "Bestseller one",
+   "The Academy"
   ],
   "tab": "Home",
   "back": false,
@@ -593,6 +662,27 @@
     "to": [
      "E1"
     ]
+   },
+   {
+    "label": "2 h 10 min This week",
+    "leads": "screen",
+    "to": [
+     "F2"
+    ]
+   },
+   {
+    "label": "9 of 24 books Goal for 2026",
+    "leads": "screen",
+    "to": [
+     "F5"
+    ]
+   },
+   {
+    "label": "Arrange Home",
+    "leads": "screen",
+    "to": [
+     "B15"
+    ]
    }
   ],
   "texts": [
@@ -603,13 +693,19 @@
    "Янн Мартел",
    "Listen",
    "Read",
+   "Also open",
+   "2 h 10 min",
+   "This week",
+   "9 of 24 books",
+   "Goal for 2026",
    "Saved on this phone",
+   "4.2",
+   "1.6M",
    "4.3",
    "48K",
    "62K",
-   "4.0",
-   "44K",
-   "Your place syncs later."
+   "Your place syncs later.",
+   "Arrange Home"
   ],
   "switches": [],
   "choices": [],
@@ -617,8 +713,7 @@
   "covers": [
    "Жизнь Пи",
    "Белая гвардия",
-   "The Guns of Avalon",
-   "Ампир «В»"
+   "The Guns of Avalon"
   ],
   "tab": "Home",
   "back": false,
@@ -1301,6 +1396,53 @@
     ]
    },
    {
+    "label": "2 h 10 min This week",
+    "leads": "screen",
+    "to": [
+     "F2"
+    ]
+   },
+   {
+    "label": "9 of 24 books Goal for 2026",
+    "leads": "screen",
+    "to": [
+     "F5"
+    ]
+   },
+   {
+    "label": "Another",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "See all, Because you are reading Жизнь Пи",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "See all, Loved in your genres",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "See all, Bestsellers",
+    "leads": "screen",
+    "to": [
+     "C10"
+    ]
+   },
+   {
+    "label": "Arrange Home",
+    "leads": "screen",
+    "to": [
+     "B15"
+    ]
+   },
+   {
     "label": "[mini player]",
     "leads": "screen",
     "to": [
@@ -1320,17 +1462,35 @@
    "Янн Мартел",
    "Listen",
    "Read",
+   "Also open",
+   "2 h 10 min",
+   "This week",
+   "9 of 24 books",
+   "Goal for 2026",
+   "Picked for you",
+   "Белая гвардия",
+   "4.3",
+   "48K",
+   "You liked other books by Михаил Булгаков.",
+   "Another",
    "Next in your series",
    "The Guns of Avalon",
    "Amber 2, after Nine Princes in Amber",
-   "4.3",
    "62K",
-   "Unread, close to Белая гвардия",
+   "Because you are reading Жизнь Пи",
+   "See all",
    "4.1",
-   "9K",
+   "31K",
    "4.0",
    "44K",
-   "31K",
+   "210",
+   "Loved in your genres",
+   "Bestsellers",
+   "4.2",
+   "49K",
+   "9K",
+   "Just added",
+   "Arrange Home",
    "Глава 31, 19 min left"
   ],
   "switches": [],
@@ -1338,10 +1498,14 @@
   "fields": [],
   "covers": [
    "Жизнь Пи",
-   "The Guns of Avalon",
-   "Черный маг",
    "Ампир «В»",
-   "Ананасная вода"
+   "Белая гвардия",
+   "The Guns of Avalon",
+   "Ананасная вода",
+   "Черный маг",
+   "The Courts of Chaos",
+   "Bestseller one",
+   "The Academy"
   ],
   "tab": "Home",
   "back": false,
@@ -1465,6 +1629,234 @@
    "Черный маг"
   ],
   "tab": "Library",
+  "back": false,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B15",
+  "title": "Arrange Home",
+  "about": "Counts at once. What isn't there waits below.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Done",
+    "leads": "screen",
+    "to": [
+     "B1"
+    ]
+   },
+   {
+    "label": "Take away Continue",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Take away This week and goal",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Take away Picked for you",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Take away Next in your series",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Take away Because you read …",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Take away Loved by many, in your library",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Take away Bestsellers",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Take away Just added",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add Want to read",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add Your authors",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add Short, for one evening",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add Yours, now as audiobooks",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add A passage you marked",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add Saved on this phone",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Add Free books others love",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Back to how it was",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Arrange Home",
+   "Done",
+   "Drag to move, ✕ to take away.",
+   "Continue",
+   "This week and goal",
+   "Picked for you",
+   "Next in your series",
+   "Because you read …",
+   "Up to 3 rows",
+   "Loved by many, in your library",
+   "Bestsellers",
+   "Just added",
+   "Add to Home",
+   "Want to read",
+   "Books you put on that list",
+   "Your authors",
+   "Unread books by those you read most",
+   "Short, for one evening",
+   "Under 200 pages, or 5 hours to listen",
+   "Yours, now as audiobooks",
+   "Books you read or own",
+   "A passage you marked",
+   "Another one each day",
+   "Saved on this phone",
+   "What works without a connection",
+   "Free books others love",
+   "From open libraries",
+   "Back to how it was"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "B16",
+  "title": "Home on the first day",
+  "about": "Nothing opened here yet: the history that was brought fills it.",
+  "way": "Home before a book was opened",
+  "taps": [
+   {
+    "label": "Search everything",
+    "leads": "screen",
+    "to": [
+     "C5"
+    ]
+   },
+   {
+    "label": "Read",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Another",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "See all, Because you finished Жизнь Пи",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "See all, Loved in your genres",
+    "leads": "screen",
+    "to": [
+     "C3"
+    ]
+   },
+   {
+    "label": "See all, Bestsellers",
+    "leads": "screen",
+    "to": [
+     "C10"
+    ]
+   },
+   {
+    "label": "Arrange Home",
+    "leads": "screen",
+    "to": [
+     "B15"
+    ]
+   }
+  ],
+  "texts": [
+   "Search everything",
+   "Picked for you",
+   "Белая гвардия",
+   "4.3",
+   "48K",
+   "You liked other books by Михаил Булгаков.",
+   "Read",
+   "Another",
+   "Because you finished Жизнь Пи",
+   "See all",
+   "4.1",
+   "31K",
+   "4.0",
+   "44K",
+   "210",
+   "Loved in your genres",
+   "Bestsellers",
+   "62K",
+   "4.2",
+   "49K",
+   "9K",
+   "Arrange Home"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Белая гвардия",
+   "Ананасная вода",
+   "Ампир «В»",
+   "Черный маг",
+   "The Guns of Avalon",
+   "The Courts of Chaos",
+   "Bestseller one"
+  ],
+  "tab": "Home",
   "back": false,
   "page": false,
   "sheet": false
@@ -6774,6 +7166,13 @@
     ]
    },
    {
+    "label": "Home",
+    "leads": "screen",
+    "to": [
+     "B15"
+    ]
+   },
+   {
     "label": "Page",
     "leads": "screen",
     "to": [
@@ -6834,6 +7233,7 @@
    "Settings",
    "Look",
    "Dark",
+   "Home",
    "Page",
    "Literata, 18",
    "Listening",

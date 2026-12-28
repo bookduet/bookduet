@@ -5,6 +5,7 @@ package org.bookduet.app.world
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import kotlin.time.Duration.Companion.days
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import org.bookduet.app.World
@@ -87,6 +88,35 @@ val ReadLately = World.Part {
     )
     database.books().add(HomeServer.Id, listOf(guard, pi, ampir, anan), day(2))
     reading("Жизнь Пи") { it.copy(openedAt = day(24, 21)) }
+}
+
+/** 2 h 10 min on five of the last seven days, and the 9th book of the year. */
+val WeekAtHome = World.Part {
+    listOf(18, 20, 21, 23, 24).forEach { day ->
+        val from = day(day, 18)
+        database.sittings().put(Sitting("at home $day", work("Жизнь Пи"), PlaceKind.Audio, from, from, 26 * 60_000L))
+    }
+    database.books().add(HomeServer.Id, many(8) { book, _ -> book }, day(1))
+    List(8) { "Том ${it + 1}" }.forEach { title -> reading(title) { it.copy(fraction = 1.0, finishedAt = day(3)) } }
+}
+
+/** Ампир «В» is open, and Белая гвардия not yet. */
+val AmpirIsOpen = World.Part {
+    reading("Белая гвардия") { it.copy(fraction = 0.0) }
+    reading("Ампир «В»") { it.copy(fraction = 0.1, openedAt = day(24, 18)) }
+}
+
+/** It came to the server long after the rest. */
+val AcademyCame = World.Part {
+    val academy = FoundBook("academy", "The Academy", "Nathan Hystad", listOf(FoundFile("epub", MB)), language = "en")
+    database.books().add(HomeServer.Id, listOf(academy), day(20))
+}
+
+/** Nothing was opened on this phone. The reader finished "Жизнь Пи" elsewhere, last year. */
+val FirstDay = World.Part {
+    listOf("Белая гвардия", "Nine Princes in Amber").forEach { title -> reading(title) { Reading(it.work) } }
+    reading("Жизнь Пи") { Reading(it.work, fraction = 1.0, finishedAt = day(1) - 365.days.inWholeMilliseconds) }
+    database.openHelper.writableDatabase.execSQL("UPDATE works SET openedAt = NULL")
 }
 
 /** Without a connection, and with a few more books on the phone. */

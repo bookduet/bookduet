@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from kit import CH, D, cov, fig, head, ic, li, nav, page, radio, rate, sec, tick, tog, under  # noqa: E402
+from kit import CH, D, cov, fig, head, ic, li, nav, page, radio, rate, sec, tcov, tick, tog, under  # noqa: E402
 
 P = '<div class="pad">'
 E = "</div>"
@@ -57,10 +57,48 @@ def rated(*books):
 
 
 # B. Home and library -------------------------------------------------------------
-home = f'''{P}<div class="tb"><div class="search">{ic("se")}Search everything</div></div>
-{h("Continue")}<div class="cont">{cov("pi",66,103)}<div class="fx"><div class="t">Жизнь Пи</div><div class="s">Янн Мартел</div><div class="bar"><i style="width:34%"></i></div><div class="acts"><span class="pill on">{ic("pl","fill")}Listen</span><span class="pill">Read</span></div></div></div>
+SEARCH = f'<div class="tb"><div class="search">{ic("se")}Search everything</div></div>'
+
+
+def onhome(*also):
+    """The book to go on with and this week, as Home has them with and without a connection."""
+    small = "".join(cov(c, 24, 36) for c in also)
+    dots = "".join(f'<i class="{"on" if read else ""}"></i>' for read in (1, 0, 1, 1, 0, 1, 1))
+    return f'''{h("Continue")}<div class="cont">{cov("pi",66,103)}<div class="fx"><div class="t">Жизнь Пи</div><div class="s">Янн Мартел</div><div class="bar"><i style="width:34%"></i></div><div class="acts"><span class="pill on">{ic("pl","fill")}Listen</span><span class="pill">Read</span></div></div></div>
+<div class="also">Also open {small}</div>
+<div class="two" style="margin-top:12px"><div class="card"><b>2 h 10 min</b><span class="s">This week</span><div class="wk">{dots}</div></div><div class="card"><b>9 of 24 books</b><span class="s">Goal for 2026</span><div class="bar"><i style="width:38%"></i></div></div></div>'''
+
+
+def allof(title):
+    return h(title, f'<span class="lk" aria-label="See all, {title}" style="margin-left:auto;font-weight:400;white-space:nowrap;padding-left:8px">See all</span>')
+
+
+ARRANGE = '<div style="text-align:center;margin-top:16px"><span class="lk">Arrange Home</span></div>'
+PICK = f'''{h("Picked for you")}<div class="card"><div class="cont" style="margin-top:0">{cov("guard",54,82)}<div class="fx"><b class="b">Белая гвардия</b><div class="meta">{rate("4.3","48K")}</div><div class="s">You liked other books by Михаил Булгаков.</div></div></div><div class="acts" style="margin-top:9px"><span class="pill on">Read</span><span class="pill">Another</span></div></div>'''
+LOVED = allof("Loved in your genres") + rated(("anan","4.1","31K",""),("ampir","4.0","44K",1))
+SELLING = f'''{allof("Bestsellers")}<div class="shelf"><div>{cov("avalon")}{under("4.3","62K")}</div><div>{cov("courts")}{under("4.2","49K")}</div><div>{tcov("Bestseller one")}{under("4.2","9K")}</div></div>'''
+home = f'''{P}{SEARCH}{onhome("ampir")}
+{PICK}
 {h("Next in your series")}<div class="cont">{cov("avalon",42,64)}<div class="fx"><b class="b">The Guns of Avalon</b><div class="s">Amber 2, after Nine Princes in Amber</div><div class="meta">{rate("4.3","62K")}</div></div></div>
-{h("Unread, close to Белая гвардия")}{rated(("magh","4.1","9K",""),("ampir","4.0","44K",1),("anan","4.1","31K",""))}</div>''' + nav("Home")
+{allof("Because you are reading Жизнь Пи")}{rated(("anan","4.1","31K",""),("ampir","4.0","44K",1),("magh","4.3","210",""))}
+{LOVED}{SELLING}
+{h("Just added")}<div class="shelf"><div>{tcov("The Academy")}</div></div>{ARRANGE}</div>''' + nav("Home")
+firstday = f'''{P}{SEARCH}{PICK}
+{allof("Because you finished Жизнь Пи")}{rated(("anan","4.1","31K",""),("ampir","4.0","44K",1),("magh","4.3","210",""))}
+{LOVED}{SELLING}{ARRANGE}</div>''' + nav("Home")
+
+
+def part(icon, name, about="", on=True):
+    """One part of Home, there or to be added."""
+    s = f'<span class="s">{about}</span>' if about else ""
+    act = f'<span aria-label="Take away {name}">{ic("xx")}</span>' if on else f'<span aria-label="Add {name}">{ic("pp", "go")}</span>'
+    return f'<div class="ed">{ic("me") if on else ""}{ic(icon, "go")}<div>{name}{s}</div>{act}</div>'
+
+
+arrange = f'''{P}{head("Arrange Home", '<span class="lk" style="margin-left:auto">Done</span>')}<div class="s" style="margin-top:9px">Drag to move, ✕ to take away.</div>
+{part("bo","Continue")}{part("cl","This week and goal")}{part("st","Picked for you")}{part("li","Next in your series")}{part("no","Because you read …","Up to 3 rows")}{part("tr","Loved by many, in your library")}{part("ba2","Bestsellers")}{part("do","Just added")}
+{h("Add to Home")}{part("no","Want to read","Books you put on that list",False)}{part("us","Your authors","Unread books by those you read most",False)}{part("sl","Short, for one evening","Under 200 pages, or 5 hours to listen",False)}{part("hp","Yours, now as audiobooks","Books you read or own",False)}{part("pe","A passage you marked","Another one each day",False)}{part("ph","Saved on this phone","What works without a connection",False)}{part("gl","Free books others love","From open libraries",False)}
+<div style="text-align:center;margin-top:16px"><span class="lk">Back to how it was</span></div></div>'''
 lib = f'''{P}<div class="tb"><div class="search">{ic("se")}Search my books</div><span class="me">{ic("ge")}</span></div>
 <div class="tabs"><span class="on">Books</span><span>Series</span><span>Authors</span><span>Lists</span></div>
 <div class="chips" style="margin-top:10px"><span class="on">All</span><span>On this phone</span><span>Audiobooks</span><span>Unread</span></div>
@@ -234,7 +272,7 @@ match = f'''{P}{head("Check 7 books")}<div class="s mt">We weren't sure about th
 <div class="ab">{btn("Yes, next")}{btn("Skip, keep it as it is",True)}</div>'''
 
 # H. Settings ------------------------------------------------------------------------
-settings = f'''{P}{head("Settings")}{"".join(li(a,b,"",f"<em>{c}</em>"+CH) for a,b,c in [("sl","Look","Dark"),("aa2","Page","Literata, 18"),("hp","Listening","1.0×"),("do","Downloads","Wi-Fi only"),("cl","Goals and streak","24 books"),("al","Notifications","Off"),("gl","Language and country","UK"),("lo","Privacy","")])}{li("im","Back up and restore","",CH,True)}</div>'''
+settings = f'''{P}{head("Settings")}{"".join(li(a,b,"",f"<em>{c}</em>"+CH) for a,b,c in [("sl","Look","Dark"),("ho","Home",""),("aa2","Page","Literata, 18"),("hp","Listening","1.0×"),("do","Downloads","Wi-Fi only"),("cl","Goals and streak","24 books"),("al","Notifications","Off"),("gl","Language and country","UK"),("lo","Privacy","")])}{li("im","Back up and restore","",CH,True)}</div>'''
 COL = [("Pine", "#7cc7bd"), ("Ink", "#9db8e8"), ("Plum", "#dca3c6"), ("Clay", "#e6ab8b")]
 look = f'''{P}{head("Look")}{h("App")}<div class="thm"><div class="on"><i class="t2"></i>Dark</div><div><i class="t1"></i>Light</div><div><i class="t3"></i>Like phone</div></div>
 {li("sl","True black","",tog(0),True)}
@@ -285,9 +323,8 @@ hard = f'''{P}{head("Hardcover")}<div class="s mt" style="font-size:11.5px">Adds
 {h("Afterwards")}{li("st","Use its scores","",tog(1))}{li("im","Bring my shelves","You choose which",tog(1))}{li("up","Send my ratings there","",tog(0),True)}</div>'''
 
 # J. When things go wrong ------------------------------------------------------------
-off = f'''{P}<div class="tb"><div class="search">{ic("se")}Search everything</div></div><div class="ban">{ic("wi")}<span>Offline. Showing what's on this phone.</span></div>
-{h("Continue")}<div class="cont">{cov("pi",66,103)}<div class="fx"><div class="t">Жизнь Пи</div><div class="s">Янн Мартел</div><div class="bar"><i style="width:34%"></i></div><div class="acts"><span class="pill on">{ic("pl","fill")}Listen</span><span class="pill">Read</span></div></div></div>
-{h("Saved on this phone")}{rated(("guard","4.3","48K",1),("avalon","4.3","62K",""),("ampir","4.0","44K",""))}<div class="s" style="margin-top:9px">Your place syncs later.</div></div>''' + nav("Home")
+off = f'''{P}{SEARCH}<div class="ban">{ic("wi")}<span>Offline. Showing what's on this phone.</span></div>{onhome("guard")}
+{h("Saved on this phone")}{rated(("pi","4.2","1.6M",1),("guard","4.3","48K",1),("avalon","4.3","62K",""))}<div class="s" style="margin-top:9px">Your place syncs later.</div>{ARRANGE}</div>''' + nav("Home")
 empty = f'''{P}<div class="tb"><div class="search">{ic("se")}Search everything</div></div><div class="hero" style="margin-top:66px"><span class="go">{ic("bo")}</span><div class="t">No books yet</div><div class="s" style="margin:4px 0 16px">Start with your own, or a free one.</div></div>{btn("Choose a folder")}{btn("Connect a server",True)}{btn("Find a free book",True)}</div>''' + nav("Home")
 lock = f'''{P}{head("Can't open this book")}<div class="hero" style="margin-top:30px"><span class="go">{ic("lo")}</span><div class="t">Protected by Amazon</div><div class="s" style="margin-top:6px;font-size:11.5px">This AZW file opens only in the Kindle app. AZW and AZW3 files without protection open here.</div></div><div style="height:18px"></div>{btn("Open in Kindle")}{btn("Find it elsewhere",True)}</div>'''
 

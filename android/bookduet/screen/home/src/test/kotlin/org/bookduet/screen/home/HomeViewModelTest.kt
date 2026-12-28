@@ -1,11 +1,9 @@
 package org.bookduet.screen.home
 
-import android.content.Context
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.lang.reflect.Proxy
-import java.time.Clock
+import java.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,32 +11,49 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import org.bookduet.library.Aloud
+import org.bookduet.library.Goals
 import org.bookduet.library.Hearing
+import org.bookduet.library.Listable
 import org.bookduet.library.NextReads
+import org.bookduet.library.OwnLists
+import org.bookduet.library.OwnRows
 import org.bookduet.library.Progress
-import org.bookduet.library.RoomShelf
-import org.bookduet.library.Settings
+import org.bookduet.library.ReadingTime
 import org.bookduet.library.WhySilent
 import org.bookduet.library.sync.SyncParts
 import org.bookduet.library.sync.Syncing
+import org.bookduet.nav.To
 import org.bookduet.ratings.KeptScores
+import org.bookduet.server.BookList
+import org.bookduet.server.Suggestions
+import org.bookduet.server.Suggestions.Kind
 import org.bookduet.sources.ServerClocks
-import org.bookduet.store.DuetDatabase
+import org.bookduet.sources.Sources
+import org.bookduet.store.Connected
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
+import org.bookduet.store.Mark
+import org.bookduet.store.MarkKind
+import org.bookduet.store.PlaceKind
 import org.bookduet.store.Reading
+import org.bookduet.store.Sitting
 import org.bookduet.store.Taste
 import org.bookduet.store.Tastes
+import org.bookduet.testing.suggesting.TestPhone
+import org.bookduet.testing.suggesting.avalon
+import org.bookduet.testing.suggesting.courts
+import org.bookduet.testing.suggesting.found
+import org.bookduet.testing.suggesting.known
+import org.bookduet.testing.suggesting.other
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -47,12 +62,14 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class HomeViewModelTest {
-
-    private val database = Room.inMemoryDatabaseBuilder(
-        ApplicationProvider.getApplicationContext<Context>(),
-        DuetDatabase::class.java
-    ).build()
+    private val phone = TestPhone()
+    private val database = phone.database
     private val scope = CoroutineScope(SupervisorJob())
+    private val online = MutableStateFlow(true)
+    private val lists = OwnLists(database.lists(), phone.clock)
+    private var next = phone.next
+    private var hears: (Long) -> Flow<Hearing> = { emptyFlow() }
+    private val connected = MutableStateFlow(emptyList<Connected>())
 
     // The test itself keeps the main thread busy.
     @Before
@@ -64,14 +81,6 @@ class HomeViewModelTest {
         database.close()
         Dispatchers.resetMain()
     }
-
-    /** Working out close books looks at the reader's tastes, and here it waits for them for ever. */
-    private val next = NextReads(
-        database.nexts(),
-        object : Tastes by database.tastes() {
-            override fun all() = flow<List<Taste>> { awaitCancellation() }
-        }
-    )
 
     /** A server and sources that say nothing. */
     private inline fun <reified T : Any> silent(): T =
@@ -88,80 +97,222 @@ class HomeViewModelTest {
             database.answers(),
             database.exchanges()
         ),
-        Progress(database.books(), database.readings(), database.places(), database.sittings(), Clock.systemUTC()),
-        Settings(database.settings()),
+        Progress(database.books(), database.readings(), database.places(), database.sittings(), phone.clock),
+        phone.settings,
         {},
-        Clock.systemUTC(),
+        phone.clock,
         scope
     )
 
-    private var hears: (Long) -> Flow<Hearing> = { emptyFlow() }
-    private val aloud = object : Aloud {
-        override fun silence(work: Long) = emptyFlow<WhySilent?>()
-        override fun of(work: Long, open: Long?) = hears(work)
-    }
-
-    private fun home(next: NextReads = this.next) = HomeViewModel(
-        HomeParts(
-            RoomShelf(database.books(), database.readings()),
-            next,
-            silent(),
-            syncing(),
-            KeptScores(silent(), database.books(), Clock.systemUTC(), scope),
-            aloud
-        ),
-        flowOf(true)
+    private fun own() = OwnPieces(
+        phone.shelf,
+        OwnRows(database.nexts(), phone.shelf, database.pastBooks(), database.lists(), lists),
+        next,
+        object : Aloud {
+            override fun silence(work: Long) = emptyFlow<WhySilent?>()
+            override fun of(work: Long, open: Long?) = hears(work)
+        },
+        ReadingTime(database.stats(), phone.settings, phone.clock),
+        phone.settings,
+        database.marks()
     )
 
+    private fun home() = HomeViewModel(
+        HomeParts(
+            own(),
+            SuggestedPieces(phone.discoveries(scope), phone.bestsellers, phone.free, phone.hand, phone.says),
+            phone.shelf,
+            phone.settings,
+            object : Sources by phone.library {
+                override val connected = this@HomeViewModelTest.connected
+            },
+            syncing(),
+            KeptScores(phone.ratings, database.books(), phone.clock, scope),
+            phone.hand
+        ),
+        online
+    )
+
+    private suspend fun shows(home: HomeViewModel = home(), fits: (HomeState) -> Boolean) =
+        withTimeout(10.seconds) { home.state.first { it != null && fits(it) }!! }
+
+    private suspend fun only(vararg parts: HomePart) = phone.settings.set(HomePart.Chosen, parts.toList())
+
+    private inline fun <reified T : Piece> HomeState.piece() = pieces.filterIsInstance<T>().firstOrNull()
+
+    /** The one row of a Home that has only [part]. */
+    private suspend fun row(part: HomePart, fits: (Piece.Row) -> Boolean = { true }): Piece.Row {
+        only(part)
+        return shows { it.piece<Piece.Row>()?.let(fits) == true }.piece<Piece.Row>()!!
+    }
+
+    private fun Piece.Row.titles() = books.map { it.book.title }
+
+    private suspend fun add(vararg titles: String, at: Long = 1) =
+        database.books().add("s", titles.map { found(it, "Jane Austen") }, at)
+
+    private suspend fun open(title: String, at: Long, fraction: Double = 0.3) {
+        database.readings().put(Reading(phone.id(title), fraction = fraction, openedAt = at))
+        database.books().setOpened(phone.id(title), at)
+    }
+
     @Test
-    fun `the book to go on with is there before the close ones are worked out`() = runBlocking {
-        database.books().add("s", listOf(FoundBook("1", "Emma", "Jane Austen", listOf(FoundFile("epub")))), now = 1)
-        val emma = database.books().search("Emma").single()
-        database.readings().put(Reading(emma.id, fraction = 0.3, openedAt = 1))
-        database.books().setOpened(emma.id, 1)
-        val shown = withTimeout(5_000) { home().state.first { it != null } }
-        assertThat(shown?.last?.work?.title).isEqualTo("Emma")
+    fun `the book to go on with is there before anything else is worked out`() = runBlocking {
+        add("Emma")
+        open("Emma", 1)
+        next = NextReads(
+            database.nexts(),
+            object : Tastes by database.tastes() {
+                override fun all() = flow<List<Taste>> { awaitCancellation() }
+            }
+        )
+        phone.server.silent = true
+        val state = shows { true }
+        assertThat(state.piece<Piece.GoOn>()?.book?.work?.title).isEqualTo("Emma")
     }
 
     @Test
     fun `the book to go on with says why it can't be heard, once that is known`() = runBlocking {
         database.books().add("s", listOf(FoundBook("1", "Emma", "Jane Austen", listOf(FoundFile("cbz")))), now = 1)
-        val emma = database.books().search("Emma").single()
-        database.readings().put(Reading(emma.id, fraction = 0.3, openedAt = 1))
-        database.books().setOpened(emma.id, 1)
+        open("Emma", 1)
+        val emma = phone.id("Emma")
         val known = CompletableDeferred<Hearing>()
-        hears = { work -> flow { if (work == emma.id) emit(known.await()) } }
-        val state = home().state
-        assertThat(withTimeout(5_000) { state.first { it?.last != null } }?.hearing).isNull()
+        hears = { work -> flow { if (work == emma) emit(known.await()) } }
+        val home = home()
+        assertThat(shows(home) { true }.piece<Piece.GoOn>()?.hearing).isNull()
         val why = Hearing.No(WhySilent.Pictures)
         known.complete(why)
-        assertThat(withTimeout(5_000) { state.first { it?.hearing != null } }?.hearing).isEqualTo(why)
+        assertThat(shows(home) { it.piece<Piece.GoOn>()?.hearing != null }.piece<Piece.GoOn>()?.hearing).isEqualTo(why)
     }
 
     @Test
-    fun `before anything is read there are books to begin with, and none afterwards`() = runBlocking<Unit> {
-        val books = listOf("Emma" to "Jane Austen", "Dune" to "Frank Herbert")
-            .map { (title, author) -> FoundBook(title, title, author, listOf(FoundFile("epub"))) }
-        database.books().add("s", books, now = 1)
-        val dune = database.books().search("Dune").single()
-        database.books().setScore(dune.id, 4.3, 100)
-        val real = NextReads(database.nexts(), database.tastes())
-        val before = withTimeout(5_000) { home(real).state.first { it?.unread.orEmpty().isNotEmpty() } }
-        assertThat(before!!.unread.map { it.work.title }).containsExactly("Dune", "Emma").inOrder()
-        database.readings().put(Reading(dune.id, fraction = 0.3, openedAt = 1))
-        database.books().setOpened(dune.id, 1)
-        val after = withTimeout(5_000) { home(real).state.first { it?.last != null } }
-        assertThat(after!!.unread).isEmpty()
+    fun `beside the last book are the others that are open`() = runBlocking {
+        add("Emma", "Persuasion", "Lady Susan", "Sanditon")
+        listOf("Emma", "Persuasion", "Lady Susan").forEachIndexed { at, title -> open(title, at + 1L) }
+        val piece = shows { it.piece<Piece.GoOn>()?.others.orEmpty().isNotEmpty() }.piece<Piece.GoOn>()!!
+        assertThat(piece.book.work.title).isEqualTo("Lady Susan")
+        assertThat(piece.others.map { it.work.title }).containsExactly("Persuasion", "Emma").inOrder()
+    }
+
+    private suspend fun sits(daysAgo: Long, minutes: Long) {
+        val from = phone.clock.millis() - Duration.ofDays(daysAgo).toMillis()
+        val millis = Duration.ofMinutes(minutes).toMillis()
+        database.sittings().put(
+            Sitting("$daysAgo", phone.id("Emma"), PlaceKind.Text, from, from + millis, millis, utcOffset = 0)
+        )
     }
 
     @Test
-    fun `while close books are being worked out no others take their place`() = runBlocking<Unit> {
-        val books = listOf("Emma", "Dune").map { FoundBook(it, it, "Jane Austen", listOf(FoundFile("epub"))) }
-        database.books().add("s", books, now = 1)
-        val emma = database.books().search("Emma").single()
-        database.readings().put(Reading(emma.id, fraction = 1.0, finishedAt = 1))
-        val home = home()
-        withTimeout(5_000) { home.state.first { it != null } }
-        assertThat(withTimeoutOrNull(500) { home.state.first { it!!.unread.isNotEmpty() } }).isNull()
+    fun `the week says how long the reader read, on which days, and how far the year's goal is`() = runBlocking<Unit> {
+        add("Emma", "Persuasion")
+        only(HomePart.Week)
+        phone.settings.set(Goals.Yearly, 12)
+        sits(daysAgo = 0, minutes = 30)
+        sits(daysAgo = 2, minutes = 40)
+        sits(daysAgo = 9, minutes = 50)
+        phone.finish("Persuasion")
+        val week = shows { it.piece<Piece.Week>()?.finished == 1 }.piece<Piece.Week>()!!
+        assertThat(week.millis).isEqualTo(Duration.ofMinutes(70).toMillis())
+        assertThat(week.days).containsExactly(false, false, false, false, true, false, true).inOrder()
+        assertThat(week.goal to week.year).isEqualTo(12 to 2026)
+    }
+
+    @Test
+    fun `a part that has nothing to say isn't there`() = runBlocking<Unit> {
+        add("Emma")
+        val state = shows { it.pieces.any { piece -> piece is Piece.Pick } }
+        assertThat(state.piece<Piece.Week>()).isNull()
+        assertThat(state.piece<Piece.GoOn>()).isNull()
+        assertThat(state.noBooks).isFalse()
+    }
+
+    @Test
+    fun `without any book there is no Home yet`() = runBlocking<Unit> { shows { it.noBooks } }
+
+    @Test
+    fun `the parts are those the reader chose, in their order`() = runBlocking<Unit> {
+        phone.own("Read", "One", "Two", "Three")
+        phone.finish("Read")
+        open("One", 1)
+        only(HomePart.BecauseOf, HomePart.Continue)
+        val state = shows { it.pieces.size == 2 }
+        assertThat(state.pieces.map { it.key }).containsExactly("BecauseOf BecauseOf Read", "go on").inOrder()
+    }
+
+    @Test
+    fun `a row of what the reader read leads to more like it`() = runBlocking<Unit> {
+        phone.own("Read", "One", "Two", "Three")
+        phone.finish("Read")
+        val row = row(HomePart.BecauseOf)
+        assertThat(row.titles()).containsExactly("One", "Two", "Three")
+        assertThat(row.all).isEqualTo(To.BestOf(row = "BecauseOf Read", yours = true))
+    }
+
+    @Test
+    fun `bestsellers are what many love first, then the unrated, without those the reader read`() = runBlocking<Unit> {
+        add("Emma")
+        val new = known("Watch the Quiet Snow", "Mick Herron")
+        val few = known("The Boy from the Woods", "Harlan Coben", 3.9, 13)
+        phone.server.shops = listOf(BookList("apple", "Apple Books", listOf(few, new, courts, avalon)))
+        phone.said.read(other(courts))
+        val row = row(HomePart.Bestsellers) { it.books.size == 3 }
+        assertThat(row.titles()).containsExactly(avalon.title, few.title, new.title).inOrder()
+        assertThat(row.all).isEqualTo(To.Bestsellers)
+    }
+
+    @Test
+    fun `books that came after the rest, those one wants, and those by known authors have rows`() = runBlocking<Unit> {
+        database.connections().put(Connected("s", "calibre", "s", addedAt = 1))
+        val later = Duration.ofDays(3).toMillis()
+        add("Emma", "Persuasion")
+        add("Sanditon", at = later)
+        assertThat(row(HomePart.Added).titles()).containsExactly("Sanditon")
+        phone.finish("Emma")
+        assertThat(row(HomePart.Authors).titles()).containsExactly("Persuasion", "Sanditon")
+        lists.add(lists.wanted(), Listable(works = listOf(phone.id("Persuasion"))))
+        val wanted = row(HomePart.Wanted)
+        assertThat(wanted.titles()).containsExactly("Persuasion")
+        assertThat(wanted.all).isEqualTo(To.Library(list = lists.wanted()))
+    }
+
+    @Test
+    fun `short books and free ones have rows too, and what became an audiobook`() = runBlocking<Unit> {
+        phone.own("One")
+        phone.library.books = listOf(found("White Fang", "Jack London"))
+        phone.server.rows = listOf(Suggestions.Row("audio", Kind.NowAsAudio, null, listOf(courts, avalon)))
+        assertThat(row(HomePart.Audio).titles()).containsExactly(courts.title, avalon.title)
+        assertThat(row(HomePart.Free).titles()).containsExactly("White Fang")
+        database.books().add("s", listOf(found("Poems", "Ann").copy(pages = 90)), 1)
+        assertThat(row(HomePart.Short).titles()).containsExactly("Poems")
+    }
+
+    @Test
+    fun `each day there is another passage that the reader marked`() = runBlocking<Unit> {
+        add("Emma")
+        only(HomePart.Passage)
+        fun mark(id: String, kind: MarkKind, text: String?) =
+            Mark(id, runBlocking { phone.id("Emma") }, kind, at = "here", fraction = 0.1, text = text, madeAt = 1)
+        database.marks().put(mark("a", MarkKind.Highlight, "First"))
+        database.marks().put(mark("b", MarkKind.Highlight, "Second"))
+        database.marks().put(mark("c", MarkKind.Bookmark, "No quote"))
+        suspend fun text() = shows { it.piece<Piece.Passage>() != null }.piece<Piece.Passage>()!!.mark.text
+        val today = text()
+        phone.clock.pass(Duration.ofDays(1))
+        assertThat(listOf(today, text())).containsExactly("First", "Second")
+        assertThat(shows { it.pieces.isNotEmpty() }.piece<Piece.Passage>()!!.title).isEqualTo("Emma")
+    }
+
+    @Test
+    fun `without a connection there is what is on the phone, and the place waits for the server`() = runBlocking<Unit> {
+        add("Emma", "Persuasion")
+        val copy = database.books().copies(phone.id("Emma")).single()
+        database.books().setSaved(copy.id, "/emma.epub")
+        open("Persuasion", 1)
+        online.value = false
+        connected.value = listOf(Connected("s", "calibre", "s", address = "https://home", addedAt = 1))
+        val state = shows { it.piece<Piece.Row>() != null }
+        assertThat(state.pieces.map { it.key }).containsExactly("Saved ")
+        assertThat(state.piece<Piece.Row>()!!.titles()).containsExactly("Emma")
+        assertThat(state.syncs).isTrue()
     }
 }

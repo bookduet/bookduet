@@ -33,6 +33,7 @@ fun SettingsScreen(now: SettingsNow, go: (To) -> Unit, onBack: () -> Unit) {
 
     Page("H1", stringResource(R.string.settings), onBack) {
         item { Row(R.string.look, UiR.drawable.ic_moon, To.Look, stringResource(now.look.title)) }
+        item { Row(R.string.settings_home, UiR.drawable.ic_home, To.ArrangeHome) }
         item {
             val page = stringResource(R.string.settings_font_size, now.font, now.fontSize)
             Row(R.string.settings_page, UiR.drawable.ic_text, To.PageSettings, page)

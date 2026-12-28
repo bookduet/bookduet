@@ -15,13 +15,14 @@ from kit import D, fig, page, parts, sec, taps  # noqa: E402
 T = {
     "A1": ("Start", "Nothing is required. Every choice can wait.", s.a1), "A2": ("Phone folders", "What was found, and what can't open.", s.a2),
     "A3": ("Nothing yet", "Home before the first book.", s.empty), "A4": ("Files that can't open", "Each with its reason.", m.a4),
-    "B1": ("Home", "Only your books. Pull down to check all sources and devices.", s.home), "B2": ("Library", "Everything from all sources, once.", s.lib),
+    "B1": ("Home", "Your own parts, in your order. Pull down to check all sources and devices.", s.home), "B2": ("Library", "Everything from all sources, once.", s.lib),
     "B3": ("Series", "What's next and what's missing.", s.series), "B4": ("Select several", "Long-press a book in the library.", s.select),
     "B5": ("Offline", "Same Home, only saved books.", s.off), "B6": ("Protected file", "Says why and what to do.", s.lock),
     "B7": ("Sort and filter", "Also hides or shows a source.", m.b7), "B8": ("Library: series", "Those with two or more of your books.", m.b8), "B9": ("Library: authors", "Those you read come first.", m.b9),
     "B10": ("Library: lists", "Your own lists, and two that are always there.", m.b10), "B11": ("An author", "Yours first, then the rest.", m.b11),
     "B12": ("Add to a list", "", m.b12), "B13": ("Playing while you browse", "On every tab. Tap it to go back to the book.", m.b13),
     "B14": ("Asked once", "Without a server, the first time there are books.", m.b14),
+    "B15": ("Arrange Home", "Counts at once. What isn't there waits below.", s.arrange), "B16": ("Home on the first day", "Nothing opened here yet: the history that was brought fills it.", s.firstday),
     "C1": ("My books", "Discover opens here.", s.mine), "C2": ("Everything", "Scores out of 5, with the number of ratings.", s.disc),
     "C3": ("Best of a genre", "Many happy readers come first.", s.best), "C4": ("Filter", "Pick one source here for its own list.", s.filt),
     "C5": ("Search", "Yours first, then free, then shops.", s.search), "C6": ("Why this book?", "Long-press a suggestion.", s.why),
@@ -72,6 +73,12 @@ STATS = {"Week": "F2", "Month": "F3", "Year": "F4", "All": "F13"}
 TABS = {"Books": "B2", "Series": "B8", "Authors": "B9", "Lists": "B10", "[sort icon]": "B7", "Search my books": HERE}
 
 
+HOME = {"Listen": "E3", "Read": "E1", "2 h 10 min This week": "F2", "9 of 24 books Goal for 2026": "F5", "Another": HERE, "See all, Bestsellers": "C10", "Arrange Home": "B15",
+        **{f"See all, {row}": "C3" for row in ("Because you are reading Жизнь Пи", "Because you finished Жизнь Пи", "Loved in your genres")}}
+ON_HOME = "Continue", "This week and goal", "Picked for you", "Next in your series", "Because you read …", "Loved by many, in your library", "Bestsellers", "Just added"
+NOT_ON_HOME = "Want to read", "Your authors", "Short, for one evening", "Yours, now as audiobooks", "A passage you marked", "Saved on this phone", "Free books others love"
+
+
 def here(*names):
     return dict.fromkeys(names, HERE)
 
@@ -81,7 +88,8 @@ GO = {
     "A2": {**here("Books", "Download"), "Remove": UNDO, "Add a folder": PHONE, "3 can't be opened": "A4", "Done": "B1"},
     "A3": {"Choose a folder": "A2", "Connect a server": "I2", "Find a free book": "C7"},
     "A4": {"Dune.azw": "B6", "Emma.azw3": "B6", "old-scan.fb2": "B6"},
-    "B1": {"Listen": "E3", "Read": "E1"}, "B5": {"Listen": "E3", "Read": "E1"}, "B13": {"Listen": "E3", "Read": "E1", "[mini player]": "E3"},
+    "B1": HOME, "B5": HOME, "B13": {**HOME, "[mini player]": "E3"}, "B16": HOME,
+    "B15": {**{f"Take away {part}": HERE for part in ON_HOME}, **{f"Add {part}": HERE for part in NOT_ON_HOME}, "Back to how it was": HERE, "Done": "B1"},
     "B2": {**TABS, **here("On this phone", "Audiobooks", "Unread")}, "B7": {**here("Last opened", "Title", "Author", "Added", "3.5", "4.0", "4.3", "Unread", "Finished", "Has audiobook", "Not my taste", "This phone", "Home server"), "Show 403 books": "B2"},
     "B14": {**TABS, **here("On this phone", "Audiobooks", "Unread", "Not now", "Show ratings")},
     "B3": {"Read": "E1", "Sign of the Unicorn": "D2", "The Hand of Oberon": "D2"},
@@ -135,7 +143,7 @@ GO = {
     "G7": {"Your Amazon": "I12", "Open Amazon's page": WEB, "I have the file": "Android's file picker, then G3"}, "G8": {"FantLab": HERE, "Bring 248 books": "G3"},
     "G9": {**dict.fromkeys(("Title", "Author", "My rating", "Finished on", "ISBN"), "H13"), "Looks right": "G3"}, "G10": {"Find a book": HERE, "Describe my taste instead": "G1", "Done": "G1"},
     "G11": {**here("I like", "Never show", "Genre, author or theme", "Science fiction", "Humour", "Adventure", "Biography", "Business", "Children's books", "Classics", "Comics", "Crime", "Essays", "Horror", "Roger Zelazny", "Виктор Пелевин"), "Done": "G1"}, "G13": {**here("I like", "Never show", "дет", "Детская литература", "Dette Example", "Detectives in space"), "Done": "G1"}, "G12": {"238 found in our catalogues": HERE, "7 need a look": "G5", "6 not recognised": HERE, "See suggestions": "C1", "Undo this import": "I17"},
-    "H1": {"Look": "H2", "Page": "H3", "Listening": "H4", "Downloads": "F7", "Goals and streak": "F5", "Notifications": "H5", "Language and country": "H6", "Privacy": "H7", "Back up and restore": "H8"},
+    "H1": {"Look": "H2", "Home": "B15", "Page": "H3", "Listening": "H4", "Downloads": "F7", "Goals and streak": "F5", "Notifications": "H5", "Language and country": "H6", "Privacy": "H7", "Back up and restore": "H8"},
     "H2": {"In dark": "H13", "In light": "H13"},
     "H3": {"Tap zones": "H10", **dict.fromkeys(("Volume keys", "Two pages when unfolded", "Bottom line"), "H13"), "Font": "H9", "Add my own font": PHONE, "Dictionary": "H12"},
     "H4": {"Speed": "E12", "Skip back": "H13", "Skip forward": "H13", "Sleep timer": "E13", "Choose voices": "H11"},
@@ -156,7 +164,7 @@ GO = {
 GO["E11"] = {n: ("E1" if n != "звезда" else HERE) for n in taps(m.e11)}
 GO["D8"].update({n: HERE for n in ("Глава 1", "Глава 2", "Глава 3")})
 # Ways in that aren't a tap on a listed element.
-WAYS = {"A1": "first start", "B1": "the Home tab", "B2": "the Library tab", "C1": "the Discover tab", "F1": "the More tab", "B4": "long-press a book in B2", "B14": "the Library tab without a server", "B5": "Home without a connection", "D12": "a book in B2 that nobody rated",
+WAYS = {"A1": "first start", "B1": "the Home tab", "B2": "the Library tab", "C1": "the Discover tab", "F1": "the More tab", "B4": "long-press a book in B2", "B14": "the Library tab without a server", "B5": "Home without a connection", "B16": "Home before a book was opened", "D12": "a book in B2 that nobody rated",
         "C6": "long-press a suggestion in C1 or C2", "C12": "after any action with undo", "C13": "a search with no result", "C14": "C2 without a server", "E2": "tap the middle of E1", "E6": "long-press a word in E1", "E8": "opening a book that is further along elsewhere",
         "D9": "a free cover in C7", "B13": "leaving a book that is playing", "I9": "a switch in the lower group of I8", "A3": "Home without books", "G13": "typing in G11", "D10": "coming back from a shop", "I18": "Ratings in I1 without a server", "H13": "any setting with a few values"}
 

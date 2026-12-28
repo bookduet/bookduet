@@ -24,6 +24,7 @@ import org.bookduet.nav.To
 import org.bookduet.nav.listen
 import org.bookduet.server.Suggestions.Kind
 import org.bookduet.store.Others
+import org.bookduet.suggestions.Bestsellers
 import org.bookduet.suggestions.FreeAsk
 import org.bookduet.suggestions.RowTaps
 import org.bookduet.suggestions.Suggestion
@@ -31,7 +32,7 @@ import org.bookduet.ui.LocalMessages
 import org.bookduet.ui.R as UiR
 
 @Inject
-class BestParts(val lists: BestLists, val filter: KeptFilter)
+class BestParts(val lists: BestLists, val bestsellers: Bestsellers, val filter: KeptFilter)
 
 @ContributesIntoSet(AppScope::class)
 @Inject
@@ -56,7 +57,7 @@ class DiscoverScreens(
         entry<To.Search> { Search(it.text, go) }
         entry<To.Bestsellers> {
             val model =
-                viewModel { BestsellersModel(search.advice, parts.ways, parts.hand, best.filter, parts.clock) }
+                viewModel { BestsellersModel(best.bestsellers, parts.hand, best.filter, parts.clock) }
             val state by model.state.collectAsStateWithLifecycle()
             BestsellersScreen(
                 state,

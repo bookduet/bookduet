@@ -6,6 +6,9 @@ import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.app.Walker.Companion.has
+import org.bookduet.app.world.AcademyCame
+import org.bookduet.app.world.AmpirIsOpen
+import org.bookduet.app.world.FirstDay
 import org.bookduet.app.world.NoServerOfOurs
 import org.bookduet.app.world.NobodyRated
 import org.bookduet.app.world.DrawnLibrary
@@ -15,12 +18,14 @@ import org.bookduet.app.world.FourHundredBooks
 import org.bookduet.app.world.InFlight
 import org.bookduet.app.world.LargeBooks
 import org.bookduet.app.world.NotAskedYet
+import org.bookduet.app.world.OtherReaders
 import org.bookduet.app.world.RatedBooks
 import org.bookduet.app.world.RatingSites
 import org.bookduet.app.world.ReadLately
 import org.bookduet.app.world.Refused161
 import org.bookduet.app.world.ThreeSeries
 import org.bookduet.app.world.TwoLists
+import org.bookduet.app.world.WeekAtHome
 import org.bookduet.app.world.work
 import org.bookduet.nav.To
 
@@ -28,8 +33,7 @@ object LibraryArea : Area('B') {
 
     init {
         from("A4", "B6", "Dune.azw")
-        at("B1", DrawnLibrary, ReadLately) {}
-        at("B5", DrawnLibrary, ReadLately, InFlight) {}
+        home()
         at("B2", DrawnLibrary, NobodyRated) { tab("Library") }
         walkFrom("B2", "B4", LargeBooks) {
             // It is found by scrolling, which can't begin before the books are there.
@@ -90,12 +94,37 @@ object LibraryArea : Area('B') {
         tapping("B12", "New list", "ask for its name") { soon { writes() } }
         tapping("B12", "Done", "close") { "B12" !in shown() }
 
-        at("B13", DrawnLibrary, DrawnPlace, ReadLately) {
+        at("B13", DrawnLibrary, DrawnPlace, ReadLately, WeekAtHome, AmpirIsOpen, AcademyCame, OtherReaders) {
             open(To.Player(runBlocking { world.work("Жизнь Пи") }))
             expect("E7")
             tap("E7", "Back")
         }
         tapping("B13", "[pause]", "stop") { sees("B13", "[play]") }
+    }
+
+    private fun home() {
+        at("B1", DrawnLibrary, ReadLately, WeekAtHome, AmpirIsOpen, AcademyCame, OtherReaders) {}
+        at("B5", DrawnLibrary, ReadLately, WeekAtHome, InFlight) {}
+        at("B16", DrawnLibrary, ReadLately, FirstDay, OtherReaders) {}
+        listOf("B1", "B13", "B16").forEach { code ->
+            tapping(code, "Another", "suggest another book") { exists("You haven't read it yet.") }
+        }
+        from("B1", "B15", "Arrange Home")
+        val atFirst = listOf(
+            "Continue", "This week and goal", "Picked for you", "Next in your series", "Because you read …",
+            "Loved by many, in your library", "Bestsellers", "Just added"
+        )
+        val others = listOf(
+            "Want to read", "Your authors", "Short, for one evening", "Yours, now as audiobooks",
+            "A passage you marked", "Saved on this phone", "Free books others love"
+        )
+        atFirst.forEach { part ->
+            tapping("B15", "Take away $part", "put it below") { sees("B15", "Add $part") }
+        }
+        others.forEach { part -> tapping("B15", "Add $part", "put it on Home") { sees("B15", "Take away $part") } }
+        tapping("B15", "Back to how it was", "leave the parts that come with the app") {
+            atFirst.all { sees("B15", "Take away $it") }
+        }
     }
 
     private fun Walker.writes() = app.onAllNodes(isFocused()).fetchSemanticsNodes(false).isNotEmpty()

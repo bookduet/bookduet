@@ -69,6 +69,21 @@ abstract class Nexts {
     @Query(BestUnread)
     abstract fun bestUnreadNow(limit: Int): Flow<List<Long>>
 
+    /** The books the reader is in, the one opened last first. */
+    @Query(
+        "SELECT id FROM works JOIN readings ON work = id WHERE gone = 0 AND works.openedAt IS NOT NULL " +
+            "AND fraction > 0 AND finishedAt IS NULL AND NOT notMyTaste ORDER BY works.openedAt DESC LIMIT :limit"
+    )
+    abstract fun openNow(limit: Int): Flow<List<Long>>
+
+    /** The books that came last. A source that was just connected brings a whole library, which is no news. */
+    @Query(
+        "SELECT id FROM works WHERE gone = 0 AND EXISTS (SELECT 1 FROM copies JOIN connected " +
+            "ON connected.id = source WHERE work = works.id AND works.addedAt > connected.addedAt + :settling) " +
+            "ORDER BY addedAt DESC, id DESC LIMIT :limit"
+    )
+    abstract suspend fun newlyAdded(settling: Long, limit: Int): List<Long>
+
     /** The same, of those that take no more than so many pages or minutes. */
     @Query(
         "SELECT id FROM works WHERE gone = 0 AND (pages BETWEEN 1 AND :pages OR (pages IS NULL " +

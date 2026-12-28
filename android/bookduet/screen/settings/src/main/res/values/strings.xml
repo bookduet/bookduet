@@ -36,6 +36,7 @@
 
     <!-- H1 -->
     <string name="settings">Settings</string>
+    <string name="settings_home">Home</string>
     <string name="settings_page">Page</string>
     <string name="settings_listening">Listening</string>
     <string name="settings_downloads">Downloads</string>

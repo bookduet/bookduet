@@ -18,16 +18,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import org.bookduet.nav.To
-import org.bookduet.server.Advice
-import org.bookduet.server.asked
+import org.bookduet.suggestions.Bestsellers
 import org.bookduet.suggestions.BooksAtHand
-import org.bookduet.suggestions.ReadersWays
 import org.bookduet.suggestions.ShopsBest
+import org.bookduet.suggestions.ShopsNow
 import org.bookduet.suggestions.Suggestion
 import org.bookduet.ui.Chips
 import org.bookduet.ui.Heading
@@ -42,24 +39,19 @@ import org.bookduet.ui.dayText
 enum class BestsellerOrder { Loved, Sold }
 
 data class BestsellersState(
-    val lists: List<ShopsBest> = emptyList(),
+    val now: ShopsNow = ShopsNow(),
     val open: String? = null,
-    val order: BestsellerOrder = BestsellerOrder.Loved,
-    val there: Boolean = true,
-    val busy: Boolean = true,
-    val failed: Boolean = false,
-    /** When the server said it, if that wasn't now. */
-    val since: Long? = null
+    val order: BestsellerOrder = BestsellerOrder.Loved
 ) {
+    val lists: List<ShopsBest> get() = now.lists
     val shown: ShopsBest? get() = (lists.find { it.id == open } ?: lists.firstOrNull())
         ?.let { if (order == BestsellerOrder.Loved) it.lovedFirst() else it }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BestsellersModel(
-    private val advice: Advice,
-    ways: ReadersWays,
-    private val hand: BooksAtHand,
+    bestsellers: Bestsellers,
+    hand: BooksAtHand,
     filter: KeptFilter,
     private val clock: Clock
 ) : ViewModel() {
@@ -68,29 +60,16 @@ class BestsellersModel(
     private val tries = MutableStateFlow(0)
     val today: LocalDate get() = LocalDate.now(clock)
 
-    private val answer = combine(ways.country, advice.there, tries) { country, there, _ -> country to there }
-        .flatMapLatest { (country, there) ->
-            if (!there) return@flatMapLatest flowOf(BestsellersState(there = false, busy = false))
-            advice.bestsellers(country).asked().map { asked ->
-                BestsellersState(
-                    asked.what?.lists.orEmpty().map {
-                        ShopsBest(it.id, it.name, it.updatedAt, hand.suggestions(it.books).withIndex().toList())
-                    },
-                    busy = asked.busy,
-                    failed = asked.failed,
-                    since = asked.told?.at?.takeIf { asked.told?.old == true }
-                )
-            }
-        }
-
-    val state: StateFlow<BestsellersState> =
-        combine(answer, filter.now, hand.known, open, order) { state, now, known, open, order ->
-            state.copy(
-                lists = state.lists.map { list -> list.copy(books = list.books.filter { now.keeps(it.value, known) }) },
-                open = open,
-                order = order
-            )
-        }.stateIn(viewModelScope, whileShown, BestsellersState())
+    val state: StateFlow<BestsellersState> = combine(
+        tries.flatMapLatest { bestsellers.now },
+        filter.now,
+        hand.known,
+        open,
+        order
+    ) { shops, now, known, open, order ->
+        val lists = shops.lists.map { list -> list.copy(books = list.books.filter { now.keeps(it.value, known) }) }
+        BestsellersState(shops.copy(lists = lists), open, order)
+    }.stateIn(viewModelScope, whileShown, BestsellersState())
 
     fun open(list: String) {
         open.value = list
@@ -141,12 +120,12 @@ internal fun BestsellersScreen(
         }
     }
     when {
-        state.busy && state.lists.isEmpty() -> item(key = "waiting") { Waiting() }
-        state.there && !state.failed && state.lists.isEmpty() ->
+        state.now.busy && state.lists.isEmpty() -> item(key = "waiting") { Waiting() }
+        state.now.there && !state.now.failed && state.lists.isEmpty() ->
             item(key = "none") { Note(stringResource(R.string.bestsellers_none)) }
         shown != null && shown.isEmpty -> item(key = "nothing") { NoneFits() }
     }
-    item(key = "server") { ServerNote(state.there, state.failed, state.since, today, go, onAgain) }
+    item(key = "server") { ServerNote(state.now.there, state.now.failed, state.now.since, today, go, onAgain) }
 }
 
 @Composable

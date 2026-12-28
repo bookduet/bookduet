@@ -203,8 +203,8 @@ from html.parser import HTMLParser  # noqa: E402
 
 
 class _Node:
-    def __init__(self, tag, cls, up):
-        self.tag, self.cls, self.up, self.kids, self.text, self.use = tag, cls, up, [], "", ""
+    def __init__(self, tag, cls, up, label=""):
+        self.tag, self.cls, self.up, self.kids, self.text, self.use, self.label = tag, cls, up, [], "", "", label
 
     def all(self):
         yield self
@@ -229,7 +229,7 @@ class _Tree(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        n = _Node(tag, (a.get("class") or "").split(), self.at)
+        n = _Node(tag, (a.get("class") or "").split(), self.at, a.get("aria-label", ""))
         n.use = a.get("href", "") if tag == "use" else ""
         self.at.kids.append(n)
         if tag not in ("img", "br", "use", "input"):
@@ -271,8 +271,10 @@ def taps(html):
         c = set(n.cls)
         if inside(n, "nav") or "nav" in c:
             continue
-        label = ""
-        if "pb" in c:
+        label = n.label  # What a screen reader says for an icon.
+        if label:
+            pass
+        elif "pb" in c:
             label = "[play]" if any(u.use == "#pl" for u in n.all()) else "[pause]"
         elif "x" in c:
             label = n.said()
@@ -318,6 +320,10 @@ def tcov(title, w=62, h=94, hue="#3f5f7a"):
 
 
 CSS += '''
+.wk{display:flex;gap:4px;margin-top:8px}.wk i{flex:1;height:5px;border-radius:3px;background:var(--line)}.wk .on{background:var(--ac)}
+.also{display:flex;gap:8px;margin-top:10px;align-items:center;font-size:11px;color:var(--soft)}
+.ed{display:flex;align-items:center;gap:10px;background:var(--fld);border-radius:11px;padding:7px 10px;margin-top:6px;font-size:12px}
+.ed div{flex:1}.ed .s{display:block;font-size:10.5px}.ed svg{width:16px;height:16px;flex:none;color:var(--soft)}.ed svg.go{color:var(--ac)}
 .tc{display:grid!important;place-items:center;color:#fff;font-size:9px;overflow:hidden;line-height:1.2;text-align:center;padding:5px;font-family:Georgia,serif}
 figcaption .to{display:block;margin-top:4px;font-size:11.5px;line-height:1.45}figcaption .to b{display:inline;font-weight:600;color:var(--foreground,#111)}
 figcaption i{font-style:normal;font-size:10.5px;font-weight:600;background:#17635d;color:#fff;border-radius:4px;padding:1px 5px;margin-left:5px;vertical-align:1px}figcaption i.c{background:#8a5a12}

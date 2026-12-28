@@ -1,21 +1,20 @@
 package org.bookduet.screen.home
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.paging.PagingData
-import androidx.paging.compose.collectAsLazyPagingItems
-import kotlinx.coroutines.flow.flowOf
-import org.bookduet.library.CloseBook
-import org.bookduet.library.CloseBooks
-import org.bookduet.library.Common
 import org.bookduet.library.Hearing
 import org.bookduet.library.NextPart
 import org.bookduet.library.Score
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.WhySilent
+import org.bookduet.nav.To
+import org.bookduet.server.Suggestions.Kind
 import org.bookduet.store.Copy
+import org.bookduet.store.Mark
+import org.bookduet.store.MarkKind
 import org.bookduet.store.Reading
 import org.bookduet.store.Work
+import org.bookduet.suggestions.SuggestionRow
+import org.bookduet.suggestions.toSuggestion
 import org.bookduet.testing.checkPictures
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,10 +27,8 @@ class HomePicturesTest {
     private val ampir = book(3, "Ампир «В»", "Виктор Пелевин", Score(3.9, 12_000))
     private val corwin = book(4, "Nine Princes in Amber", "Roger Zelazny")
     private val avalon = book(5, "The Guns of Avalon", "Roger Zelazny", Score(4.2, 31_000))
-    private val taps = HomeTaps({}, {}, {}, {}, {}, {})
-
-    @Suppress("LongParameterList") // What the pictures show of a book.
-    private val unrated = book(7, "The Academy", "Nathan Hystad").let { it.copy(work = it.work.copy(scoredAt = 1)) }
+    private val academy = book(7, "The Academy", "Nathan Hystad")
+    private val taps = HomeTaps({}, {}, { _, _, _ -> }, {}, {}, {})
 
     @Suppress("LongParameterList") // What a test may say of a book.
     private fun book(
@@ -51,36 +48,61 @@ class HomePicturesTest {
     private fun ShelfBook.part(number: Double) =
         copy(work = work.copy(series = "Chronicles of Amber", seriesNumber = number))
 
+    private fun row(part: HomePart, vararg books: ShelfBook) =
+        Piece.Row(part, books.map { it.toSuggestion() }, all = To.Bestsellers)
+
+    private fun because(of: String, vararg books: ShelfBook) =
+        books.map { it.toSuggestion(because = listOf(of)) }.let { all ->
+            Piece.Row(HomePart.BecauseOf, all, SuggestionRow(Kind.BecauseOf, of, all), To.Bestsellers)
+        }
+
+    private val pick =
+        Piece.Pick(listOf(pi, ampir).map { it.toSuggestion(because = listOf("Белая гвардия")) }, emptyMap())
+
     @Composable
-    private fun Home(state: HomeState, saved: List<ShelfBook> = emptyList()) = HomeScreen(
-        state,
-        remember { flowOf(PagingData.from(saved)) }.collectAsLazyPagingItems(),
-        checking = false,
-        taps
-    )
+    private fun Home(vararg pieces: Piece, online: Boolean = true, syncs: Boolean = false) =
+        HomeScreen(HomeState(pieces.toList(), online, syncs), checking = false, taps)
 
     @Test
     fun home() = checkPictures("home") {
-        val close = listOf(pi, ampir, avalon).map { CloseBook(it, Common.Genre("Классика")) }
         Home(
-            HomeState(
-                last = guard,
-                nextParts = listOf(NextPart(avalon.part(2.0), corwin.part(1.0).work)),
-                close = CloseBooks(guard.work, close),
-                syncs = true
-            )
+            Piece.GoOn(guard, null, listOf(ampir, corwin)),
+            Piece.Week(7_800_000, listOf(true, false, true, true, false, true, true), 9, 24, 2026),
+            pick,
+            Piece.Series(listOf(NextPart(avalon.part(2.0), corwin.part(1.0).work))),
+            because("Белая гвардия", pi, ampir, avalon, academy)
+        )
+    }
+
+    @Test
+    fun firstDay() = checkPictures("first_day") {
+        Home(because("Мастер и Маргарита", guard, pi, ampir), row(HomePart.Loved, pi, avalon, academy))
+    }
+
+    @Test
+    fun moreParts() = checkPictures("more_parts") {
+        val said = "Все пройдет. Страдания, муки, кровь, голод и мор."
+        Home(
+            Piece.Week(0, List(7) { false }, 1, 0, 2026),
+            Piece.Passage(
+                Mark("a", 1, MarkKind.Highlight, at = "", fraction = 0.9, text = said, madeAt = 1),
+                "Белая гвардия"
+            ),
+            row(HomePart.Wanted, academy, pi)
         )
     }
 
     @Test
     fun comic() = checkPictures("comic") {
         val batman = book(6, "Бэтмен", "Боб Кейн", null, 0.3, "cbz")
-        Home(HomeState(last = batman, hearing = Hearing.No(WhySilent.Pictures)))
+        Home(Piece.GoOn(batman, Hearing.No(WhySilent.Pictures)))
     }
 
     @Test
-    fun firstBooks() = checkPictures("first_books") { Home(HomeState(unread = listOf(pi, unrated, ampir, avalon))) }
+    fun offline() = checkPictures("offline") {
+        Home(Piece.GoOn(guard, null), row(HomePart.Saved, guard, pi, ampir), online = false, syncs = true)
+    }
 
     @Test
-    fun offline() = checkPictures("offline") { Home(HomeState(online = false, last = guard), listOf(guard, pi, ampir)) }
+    fun arrange() = checkPictures("arrange") { ArrangeHomeScreen(HomePart.AtFirst, {}, {}, {}) }
 }

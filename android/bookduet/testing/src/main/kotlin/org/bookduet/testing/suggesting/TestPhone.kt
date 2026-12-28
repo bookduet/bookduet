@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.flowOf
 import org.bookduet.library.Country
 import org.bookduet.library.FreeBooks
 import org.bookduet.library.NextReads
+import org.bookduet.library.RoomOpinions
 import org.bookduet.library.RoomShelf
 import org.bookduet.library.Settings
 import org.bookduet.library.history.SaidOfOthers
@@ -65,6 +66,7 @@ import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
 import org.bookduet.store.Other
 import org.bookduet.store.Reading
+import org.bookduet.suggestions.Bestsellers
 import org.bookduet.suggestions.BooksAtHand
 import org.bookduet.suggestions.Discoveries
 import org.bookduet.suggestions.FreeShelf
@@ -72,6 +74,7 @@ import org.bookduet.suggestions.PhoneRows
 import org.bookduet.suggestions.Rating
 import org.bookduet.suggestions.ReadersWays
 import org.bookduet.suggestions.SuggestionParts
+import org.bookduet.suggestions.SuggestionSays
 
 /** A phone with real parts of the app. What is outside of it, a test says. */
 open class TestPhone {
@@ -83,11 +86,18 @@ open class TestPhone {
     val ratings = TestRatings(server)
 
     val settings = Settings(database.settings())
-    private val next = NextReads(database.nexts(), database.tastes())
+    val next = NextReads(database.nexts(), database.tastes())
     val shelf = RoomShelf(database.books(), database.readings())
     val ways = ReadersWays(database.books(), database.nexts(), database.tastes(), Country(settings, context))
     val said = SaidOfOthers(database.imports(), database.pastBooks(), clock)
     val hand = BooksAtHand(next, database.others(), said)
+    val bestsellers = Bestsellers(server, ways, hand)
+    val says = SuggestionSays(
+        RoomOpinions(database.readings(), database.places(), clock) {},
+        said,
+        database.others(),
+        database.pastBooks()
+    )
     val free = FreeShelf(FreeBooks(library, database.books(), clock), ratings, hand, database.answers(), clock)
 
     fun discoveries(scope: CoroutineScope) = Discoveries(
@@ -142,6 +152,7 @@ class TestServer(private val clock: Clock) : Advice {
     var suggestionsAsked = 0
     var best = emptyList<KnownBook>()
     var found = emptyList<KnownBook>()
+    var shops = emptyList<BookList>()
     var scores = emptyMap<String, ScoreOf>()
 
     private fun <T> tell(what: () -> T): Flow<Told<T>> = flow {
@@ -168,7 +179,7 @@ class TestServer(private val clock: Clock) : Advice {
     override fun authors(genre: String?): Flow<Told<Authors>> = emptyFlow()
     override fun author(name: String): Flow<Told<AuthorBooks>> = emptyFlow()
     override fun series(name: String, author: String): Flow<Told<SeriesBooks>> = emptyFlow()
-    override fun bestsellers(country: String): Flow<Told<BookLists>> = emptyFlow()
+    override fun bestsellers(country: String) = tell { BookLists(shops) }
     override fun offers(ask: OffersAsked): Flow<Told<Offers>> = emptyFlow()
     override fun sources(): Flow<Told<InfoSources>> = emptyFlow()
     override suspend fun match(books: List<BookName>): Matches? = null

@@ -2,9 +2,6 @@ package org.bookduet.screen.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.paging.PagingData
-import androidx.paging.cachedIn
-import androidx.paging.filter
 import dev.zacsweers.metro.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,36 +12,25 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.bookduet.library.Aloud
-import org.bookduet.library.CloseBooks
-import org.bookduet.library.Hearing
-import org.bookduet.library.NextPart
-import org.bookduet.library.NextReads
+import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
-import org.bookduet.library.ShelfBook
 import org.bookduet.library.Shown
 import org.bookduet.library.sync.Syncing
 import org.bookduet.ratings.KeptScores
 import org.bookduet.sources.Sources
 import org.bookduet.store.Work
+import org.bookduet.suggestions.BooksAtHand
 
-/** What Home shows. A part that is null or empty isn't shown. */
+/** What Home shows. A part without anything to say isn't there. */
 data class HomeState(
+    val pieces: List<Piece> = emptyList(),
     val online: Boolean = true,
-    val last: ShelfBook? = null,
-    /** Whether that can be listened to. Null until it is known. */
-    val hearing: Hearing? = null,
-    val nextParts: List<NextPart> = emptyList(),
-    val close: CloseBooks? = null,
-    /** What to begin with, while nothing the reader has read says more. */
-    val unread: List<ShelfBook> = emptyList(),
     /** Whether a server waits for the reader's place. */
     val syncs: Boolean = false,
     val noBooks: Boolean = false
@@ -53,86 +39,59 @@ data class HomeState(
 /** Where Home gets it from. */
 @Inject
 class HomeParts(
+    val own: OwnPieces,
+    val suggested: SuggestedPieces,
     val shelf: Shelf,
-    val next: NextReads,
+    val settings: Settings,
     val sources: Sources,
     val devices: Syncing,
     val scores: KeptScores,
-    val aloud: Aloud
-)
+    val hand: BooksAtHand
+) {
+    @Suppress("CyclomaticComplexMethod") // One for each part, and none can be forgotten.
+    fun of(part: HomePart, online: Boolean): Flow<List<Piece>> = when (part) {
+        HomePart.Continue -> own.goOn(saved = !online)
+        HomePart.Week -> own.week()
+        HomePart.Pick -> suggested.pick()
+        HomePart.Series -> own.series()
+        HomePart.BecauseOf -> suggested.becauseOf()
+        HomePart.Loved -> suggested.loved()
+        HomePart.Bestsellers -> suggested.bestsellers()
+        HomePart.Added -> own.added()
+        HomePart.Wanted -> own.wanted()
+        HomePart.Authors -> own.authors()
+        HomePart.Short -> suggested.short()
+        HomePart.Audio -> suggested.audio()
+        HomePart.Passage -> own.passage()
+        HomePart.Saved -> own.saved()
+        HomePart.Free -> suggested.free()
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewModel() {
-    private val shelf = parts.shelf
-
-    private class Close(val books: CloseBooks?)
-
-    /** Null until it is worked out. In a large library that takes seconds, and the rest of Home doesn't wait for it. */
-    private val close = parts.next.closeToLast(MostClose).map(::Close)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
     /** Null for the moment until the database has answered. */
-    val state: StateFlow<HomeState?> = online.distinctUntilChanged()
-        .flatMapLatest { if (it) connected() else offline() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
-
-    /** The books on the phone, for when there is no connection. The one to go on with is above them already. */
-    val saved: Flow<PagingData<ShelfBook>> = combine(
-        shelf.books(Shown(saved = true)).cachedIn(viewModelScope),
-        shelf.lastOpened(saved = true).map { it?.work?.id }.distinctUntilChanged()
-    ) { page, last -> page.filter { it.work.id != last } }
+    val state: StateFlow<HomeState?> =
+        combine(online.distinctUntilChanged(), parts.settings.of(HomePart.Chosen), ::Pair)
+            .flatMapLatest { (online, chosen) ->
+                val shown = if (online) chosen else (chosen.filter { it.offline } + HomePart.Saved).distinct()
+                combine(piecesOf(shown, online), parts.sources.connected, parts.shelf.count(Shown())) {
+                        pieces, connected, count ->
+                    HomeState(pieces, online, !online && connected.any { it.address != null }, noBooks = count == 0)
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
     private val busy = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = busy
 
-    private class Last(val book: ShelfBook?, val hearing: Hearing?)
-
-    /** The book to go on with. Whether it can be heard is said when that is known. */
-    private fun last(saved: Boolean): Flow<Last> {
-        val book = shelf.lastOpened(saved)
-        val heard = book.map { it?.work?.id }.distinctUntilChanged().flatMapLatest { work ->
-            val hearing = work?.let(parts.aloud::of) ?: emptyFlow()
-            hearing.map<_, Hearing?> { it }.onStart { emit(null) }.map { work to it }
+    /** Home doesn't wait for what takes longer: in a large library that can be seconds. */
+    private fun piecesOf(shown: List<HomePart>, online: Boolean): Flow<List<Piece>> {
+        val each = shown.map { part ->
+            parts.of(part, online).let { if (part.quick) it else it.onStart { emit(emptyList()) } }
         }
-        return combine(book, heard) { last, (work, hearing) ->
-            Last(last, hearing.takeIf { last?.work?.id == work })
-        }
-    }
-
-    private fun connected(): Flow<HomeState> = combine(
-        last(saved = false),
-        parts.next.nextParts(MostParts),
-        close,
-        shelf.count(Shown())
-    ) { last, next, close, count ->
-        val above = next.map { it.book.work.id } + listOfNotNull(last.book?.work?.id)
-        val others = close?.books?.run { copy(books = books.filter { it.book.work.id !in above }) }
-            ?.takeIf { it.books.isNotEmpty() }
-        val nothing = close != null && others == null && above.isEmpty()
-        val state = HomeState(
-            last = last.book,
-            hearing = last.hearing,
-            nextParts = next,
-            close = others,
-            noBooks = count == 0
-        )
-        state to nothing
-    }.flatMapLatest { (state, nothing) ->
-        if (nothing) parts.next.bestUnreadNow(MostClose).map { state.copy(unread = it) } else flowOf(state)
-    }
-
-    private fun offline(): Flow<HomeState> = combine(
-        last(saved = true),
-        parts.sources.connected,
-        shelf.count(Shown())
-    ) { last, connected, count ->
-        HomeState(
-            online = false,
-            last = last.book,
-            hearing = last.hearing,
-            syncs = connected.any { it.address != null },
-            noBooks = count == 0
-        )
+        return if (each.isEmpty()) flowOf(emptyList()) else combine(each) { it.toList().flatten() }
+            .map { it.eachOnce() }.distinctUntilChanged()
     }
 
     /** Asks every source what is new, and the servers where the other devices are. */
@@ -149,10 +108,18 @@ class HomeViewModel(private val parts: HomeParts, online: Flow<Boolean>) : ViewM
         }
     }
 
-    fun seen(works: List<Work>) = parts.scores.wanted(works)
+    /** Looks up the ratings of the books in [pieces], those that come first. */
+    fun seen(pieces: List<Piece>) = parts.scores.wanted(pieces.flatMap { it.inSight() }.distinctBy { it.id })
+
+    private fun Piece.inSight(): List<Work> = when (this) {
+        is Piece.GoOn -> listOf(book.work)
+        is Piece.Series -> parts.map { it.book.work }
+        is Piece.Pick -> books.take(1).mapNotNull { it.yours?.work }
+        is Piece.Row -> books.take(AtFirst).mapNotNull { it.yours?.work }
+        is Piece.Week, is Piece.Passage -> emptyList()
+    }
 
     private companion object {
-        const val MostParts = 3
-        const val MostClose = 12
+        const val AtFirst = 8
     }
 }

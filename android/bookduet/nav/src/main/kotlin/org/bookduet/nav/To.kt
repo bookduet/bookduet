@@ -26,7 +26,8 @@ sealed interface To : NavKey {
     /** B6 */ @Serializable data class ProtectedFile(val source: String, val key: String) : To
 
     // B. Home and library
-    /** B1, and A3, B5 and B13 as things are */ @Serializable data object Home : Tab
+    /** B1, and A3, B5, B13 and B16 as things are */ @Serializable data object Home : Tab
+    /** B15 */ @Serializable data object ArrangeHome : To
     /** B2, B8, B9 and B10; B4 while books are ticked, and B14 the first time */
     @Serializable data class Library(val part: LibraryPart = LibraryPart.Books, val list: Long? = null) : Tab
     /** B7 */ @Serializable data object SortAndFilter : Sheet
