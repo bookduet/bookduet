@@ -1,4 +1,4 @@
-import { STEP } from '../score/score';
+import { STEP, type Score } from '../score/score';
 
 // Which books suit a reader, and why. Everything here is a pure function of what the reader said and of what is known of
 // the books. `worth.test.ts` shows that it finds more of what people went on to read than a list of popular books does.
@@ -20,6 +20,8 @@ export interface Choice {
   readers: number;
   /** How good it is at least, in steps above a usual book. */
   safe: number;
+  /** As the reader is shown it. Null when nobody rated it. */
+  rated: Pick<Score, 'score' | 'ratings'> | null;
 }
 
 /** From -1, hated, to 1, loved. */
@@ -58,6 +60,11 @@ const THEMES = 0.5;
 const GOOD = 0.25 * STEP;
 /** What a step in readers is worth, by how much the reader wants popular books. */
 const POPULAR = [0, 0.12, 0.26, 0.6];
+/** How many must have rated a book to be suggested, by the same, and how good it must be then. */
+const RATED_BY = [0, 20, 100, 1000];
+const GOOD_ENOUGH = 3.9;
+/** So few are no choice. */
+const NO_CHOICE = 3;
 /** As much as two loved books. */
 const NAMED = 2;
 /** Nearly every novel is that, so it says little. */
@@ -139,6 +146,36 @@ export function suggest<T extends Choice>(taste: Taste<T>, choices: readonly T[]
 }
 
 export const better = (a: Suggested, b: Suggested) => b.worth - a.worth || a.book.id - b.book.id;
+
+/**
+ * Those as popular as the reader wants them. Where there are hardly any, they need not be quite as popular: a small
+ * library, or one that few of its books are rated in yet, still has something to read. What goes on with a series the
+ * reader is in needs no other readers.
+ */
+export function popularEnough<T extends Choice>(from: readonly Suggested<T>[], popular: number): readonly Suggested<T>[] {
+  for (let level = popular; level > 0; level--) {
+    const fits = from.filter(
+      ({ book: { rated }, reasons }) =>
+        reasons.some(({ kind }) => kind === 'series') || (rated && rated.ratings >= RATED_BY[level] && rated.score >= GOOD_ENOUGH),
+    );
+    if (fits.length >= NO_CHOICE) return fits;
+  }
+  return from;
+}
+
+/** Books for children are for who reads them or asks for them, however many love them. */
+export function forTheirAge<T extends Choice>({ past, genres, authors }: Taste<T>, choices: readonly T[]): T[] {
+  const liked = past.flatMap(({ book, weight }) => (weight > 0 ? [book] : []));
+  if (genres.has(CHILDREN) || liked.filter(isForChildren).length > liked.length * SOME) return [...choices];
+  const known = new Set([...authors, ...liked.map(({ author }) => author)]);
+  return choices.filter((book) => !isForChildren(book) || (book.author && known.has(book.author)));
+}
+
+const CHILDREN = 'children';
+/** Of those children read, grown-ups read these too. */
+const FOR_ALL = ['young-adult', 'classics'];
+const SOME = 0.1;
+const isForChildren = ({ genres }: Choice) => genres.includes(CHILDREN) && !genres.some((genre) => FOR_ALL.includes(genre));
 
 /** Of a series only the volume that comes next: the first one after what was read. [volumes] are all there are. */
 export function onlyNext<T extends Choice>(choices: readonly T[], volumes: readonly Choice[], read: readonly Choice[]): T[] {

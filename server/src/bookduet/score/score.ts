@@ -11,7 +11,7 @@ export interface Mark {
   ratings: number;
 }
 
-/** How many read it on one site, and how many read a usual book of its language there. As logarithms. */
+/** How many read it on one site, and how many read a usual book there. As logarithms. */
 export interface Crowd {
   readers: number;
   usual: number;
@@ -33,8 +33,9 @@ export const TYPICAL = 4;
 export const STEP = 0.3;
 /** One in ten books turns out lower than this many errors below its score. */
 export const CAUTION = 1.28;
-/** What one step in readers is worth beside the score. */
-export const READERS = 0.075;
+/** As many ratings as one can call many, and what a book has to prove with them. */
+export const MANY = 1000;
+export const UNPROVEN = 3.5;
 /** As many usual books as are added to an author's own, so that one hit isn't enough. */
 export const USUAL_BOOKS = 3;
 
@@ -75,14 +76,15 @@ export function narrationScore(mark: Omit<Mark, 'source'>): number | null {
   return rounded(limited((weight * value + usual) / (weight + 1)));
 }
 
-/** Where a book stands among all: many happy readers come first. */
-export function lovedOrder(score: Score, crowds: readonly Crowd[]): number {
-  const steps = crowds.map((crowd) => stepsOf(crowd));
-  const step = steps.length === 0 ? 0 : steps.reduce((sum, each) => sum + each, 0) / steps.length;
-  return STEP * score.safe + READERS * step;
+/**
+ * Where a book stands among all: a high score and many ratings together come first, neither alone. The phone sorts by
+ * the same in `Worth.kt`.
+ */
+export function worthOf({ score, ratings }: Pick<Score, 'score' | 'ratings'>): number {
+  return (score * ratings + UNPROVEN * MANY) / (ratings + MANY);
 }
 
-/** How many more or fewer read it than usual, on that site and in that language. */
+/** How many more or fewer read it than usual on that site. */
 export function stepsOf(crowd: Crowd): number {
   return crowd.apart > 0 ? (Math.log(crowd.readers) - crowd.usual) / crowd.apart : 0;
 }

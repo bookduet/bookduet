@@ -13,7 +13,7 @@ import { WorksService, type Asked } from '../works/works.service';
 import { onlyNext, type Taste } from './mix';
 import { becauseIn, likedAuthors, likedGenres, rowsOf, themesIn, usualGenres, type Book, type Planned } from './rows';
 import type { NamedDto, PastDto, SuggestionsAskedDto } from './taste.dto';
-import { crowdOf, TasteRepository } from './taste.repository';
+import { TasteRepository } from './taste.repository';
 import { genresSaid, hasTheme, weightOf } from './words';
 
 /** As the app has it before the reader changes it. */
@@ -84,7 +84,7 @@ export class TasteService {
     // Those of the reader last: by now they know what is like them.
     const all = await books([...works, ...missing, ...known], listed);
     const gone = past.filter((each) => !own || isRead(each)).map(({ work }) => all.get(work.id)!);
-    const isWanted = wanted({ gone, hidden, never, languages: own ? [] : languages });
+    const isWanted = wanted({ gone, hidden, never, languages });
     const there = [...new Set(works.map((work) => all.get(work.id)!))];
     const taste = tasteFrom(all);
     const rows = rowsOf({
@@ -185,13 +185,14 @@ export class TasteService {
       works.map((work) => {
         const told = facts.get(work.id) ?? [];
         const steps = told.flatMap(({ source, readers, ratings }) => {
-          const crowd = crowds.get(crowdOf(source, work.language));
+          const crowd = crowds.get(source);
           return crowd && (readers || ratings) ? stepsOf({ readers: readers || ratings, ...crowd }) : [];
         });
         // Fewer read what no site counts than read a usual book.
         const step = steps.length > 0 ? steps.reduce((sum, each) => sum + each, 0) / steps.length : -1;
         const author = String(work.authorId ?? authors.get(authorKey(work.author)) ?? authorKey(work.author));
         const words = themes.size > 0 ? textOf(work) : [];
+        const score = scoreOf(marksOf(told));
         const book: Book = {
           ...{
             id: work.id,
@@ -205,7 +206,8 @@ export class TasteService {
           series: work.seriesKeys.length > 0 ? `${series.get(work.seriesKeys[0])}|${author}` : null,
           themes: [...themes].filter((theme) => hasTheme(theme, words)),
           readers: listed?.has(work.id) ? Math.max(step, 1) : step,
-          safe: scoreOf(marksOf(told))?.safe ?? -CAUTION,
+          safe: score?.safe ?? -CAUTION,
+          rated: score,
         };
         return [work.id, book];
       }),

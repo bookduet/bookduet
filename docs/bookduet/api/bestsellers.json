@@ -4,7 +4,7 @@
    "id": "amazon",
    "name": "Amazon UK",
    "updatedAt": 1798099200000,
-   "count": 3,
+   "count": 4,
    "books": [
     {
      "key": "w13",
@@ -38,6 +38,12 @@
      "number": 2,
      "language": "en",
      "year": 1972
+    },
+    {
+     "key": "w41",
+     "title": "Bestseller two",
+     "author": "Another author",
+     "language": "en"
     }
    ]
   },

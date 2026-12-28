@@ -11,11 +11,11 @@ import { ranked, type Counted } from '../score/order';
 export class TasteRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** How many read a book on each site and in each language, by `crowdOf`. As logarithms, as in `score.ts`. */
+  /** How many read a usual book on each site. As logarithms, as in `score.ts`. */
   async crowds(counted: readonly Counted[]): Promise<Map<string, { usual: number; apart: number }>> {
-    const { rows } = await this.db.execute<{ source: string; language: string; usual: number; apart: number }>(sql`
-      with ${ranked(counted)} select source, language, usual::float8, apart::float8 from crowds`);
-    return new Map(rows.map(({ source, language, usual, apart }) => [crowdOf(source, language), { usual, apart }]));
+    const { rows } = await this.db.execute<{ source: string; usual: number; apart: number }>(sql`
+      with ${ranked(counted)} select source, usual::float8, apart::float8 from crowds`);
+    return new Map(rows.map(({ source, usual, apart }) => [source, { usual, apart }]));
   }
 
   /** Which part of all books each genre has. */
@@ -26,5 +26,3 @@ export class TasteRepository {
     return new Map(rows.map(({ genre, share }) => [genre, share]));
   }
 }
-
-export const crowdOf = (source: string, language: string | null) => `${source}|${language ?? ''}`;

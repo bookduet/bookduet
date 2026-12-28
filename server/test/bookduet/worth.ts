@@ -73,7 +73,7 @@ export function madeUp(): Shelves {
     return {
       ...{ id, author: `author ${author}`, genres: [...new Set([genres[author % 8], pick(genres)])], themes: [], alike: [] },
       ...(author % 3 === 0 ? { series: `series ${author}`, number: 1 + Math.floor(id / 250) } : { series: null, number: null }),
-      ...{ readers: next() + next() + next() + next() - 2, safe: next() - 1 },
+      ...{ readers: next() + next() + next() + next() - 2, safe: next() - 1, rated: null },
     };
   });
   const crowd = books.flatMap((book) => Array<Choice>(Math.ceil(4 * Math.exp(1.5 * book.readers))).fill(book));
@@ -125,6 +125,7 @@ export function goodbooks(folder: string, oneIn = 200): Shelves | null {
     const [, series, number] = /\(([^()]+?),? #([\d.]+)\)$/.exec(row[10]) ?? [];
     const genres = [...(tagged.get(row[1]) ?? [])].sort((a, b) => b[1] - a[1]);
     const ratings = Number(row[13]);
+    const score = scoreOf([{ source: 'goodreads', value: Number(row[12]), outOf: 5, ratings }])!;
     return {
       ...{ id: Number(row[0]), author: row[7].split(',')[0], series: series ? titleKey(series) : null, number: Number(number) || null },
       genres: genres
@@ -132,7 +133,7 @@ export function goodbooks(folder: string, oneIn = 200): Shelves | null {
         .slice(0, 5)
         .map(([genre]) => genre),
       ...{ alike: [], themes: [], readers: stepsOf({ readers: ratings, usual, apart }) },
-      safe: scoreOf([{ source: 'goodreads', value: Number(row[12]), outOf: 5, ratings }])!.safe,
+      ...{ safe: score.safe, rated: score },
     };
   });
   const byId = new Map(books.map((book) => [book.id, book]));

@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { scaleOf } from './scales';
-import { authorScore, lovedOrder, narrationScore, onOurScale, scoreOf, type Mark } from './score';
+import { authorScore, narrationScore, onOurScale, scoreOf, stepsOf, worthOf, type Mark } from './score';
 
 /** A phone without a server does the same sum for the sites it may ask, and its tests read the same file. */
 const shared = JSON.parse(readFileSync(join(__dirname, '../../../../docs/bookduet/rules/score.json'), 'utf8')) as {
   scales: Record<string, { outOf: number }>;
   cases: { what: string; marks: Omit<Mark, 'outOf'>[]; score: number | null; ratings: number }[];
+  worth: { what: string; score: number; ratings: number; worth: number }[];
 };
 
 const goodreads = (value: number, ratings: number): Mark => ({ source: 'goodreads', value, outOf: 5, ratings });
@@ -81,15 +82,19 @@ describe('score', () => {
     expect(unknown.score).toBeLessThan(known.score);
   });
 
-  it('puts the more read of two equal books first, compared within its own site', () => {
-    const equal = score(goodreads(4.3, 5000));
-    const usual = { usual: Math.log(1000), apart: 2 };
-    const [many, few] = [lovedOrder(equal, [{ readers: 60_000, ...usual }]), lovedOrder(equal, [{ readers: 210, ...usual }])];
-    expect(many).toBeGreaterThan(few);
-    // ln(60000 / 1000) / 2 = 2.05 steps, each worth .075
-    expect(many - lovedOrder(equal, [])).toBeCloseTo(0.075 * 2.05, 2);
-    // On a small site 210 readers can be as many.
-    expect(lovedOrder(equal, [{ readers: 210, usual: Math.log(3.5), apart: 2 }])).toBeCloseTo(many, 2);
+  it.each(shared.worth)('gives a book the same place as the phone: $what', ({ worth, ...rated }) => {
+    expect(worthOf(rated)).toBeCloseTo(worth, 4);
+  });
+
+  it('puts a high score from many before one from few, and before a lower one from as many', () => {
+    const inOrder = [...shared.worth].sort((a, b) => worthOf(b) - worthOf(a));
+    expect(inOrder).toEqual(shared.worth);
+  });
+
+  it('compares how many read a book within its own site', () => {
+    expect(stepsOf({ readers: 60_000, usual: Math.log(1000), apart: 2 })).toBeCloseTo(2.05, 2);
+    expect(stepsOf({ readers: 210, usual: Math.log(3.5), apart: 2 })).toBeCloseTo(2.05, 2);
+    expect(stepsOf({ readers: 210, usual: 1, apart: 0 })).toBe(0);
   });
 
   it('scores a narration by itself', () => {

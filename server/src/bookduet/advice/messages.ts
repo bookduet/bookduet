@@ -59,6 +59,8 @@ export interface KnownAuthor {
   name: string;
   books: number;
   score?: number;
+  /** Over all of their books. */
+  ratings?: number;
 }
 
 export interface Found {

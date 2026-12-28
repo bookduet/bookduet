@@ -1,7 +1,8 @@
 import type { Row } from '../advice/messages';
 import { genreName } from '../works/genres';
 import { keyOf, type Work } from '../works/work';
-import { Leaning, suggest, varied, type Choice, type Liked, type Reason, type Suggested, type Taste } from './mix';
+import { worthOf } from '../score/score';
+import { forTheirAge, Leaning, popularEnough, suggest, varied, type Choice, type Liked, type Reason, type Suggested, type Taste } from './mix';
 
 /** A work that may be suggested, or that the reader knows. */
 export interface Book extends Choice {
@@ -32,14 +33,18 @@ const LEAST_SHOWN = 3;
 const MOST_BECAUSE = 3;
 const MOST_GENRES = 3;
 const MOST_REASONS = 2;
+/** How popular a book is that many love, whatever the reader wants of the others. */
+const LOVED = 2;
 /** What can be read or heard in an evening. */
 const SHORT = { pages: 160, minutes: 240 };
 /** Nearly every novel is that, so it is no name for a row and no reason. */
 const VAGUE = 'fiction';
 
 export function rowsOf(shelf: Shelf): Planned[] {
-  const { taste, usual, choices, waiting, own } = shelf;
+  const { taste, usual, waiting, own } = shelf;
+  const choices = forTheirAge(taste, shelf.choices);
   const ranked = suggest(taste, choices, usual);
+  const enough = (from: readonly Suggested<Book>[]) => popularEnough(from, taste.popular);
   const row = (id: string, kind: Row['kind'], from: readonly Suggested<Book>[], least = own ? 1 : LEAST_SHOWN, about?: string): Planned[] => {
     const books = varied(from, MOST_SHOWN);
     return books.length < least ? [] : [{ id, kind, about, books }];
@@ -47,27 +52,25 @@ export function rowsOf(shelf: Shelf): Planned[] {
   const liked = likedGenres(taste, usual);
   const genres = liked.length > 0 ? liked.slice(0, MOST_GENRES) : usualGenres(usual);
   // Without a taste these are the best of all genres, so the row names none.
-  const loved = suggest({ ...taste, popular: 3 }, liked.length > 0 ? choices.filter((book) => sharesOf(book, genres).length > 0) : choices, usual);
+  const loved = ranked
+    .filter(({ book }) => book.rated && (liked.length === 0 || sharesOf(book, genres).length > 0))
+    .sort((a, b) => worthOf(b.book.rated!) - worthOf(a.book.rated!) || a.book.id - b.book.id);
   const authors = new Set(likedAuthors(taste));
   const isNew = ({ book }: Suggested<Book>) => authors.has(book.author) && (book.work.year ?? 0) >= new Date().getFullYear() - 1;
   const heard = suggest(taste, own ? choices : waiting, usual).filter(({ book }) => book.work.audio);
   return [
-    ...becauseOf(shelf, ranked),
-    ...picks(ranked),
+    ...becauseOf(shelf, ranked, enough),
+    ...picks(enough(ranked)),
+    ...row('short', 'Short', enough(ranked.filter(({ book }) => isShort(book.work)))),
     ...row(
-      'short',
-      'Short',
-      ranked.filter(({ book }) => isShort(book.work)),
+      'loved',
+      'LovedInGenres',
+      popularEnough(loved, Math.max(taste.popular, LOVED)),
+      undefined,
+      liked.length > 0 ? LIST.format(genres.map(named)) : undefined,
     ),
-    ...row('loved', 'LovedInGenres', loved, undefined, liked.length > 0 ? LIST.format(genres.map(named)) : undefined),
     ...genres.flatMap((genre) =>
-      row(
-        `genre:${genre}`,
-        'Genre',
-        ranked.filter(({ book }) => book.genres.includes(genre)),
-        undefined,
-        genreName(genre),
-      ),
+      row(`genre:${genre}`, 'Genre', enough(ranked.filter(({ book }) => book.genres.includes(genre))), undefined, genreName(genre)),
     ),
     ...row('audio', 'NowAsAudio', heard, 1),
     ...row('new', 'NewByAuthors', ranked.filter(isNew), 1),
@@ -106,16 +109,17 @@ export function themesIn({ book, shared }: Suggested<Book>): string[] {
 }
 
 /** For the last books the reader liked: what is by the same author, what readers of it liked too, and what is of its kind. */
-function becauseOf({ taste, readAt, own }: Shelf, ranked: readonly Suggested<Book>[]): Planned[] {
+function becauseOf(
+  { taste, readAt, own }: Shelf,
+  ranked: readonly Suggested<Book>[],
+  enough: (from: Suggested<Book>[]) => readonly Suggested<Book>[],
+): Planned[] {
   const at = ({ book }: Liked<Book>) => readAt.get(book.id) ?? 0;
   const last = taste.past.filter(({ weight }) => weight > 0).sort((a, b) => at(b) - at(a) || b.weight - a.weight);
   const [rows, taken]: [Planned[], Set<number>] = [[], new Set()];
   for (const { book } of last) {
     if (rows.length === MOST_BECAUSE) break;
-    const books = varied(
-      ranked.filter((each) => !taken.has(each.book.id) && isLike(each.book, book)),
-      MOST_SHOWN,
-    );
+    const books = varied(enough(ranked.filter((each) => !taken.has(each.book.id) && isLike(each.book, book))), MOST_SHOWN);
     if (books.length < (own ? 1 : LEAST_SHOWN)) continue;
     for (const each of books) taken.add(each.book.id);
     rows.push({ id: `because:${keyOf(book.id)}`, kind: 'BecauseOf', about: titleOf(book), books });

@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { migrateBookduet } from '../../src/bookduet/db/migrate';
 import { authors, choices, facts, works } from '../../src/bookduet/db/schema';
 import { InfoService } from '../../src/bookduet/info/info.service';
-import { authorScore, lovedOrder, scoreOf } from '../../src/bookduet/score/score';
+import { authorScore, scoreOf, worthOf } from '../../src/bookduet/score/score';
 import { WorksRepository } from '../../src/bookduet/works/works.repository';
 import { WorksService } from '../../src/bookduet/works/works.service';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
@@ -303,27 +303,17 @@ describe('The lists over all books', () => {
   it('puts loved books and their authors in the order of the same sums', async () => {
     const rows = await world.db.select().from(facts).innerJoin(works, eq(works.id, facts.workId));
     const counted = rows.filter((row) => row.facts.source !== 'goodreads');
-    const site = (row: (typeof rows)[number]) => `${row.facts.source} ${row.works.language}`;
-    const crowds = new Map<string, { usual: number; apart: number }>();
-    for (const name of new Set(counted.map(site))) {
-      const logs = counted.filter((row) => site(row) === name).map((row) => Math.log(row.facts.readers!));
-      const usual = logs.reduce((sum, each) => sum + each, 0) / logs.length;
-      crowds.set(name, { usual, apart: Math.sqrt(logs.reduce((sum, each) => sum + (each - usual) ** 2, 0) / logs.length) });
-    }
     const byWork = new Map<number, typeof rows>();
     for (const row of counted) byWork.set(row.works.id, [...(byWork.get(row.works.id) ?? []), row]);
     const scored = [...byWork.values()].map((of) => {
       const score = scoreOf(of.map(({ facts: { source, value, outOf, ratings } }) => ({ source, value: value!, outOf: outOf!, ratings })))!;
-      const order = lovedOrder(
-        score,
-        of.map((row) => ({ readers: row.facts.readers!, ...crowds.get(site(row))! })),
-      );
+      const order = worthOf(score);
       return { ...score, order, key: `w${of[0].works.id}` };
     });
     const loved = (await books('best')).slice(0, 20).map((book) => book.key);
     expect(loved).toEqual(
       scored
-        .sort((a, b) => b.order - a.order)
+        .sort((a, b) => b.order - a.order || Number(a.key.slice(1)) - Number(b.key.slice(1)))
         .slice(0, 20)
         .map((each) => each.key),
     );
@@ -336,8 +326,10 @@ describe('The lists over all books', () => {
     const [author] = await world.db.insert(authors).values({ name: first }).returning();
     await world.db.update(works).set({ authorId: author.id }).where(eq(works.author, first));
     const wrote = new Set((await world.db.select().from(works).where(eq(works.author, first))).map((work) => `w${work.id}`));
-    const right = authorScore(scored.filter((each) => wrote.has(each.key)).map((each) => each.above));
-    expect((await world.ask('GET', 'authors')).body).toEqual({ authors: [{ name: first, books: wrote.size, score: right }] });
+    const own = scored.filter((each) => wrote.has(each.key));
+    const right = authorScore(own.map((each) => each.above));
+    const ratings = own.reduce((sum, each) => sum + each.ratings, 0);
+    expect((await world.ask('GET', 'authors')).body).toEqual({ authors: [{ name: first, books: wrote.size, score: right, ratings }] });
   });
 
   it('is quick over many books', async () => {

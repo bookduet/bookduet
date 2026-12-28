@@ -2,7 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 
 import { facts, works } from '../db/schema';
 import { scaleOf, measured } from './scales';
-import { CAUTION, READERS, STEP } from './score';
+import { CAUTION, MANY, STEP, TYPICAL, UNPROVEN } from './score';
 
 /** Whose numbers count for a reader: a site, and the country when it differs by country. */
 export interface Counted {
@@ -10,7 +10,7 @@ export interface Counted {
   country: string;
 }
 
-/** Many happy readers, the highest score whatever the number, or few readers and a high score. */
+/** Many ratings and a high score together, the highest score whatever the number, or few readers and a high score. */
 export type Order = 'loved' | 'highest' | 'gems';
 
 /**
@@ -30,7 +30,7 @@ export function ranked(counted: readonly Counted[], which: SQL = sql`true`): SQL
   return sql`
     scales (source, country, measured, usual, apart, voters, floor, trust) as (values ${scales.length > 0 ? sql.join(scales, sql`, `) : none}),
     marks as (
-      select f.work_id, f.source, coalesce(${works.language}, '') as language, f.ratings,
+      select f.work_id, f.source, f.ratings,
         nullif(coalesce(f.readers, f.ratings), 0) as readers,
         (f.value - s.usual * ${share}) / (s.apart * ${share}) as above,
         s.trust * (s.apart * ${share}) ^ 2 / ((s.voters * ${share}) ^ 2 / nullif(f.ratings, 0) + (s.floor * ${share}) ^ 2) as weight
@@ -40,12 +40,12 @@ export function ranked(counted: readonly Counted[], which: SQL = sql`true`): SQL
       where coalesce(f.readers, f.ratings) > 0
     ),
     crowds as (
-      select source, language, avg(ln(readers)) as usual, stddev_pop(ln(readers)) as apart from marks where readers > 0 group by source, language
+      select source, avg(ln(readers)) as usual, stddev_pop(ln(readers)) as apart from marks where readers > 0 group by source
     ),
     summed as (
       select m.work_id, sum(m.ratings)::int as ratings, sum(m.weight * m.above) / (1 + sum(m.weight)) as above, 1 + sum(m.weight) as weight,
         coalesce(avg(case when m.readers is null then null when c.apart > 0 then (ln(m.readers) - c.usual) / c.apart else 0 end), 0) as step
-      from marks m left join crowds c on c.source = m.source and c.language = m.language
+      from marks m left join crowds c on c.source = m.source
       group by m.work_id having sum(m.weight) > 0
     ),
     ranked as (select work_id, ratings, above, above - ${CAUTION}::float8 / sqrt(weight) as safe, step from summed)`;
@@ -54,8 +54,14 @@ export function ranked(counted: readonly Counted[], which: SQL = sql`true`): SQL
 export function inOrder(order: Order): SQL {
   if (order === 'highest') return sql`r.above desc, r.ratings desc, r.work_id`;
   if (order === 'gems') return sql`r.safe desc, r.work_id`;
-  return sql`${STEP}::float8 * r.safe + ${READERS}::float8 * r.step desc, r.work_id`;
+  return sql`${worth(shown(sql`r.above`), sql`r.ratings`)} desc, r.work_id`;
 }
+
+/** The score as the reader sees it. */
+export const shown = (above: SQL) => sql`round(least(5, greatest(1, ${TYPICAL}::float8 + ${STEP}::float8 * ${above}))::numeric, 2)::float8`;
+
+/** The same as `worthOf`. */
+export const worth = (score: SQL, ratings: SQL) => sql`(${score} * ${ratings} + ${UNPROVEN * MANY}::float8) / (${ratings} + ${MANY}::float8)`;
 
 /** A gem is better than most and read by fewer than most. */
 export function fitsOrder(order: Order): SQL {

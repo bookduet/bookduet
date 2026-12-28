@@ -4,8 +4,8 @@ import { inArray, sql, type SQL } from 'drizzle-orm';
 import { DB } from '../../db/db.module';
 import type { Db } from '../db/db';
 import { authors, works } from '../db/schema';
-import { fitsOrder, inOrder, ranked, type Counted, type Order } from '../score/order';
-import { STEP, TYPICAL, USUAL_BOOKS } from '../score/score';
+import { fitsOrder, inOrder, ranked, shown, worth, type Counted, type Order } from '../score/order';
+import { USUAL_BOOKS } from '../score/score';
 import { readableIn } from '../works/works.repository';
 
 export interface Wish {
@@ -21,6 +21,8 @@ export interface RankedAuthor {
   name: string;
   books: number;
   score: number;
+  /** Over all of their books. */
+  ratings: number;
 }
 
 /** The lists over all works, whose scores depend on the sites a reader uses. */
@@ -46,7 +48,7 @@ export class AdviceRepository {
   /** Those with the best books, over all they wrote. */
   async authors(counted: readonly Counted[], genre: string | null, most: number): Promise<RankedAuthor[]> {
     const rows = await this.scored(counted, genre ? ofGenre(genre) : sql`true`, most);
-    return rows.map(({ name, books, score }) => ({ name, books, score }));
+    return rows.map(({ name, books, score, ratings }) => ({ name, books, score, ratings }));
   }
 
   async authorScores(counted: readonly Counted[], ids: readonly number[]): Promise<Map<number, number>> {
@@ -57,12 +59,13 @@ export class AdviceRepository {
 
   private async scored(counted: readonly Counted[], which: SQL, most: number): Promise<(RankedAuthor & { id: number })[]> {
     // The same as `authorScore`.
-    const { rows } = await this.db.execute<{ id: number; name: string; books: number; score: number }>(sql`
+    const score = shown(sql`sum(r.above) / (count(*) + ${USUAL_BOOKS}::int)`);
+    const { rows } = await this.db.execute<{ id: number; name: string; books: number; score: number; ratings: number }>(sql`
       with ${ranked(counted, which)}
       select a.id, a.name, (select count(*)::int from ${works} w where w.author_id = a.id and w.known) as books,
-        round(least(5, greatest(1, ${TYPICAL}::float8 + ${STEP}::float8 * sum(r.above) / (count(*) + ${USUAL_BOOKS}::int)))::numeric, 2)::float8 as score
+        ${score} as score, sum(r.ratings)::int as ratings
       from ranked r join ${works} on ${works.id} = r.work_id join ${authors} a on a.id = ${works.authorId}
-      group by a.id order by score desc, sum(r.ratings) desc, a.id limit ${most}`);
+      group by a.id order by ${worth(score, sql`sum(r.ratings)`)} desc, a.id limit ${most}`);
     return rows;
   }
 }

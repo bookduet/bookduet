@@ -1,7 +1,7 @@
-import { onlyNext, suggest, varied, type Choice, type Taste } from './mix';
+import { forTheirAge, onlyNext, popularEnough, suggest, varied, type Choice, type Taste } from './mix';
 
 const book = (id: number, more: Partial<Choice> = {}): Choice => ({
-  ...{ id, author: `author ${id}`, series: null, number: null, genres: [], alike: [], themes: [], readers: 0, safe: 0, ...more },
+  ...{ id, author: `author ${id}`, series: null, number: null, genres: [], alike: [], themes: [], readers: 0, safe: 0, rated: null, ...more },
 });
 const taste = (more: Partial<Taste> = {}): Taste => ({ past: [], genres: new Map(), authors: new Set(), themes: new Set(), popular: 2, ...more });
 const usual = new Map([
@@ -94,6 +94,60 @@ describe('Of a series', () => {
   it('a story between two volumes is not the next one', () => {
     const between = book(9, { series: 'Amber', number: 1.5 });
     expect(onlyNext([between, volumes[1]], [...volumes, between], [volumes[0]])).toEqual([volumes[1]]);
+  });
+});
+
+describe('As popular as the reader wants', () => {
+  const rated = (id: number, score: number, ratings: number, more: Partial<Choice> = {}) => book(id, { rated: { score, ratings }, ...more });
+  const enough = (popular: number, from: Choice[], past: Taste['past'] = []) =>
+    popularEnough(suggest(taste({ past, popular }), from, usual), popular)
+      .map((each) => each.book.id)
+      .sort((a, b) => a - b);
+  const three = (from: number, score: number, ratings: number) => [0, 1, 2].map((more) => rated(from + more, score, ratings));
+
+  it.each([
+    [3, [1, 2, 3]],
+    [2, [1, 2, 3, 4, 5, 6]],
+    [1, [1, 2, 3, 4, 5, 6, 7, 8, 9]],
+    [0, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]],
+  ])('level %i wants so many ratings', (popular, ids) => {
+    const from = [...three(1, 4.2, 1000), ...three(4, 4.2, 100), ...three(7, 4.2, 20), rated(10, 4.9, 19), book(11)];
+    expect(enough(popular, from)).toEqual(ids);
+  });
+
+  it('a book that few like is not made good by how many rated it', () => {
+    expect(enough(3, [...three(1, 4.2, 1000), rated(4, 3.8, 9000)])).toEqual([1, 2, 3]);
+  });
+
+  it('takes less popular ones where there is no choice, and any at last', () => {
+    expect(enough(3, [rated(1, 4.2, 5000), ...three(4, 4.2, 120), rated(8, 3.8, 178)])).toEqual([1, 4, 5, 6]);
+    expect(enough(3, [rated(1, 4.2, 5000), book(2)])).toEqual([1, 2]);
+  });
+
+  it('goes on with a series whoever else reads it', () => {
+    const begun = [{ book: book(20, { author: 'Ann', series: 'Amber', number: 1 }), weight: 1 }];
+    const next = book(21, { author: 'Ann', series: 'Amber', number: 2 });
+    expect(enough(3, [...three(1, 4.2, 1000), next, book(22, { author: 'Ann' })], begun)).toEqual([1, 2, 3, 21]);
+  });
+});
+
+describe('Books for children', () => {
+  const alice = book(1, { author: 'Carroll', genres: ['fantasy', 'children'] });
+  const hobbit = book(2, { genres: ['fantasy', 'children', 'classics'] });
+  const crime = book(3, { genres: ['crime'] });
+  const suits = (more: Partial<Taste>) => forTheirAge(taste(more), [alice, hobbit, crime]).map(({ id }) => id);
+  const liked = (count: number, more: Partial<Choice>) => Array.from({ length: count }, (_, at) => ({ book: book(100 + at, more), weight: 1 }));
+
+  it('are for who reads them, but those that all read are for all', () => {
+    expect(suits({})).toEqual([2, 3]);
+    expect(suits({ past: liked(20, { genres: ['crime'] }) })).toEqual([2, 3]);
+    expect(suits({ genres: new Map([['children', 0.5]]) })).toEqual([1, 2, 3]);
+    expect(suits({ past: [...liked(8, { genres: ['crime'] }), ...liked(1, { genres: ['children'] })] })).toEqual([1, 2, 3]);
+  });
+
+  it('are shown of an author the reader likes', () => {
+    expect(suits({ authors: new Set(['Carroll']) })).toEqual([1, 2, 3]);
+    expect(suits({ past: [...liked(20, { genres: ['crime'] }), { book: book(9, { author: 'Carroll' }), weight: 0.4 }] })).toEqual([1, 2, 3]);
   });
 });
 

@@ -3,22 +3,26 @@
   {
    "name": "Михаил Булгаков",
    "books": 12,
-   "score": 4.5
+   "score": 4.5,
+   "ratings": 610000
   },
   {
    "name": "Terry Pratchett",
    "books": 41,
-   "score": 4.4
+   "score": 4.4,
+   "ratings": 2100000
   },
   {
    "name": "Roger Zelazny",
    "books": 30,
-   "score": 4.2
+   "score": 4.2,
+   "ratings": 390000
   },
   {
    "name": "Виктор Пелевин",
    "books": 42,
-   "score": 4.1
+   "score": 4.1,
+   "ratings": 480000
   }
  ]
 }

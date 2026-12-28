@@ -139,6 +139,26 @@ describe('Suggestions', () => {
     expect(row(await suggested({ past, never: [theme('dragon')] }), 'NowAsAudio')).toBeUndefined();
   });
 
+  it('suggests what many rated and liked when that is wanted above all', async () => {
+    for (const [title, rated] of [
+      ['Evening One', [4.3, 2000]],
+      ['Evening Two', [4.2, 1500]],
+      ['Evening Three', [4.1, 1100]],
+      ['Evening Few', [3.8, 178]],
+      ['Evening Unrated', [0, 0]],
+    ] as const)
+      await tell(title, { genres: ['Humour'], pages: 90, rated: [...rated] });
+    await tell('Wonderland', { genres: ['Fantasy', "Children's books"], pages: 90, rated: [4.5, 9000] });
+    const among = ['One', 'Two', 'Three', 'Few', 'Unrated'].map((name) => ({ title: `Evening ${name}`, author: `Author of Evening ${name}` }));
+    among.push({ title: 'Wonderland', author: 'Author of Wonderland' });
+    const short = async (taste: object) => titles(row(await suggested(taste, { among }), 'Short')?.books);
+    expect(await short({ popular: 3 })).toEqual(['Evening One', 'Evening Two', 'Evening Three']);
+    expect(await short({ popular: 0 })).toEqual(expect.arrayContaining(['Evening Few', 'Evening Unrated']));
+    expect(await short({ popular: 3, likes: [genre('Children')] })).toContain('Wonderland');
+    const loved = row(await suggested({ popular: 0 }, { among }), 'LovedInGenres')?.books;
+    expect(titles(loved)).toEqual(['Evening One', 'Evening Two', 'Evening Three']);
+  });
+
   it('takes a hidden book for no sign of taste', async () => {
     const past = [read('Horror One'), read('Fantasy One')];
     const rows = await suggested({ past, hidden: [keys.get('Horror One')] });
@@ -228,7 +248,10 @@ describe('Suggestions', () => {
     ];
     const rows = await suggested({ past: [read('Fantasy One'), read('Fantasy Three', { finished: true })], never: [genre('Horror')] }, { among });
     expect(titles(row(rows, 'Pick')?.books).slice(0, 1)).toEqual(['FANTASY TWO (epub)']);
-    expect([...allIn(rows)].sort()).toEqual(['A book no site knows', 'Crime One', 'Dragon Song', 'FANTASY TWO (epub)', 'Немецкая One']);
+    // In 155,000 books there are many in languages the reader doesn't read.
+    expect([...allIn(rows)].sort()).toEqual(['Crime One', 'Dragon Song', 'FANTASY TWO (epub)']);
+    const both = await suggested({ popular: 0 }, { among, languages: ['en', 'de'] });
+    expect([...allIn(both)]).toEqual(expect.arrayContaining(['Немецкая One', 'A book no site knows']));
     expect(titles(row(rows, 'Short')?.books)).toEqual(['FANTASY TWO (epub)']);
     expect(titles(row(rows, 'NowAsAudio')?.books)).toEqual(['Dragon Song']);
     expect(await suggested({}, { among: [] })).toEqual([]);

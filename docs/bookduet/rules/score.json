@@ -15,5 +15,16 @@
     { "what": "three sites", "marks": [{ "source": "openlibrary", "value": 4.02, "ratings": 41 }, { "source": "fantlab", "value": 7.1, "ratings": 312 }, { "source": "hardcover", "value": 4.31, "ratings": 2210 }], "score": 3.91, "ratings": 2563 },
     { "what": "a bad book", "marks": [{ "source": "fantlab", "value": 2.1, "ratings": 4000 }, { "source": "hardcover", "value": 1.4, "ratings": 900 }], "score": 1.36, "ratings": 4900 },
     { "what": "no more than five", "marks": [{ "source": "fantlab", "value": 10, "ratings": 90000 }, { "source": "hardcover", "value": 5, "ratings": 90000 }, { "source": "openlibrary", "value": 5, "ratings": 90000 }], "score": 5, "ratings": 270000 }
+  ],
+  "worth": [
+    { "what": "the best known", "score": 4.53, "ratings": 12691, "worth": 4.4548 },
+    { "what": "much loved", "score": 4.28, "ratings": 10765, "worth": 4.2137 },
+    { "what": "loved by a thousand", "score": 4.32, "ratings": 1365, "worth": 3.9733 },
+    { "what": "half of what is many", "score": 4.27, "ratings": 493, "worth": 3.7543 },
+    { "what": "a usual book, few readers", "score": 3.8, "ratings": 178, "worth": 3.5453 },
+    { "what": "few happy readers", "score": 4.8, "ratings": 30, "worth": 3.5379 },
+    { "what": "the same, fewer", "score": 3.9, "ratings": 13, "worth": 3.5051 },
+    { "what": "nobody rated it", "score": 4, "ratings": 0, "worth": 3.5 },
+    { "what": "a bad book", "score": 1.36, "ratings": 4900, "worth": 1.7227 }
   ]
 }
