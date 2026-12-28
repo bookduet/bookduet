@@ -35,6 +35,17 @@ class ReadersWaysTest {
     }
 
     @Test
+    fun `a genre is there once, whatever it is called, and none of a kind they don't like`() = runTest {
+        phone.own("One", "Two", genre = "det_classic")
+        phone.own("Three", genre = "sf_space")
+        listOf("One", "Two", "Three").forEach { phone.finish(it) }
+        says("Детектив", liked = true)
+        assertThat(phone.ways.genres.first()).containsExactly("Детектив", "Classics", "Science fiction").inOrder()
+        says("Science fiction", liked = false)
+        assertThat(phone.ways.genres.first()).containsExactly("Детектив", "Classics").inOrder()
+    }
+
+    @Test
     fun `languages are those of their books and of the phone`() = runTest {
         RuntimeEnvironment.setQualifiers("en-rGB")
         phone.database.books().add("s", listOf(found("Пи", "Мартел").copy(language = "ru")), 1)

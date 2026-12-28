@@ -216,7 +216,7 @@ class BooksTest {
             .forEach { (title, ratings) -> books.setScore(books.search(title).first().id, 4.6, ratings) }
         val question = ShelfQuery.of(
             ShelfQuery.Order.Score,
-            genre = "Fantasy",
+            genres = setOf("Fantasy"),
             languages = setOf("en"),
             ratings = 10..Int.MAX_VALUE
         )

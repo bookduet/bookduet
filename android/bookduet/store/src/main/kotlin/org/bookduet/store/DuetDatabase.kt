@@ -67,6 +67,7 @@ abstract class DuetDatabase : RoomDatabase() {
                     "UPDATE works SET worth = (score * ratings + 3500) / (ratings + 1000) WHERE score IS NOT NULL"
                 )
                 db.execSQL("DROP INDEX index_works_gone_genres_score_ratings_language")
+                db.readableGenres()
                 db.execSQL("CREATE INDEX index_works_gone_worth ON works (gone ASC, worth DESC)")
                 db.execSQL(
                     "CREATE INDEX index_works_gone_genres_worth_language ON works (gone, genres, worth, language)"
@@ -75,11 +76,30 @@ abstract class DuetDatabase : RoomDatabase() {
                 db.execSQL("CREATE VIEW `finished` AS $FinishedSql")
             }
 
+            /** All at once, while no index has to follow: a large library has 150,000 books, but few sets of genres. */
+            private fun SupportSQLiteDatabase.readableGenres() {
+                execSQL("CREATE TEMP TABLE named (old TEXT PRIMARY KEY, new TEXT) WITHOUT ROWID")
+                strings("SELECT DISTINCT genres FROM works WHERE genres IS NOT NULL")
+                    .map { it to genresIn(it.lines()).joinToString("\n") }.filter { (old, new) -> old != new }
+                    .forEach { (old, new) ->
+                        execSQL("INSERT INTO named VALUES (?, ?)", arrayOf<Any?>(old, new.ifEmpty { null }))
+                    }
+                execSQL(
+                    "UPDATE works SET genres = (SELECT new FROM named WHERE old = genres) " +
+                        "WHERE genres IN (SELECT old FROM named)"
+                )
+                execSQL("DROP TABLE named")
+            }
+
             private fun SupportSQLiteDatabase.noAuthors(): List<String> =
                 query("SELECT sortAuthor, min(author) FROM works WHERE gone = 0 GROUP BY sortAuthor").use { rows ->
                     generateSequence { if (rows.moveToNext()) rows.getString(0) to rows.getString(1) else null }
                         .filter { authorIn(it.second).isEmpty() }.map { it.first }.toList()
                 }
+
+            private fun SupportSQLiteDatabase.strings(question: String): List<String> = query(question).use { rows ->
+                generateSequence { if (rows.moveToNext()) rows.getString(0) else null }.toList()
+            }
 
             private fun SupportSQLiteDatabase.forgetAuthor(sortAuthor: String) = execSQL(
                 "UPDATE works SET author = '', sortAuthor = '', same = NULL WHERE gone = 0 AND sortAuthor = ?",

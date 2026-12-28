@@ -40,7 +40,7 @@ data class Shown(
     val list: Long? = null,
     /** Only the books of this author. */
     val author: String? = null,
-    val genre: String? = null,
+    val genres: Set<String> = emptySet(),
     /** Empty for all of them. A book that doesn't say its own is never left out. */
     val languages: Set<String> = emptySet(),
     /** Only the books with so many ratings. */

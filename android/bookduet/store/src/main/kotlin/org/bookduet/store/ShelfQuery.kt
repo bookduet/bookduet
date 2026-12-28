@@ -57,7 +57,7 @@ object ShelfQuery {
         sources: Set<String> = emptySet(),
         list: Long? = null,
         author: String? = null,
-        genre: String? = null,
+        genres: Set<String> = emptySet(),
         languages: Set<String> = emptySet(),
         ratings: IntRange? = null,
         rated: Double? = null
@@ -86,9 +86,11 @@ object ShelfQuery {
             where += "works.id IN (SELECT work FROM listed WHERE list = ?)"
             bound += list
         }
-        if (genre != null) {
-            where += "char(10) || works.genres || char(10) LIKE '%' || char(10) || ? || char(10) || '%'"
-            bound += genre
+        if (genres.isNotEmpty()) {
+            where += genres.joinToString(" OR ", "(", ")") {
+                "char(10) || works.genres || char(10) LIKE '%' || char(10) || ? || char(10) || '%'"
+            }
+            bound.addAll(genres)
         }
         if (languages.isNotEmpty()) {
             where += "(works.language IS NULL OR works.language IN (${languages.joinToString { "?" }}))"

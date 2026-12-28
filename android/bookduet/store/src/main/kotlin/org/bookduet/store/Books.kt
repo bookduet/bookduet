@@ -76,7 +76,7 @@ private fun FoundBook.toWork(now: Long) = Work(
     minutes = minutes, year = year, isbn = isbn, cover = cover
 )
 
-private fun FoundBook.genresText() = genres.joinToString("\n").ifEmpty { null }
+private fun FoundBook.genresText() = genresIn(genres).joinToString("\n").ifEmpty { null }
 
 /** What another copy knows of the same book, added where nothing was known. */
 private fun Work.filledFrom(book: FoundBook) = copy(

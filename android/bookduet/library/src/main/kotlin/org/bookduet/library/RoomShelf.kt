@@ -88,7 +88,7 @@ class RoomShelf(private val books: Books, private val readings: Readings) : Shel
         sources = shown.sources,
         list = shown.list,
         author = shown.author,
-        genre = shown.genre,
+        genres = shown.genres,
         languages = shown.languages,
         ratings = shown.ratings,
         rated = shown.rated

@@ -41,7 +41,7 @@ class UpgradeTest {
     }
 
     @Test
-    fun `books of the second version have their place among the best, and no file for an author`() = runBlocking<Unit> {
+    fun `books of the second version have their place among the best, no file for an author, and no codes for genres`() = runBlocking<Unit> {
         val file = context.getDatabasePath("bookduet.db").also { it.parentFile!!.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
             tablesOf(version = 2).forEach(old::execSQL)
@@ -53,6 +53,8 @@ class UpgradeTest {
             book(1, "Leo Tolstoy", 4.5, 1000)
             book(2, "1314.pdf", 4.9, 10)
             book(3, "...", null, 0)
+            old.execSQL("UPDATE works SET genres = 'sf_fantasy\nsf' WHERE id = 1")
+            old.execSQL("UPDATE works SET genres = 'other' WHERE id = 2")
             old.version = 2
         }
         val database = DuetDatabase.open(context)
@@ -61,6 +63,7 @@ class UpgradeTest {
         assertThat(works.map { it.author }).containsExactly("Leo Tolstoy", "", "").inOrder()
         assertThat(works.map { it.sortAuthor }).containsExactly("leo tolstoy", "", "").inOrder()
         assertThat(works.map { it.same }).containsExactly("same", null, null).inOrder()
+        assertThat(works.map { it.genres }).containsExactly("Fantasy\nScience fiction", null, null).inOrder()
         assertThat(database.nexts().bestUnread(3)).containsExactly(1L, 2L, 3L).inOrder()
         database.close()
     }

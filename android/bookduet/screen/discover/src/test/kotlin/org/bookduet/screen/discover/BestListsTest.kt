@@ -100,6 +100,15 @@ class BestListsTest {
         phone.lists.books(BestAsk(genre, order, BestFilter(free = true))).asSnapshot().map { it.book.title }
 
     @Test
+    fun `the reader's own books of a genre are found by any name of it`() = runTest {
+        phone.own("One", genre = "det_classic")
+        suspend fun best(genre: String) =
+            phone.lists.books(BestAsk(genre, Order.Loved, BestFilter(yours = true))).asSnapshot().map { it.book.title }
+        listOf("Детектив", "crime", "Detective").forEach { assertThat(best(it)).containsExactly("One") }
+        assertThat(best("Fantasy")).isEmpty()
+    }
+
+    @Test
     fun `free books are those the free libraries have in the genre`() = runTest {
         phone.library.books = booksOf("The Hobbit") + booksOf("A fantasy of love", genre = "Romance")
         assertThat(free()).containsExactly("The Hobbit")

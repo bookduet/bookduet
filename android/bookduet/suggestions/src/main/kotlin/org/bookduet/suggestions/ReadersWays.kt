@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.bookduet.library.Country
+import org.bookduet.sources.broadGenre
 import org.bookduet.store.Books
 import org.bookduet.store.Nexts
 import org.bookduet.store.TasteKind
@@ -25,8 +26,9 @@ class ReadersWays(books: Books, nexts: Nexts, tastes: Tastes, country: Country) 
     val genres: Flow<List<String>> = combine(tastes.all(), nexts.genresRead(LookBack)) { tastes, read ->
         val (liked, never) = tastes.filter { it.kind == TasteKind.Genre }.partition { it.liked }
         val most = read.flatMap { it.lines() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
-        (liked.map { it.name } + most.map { it.key }).distinctBy { it.lowercase() }
-            .filter { one -> never.none { it.name.equals(one, ignoreCase = true) } }.take(MostGenres)
+        val notThese = never.map { it.name.lowercase() }.toSet()
+        (liked.map { it.name } + most.map { it.key }.filter { it.lowercase() !in notThese && broadGenre(it).lowercase() !in notThese })
+            .distinctBy { broadGenre(it).lowercase() }.take(MostGenres)
     }.distinctUntilChanged()
 
     private fun ofPhone() = LocaleList.getDefault().let { all -> List(all.size()) { all[it].language } }

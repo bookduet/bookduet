@@ -1,6 +1,7 @@
 package org.bookduet.sources
 
 import com.google.common.truth.Truth.assertThat
+import org.bookduet.store.BroadGenres
 import org.junit.Test
 
 class GenreTest {
@@ -27,5 +28,21 @@ class GenreTest {
             "" to null
         )
         assertThat(names.keys.associateWith(Genre::of)).isEqualTo(names)
+    }
+
+    @Test
+    fun `books whose files name genres in codes are found by the same names`() =
+        assertThat(Genre.entries.map { it.title } - BroadGenres).isEmpty()
+
+    @Test
+    fun `a narrow genre belongs to a broad one`() {
+        val broad = mapOf(
+            "Детективы" to "Crime",
+            "Space opera" to "Science fiction",
+            "THRILLER" to "Thriller",
+            "Contemporary fiction" to "Contemporary fiction",
+            "Bees" to "Bees"
+        )
+        assertThat(broad.keys.associateWith(::broadGenre)).isEqualTo(broad)
     }
 }

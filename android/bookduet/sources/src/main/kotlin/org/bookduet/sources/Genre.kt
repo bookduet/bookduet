@@ -1,12 +1,17 @@
 package org.bookduet.sources
 
+import org.bookduet.store.BroadGenres
 import org.bookduet.store.plainText
 
 /**
  * What free libraries can be asked for beside words. Readers, sites and libraries each have names of their own for it,
  * in English and in Russian: here is how those begin, those a library is asked with first.
  */
-enum class Genre(val english: List<String>, russian: List<String>) {
+enum class Genre(
+    val english: List<String>,
+    russian: List<String>,
+    val title: String = english.first().replaceFirstChar(Char::uppercase)
+) {
     // The first that fits wins, so the narrower ones come first: science fiction is no science.
     Historical(
         listOf("historical fiction", "historical novel", "historical romance"),
@@ -25,11 +30,12 @@ enum class Genre(val english: List<String>, russian: List<String>) {
     Romance(listOf("romance", "love stories"), listOf("любовн")),
     Children(
         listOf("children", "young adult", "juvenile", "fairy tales"),
-        listOf("детск", "для детей", "сказк", "для подростков")
+        listOf("детск", "для детей", "сказк", "для подростков"),
+        "Children's books"
     ),
     Poetry(listOf("poetry", "poems"), listOf("поэзи", "стих")),
     Plays(listOf("plays", "drama"), listOf("пьес", "драматурги")),
-    Humour(listOf("humor", "humour", "satire", "comedy"), listOf("юмор", "сатир")),
+    Humour(listOf("humor", "humour", "satire", "comedy"), listOf("юмор", "сатир"), "Humour"),
     Adventure(listOf("adventure", "sea stories", "western stories"), listOf("приключен")),
     Biography(listOf("biography", "biographies", "autobiography", "memoir"), listOf("биограф", "мемуар")),
     Philosophy(listOf("philosophy"), listOf("философи")),
@@ -39,10 +45,10 @@ enum class Genre(val english: List<String>, russian: List<String>) {
     Science(listOf("science", "physics", "biology", "mathematics"), listOf("наука", "физик", "биологи", "математик")),
     History(listOf("history"), listOf("истори")),
     Travel(listOf("travel"), listOf("путешеств")),
-    Cooking(listOf("cooking", "cookery", "cookbook", "recipes"), listOf("кулинар", "рецепт")),
+    Cooking(listOf("cooking", "cookery", "cookbook", "recipes"), listOf("кулинар", "рецепт"), "Cookery"),
     Art(listOf("art", "arts", "music"), listOf("искусств", "музык")),
     Classics(listOf("classics", "classic"), listOf("классик", "классическ")),
-    Essays(listOf("essay"), listOf("эссе")),
+    Essays(listOf("essay"), listOf("эссе"), "Essays"),
     ShortStories(listOf("short stories"), listOf("рассказ"));
 
     /** A short one is a word of its own: Arthur is no art. */
@@ -56,5 +62,9 @@ enum class Genre(val english: List<String>, russian: List<String>) {
         }
     }
 }
+
+/** The genre that [name], one of a reader, a site or a file, is or is a part of. Itself when it isn't known. */
+fun broadGenre(name: String): String =
+    BroadGenres.find { it.equals(name, ignoreCase = true) } ?: Genre.of(name)?.title ?: name
 
 private const val Short = 3
