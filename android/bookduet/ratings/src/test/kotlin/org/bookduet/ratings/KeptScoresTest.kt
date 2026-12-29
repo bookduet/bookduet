@@ -1,9 +1,13 @@
 package org.bookduet.ratings
 
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.bookduet.library.Score
 import org.bookduet.server.ScoreOf
 import org.bookduet.store.Work
@@ -66,11 +70,12 @@ class KeptScoresTest {
         val (war, emma) = two()
         sites.looking += "Emma"
         val scores = phone.keptScores(backgroundScope)
-        val seen = mutableListOf<Rating>()
+        val seen = CopyOnWriteArrayList<Rating>()
+        // The sites are through before a slow database has answered, or there would be nothing to see.
+        sites.beforeAnswer = { withContext(Dispatchers.Default) { while (seen.isEmpty()) delay(5) } }
         backgroundScope.launch { scores.of(emma.id).collect { seen += it } }
         scores.wanted(listOf(war, emma))
         assertThat(scores.of(war.id).first { it != Rating.Looking }).isEqualTo(Rating.None)
-        eventually { seen.isNotEmpty() }
         assertThat(seen.first()).isEqualTo(Rating.Looking)
         assertThat(seen).doesNotContain(Rating.None)
     }
@@ -131,7 +136,7 @@ class KeptScoresTest {
         eventually { seen.isNotEmpty() }
         sites.by.value = AskedBy.Server
         phone.keptScores(backgroundScope).wanted(listOf(war))
-        eventually { sites.questions.size == 5 }
+        eventually { sites.questions.size == 5 && seen.last()?.score != null }
         assertThat(seen.map { it?.score }).containsExactly(null, 4.3).inOrder()
     }
 
