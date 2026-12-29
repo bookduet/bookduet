@@ -72,5 +72,34 @@
       "save": "The server didn't take that. Try again.",
       "sample": "{name} can't be heard just now."
     }
+  },
+  "made": {
+    "title": "Made with a voice",
+    "intro": "Books that your server reads aloud ahead. The app asks for them under \"Listen with\", AI voice.",
+    "nothing": "No book is being made. In the app, open \"Listen with\", then AI voice, and choose \"Make the whole book\".",
+    "making": "Chapter {chapter} of {count}",
+    "next": "Next",
+    "waits": "Waiting for its turn",
+    "night": "Waits for the night",
+    "stopped": "Stopped at {percent}",
+    "ready": "Ready",
+    "progress": "{title}, how far it is",
+    "stop": "Stop",
+    "stopOne": "Stop {title}",
+    "go": "Go on",
+    "goOne": "Go on with {title}",
+    "take": "Take away",
+    "takeOne": "Take away {title}",
+    "sure": "Take away the sound of {title}?",
+    "sureHint": "The book itself stays. To listen to it with this voice again, it has to be made again.",
+    "done": {
+      "stop": "Stopped: {title}",
+      "go": "In line again: {title}",
+      "take": "The sound of {title} is gone."
+    },
+    "errors": {
+      "load": "The books could not be loaded.",
+      "save": "That didn't work. Try again."
+    }
   }
 }

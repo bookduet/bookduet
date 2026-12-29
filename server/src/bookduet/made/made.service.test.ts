@@ -19,7 +19,8 @@ function world() {
   const rows = [row(1, 'arthur'), row(2, 'anna')];
   const repository = {
     of: () => Promise.resolve(rows),
-    next: () => Promise.resolve(rows.find(({ state }) => state === 'Waiting')),
+    next: (_: boolean, but: number | null) => Promise.resolve(rows.find(({ id, state }) => state === 'Waiting' && id !== but)),
+    goOn: (_: number, key: string) => Promise.resolve(void (rows.find((each) => each.key === key)!.state = 'Waiting')),
     textOf: (id: number) => Promise.resolve([`${id} one`, `${id} two`]),
     made: (id: number, _: number, count: number) => {
       const one = rows.find((each) => each.id === id && each.state === 'Waiting');
@@ -37,6 +38,7 @@ function world() {
     areOn: () => Promise.resolve(voices.isOn),
     answers: () => Promise.resolve(),
     knows: (id: string) => voices.known.includes(id),
+    has: (id: string) => Promise.resolve(voices.isOn && voices.known.includes(id)),
     say: (_: string, text: string) => {
       const problem = voices.problem?.(text);
       if (problem) return Promise.reject(problem);
@@ -114,6 +116,35 @@ describe('MadeService', () => {
     expect((await service.list(1)).books.map(({ atNight }) => atNight)).toEqual([false, false]);
     chosen.onlyAtNight = true;
     expect((await service.list(1)).books.map(({ atNight }) => atNight)).toEqual([true, true]);
+  });
+
+  it('says which book is next, and at night that none waits for the night', async () => {
+    const { rows, service, voices, chosen, night } = world();
+    const next = async () => (await service.list(1)).books.map(({ isNext }) => !!isNext);
+    expect(await next()).toEqual([true, false]);
+    let during: boolean[] = [];
+    voices.say = async () => ((during = await next()), Buffer.alloc(0));
+    rows[1].atNight = true;
+    chosen.onlyAtNight = true;
+    expect(await next()).toEqual([false, false]);
+    night.mockReturnValue(true);
+    expect((await service.list(1)).books.map(({ atNight }) => atNight)).toEqual([false, false]);
+    rows[0].chapters[0].made = 1;
+    voices.problem = null;
+    await service['make'](rows[0]);
+    expect(during).toEqual([false, true]);
+  });
+
+  it('goes on with a book only when its voice is there', async () => {
+    const { rows, service, voices } = world();
+    rows[0].state = 'Stopped';
+    voices.isOn = false;
+    await expect(service.goOn(1, 'book1')).rejects.toThrow(NotFoundException);
+    await expect(service.goOn(1, 'no such')).rejects.toThrow(NotFoundException);
+    expect(rows[0].state).toBe('Stopped');
+    voices.isOn = true;
+    await service.goOn(1, 'book1');
+    await vi.waitFor(() => expect(rows[0].state).toBe('Ready'));
   });
 
   it('makes nothing when the server is going down', async () => {

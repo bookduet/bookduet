@@ -1,16 +1,12 @@
 import { Injectable, Logger, NotFoundException, type OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 
+import type { MadeBook } from '@bookorbit/types';
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
 import { CannotSay } from '../voices/engine';
 import { VoicesService } from '../voices/voices.service';
 import { VoicesSettings } from '../voices/voices.settings';
 import type { MakeDto } from './made.dto';
 import { MadeRepository, type Row } from './made.repository';
-
-export interface MadeBook extends Pick<Row, 'key' | 'title' | 'author' | 'voice' | 'atNight'> {
-  state: Row['state'] | 'Making';
-  chapters: { title?: string; sentences: number; made: number }[];
-}
 
 /** By the clock of the server, from one hour to the other. */
 const NIGHT = [1, 7];
@@ -43,13 +39,16 @@ export class MadeService implements OnModuleDestroy {
   async list(userId: number): Promise<{ books: MadeBook[] }> {
     const rows = await this.repository.of(userId);
     const { onlyAtNight } = await this.chosen.get();
+    const isDay = !this.isNight();
+    const next = await this.next(this.making);
     return {
       books: rows.map(({ id, key, title, author, voice, atNight, state, chapters }) => ({
         key,
         title,
         author,
         voice,
-        atNight: atNight || onlyAtNight,
+        atNight: isDay && (atNight || onlyAtNight),
+        ...(id === next?.id ? { isNext: true } : {}),
         state: state === 'Waiting' && id === this.making ? 'Making' : state,
         chapters: chapters.map(({ title, ...rest }) => ({ ...(title === null ? {} : { title }), ...rest })),
       })),
@@ -68,6 +67,13 @@ export class MadeService implements OnModuleDestroy {
 
   stop(userId: number, key: string): Promise<void> {
     return this.repository.stop(userId, key);
+  }
+
+  async goOn(userId: number, key: string): Promise<void> {
+    const book = (await this.repository.of(userId)).find((one) => one.key === key);
+    if (!book || !(await this.voices.has(book.voice))) throw new NotFoundException('There is no such book, or its voice is off');
+    await this.repository.goOn(userId, key);
+    void this.everyMinute();
   }
 
   /** Its sound goes too. What is listened to again is made again. */
@@ -105,9 +111,10 @@ export class MadeService implements OnModuleDestroy {
     return now.getHours() >= NIGHT[0] && now.getHours() < NIGHT[1];
   }
 
-  private async next(): Promise<Row | undefined> {
+  /** The one to make now, or after the one with the id [now]. */
+  private async next(now: number | null = null): Promise<Row | undefined> {
     if (this.closed || !(await this.voices.areOn()) || !(await this.mayMake(false))) return undefined;
-    return this.repository.next(this.isNight());
+    return this.repository.next(this.isNight(), now);
   }
 
   /** Whether it is time for a book that is to be made [atNight], or for any. */

@@ -26,3 +26,19 @@ export interface VoiceSettingsUpdate extends VoiceChoice {
   /** The ids of those that are offered. */
   voices: string[];
 }
+
+/** A whole book that a voice reads ahead for one reader. */
+export interface MadeBook {
+  /** The app makes it from the text and the voice. */
+  key: string;
+  title: string;
+  author: string;
+  /** The id of a voice. */
+  voice: string;
+  /** It waits for the night, and it is not night. */
+  atNight: boolean;
+  /** Of all that wait on this server it comes first. Only the website looks at this. */
+  isNext?: true;
+  state: "Waiting" | "Making" | "Stopped" | "Ready";
+  chapters: { title?: string; sentences: number; made: number }[];
+}

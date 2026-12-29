@@ -1,0 +1,209 @@
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MadeBook } from '@bookorbit/types'
+import { activateI18nLocale, loadLocaleMessages } from '@/i18n'
+import { useAuth } from '@/features/auth/composables/useAuth'
+import { api } from '@/lib/api'
+import MadePage from '../MadePage.vue'
+import { useHasMadeBooks } from '../useMadeBooks'
+
+const { failure } = vi.hoisted(() => ({ failure: vi.fn<(message: string) => void>() }))
+vi.mock('@/lib/api', async (original) => ({ ...(await original<object>()), api: vi.fn<typeof api>() }))
+vi.mock('vue-sonner', () => ({ toast: { error: failure } }))
+enableAutoUnmount(afterEach)
+
+const book = (title: string, state: MadeBook['state'], made: number[], more: Partial<MadeBook> = {}): MadeBook => ({
+  key: title.toLowerCase().replace(' ', '/'),
+  title,
+  author: 'Dan Simmons',
+  voice: 'anna',
+  atNight: false,
+  state,
+  chapters: made.map((count) => ({ sentences: 10, made: count })),
+  ...more,
+})
+
+describe('Books that are made with a voice', () => {
+  let books: MadeBook[]
+  let isBroken: boolean
+  let sent: string[]
+  const { user } = useAuth()
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    isBroken = false
+    sent = []
+    failure.mockClear()
+    user.value = { id: 1 } as typeof user.value
+    vi.mocked(api).mockImplementation(async (path, init) => {
+      if (isBroken) return new Response(null, { status: 500 })
+      if (String(path).endsWith('/voices')) return Response.json({ voices: [{ id: 'anna', name: 'Анна', language: 'ru', about: 'Calm' }] })
+      if (!init?.method) return Response.json({ books })
+      sent.push(`${init.method} ${String(path).split('/bookduet/')[1]}`)
+      return new Response(null, { status: 204 })
+    })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const open = async () => {
+    const page = mount(MadePage, { global: { stubs: { PageTitleRow: true } }, attachTo: document.body })
+    await flushPromises()
+    return page
+  }
+  type Page = Awaited<ReturnType<typeof open>>
+  const says = (page: Page) => page.findAll('li').map((row) => row.findAll('p').at(-1)?.text())
+  const press = async (name: string) => {
+    const found = [...document.querySelectorAll('button')].find((one) => (one.getAttribute('aria-label') ?? one.textContent.trim()) === name)
+    if (!found) throw new Error(`There is no "${name}"`)
+    found.click()
+    await flushPromises()
+  }
+
+  it('says how far each is', async () => {
+    books = [
+      book('Hyperion', 'Making', [10, 5, 0]),
+      book('At Night', 'Waiting', [0], { atNight: true }),
+      book('Endymion', 'Waiting', [0], { isNext: true }),
+      book('Ilium', 'Waiting', [0]),
+      book('Olympos', 'Stopped', [9, 10, 10, 10, 10, 10, 10, 10, 10, 10]),
+      book('The Terror', 'Ready', [10], { voice: 'arthur' }),
+    ]
+    const page = await open()
+    expect(says(page)).toEqual(['Chapter 2 of 3', 'Waits for the night', 'Next', 'Waiting for its turn', 'Stopped at 99%', 'Ready'])
+    expect(page.get('[role=progressbar]').attributes('aria-valuenow')).toBe('50')
+    expect(page.findAll('li').map((row) => row.findAll('button').map((one) => one.text()))).toEqual([
+      ['Stop'],
+      ['Stop', 'Take away'],
+      ['Stop', 'Take away'],
+      ['Stop', 'Take away'],
+      ['Go on', 'Take away'],
+      ['Take away'],
+    ])
+    expect(page.findAll('li')[0]!.text()).toContain('Анна')
+    expect(page.findAll('li')[5]!.text()).toContain('Arthur')
+  })
+
+  it('stops one, and goes on with another', async () => {
+    books = [book('Hyperion', 'Making', [1]), book('Olympos', 'Stopped', [1])]
+    await open()
+    await press('Stop Hyperion')
+    await press('Go on with Olympos')
+    expect(sent).toEqual(['POST made/hyperion/stop', 'POST made/olympos/go'])
+  })
+
+  it('shows how far one is that goes on at night', async () => {
+    books = [book('At Night', 'Waiting', [6], { atNight: true })]
+    const page = await open()
+    expect(page.get('[role=progressbar]').attributes('aria-valuenow')).toBe('60')
+    await press('Stop At Night')
+    expect(sent).toEqual(['POST made/at%2Fnight/stop'])
+  })
+
+  it('says what was done, and keeps the focus', async () => {
+    books = [book('Hyperion', 'Making', [1])]
+    const page = await open()
+    const button = page.get<HTMLButtonElement>('li button')
+    button.element.focus()
+    books = [book('Hyperion', 'Stopped', [1])]
+    await press('Stop Hyperion')
+    expect(page.get('[role=status]').text()).toBe('Stopped: Hyperion')
+    expect(document.activeElement).toBe(page.get('[aria-label="Go on with Hyperion"]').element)
+    const take = page.get<HTMLButtonElement>('[aria-label="Take away Hyperion"]').element
+    take.focus()
+    await press('Take away Hyperion')
+    await press('Cancel')
+    await vi.advanceTimersByTimeAsync(100)
+    expect(document.activeElement).toBe(take)
+    await press('Take away Hyperion')
+    books = []
+    await press('Take away')
+    await vi.advanceTimersByTimeAsync(100)
+    expect(page.get('[role=status]').text()).toBe('The sound of Hyperion is gone.')
+    expect(document.activeElement).toBe(page.get('[role=status]').element)
+  })
+
+  it('asks before the sound goes', async () => {
+    books = [book('The Terror', 'Ready', [10])]
+    const page = await open()
+    await press('Take away The Terror')
+    expect(document.body.textContent).toContain('Take away the sound of The Terror?')
+    await press('Cancel')
+    expect(sent).toEqual([])
+    await press('Take away The Terror')
+    books = []
+    await press('Take away')
+    expect(sent).toEqual(['DELETE made/the%2Fterror'])
+    expect(page.text()).toContain('No book is being made')
+    expect(document.body.textContent).not.toContain('Take away the sound')
+  })
+
+  it('keeps up with the server', async () => {
+    books = [book('Hyperion', 'Making', [1])]
+    const page = await open()
+    books = [book('Hyperion', 'Ready', [10])]
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(says(page)).toEqual(['Ready'])
+  })
+
+  it('does not bring back what was taken away with an answer that comes late', async () => {
+    books = [book('The Terror', 'Ready', [10])]
+    const page = await open()
+    let release = () => {}
+    const late = new Promise<void>((done) => (release = done))
+    const before = Response.json({ books })
+    vi.mocked(api).mockImplementationOnce(async () => {
+      await late
+      return before
+    })
+    await vi.advanceTimersByTimeAsync(5_000)
+    await press('Take away The Terror')
+    books = []
+    await press('Take away')
+    release()
+    await flushPromises()
+    expect(page.findAll('li')).toEqual([])
+  })
+
+  it('shows answers that take longer than the time between two questions', async () => {
+    books = [book('Hyperion', 'Making', [1])]
+    const usual = vi.mocked(api).getMockImplementation()!
+    vi.mocked(api).mockImplementation(async (...asked) => {
+      const answer = await usual(...asked)
+      await new Promise((done) => setTimeout(done, 8_000))
+      return answer
+    })
+    const page = await open()
+    await vi.advanceTimersByTimeAsync(8_000)
+    expect(says(page)).toEqual(['Chapter 1 of 1'])
+  })
+
+  it('says when something did not work, and keeps showing the books', async () => {
+    books = [book('Hyperion', 'Making', [1])]
+    const page = await open()
+    isBroken = true
+    await press('Stop Hyperion')
+    expect(failure).toHaveBeenCalledWith("That didn't work. Try again.")
+    expect(page.get('[role=alert]').text()).toBe('The books could not be loaded.')
+    expect(page.text()).toContain('Hyperion')
+  })
+
+  it('is in the sidebar for those who have such books, and for nobody after them', async () => {
+    books = [book('Hyperion', 'Ready', [10])]
+    let has!: ReturnType<typeof useHasMadeBooks>
+    mount({ setup: () => ((has = useHasMadeBooks()), () => null) })
+    await flushPromises()
+    expect(has.value).toBe(true)
+    user.value = { id: 2 } as typeof user.value
+    expect(has.value).toBe(false)
+  })
+
+  it('speaks Russian', async () => {
+    await loadLocaleMessages('ru')
+    activateI18nLocale('ru')
+    books = [book('Гиперион', 'Making', [10, 5]), book('Олимп', 'Stopped', [5])]
+    const page = await open()
+    expect(says(page)).toEqual(['Глава 2 из 2', expect.stringMatching(/^Остановлена на 50\s%$/)])
+    expect(page.text()).not.toContain('bookduet.')
+    activateI18nLocale('en')
+  })
+})

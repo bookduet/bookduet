@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, type RouteLocationNormalizedLoaded, type RouteLocationRaw } from 'vue-router'
 import {
   Activity,
+  AudioLines,
   BarChart3,
   BookPlus,
   FolderInput,
@@ -22,6 +23,7 @@ import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookDockSummary } from '@/features/book-dock/composables/useBookDockSummary'
 import { useDropQuestions } from '@/bookduet/drop/useDrops'
+import { useHasMadeBooks } from '@/bookduet/made/useMadeBooks'
 import { useBrowseCounts } from '@/composables/useBrowseCounts'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
@@ -39,6 +41,7 @@ interface NavContext {
   bookDockTotal: number
   /** Questions about dropped books, for the owner of the server alone. */
   dropQuestions?: number | null
+  hasMadeBooks?: boolean
   outstandingRequestTotal: number
   outstandingRequestLabel: string
   browseCounts: BrowseCounts | null
@@ -207,6 +210,15 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     returnsWithWork: true,
   },
   {
+    id: 'bookduet-made',
+    labelKey: 'bookduet.made.title',
+    icon: AudioLines,
+    zone: 'primary',
+    to: { name: 'bookduet-made' },
+    isActive: (route) => route.name === 'bookduet-made',
+    visible: (context) => context.hasMadeBooks === true,
+  },
+  {
     id: 'book-requests',
     labelKey: 'bookRequests.title',
     icon: BookPlus,
@@ -326,6 +338,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
   const { user } = useAuth()
   const { summary: bookDockSummary } = useBookDockSummary()
   const dropQuestions = useDropQuestions()
+  const hasMadeBooks = useHasMadeBooks()
   const { counts: browseCounts, hasMagazines } = useBrowseCounts()
   const { showBookRequests } = useBookRequestVisibility()
   const { storyGuides } = useAppInfo()
@@ -368,6 +381,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
       achievementsEnabled: user.value?.settings?.achievementPreferences?.enabled !== false,
       bookDockTotal: bookDockSummary.value.total,
       dropQuestions: dropQuestions.value,
+      hasMadeBooks: hasMadeBooks.value,
       outstandingRequestTotal,
       outstandingRequestLabel: t(outstandingRequestLabelKey, { count: outstandingRequestTotal }),
       browseCounts: browseCounts.value,

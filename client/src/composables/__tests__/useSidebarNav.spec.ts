@@ -100,7 +100,12 @@ describe('sidebar nav registry', () => {
   it('places Dashboard, Book Dock, Requests, Tools and Jobs in the primary zone, above the entity sections', () => {
     const primary = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'primary').map((candidate) => candidate.id)
 
-    expect(primary).toEqual(['dashboard', 'book-dock', 'bookduet-drop', 'book-requests', 'tools', 'jobs'])
+    expect(primary).toEqual(['dashboard', 'book-dock', 'bookduet-drop', 'bookduet-made', 'book-requests', 'tools', 'jobs'])
+  })
+
+  it('shows the books made with a voice to those who have some', () => {
+    expect(isNavEntryAllowed(entry('bookduet-made'), makeContext())).toBe(false)
+    expect(isNavEntryAllowed(entry('bookduet-made'), { ...makeContext(), hasMadeBooks: true })).toBe(true)
   })
 
   it('shows the drop folder, with its questions, to the owner of the server alone', () => {

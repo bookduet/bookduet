@@ -1,10 +1,10 @@
 import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import { SchedulerRegistry } from '@nestjs/schedule';
-import type { VoiceSettings } from '@bookorbit/types';
+import type { MadeBook, VoiceSettings } from '@bookorbit/types';
 
 import { appSettings } from '../../src/db/schema';
 import { madeBooks } from '../../src/bookduet/db/schema';
-import { MadeService, type MadeBook } from '../../src/bookduet/made/made.service';
+import { MadeService } from '../../src/bookduet/made/made.service';
 import { RoomService } from '../../src/bookduet/made/room.service';
 import { VoicesService } from '../../src/bookduet/voices/voices.service';
 import { Said } from '../../src/bookduet/voices/said';

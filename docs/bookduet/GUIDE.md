@@ -84,7 +84,7 @@ The first start downloads 500 MB. The voices need 1.5 GB of memory and no graphi
 
 On the server's website, Settings, AI voices, you can hear them, choose which ones the app offers, add more English ones, leave whole books to the night and say how much sound is kept.
 
-A chapter is made while you listen. To have all of a book made ahead, open "AI voice" from "Listen with" and choose "Make the whole book". It goes on without your phone, and can come to it on Wi-Fi. "Only at night" means 1:00 to 7:00 by the server's clock: set `TZ` in `.env`.
+A chapter is made while you listen. To have all of a book made ahead, open "AI voice" from "Listen with" and choose "Make the whole book". It goes on without your phone, and can come to it on Wi-Fi. On the server's website, "Made with a voice" shows how far each book is, and lets you stop it or take its sound away. "Only at night" means 1:00 to 7:00 by the server's clock: set `TZ` in `.env`.
 
 A server of either kind can also use any speech service that speaks OpenAI's audio API, such as [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI). On the server's website open Settings, Admin, Text-to-Speech:
 

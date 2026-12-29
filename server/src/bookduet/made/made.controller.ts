@@ -35,6 +35,13 @@ export class MadeController {
     return this.made.stop(user.id, key);
   }
 
+  /** For the website, which doesn't have its text. */
+  @Post(':key/go')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  goOn(@CurrentUser() user: RequestUser, @Param('key') key: string) {
+    return this.made.goOn(user.id, key);
+  }
+
   @Delete(':key')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@CurrentUser() user: RequestUser, @Param('key') key: string) {

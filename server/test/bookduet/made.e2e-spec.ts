@@ -3,9 +3,11 @@ import { SchedulerRegistry } from '@nestjs/schedule';
 import { sql } from 'drizzle-orm';
 import { inspect } from 'node:util';
 
+import type { MadeBook } from '@bookorbit/types';
+
 import { madeBooks } from '../../src/bookduet/db/schema';
 import { MadeRepository } from '../../src/bookduet/made/made.repository';
-import { MadeService, type MadeBook } from '../../src/bookduet/made/made.service';
+import { MadeService } from '../../src/bookduet/made/made.service';
 import { Said } from '../../src/bookduet/voices/said';
 import { voicesConfig } from '../../src/bookduet/voices/voices.config';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
@@ -118,6 +120,43 @@ describe('Books that are read aloud ahead', () => {
       ['b', 'Ready', [1]],
     ]);
     expect(engine.asked.map(({ input }) => input)).toEqual(['Three.']);
+  });
+
+  it('go on without their text being sent again', async () => {
+    const { accessToken } = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);
+    await ask('a', { ...book(['Go on.']), atNight: true });
+    await world.ask('POST', 'made/a/stop');
+    expect((await world.ask('POST', 'made/a/go', undefined, accessToken)).status).toBe(404);
+    expect(await states()).toEqual([['a', 'Stopped', [0]]]);
+    now = NIGHT;
+    expect((await world.ask('POST', 'made/a/go')).status).toBe(204);
+    await settled();
+    expect(await states()).toEqual([['a', 'Ready', [1]]]);
+    // Nothing happens to one that is ready. By day it would be seen waiting.
+    now = NOON;
+    await world.ask('POST', 'made/a/go');
+    expect(await states()).toEqual([['a', 'Ready', [1]]]);
+  });
+
+  it('are told of as they stand among those of all readers', async () => {
+    const { accessToken } = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);
+    const told = async (token?: string) => (await books(token)).map(({ key, atNight, isNext }) => [key, atNight, !!isNext]);
+    let goOn = () => {};
+    engine.how.waits = () => new Promise<void>((done) => (goOn = done));
+    await ask('a', book(['First in the queue.']));
+    await vi.waitFor(async () => expect((await books())[0].state).toBe('Making'));
+    await ask('late', { ...book(['Later in the queue.']), atNight: true });
+    await ask('theirs', book(['Second in the queue.']), accessToken);
+    await ask('b', book(['Last in the queue.']));
+    const none = ['a', false, false];
+    expect(await told()).toEqual([none, ['late', true, false], ['b', false, false]]);
+    expect(await told(accessToken)).toEqual([['theirs', false, true]]);
+    now = NIGHT;
+    expect(await told()).toEqual([none, ['late', false, true], ['b', false, false]]);
+    now = NOON;
+    engine.how.waits = null;
+    goOn();
+    await settled();
   });
 
   it('wait for the night when they are to', async () => {

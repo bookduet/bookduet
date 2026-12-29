@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, ne, sql } from 'drizzle-orm';
 
 import { DB } from '../../db/db.module';
 import type { Db } from '../db/db';
@@ -47,6 +47,13 @@ export class MadeRepository {
       .where(and(this.is(userId, key), eq(madeBooks.state, 'Waiting')));
   }
 
+  async goOn(userId: number, key: string): Promise<void> {
+    await this.db
+      .update(madeBooks)
+      .set({ state: 'Waiting' })
+      .where(and(this.is(userId, key), eq(madeBooks.state, 'Stopped')));
+  }
+
   /** Gives its voice and text, unless somebody else still has the same one. */
   async remove(userId: number, key: string): Promise<{ voice: string; texts: string[][] } | null> {
     const [gone] = await this.db.delete(madeBooks).where(this.is(userId, key)).returning({ voice: madeBooks.voice, texts });
@@ -54,13 +61,14 @@ export class MadeRepository {
     return gone && !same ? gone : null;
   }
 
-  /** The one that waits longest. */
-  async next(isNight: boolean): Promise<Row | undefined> {
-    const waits = eq(madeBooks.state, 'Waiting');
+  /** The one that waits longest, but not the one with the id [but]. */
+  async next(isNight: boolean, but: number | null): Promise<Row | undefined> {
     const [row] = await this.db
       .select(ABOUT)
       .from(madeBooks)
-      .where(isNight ? waits : and(waits, eq(madeBooks.atNight, false)))
+      .where(
+        and(eq(madeBooks.state, 'Waiting'), isNight ? undefined : eq(madeBooks.atNight, false), but === null ? undefined : ne(madeBooks.id, but)),
+      )
       .orderBy(asc(madeBooks.askedAt), asc(madeBooks.id))
       .limit(1);
     return row;
