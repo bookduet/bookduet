@@ -14,7 +14,20 @@ describe('the logo', () => {
     const image = mount(BrandMark, { props: { size: 28 } }).get('img')
 
     expect(image.attributes()).toMatchObject({ width: '28', height: '28', alt: '' })
-    expect(existsSync(resolve(root, `public${image.attributes('src')}`))).toBe(true)
+  })
+
+  // The offline copy of the version before answers for a file of `public/` by its name, so a new picture there shows late.
+  it('has pictures whose address changes with what is in them', () => {
+    const addresses = [mount(BrandMark), mount(SignInPicture, { props: { split: true } })].map((one) => one.get('img').attributes('src')!)
+
+    expect(addresses.map((address) => address.replace(/\?.*/, ''))).toEqual(['/src/bookduet/brand/logo.webp', '/src/bookduet/brand/sign-in.webp'])
+    expect(addresses.filter((address) => !existsSync(resolve(root, address.slice(1))))).toEqual([])
+  })
+
+  it('has icons of the browser tab that the version before did not keep', () => {
+    const page = readFileSync(resolve(root, 'index.html'), 'utf8')
+
+    expect([...page.matchAll(/rel="icon" href="([^"]+)"/g)].map(([, address]) => address)).toEqual(['/favicon.ico?v=2', '/pwa-64x64.png?v=2'])
   })
 
   it('keeps its pictures for when the server is away', () => {
@@ -26,7 +39,7 @@ describe('the logo', () => {
   it('has every file that the page and the installed app ask for', () => {
     const page = readFileSync(resolve(root, 'index.html'), 'utf8')
     const config = readFileSync(resolve(root, 'vite.config.ts'), 'utf8')
-    const linked = [...page.matchAll(/rel="(?:icon|apple-touch-icon)" href="\/([^"]+)"/g), ...config.matchAll(/'([\w-]+\.(?:png|ico|svg|webp))'/g)]
+    const linked = [...page.matchAll(/rel="(?:icon|apple-touch-icon)" href="\/([^"?]+)/g), ...config.matchAll(/'([\w-]+\.(?:png|ico|svg|webp))'/g)]
     const files = [...new Set(linked.map(([, file]) => file!))]
 
     expect(files).toContain('favicon.ico')

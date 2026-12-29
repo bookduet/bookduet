@@ -1,4 +1,5 @@
 // Makes every icon of the website and the app from docs/bookduet/logo.png: `node scripts/bookduet/make_icons.mjs`.
+// After a change of the logo, raise the `?v=` of the icons in client/index.html: browsers keep them by their address.
 import { writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
@@ -144,6 +145,8 @@ function ico(picture, side) {
 }
 
 const site = resolve(root, 'client/public')
+// Part of the build, unlike those in public/: a new picture never hides behind a kept copy of the old one.
+const brand = resolve(root, 'client/src/bookduet/brand')
 const app = resolve(root, 'android/bookduet')
 
 const small = async (picture, side) => sharp(await picture.clone().png().toBuffer()).resize(side, side).png(side < 100 ? { compressionLevel: 9 } : { palette: true, quality: 95, effort: 10 })
@@ -151,6 +154,7 @@ const small = async (picture, side) => sharp(await picture.clone().png().toBuffe
 const logoTile = tile()
 for (const side of [64, 192, 512]) await (await small(logoTile, side)).toFile(resolve(site, `pwa-${side}x${side}.png`))
 await writeFile(resolve(site, 'favicon.ico'), ico(await (await small(logoTile, 48)).toBuffer(), 48))
+await (await small(logoTile, 96)).webp({ quality: 92 }).toFile(resolve(brand, 'logo.webp'))
 // Phones cut these to a shape of their own: the book stays inside the middle that every shape keeps.
 await (await small(await fullBleed(SIZE), 180)).toFile(resolve(site, 'apple-touch-icon-180x180.png'))
 await (await small(await fullBleed(580), 512)).toFile(resolve(site, 'maskable-icon-512x512.png'))
@@ -159,4 +163,4 @@ const icon = await (await small(await fullBleed(770), 432)).toBuffer()
 await sharp(icon).webp({ quality: 92 }).toFile(resolve(app, 'app/src/main/res/drawable-nodpi/launcher_picture.webp'))
 await (await small(logoTile, 288)).webp({ quality: 92 }).toFile(resolve(app, 'ui/src/main/res/drawable-nodpi/logo.webp'))
 // The website's sign-in page.
-await sharp(await (await fullBleed(1024)).png().toBuffer()).webp({ quality: 88 }).toFile(resolve(site, 'sign-in.webp'))
+await sharp(await (await fullBleed(1024)).png().toBuffer()).webp({ quality: 88 }).toFile(resolve(brand, 'sign-in.webp'))

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import picture from './sign-in.webp'
+
 defineProps<{
   /** Beside the form; above it otherwise. */
   split: boolean
@@ -7,7 +9,7 @@ defineProps<{
 
 <template>
   <img
-    src="/sign-in.webp"
+    :src="picture"
     alt=""
     class="pointer-events-none absolute object-cover"
     :class="split ? 'sign-in-side inset-y-4 end-4 h-[calc(100%-2rem)] rounded-3xl' : 'sign-in-band inset-x-0 top-0 h-(--auth-sky-height) w-full'"

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import logo from './logo.webp'
+
 withDefaults(defineProps<{ size?: number }>(), { size: 24 })
 </script>
 
 <template>
-  <img src="/pwa-64x64.png" :width="size" :height="size" alt="" />
+  <img :src="logo" :width="size" :height="size" alt="" />
 </template>
