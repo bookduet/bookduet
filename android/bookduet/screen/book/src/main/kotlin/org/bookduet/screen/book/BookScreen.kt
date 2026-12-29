@@ -2,6 +2,7 @@ package org.bookduet.screen.book
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -41,13 +42,17 @@ import org.bookduet.ui.R as UiR
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.dayText
+import org.bookduet.ui.drawn
 import org.bookduet.ui.lengthText
 import org.bookduet.ui.percentText
 import org.bookduet.ui.sizeText
 
-/** D1, or D12 when nobody rated it. */
+/** D1, or D12 when nobody rated it. It is D14 as well when a recording can be had of what the reader only reads. */
 @Composable
-fun BookScreen(state: BookState, taps: BookTaps) {
+fun BookScreen(
+    state: BookState,
+    taps: BookTaps
+) = Box(if (state.recorded == null) Modifier else Modifier.drawn("D14")) {
     val book = state.book
     val menu: @Composable RowScope.() -> Unit = {
         IconAction(UiR.drawable.ic_dots, stringResource(R.string.more_options), taps.onMenu)
@@ -64,9 +69,9 @@ fun BookScreen(state: BookState, taps: BookTaps) {
                 GoRow(
                     stringResource(R.string.listen),
                     taps.onNarrators,
-                    text = stringResource(R.string.listen_text),
+                    text = listenText(state),
                     icon = UiR.drawable.ic_voice,
-                    whyNot = state.silent?.let { stringResource(it.text) }
+                    whyNot = state.silent?.takeIf { state.recorded == null }?.let { stringResource(it.text) }
                 )
             }
             book.reading?.finishedOn?.let { on ->
@@ -80,6 +85,21 @@ fun BookScreen(state: BookState, taps: BookTaps) {
             ActionRow(stringResource(R.string.about_book), taps.onAbout, icon = UiR.drawable.ic_info)
         }
     }
+}
+
+/** Whether there is a recording to get, and a voice to hear it with now. */
+@Composable
+private fun listenText(state: BookState): String {
+    val recording = when (val recorded = state.recorded) {
+        Recorded.Free -> stringResource(R.string.free_recording)
+        is Recorded.For -> if (recorded.asOf == null) {
+            stringResource(R.string.recording_from, recorded.price)
+        } else {
+            stringResource(R.string.recording_from_on, recorded.price, dayText(recorded.asOf, state.today))
+        }
+        null -> return stringResource(R.string.listen_text)
+    }
+    return if (state.silent == null) stringResource(R.string.or_voice_now, recording) else recording
 }
 
 /** The cover, the title and what readers think, in the middle. Also for a book that isn't the reader's. */

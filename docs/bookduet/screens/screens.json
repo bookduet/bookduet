@@ -3539,6 +3539,20 @@
   "way": null,
   "taps": [
    {
+    "label": "United Kingdom",
+    "leads": "screen",
+    "to": [
+     "H6"
+    ]
+   },
+   {
+    "label": "Второй чтец",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
     "label": "Buy",
     "leads": "browser",
     "to": [
@@ -3546,10 +3560,17 @@
     ]
    },
    {
-    "label": "Try",
+    "label": "Change",
     "leads": "screen",
     "to": [
      "D8"
+    ]
+   },
+   {
+    "label": "Listen now",
+    "leads": "screen",
+    "to": [
+     "E3"
     ]
    }
   ],
@@ -3560,27 +3581,27 @@
    "12 h 40 min, your server",
    "4.6",
    "narration, 2K",
+   "In shops",
+   "United Kingdom",
    "Второй чтец",
    "11 h 5 min, Litres",
    "3.1",
    "narration, 90",
    "Buy",
+   "Or a voice",
    "AI voice",
-   "Made on your server, save by chapter",
-   "Try",
+   "Анна, your server",
+   "Change",
    "This phone's voice",
    "Always works offline",
-   "Narration never changes the book's own score."
+   "Narration never changes the book's own score.",
+   "Listen now"
   ],
   "switches": [],
   "choices": [
    {
     "label": "Первый чтец",
     "on": true
-   },
-   {
-    "label": "Второй чтец",
-    "on": false
    },
    {
     "label": "AI voice",
@@ -4095,7 +4116,7 @@
     "label": "Listen",
     "leads": "screen",
     "to": [
-     "D4"
+     "D17"
     ]
    },
    {
@@ -4197,6 +4218,371 @@
   ],
   "switches": [],
   "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D14",
+  "title": "Yours, to read",
+  "about": "The Listen row says when shops or free libraries have it as an audiobook.",
+  "way": "a book in B2 without a recording",
+  "taps": [
+   {
+    "label": "[more menu]",
+    "leads": "screen",
+    "to": [
+     "D6"
+    ]
+   },
+   {
+    "label": "4.3 10K ratings",
+    "leads": "screen",
+    "to": [
+     "D3"
+    ]
+   },
+   {
+    "label": "Read",
+    "leads": "screen",
+    "to": [
+     "E1"
+    ]
+   },
+   {
+    "label": "Book",
+    "leads": "screen",
+    "to": [
+     "D11"
+    ]
+   },
+   {
+    "label": "1.1 MB",
+    "leads": "screen",
+    "to": [
+     "F7"
+    ]
+   },
+   {
+    "label": "Listen",
+    "leads": "screen",
+    "to": [
+     "D15"
+    ]
+   },
+   {
+    "label": "About this book",
+    "leads": "screen",
+    "to": [
+     "D7"
+    ]
+   }
+  ],
+  "texts": [
+   "Hyperion",
+   "Dan Simmons",
+   "4.3",
+   "10K ratings",
+   "Read",
+   "Book",
+   "EPUB, on your server",
+   "1.1 MB",
+   "Listen",
+   "Audiobook from £12.99, or a voice now",
+   "About this book"
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [
+   "Hyperion"
+  ],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D15",
+  "title": "Listen with",
+  "about": "Real audiobooks first, then voices.",
+  "way": null,
+  "taps": [
+   {
+    "label": "United Kingdom",
+    "leads": "screen",
+    "to": [
+     "H6"
+    ]
+   },
+   {
+    "label": "Libro.fm",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "Look",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "Apple Books",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "£12.99",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "2 more shops",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Change",
+    "leads": "screen",
+    "to": [
+     "D8"
+    ]
+   },
+   {
+    "label": "Listen now",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   }
+  ],
+  "texts": [
+   "Listen with",
+   "Hyperion",
+   "Audiobook",
+   "United Kingdom",
+   "Libro.fm",
+   "Yours to keep",
+   "Look",
+   "Apple Books",
+   "Their app only",
+   "£12.99",
+   "2 more shops",
+   "Audible, Kobo",
+   "Or a voice",
+   "AI voice",
+   "Arthur, your server",
+   "Change",
+   "This phone's voice",
+   "Always works offline",
+   "Listen now"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "AI voice",
+    "on": true
+   },
+   {
+    "label": "This phone's voice",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D16",
+  "title": "A free audiobook",
+  "about": "Free recordings come before the shops.",
+  "way": "Listen in D14, of a book that is free",
+  "taps": [
+   {
+    "label": "LibriVox",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Get",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "LibriVox, another",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "United Kingdom",
+    "leads": "screen",
+    "to": [
+     "H6"
+    ]
+   },
+   {
+    "label": "4 shops",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Change",
+    "leads": "screen",
+    "to": [
+     "D8"
+    ]
+   },
+   {
+    "label": "Listen now",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   }
+  ],
+  "texts": [
+   "Listen with",
+   "Dracula",
+   "Free audiobook",
+   "LibriVox",
+   "15 h 28 min",
+   "Get",
+   "LibriVox, another",
+   "17 h 5 min",
+   "In shops",
+   "United Kingdom",
+   "4 shops",
+   "From £9.99",
+   "Or a voice",
+   "AI voice",
+   "Arthur, your server",
+   "Change",
+   "This phone's voice",
+   "Always works offline",
+   "Listen now"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "AI voice",
+    "on": true
+   },
+   {
+    "label": "This phone's voice",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": true,
+  "page": false,
+  "sheet": false
+ },
+ {
+  "code": "D17",
+  "title": "No voices on the server",
+  "about": "Grey, with the reason.",
+  "way": "Listen in D14, while the server has no voices",
+  "taps": [
+   {
+    "label": "United Kingdom",
+    "leads": "screen",
+    "to": [
+     "H6"
+    ]
+   },
+   {
+    "label": "Libro.fm",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "Look",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "Apple Books",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "£12.99",
+    "leads": "browser",
+    "to": [
+     "D10"
+    ]
+   },
+   {
+    "label": "2 more shops",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "How",
+    "leads": "browser",
+    "to": []
+   },
+   {
+    "label": "Listen now",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   }
+  ],
+  "texts": [
+   "Listen with",
+   "Hyperion",
+   "Audiobook",
+   "United Kingdom",
+   "Libro.fm",
+   "Yours to keep",
+   "Look",
+   "Apple Books",
+   "Their app only",
+   "£12.99",
+   "2 more shops",
+   "Audible, Kobo",
+   "Or a voice",
+   "AI voice",
+   "Your server has no English voice yet",
+   "How",
+   "This phone's voice",
+   "Always works offline",
+   "Listen now"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "AI voice",
+    "on": false
+   },
+   {
+    "label": "This phone's voice",
+    "on": true
+   }
+  ],
   "fields": [],
   "covers": [],
   "tab": null,
@@ -7672,7 +8058,7 @@
    "Rating sites",
    "Get the title, the author and the ISBN",
    "Free libraries",
-   "Get what you search for",
+   "Get what you search for, and the title of a book you open",
    "Shops",
    "Open in your browser",
    "Hardcover",

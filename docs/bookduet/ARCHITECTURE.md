@@ -25,13 +25,14 @@ Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's 
 | `library`                     | One book from many copies: matching, search, sorting. Reading histories: contract and import | `store`, `sources`                  |
 | `server`                      | Asks our server for scores, shops and suggestions                | `store`, `sources`                  |
 | `ratings`                     | Keeps what readers think of the books, looked up ahead for the lists. Asks a few sites itself when there is no server | `library`, `server`, `sources`, `store` |
+| `shops`                       | Who sells a book in the reader's country, and for how much       | `library`, `server`                 |
 | `suggestions`                 | What to read next, from the phone and our server, and how a row of it looks. Home and Discover show the same | `ui`, `nav`, `library`, `ratings`, `server`, `sources`, `store` |
 | `file`                        | Opens the file of a book, whatever its format, for the page and the voice | nothing                    |
 | `player`                      | Plays audiobooks, reads any book with a text aloud, also in the background | `file`, `library`, `sources`, `store` |
 | `source/<name>`               | One place that has books                                         | `sources`, `server` (only our own)  |
 | `rating/<name>`               | One site with ratings that a phone may ask itself                 | `ratings`, `server`, `sources`      |
 | `history/<name>`              | One reading history format                                       | `library`, `ratings`, `server`, `sources`, `store` |
-| `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `file`, `library`, `ratings`, `server`, `sources`, `store`, `suggestions` |
+| `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `file`, `library`, `ratings`, `server`, `shops`, `sources`, `store`, `suggestions` |
 | `testing`                     | Test support, never shipped                                      | `ui`, `library`, `ratings`, `server`, `sources`, `store`, `suggestions` |
 
 A source, a site with ratings, a history format and an area of screens join the app by being there: `settings.gradle.kts` finds the first three, and each adds itself to the app's sets with `@ContributesIntoSet`. An area's build file is one line, `plugins { id("bookduet.screens") }`.

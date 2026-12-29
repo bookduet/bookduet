@@ -177,12 +177,23 @@ ratings = f'''{P}{head("Ratings")}<div class="big"><b>4.3</b><span class="s">48,
 {srcrow("LiveLib","4.5 of 5","30K","4.4")}{srcrow("Goodreads","4.1 of 5","15K","4.2")}{srcrow("FantLab","8.7 of 10","3K","4.4")}{srcrow("Open Library","4.1 of 5","100","4.1")}
 <div class="note">Some sites rate higher than others, so each score is put on the same scale first.</div>
 {h("Yours")}<div class="stars">{ic("st","fill star")*4}{ic("st","star e")}</div></div>'''
+
+
+def who(on, title, text, right="", last=False, below=""):
+    return f'<div class="li{" last" if last else ""}">{radio(on)}<div><b>{title}</b><span class="s">{text}</span>{below}</div>{right}</div>'
+
+
+def lnk(t):
+    return f'<span class="lk">{t}</span>'
+
+
+UK, CHANGE, NOW = lnk("United Kingdom"), lnk("Change"), f'<div class="ab">{btn("Listen now")}</div>'
+OFFLINE = "This phone's voice", "Always works offline"
 narr = f'''{P}{head("Listen with")}<div class="s mt">Белая гвардия</div>
-<div class="li">{radio(1)}<div><b>Первый чтец</b><span class="s">12 h 40 min, your server</span><div class="meta">{rate("4.6")}<span class="s">narration, 2K</span></div></div></div>
-<div class="li">{radio(0)}<div><b>Второй чтец</b><span class="s">11 h 5 min, Litres</span><div class="meta">{rate("3.1")}<span class="s">narration, 90</span></div></div><span class="lk">Buy</span></div>
-<div class="li">{radio(0)}<div><b>AI voice</b><span class="s">Made on your server, save by chapter</span></div><span class="lk">Try</span></div>
-<div class="li last">{radio(0)}<div><b>This phone's voice</b><span class="s">Always works offline</span></div></div>
-<div class="note">Narration never changes the book's own score.</div></div>'''
+{who(1,"Первый чтец","12 h 40 min, your server",below=f'<div class="meta">{rate("4.6")}<span class="s">narration, 2K</span></div>',last=True)}
+{h("In shops",UK)}<div class="li last">{ic("ba","go")}<div><b>Второй чтец</b><span class="s">11 h 5 min, Litres</span><div class="meta">{rate("3.1")}<span class="s">narration, 90</span></div></div><span class="lk">Buy</span></div>
+{h("Or a voice")}{who(0,"AI voice","Анна, your server",CHANGE)}{who(0,*OFFLINE,last=True)}
+<div class="note">Narration never changes the book's own score.</div></div>{NOW}'''
 done = f'''{P}{head("")}<div class="hero">{cov("pi",84,130)}<div class="t">Finished!</div><div class="s">Жизнь Пи, 12 days, 11 h 20 min</div><div class="stars" style="margin-top:12px">{ic("st","fill star")*4}{ic("st","star e")}</div><div class="s" style="margin-top:6px">How was the book?</div></div>
 {h("And the narrator?")}<div class="stars">{ic("st","fill star")*5}</div>
 {h("Read next")}<div class="cont">{cov("anan",42,64)}<div class="fx"><b class="b">Ананасная вода</b><div class="meta">{rate("4.1","31K")}</div><div class="s">Also magical realism</div></div><span class="lk">Read</span></div></div>'''

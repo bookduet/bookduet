@@ -19,6 +19,12 @@
     <string name="saving">Waiting</string>
     <string name="save_again">Try again</string>
     <string name="listen_text">A voice reads it to you</string>
+    <string name="free_recording">Free audiobook</string>
+    <string name="recording_from">Audiobook from %1$s</string>
+    <!-- "Audiobook from £12.99 on 3 December": a price that may have changed since. -->
+    <string name="recording_from_on">Audiobook from %1$s on %2$s</string>
+    <!-- "Audiobook from £12.99, or a voice now" -->
+    <string name="or_voice_now">%1$s, or a voice now</string>
     <string name="finished_on">Finished %1$s</string>
     <plurals name="you_gave">
         <item quantity="one">You gave it %1$d star</item>

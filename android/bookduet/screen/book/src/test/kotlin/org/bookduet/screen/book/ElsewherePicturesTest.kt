@@ -2,6 +2,7 @@ package org.bookduet.screen.book
 
 import java.time.LocalDate
 import org.bookduet.library.FreeBook
+import org.bookduet.library.FreeEditions
 import org.bookduet.library.Score
 import org.bookduet.ratings.Rating
 import org.bookduet.server.Offer
@@ -9,6 +10,8 @@ import org.bookduet.server.Rights
 import org.bookduet.server.ScoreDetails
 import org.bookduet.server.Sites
 import org.bookduet.server.Sites.Reply
+import org.bookduet.shops.ShopsWith
+import org.bookduet.shops.waysInto
 import org.bookduet.store.Connected
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
@@ -62,7 +65,7 @@ class ElsewherePicturesTest {
 
     @Test
     fun elsewhereWithoutServer() = checkPictures("elsewhere_no_server") {
-        ElsewhereScreen(state.copy(rating = Rating.None, shops = waysInto(courts, "GB")), today, taps)
+        ElsewhereScreen(state.copy(rating = Rating.None, shops = waysInto(courts.bookName(), "GB")), today, taps)
     }
 
     @Test

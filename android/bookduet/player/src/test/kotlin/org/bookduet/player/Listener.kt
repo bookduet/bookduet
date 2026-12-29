@@ -221,6 +221,7 @@ internal class TestServer : Source {
 
         override suspend fun chapters(key: String, voice: String): List<Narration.Chapter> {
             if (offline) throw SourceProblem.Unreachable("home", null)
+            if (silent) awaitCancellation()
             if (!reads) throw SourceProblem.NotFound()
             return (1..3).map { Narration.Chapter(it, "Chapter $it", minutes, if (it in made) 1.0 else 0.0) }
         }

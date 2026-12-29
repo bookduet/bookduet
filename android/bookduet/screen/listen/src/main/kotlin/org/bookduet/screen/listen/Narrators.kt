@@ -1,17 +1,24 @@
 package org.bookduet.screen.listen
 
 import dev.zacsweers.metro.Inject
+import java.time.Clock
+import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import org.bookduet.library.Aloud
 import org.bookduet.library.Country
+import org.bookduet.library.FreeBook
+import org.bookduet.library.FreeBooks
+import org.bookduet.library.Getting
 import org.bookduet.library.ListenChoices
 import org.bookduet.library.Narrated
 import org.bookduet.library.Narrations
@@ -23,102 +30,191 @@ import org.bookduet.library.Voice
 import org.bookduet.library.Voices
 import org.bookduet.library.VoicesFor
 import org.bookduet.library.WhySilent
+import org.bookduet.library.editionsOf
 import org.bookduet.server.Advice
 import org.bookduet.server.BookName
-import org.bookduet.server.Offers
-import org.bookduet.server.OffersAsked
+import org.bookduet.server.Rights
 import org.bookduet.server.ScoreDetails
+import org.bookduet.server.bookName
+import org.bookduet.shops.Shops
+import org.bookduet.shops.ShopsWith
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Copy
 import org.bookduet.store.isAudio
 
-/** Puts together who can read a book: the reader's copies, what is known of other narrators, and the voices. */
+/** Where the phone looks for a recording that the reader doesn't have. */
+@Inject
+internal class Recordings(
+    private val advice: Advice,
+    private val shops: Shops,
+    private val free: FreeBooks,
+    private val getting: Getting,
+    private val country: Country,
+    private val clock: Clock
+) {
+    class Found(
+        val country: String,
+        val told: List<ScoreDetails.Narration>,
+        val shops: ShopsWith,
+        val free: List<FreeBook>,
+        /** The names of the free libraries, by their id. */
+        val libraries: Map<String, String>
+    )
+
+    val today: LocalDate get() = LocalDate.now(clock)
+
+    fun of(book: BookName): Flow<Found> = combine(
+        country.now,
+        advice.score(book).map { it.what.narrations }.onStart { emit(emptyList()) },
+        shops.with(book).onStart { emit(ShopsWith()) },
+        free.editionsOf(book.title, book.author, audio = true, language = book.language).map { it.readings }
+            .onStart { emit(emptyList()) },
+        free.libraries.map { all -> all.associate { it.id to it.name } },
+        ::Found
+    )
+
+    suspend fun get(reading: FreeBook): Copy? = getting.get(reading)
+}
+
+/** Puts together who can read a book: the reader's copies, what others have of it, and the voices. */
 @Inject
 internal class Narrators(
     private val shelf: Shelf,
     private val narrations: Narrations,
     private val settings: Settings,
     private val voices: Voices,
-    private val advice: Advice,
-    private val country: Country,
+    private val recordings: Recordings,
     private val aloud: Aloud
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun of(work: Long): Flow<NarratorsLook> = shelf.book(work).filterNotNull().flatMapLatest { book ->
-        val name = with(book.work) { BookName(title, author, isbn, language) }
-        combine(
-            advice.score(name).map<_, ScoreDetails?> { it.what }.onStart { emit(null) },
-            country.now.flatMapLatest { advice.offers(OffersAsked(name, it)) }.map<_, Offers?> { it.what }
-                .onStart { emit(null) },
-            narrations.of(work).catch { if (it !is SourceProblem) throw it }.onStart { emit(null) },
+    fun of(work: Long): Flow<NarratorsLook> = shelf.book(work).filterNotNull().map { it.work.bookName() }
+        .distinctUntilChanged().flatMapLatest { name ->
+            val language = name.language ?: Locale.getDefault().language
             combine(
-                settings.of(ListenChoices.voiceOf(work)),
-                machines(book),
-                // It may take a while to look into the file.
-                aloud.silence(work).map { it to true }.onStart { emit(null to false) }
-            ) { last, voices, (silent, isKnown) ->
-                Machines(last, voices, silent ?: voices?.phoneSilence, isKnown)
-            }
-        ) { score, offers, narrated, machines ->
-            book.look(score?.narrations.orEmpty(), offers, narrated, machines)
+                shelf.book(work).filterNotNull(),
+                recordings.of(name),
+                combine(
+                    settings.of(ListenChoices.voiceOf(work)),
+                    voices.of(language).map<_, VoicesFor?> { it }.onStart { emit(null) },
+                    // It may take a while to look into the file.
+                    aloud.silence(work).map { it to true }.onStart { emit(null to false) },
+                    aiVoice(work, language),
+                    ::Machines
+                )
+            ) { book, found, machines -> book.look(language, found, machines) }
+        }
+
+    /** Whom the reader chose [last], the [voices] of the language, and why the phone can't, once that is known. */
+    private class Machines(
+        val last: Voice?,
+        val voices: VoicesFor?,
+        silence: Pair<WhySilent?, Boolean>,
+        val ai: NarratorsLook.AiVoice
+    ) {
+        val silent = silence.first ?: voices?.phoneSilence
+        val phoneReads = silence.second && silent == null
+
+        /** The one that reads when the reader has chosen nobody. */
+        val usual: Voice? = when {
+            voices?.chosen is ReadingVoice.OnServer && ai !is NarratorsLook.AiVoice.No ->
+                (ai as? NarratorsLook.AiVoice.Ready)?.voice
+            else -> Voice.Phone.takeIf { phoneReads }
+        }
+
+        /** Whether [last] can still read it, as far as is known. */
+        fun lasts(own: List<Voice>): Boolean = when (last) {
+            null -> false
+            is Voice.Narrator -> last in own
+            is Voice.Server ->
+                ai == NarratorsLook.AiVoice.Unknown || (ai as? NarratorsLook.AiVoice.Ready)?.voice == last
+            Voice.Phone -> phoneReads
         }
     }
 
-    /** Whom the reader chose [last], the voices of the language, and why the phone is [silent], once that [isKnown]. */
-    private class Machines(val last: Voice?, val voices: VoicesFor?, val silent: WhySilent?, val isKnown: Boolean) {
-        val phoneReads get() = isKnown && silent == null
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun aiVoice(work: Long, language: String): Flow<NarratorsLook.AiVoice> =
+        voices.fromServer.flatMapLatest { isServer ->
+            if (!isServer) return@flatMapLatest flowOf(NarratorsLook.AiVoice.No(NarratorsLook.Why.NoServer))
+            combine(
+                narrations.of(work).map { NarratedOrNot(it) }
+                    .catch { emit(NarratedOrNot(null, it as? SourceProblem ?: throw it)) },
+                voices.of(language),
+                ::aiVoice
+            ).onStart { emit(NarratorsLook.AiVoice.Unknown) }
+        }.distinctUntilChanged()
+
+    private class NarratedOrNot(val narrated: Narrated?, val problem: SourceProblem? = null)
+
+    private fun aiVoice(it: NarratedOrNot, voices: VoicesFor): NarratorsLook.AiVoice {
+        if (it.narrated != null) return it.narrated.asVoice()
+        val away = it.problem != null && it.problem !is SourceProblem.NotFound
+        return when {
+            away || voices.onServer.isEmpty() && voices.away -> NarratorsLook.AiVoice.No(NarratorsLook.Why.Away)
+            voices.onServer.isNotEmpty() -> NarratorsLook.AiVoice.No(NarratorsLook.Why.NoText)
+            voices.all -> NarratorsLook.AiVoice.No(NarratorsLook.Why.NoVoice)
+            else -> NarratorsLook.AiVoice.Unknown
+        }
     }
 
-    /** The machines that can read [book]. Null as long as that isn't known. */
-    private fun machines(book: ShelfBook): Flow<VoicesFor?> =
-        voices.of(book.work.language ?: Locale.getDefault().language).map<_, VoicesFor?> { it }.onStart { emit(null) }
-
-    /** The one that reads when the reader has chosen nobody. */
-    private val VoicesFor.usual: Voice? get() = when (val voice = chosen) {
-        is ReadingVoice.OnServer -> Voice.Server(voice.source, voice.voice)
-        is ReadingVoice.OnPhone -> Voice.Phone
-        null -> null
+    /** What isn't on the phone can only be heard while the server answers. */
+    private fun Narrated.asVoice(): NarratorsLook.AiVoice = when {
+        server == Narrated.Server.There || allSaved -> {
+            val name = voices.find { it.source == source && it.voice == voice }?.name
+            NarratorsLook.AiVoice.Ready(Voice.Server(source, voice), name ?: voice)
+        }
+        server == Narrated.Server.Asked -> NarratorsLook.AiVoice.Unknown
+        else -> NarratorsLook.AiVoice.No(
+            if (server == Narrated.Server.Gone) NarratorsLook.Why.NoText else NarratorsLook.Why.Away,
+            saved = chapters.count { it.state == Narrated.State.Saved }
+        )
     }
 
     suspend fun choose(work: Long, voice: Voice) = settings.set(ListenChoices.voiceOf(work), voice)
 
-    private fun ShelfBook.look(
-        told: List<ScoreDetails.Narration>,
-        offers: Offers?,
-        narrated: Narrated?,
-        machines: Machines
-    ): NarratorsLook {
-        val own = copies.filter { it.isAudio }.sortedBy { it.saved == null }.map { it.asYours(told) }
+    /** The reading is the reader's from now on, and reads the book. */
+    suspend fun get(work: Long, reading: FreeBook) {
+        recordings.get(reading)?.let { choose(work, Voice.Narrator(it.id)) }
+    }
+
+    private fun ShelfBook.look(language: String, found: Recordings.Found, machines: Machines): NarratorsLook {
+        val own = copies.filter { it.isAudio }.sortedBy { it.saved == null }.map { it.asYours(found) }
         val names = own.map { it.narrator }
-        val others = told.filter { it.narrator !in names }.mapNotNull { one ->
-            val shop = one.shop ?: return@mapNotNull null
-            val offer = offers?.audiobooks?.find { it.name.equals(shop, ignoreCase = true) } ?: return@mapNotNull null
-            NarratorsLook.InShop(one.narrator, one.minutes, shop, offer.address, one.score())
+        val inShops = found.told.filter { it.narrator !in names }.mapNotNull { one ->
+            found.shops.audiobooks.find { it.name.equals(one.shop, ignoreCase = true) }
+                ?.let { NarratorsLook.InShop(one.narrator, one.minutes, it, one.score()) }
         }
-        val usual = machines.voices?.usual?.takeIf {
-            if (it is Voice.Server) narrated != null else machines.phoneReads
-        }
-        val still = machines.last.takeIf { it !is Voice.Narrator || own.any { one -> one.voice == it } }
         return NarratorsLook(
             work.title,
+            language,
+            found.country,
+            hasText,
             own,
-            others,
-            narrated != null,
+            found.free.filter { one -> copies.none { it.source == one.library.id && it.key == one.found.key } },
+            inShops,
+            // What one keeps comes first, and then those that say what it costs, so surely have it.
+            (found.shops.audiobooks - inShops.map { it.offer }.toSet())
+                .sortedWith(compareBy({ it.rights != Rights.Kept }, { it.price == null })),
+            found.shops.asOf?.takeIf { found.shops.audiobooks.any { it.price != null } },
+            recordings.today,
+            machines.ai,
             machines.phoneReads,
             machines.silent,
-            still ?: own.firstOrNull()?.voice ?: usual,
+            machines.last.takeIf { machines.lasts(own.map { it.voice }) } ?: own.firstOrNull()?.voice ?: machines.usual,
             machines.voices?.run {
                 chosenIn(ListenChoices.Reader.Phone) as? ReadingVoice.OnPhone ?: onPhone.firstOrNull()
             }
         )
     }
 
-    private fun Copy.asYours(told: List<ScoreDetails.Narration>) = NarratorsLook.Yours(
+    private fun Copy.asYours(found: Recordings.Found) = NarratorsLook.Yours(
         Voice.Narrator(id),
         narrator,
         minutes,
-        saved != null,
-        told.find { it.narrator == narrator }?.score()
+        when {
+            saved != null -> NarratorsLook.Place.Phone
+            else -> found.libraries[source]?.let(NarratorsLook.Place::Free) ?: NarratorsLook.Place.Server
+        },
+        found.told.find { it.narrator == narrator }?.score()
     )
 
     private fun ScoreDetails.Narration.score() = NarrationScore(score, ratings)

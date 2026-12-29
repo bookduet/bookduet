@@ -89,7 +89,7 @@ class ServerNarrations internal constructor(
     private fun narrated(book: ShelfBook, voice: ReadingVoice.OnServer, all: List<ReadingVoice.OnServer>) =
         Narrating(voice.source, checkNotNull(book.keyIn(voice.source)), voice.voice).let { narrating ->
             files.asked(narrating).forEach { save(Task(book.work.id, narrating, it)) }
-            combine(chapters(narrating), states, removed) { chapters, now, _ ->
+            combine(chapters(narrating), states, removed) { (chapters, server), now, _ ->
                 val line = lineOf(chapters)
                 Narrated(
                     voice.source,
@@ -104,16 +104,20 @@ class ServerNarrations internal constructor(
                             line.startOf(index),
                             state ?: now[Task(book.work.id, narrating, chapter.number)] ?: State.OnServer
                         )
-                    }
+                    },
+                    server
                 )
             }
         }
 
+    internal data class Listed(val chapters: List<Narration.Chapter>, val by: Narrated.Server)
+
     /** The chapters as they were known, then as the server has them now. */
-    internal fun chapters(narrating: Narrating): Flow<List<Narration.Chapter>> = flow {
+    internal fun chapters(narrating: Narrating): Flow<Listed> = flow {
         val question = with(narrating) { "narration?$source?$key?$voice" }
         val known = answers.to(question).first()?.let { Json.decodeFromString<List<Known>>(it.body) }
-        if (known != null) emit(known.map { Narration.Chapter(it.number, it.title, it.minutes, it.made) })
+            ?.map { Narration.Chapter(it.number, it.title, it.minutes, it.made) }
+        if (known != null) emit(Listed(known, Narrated.Server.Asked))
         try {
             val now = files.narration(narrating.source).chapters(narrating.key, narrating.voice)
             answers.put(
@@ -123,9 +127,11 @@ class ServerNarrations internal constructor(
                     clock.millis()
                 )
             )
-            emit(now)
+            emit(Listed(now, Narrated.Server.There))
+        } catch (problem: SourceProblem.NotFound) {
+            emit(Listed(known ?: throw problem, Narrated.Server.Gone))
         } catch (problem: SourceProblem) {
-            if (known == null) throw problem
+            emit(Listed(known ?: throw problem, Narrated.Server.Away))
         }
     }
 
@@ -201,7 +207,7 @@ internal suspend fun ServerNarrations.chaptersOf(
 ): Pair<Narrating, List<Narration.Chapter>> {
     val key = book.keyIn(voice.source) ?: throw SourceProblem.NotFound()
     val narrating = Narrating(voice.source, key, voice.voice)
-    return narrating to chapters(narrating).first()
+    return narrating to chapters(narrating).first().chapters
 }
 
 internal fun ShelfBook.language(): String = work.language ?: Locale.getDefault().language

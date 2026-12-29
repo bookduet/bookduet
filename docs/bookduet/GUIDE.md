@@ -19,7 +19,7 @@ One book that is in several places is shown once, with its text and its recordin
 ## Read and listen
 
 - Tap the middle of the page for the controls. Play is at the bottom: hold it to choose who reads.
-- A book with a recording goes on from the page you are on, and the page follows the voice. Without a recording the phone reads the book aloud, or your server makes an AI voice, if it is set up for that. Comics, scanned pages and books locked by a shop have no text to read: "Listen" is grey and says why. PDFs need Android 15.
+- A book with a recording goes on from the page you are on, and the page follows the voice. Without one, "Listen" shows where to get an audiobook: free from LibriVox, or in the shops you use. The phone can also read the book aloud, or your server with an AI voice ([give the server voices](#give-the-server-voices)). Comics, scanned pages and books locked by a shop have no text to read: without an audiobook to get, "Listen" is grey and says why. PDFs need Android 15.
 - Turning a page while the voice reads leaves the voice where it is. "Back to the voice" returns to it.
 - Look, font and page width are under Aa. On an unfolded phone there are two pages. Change that for one evening, for one book, or for all in Settings, Page.
 
@@ -61,6 +61,13 @@ docker build --build-arg APP_VERSION=$(git describe --tags --exact-match 2>/dev/
 Then follow [BookOrbit's steps](../../README.md#quick-start-docker) with `bookduet` as the image. Set `BOOK_REQUEST_ENCRYPTION_KEY` too: without it the server can't keep the key of a site such as Hardcover.
 
 To reach it from outside your home, a private network such as Tailscale is the simplest way.
+
+### Give the server voices
+
+The server makes AI voices with any speech service that speaks OpenAI's audio API, such as [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI). On the server's website open Settings, Admin, Text-to-Speech:
+
+1. Choose "Add provider" and give the address of the service, for example `http://kokoro:8880/v1`.
+2. Choose "Manage voices" and add each voice with its language. The app offers a voice only for books in that language.
 
 ## Something is wrong
 

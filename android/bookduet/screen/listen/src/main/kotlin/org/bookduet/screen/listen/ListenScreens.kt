@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.bookduet.library.FreeBook
 import org.bookduet.library.ListenChoices
 import org.bookduet.library.ListenChoices.Reader
 import org.bookduet.library.Listening
@@ -49,6 +50,8 @@ import org.bookduet.nav.Go
 import org.bookduet.nav.LocalOutside
 import org.bookduet.nav.Screens
 import org.bookduet.nav.To
+import org.bookduet.nav.listen
+import org.bookduet.server.Offer
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Books
 import org.bookduet.store.Mark
@@ -306,19 +309,28 @@ class ListenScreens internal constructor(
         val outside = LocalOutside.current
         val messages = LocalMessages.current
         val resources = LocalResources.current
-        NarratorsScreen(
-            look ?: return,
-            { keep { narrators.choose(work, it) } },
-            { go.to(To.AiVoice(work)) },
-            {
-                if (outside.open(it.address)) {
-                    go.to(To.BackFromShop(BookRef.Yours(work), it.shop))
-                } else {
-                    messages.say(resources.getString(R.string.open_failed, it.address))
-                }
-            },
-            go::back
-        )
+        val shown = look ?: return
+        val taps = object : NarratorsTaps {
+            private fun open(address: String) = outside.open(address).also {
+                if (!it) messages.say(resources.getString(R.string.open_failed, address))
+            }
+            override fun choose(voice: Voice) = keep { narrators.choose(work, voice) }
+            override fun aiVoice() = go.to(To.AiVoice(work))
+            override fun how(why: NarratorsLook.Why) {
+                if (why == NarratorsLook.Why.NoServer) go.to(To.WhatServerAdds) else open(HowToGiveVoices)
+            }
+            override fun get(reading: FreeBook) = keep { narrators.get(work, reading) }
+            override fun shop(offer: Offer) {
+                if (open(offer.address)) go.to(To.BackFromShop(BookRef.Yours(work), offer.name))
+            }
+            override fun country() = go.to(To.Country)
+            override fun listen() {
+                listening.play(work, shown.chosen)
+                go.listen(work, shown.hasText)
+            }
+            override fun back() = go.back()
+        }
+        NarratorsScreen(shown, taps)
     }
 
     @Composable
@@ -362,6 +374,8 @@ class ListenScreens internal constructor(
         /** Android's screen for its voices, which has no name of its own in the SDK. */
         const val SpeechSettings = "com.android.settings.TTS_SETTINGS"
         const val MillisPerMinute = 60_000L
+        const val HowToGiveVoices =
+            "https://github.com/bookduet/bookduet/blob/main/docs/bookduet/GUIDE.md#give-the-server-voices"
         val NoVoices = VoicesFor(emptyList(), emptyList(), null, all = false)
         val DefaultLanguage: String get() = Locale.getDefault().language
     }

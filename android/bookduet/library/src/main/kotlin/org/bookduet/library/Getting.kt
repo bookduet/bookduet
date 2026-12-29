@@ -1,4 +1,4 @@
-package org.bookduet.screen.book
+package org.bookduet.library
 
 import dev.zacsweers.metro.Inject
 import kotlin.time.Duration.Companion.seconds
@@ -8,10 +8,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.bookduet.library.FreeBook
-import org.bookduet.library.FreeBooks
-import org.bookduet.library.toHear
-import org.bookduet.library.toRead
 import org.bookduet.sources.Saver
 import org.bookduet.store.Books
 import org.bookduet.store.Copy

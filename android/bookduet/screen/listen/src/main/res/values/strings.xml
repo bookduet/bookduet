@@ -87,8 +87,42 @@
     <string name="narration_ratings">narration, %1$s</string>
     <string name="buy">Buy</string>
     <string name="ai_voice">AI voice</string>
-    <string name="made_on_server">Made on your server, save by chapter</string>
-    <string name="try_it">Try</string>
+    <string name="change">Change</string>
+    <string name="or_a_voice">Or a voice</string>
+    <string name="ai_asking">Asking your server</string>
+    <string name="ai_needs_server">Needs a server of your own</string>
+    <!-- "Your server has no English voice yet" -->
+    <string name="ai_no_voice">Your server has no %1$s voice yet</string>
+    <string name="ai_no_text">Your server can\'t read this book</string>
+    <string name="ai_server_away">Your server doesn\'t answer now</string>
+    <plurals name="ai_saved">
+        <item quantity="one">Your server doesn\'t answer now. %1$d chapter is on this phone.</item>
+        <item quantity="other">Your server doesn\'t answer now. %1$d chapters are on this phone.</item>
+    </plurals>
+    <string name="how">How</string>
+    <string name="free_audiobook">Free audiobook</string>
+    <!-- "LibriVox, another" -->
+    <string name="another_reading">%1$s, another</string>
+    <plurals name="more_readings">
+        <item quantity="one">%1$d more reading</item>
+        <item quantity="other">%1$d more readings</item>
+    </plurals>
+    <string name="get">Get</string>
+    <string name="in_shops">In shops</string>
+    <string name="rights_kept">Yours to keep</string>
+    <string name="rights_unprotected">Opens here if not protected</string>
+    <string name="rights_their_app">Their app only</string>
+    <string name="look">Look</string>
+    <plurals name="shops">
+        <item quantity="one">%1$d shop</item>
+        <item quantity="other">%1$d shops</item>
+    </plurals>
+    <plurals name="more_shops">
+        <item quantity="one">%1$d more shop</item>
+        <item quantity="other">%1$d more shops</item>
+    </plurals>
+    <string name="prices_from">The prices are from %1$s.</string>
+    <string name="from_price">From %1$s</string>
     <string name="always_offline">Always works offline</string>
     <string name="narration_note">Narration never changes the book\'s own score.</string>
     <string name="open_failed">No app here can open %1$s</string>

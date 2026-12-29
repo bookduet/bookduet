@@ -13,6 +13,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import okhttp3.Headers
 import okhttp3.Headers.Companion.headersOf
@@ -20,6 +21,9 @@ import org.bookduet.app.World
 import org.bookduet.player.PhoneVoice
 import org.bookduet.player.Speech
 import org.bookduet.server.HasAdvice
+import org.bookduet.server.Offer
+import org.bookduet.server.Offers
+import org.bookduet.server.Rights
 import org.bookduet.sources.Narration
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Source
@@ -38,8 +42,15 @@ fun audioFile(name: String): File = File(context.cacheDir, name).apply {
     checkNotNull(World::class.java.getResourceAsStream("/audio/$name")).use { from -> outputStream().use(from::copyTo) }
 }
 
-/** The reader's server: it has scores, and two voices that read Russian. */
-class DrawnServer(private val world: World) : Source, HasAdvice {
+/** The reader's server: it has scores, and [voices] by the language they read. */
+class DrawnServer(
+    private val world: World,
+    private val voices: Map<String, List<String>> = RussianVoices,
+    /** Why it can't read a book. One that can't be reached doesn't say either which voices it has. */
+    @Volatile var problem: SourceProblem? = null
+) :
+    Source,
+    HasAdvice {
     private val made = mutableSetOf<Int>()
 
     override fun books(): Flow<List<FoundBook>> = flowOf(emptyList())
@@ -51,17 +62,17 @@ class DrawnServer(private val world: World) : Source, HasAdvice {
     override val narration = object : Narration {
         private val sample = Opened.There(world.server.url("/sample"))
 
-        override suspend fun voices(language: String) = if (language != "ru") {
-            emptyList()
-        } else {
-            listOf(
-                Narration.Voice("anna", "Анна", language, "Calm", sample),
-                Narration.Voice("dmitry", "Дмитрий", language, "Deep", sample)
-            )
+        override suspend fun voices(language: String): List<Narration.Voice> {
+            problem?.let { if (it is SourceProblem.Unreachable) throw it }
+            return voices[language].orEmpty().mapIndexed { index, name ->
+                Narration.Voice(name, name, language, listOf("Calm", "Deep")[index], sample)
+            }
         }
 
-        override suspend fun chapters(key: String, voice: String) =
-            (1..3).map { Narration.Chapter(it, "Глава $it", 31, if (it in made) 1.0 else 0.0) }
+        override suspend fun chapters(key: String, voice: String): List<Narration.Chapter> {
+            problem?.let { throw it }
+            return (1..3).map { Narration.Chapter(it, "Глава $it", 31, if (it in made) 1.0 else 0.0) }
+        }
 
         /** The first chapter is quickly made. The others stay as far as the drawing has them. */
         override fun make(key: String, voice: String, chapter: Int): Flow<Double> = flow {
@@ -96,10 +107,53 @@ object DrawnSpeech : Speech {
     }
 }
 
+private val RussianVoices = mapOf("ru" to listOf("Анна", "Дмитрий"))
+
 /** A server that can read aloud, and a phone that can too. */
 val DrawnVoices = World.Part {
-    File(context.filesDir, "narration").deleteRecursively()
+    nothingMade()
     sources[HomeServer.Id] = DrawnServer(this)
+}
+
+private fun nothingMade() = File(context.filesDir, "narration").deleteRecursively()
+
+/** The same for books in English. */
+val EnglishVoices = World.Part {
+    nothingMade()
+    sources[HomeServer.Id] = DrawnServer(this, mapOf("en" to listOf("Arthur", "Eleanor")))
+}
+
+/** A server that could read aloud and has no voices for it. */
+val NoVoicesYet = World.Part { sources[HomeServer.Id] = DrawnServer(this, emptyMap()) }
+
+/** An English book on the server, opened last, that nobody has read aloud yet. Four shops sell it read. */
+val HyperionToRead = World.Part {
+    val text = listOf(FoundFile("epub", 1_100_000))
+    val hyperion = FoundBook("hyperion", "Hyperion", "Dan Simmons", text, language = "en")
+    database.books().add(HomeServer.Id, listOf(hyperion), day(2))
+    reading("Hyperion") { it.copy(openedAt = day(24, 22)) }
+    database.books().setScore(work("Hyperion"), 4.3, 10_000, at = clock.millis())
+    inShops("£12.99")
+}
+
+/** A book that LibriVox has twice, read by two people, and four shops sell. */
+val DraculaToHear = World.Part {
+    val dracula = FoundBook("dracula", "Dracula", "Bram Stoker", listOf(FoundFile("epub", 900_000)), language = "en")
+    database.books().add(HomeServer.Id, listOf(dracula), day(2))
+    freeReadings("Dracula", "Bram Stoker", 928, 1025)
+    inShops("£9.99")
+}
+
+/** Four shops have every audiobook. One of them says for how much, and one gives a file. */
+private fun World.inShops(price: String) {
+    val shops = listOf("Audible", "Kobo", "Apple Books", "Libro.fm").map { name ->
+        val rights = if (name == "Libro.fm") Rights.Kept else Rights.TheirAppOnly
+        Offer(name, name, "https://example.org/$name", price.takeIf { name == "Apple Books" }, rights)
+    }
+    network.add(0) { asked ->
+        MockResponse(body = Json.encodeToString(Offers(emptyList(), shops)))
+            .takeIf { asked.url.encodedPath.endsWith("/offers") }
+    }
 }
 
 /** Жизнь Пи is on the phone, to be heard and to be read, and was left at [at] milliseconds. */

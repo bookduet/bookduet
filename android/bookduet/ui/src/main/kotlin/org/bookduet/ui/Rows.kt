@@ -107,6 +107,7 @@ fun SwitchRow(
     }
 }
 
+/** One of several. When it can't be chosen it is grey and says [whyNot], and [end] can still be tapped. */
 @Composable
 fun RadioRow(
     title: String,
@@ -114,15 +115,18 @@ fun RadioRow(
     onChoose: () -> Unit,
     modifier: Modifier = Modifier,
     text: String? = null,
+    whyNot: String? = null,
     below: (@Composable () -> Unit)? = null,
     end: (@Composable RowScope.() -> Unit)? = null
 ) {
+    val enabled = whyNot == null
     PlainRow(
         title,
-        modifier.selectable(chosen, role = Role.RadioButton, onClick = onChoose),
-        text,
-        start = { RadioButton(chosen, onClick = null) },
+        modifier.selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = onChoose),
+        whyNot ?: text,
+        start = { RadioButton(chosen, onClick = null, enabled = enabled) },
         below = below,
+        enabled = enabled,
         end = end
     )
 }

@@ -5,6 +5,7 @@ import java.util.Locale
 import kotlinx.coroutines.flow.first
 import org.bookduet.library.Choices
 import org.bookduet.library.ListenChoices.Reader
+import org.bookduet.library.Narrated
 import org.bookduet.library.Narrated.State
 import org.bookduet.library.ReadingVoice
 import org.bookduet.store.FoundFile
@@ -47,6 +48,29 @@ class ServerNarrationsTest {
         assertThat(states(work).first()).isEqualTo(State.Saved)
         waitFor { narrations.remove(work) }
         assertThat(states(work)).containsExactly(State.OnServer, State.OnServer, State.OnServer)
+    }
+
+    @Test
+    fun `what is remembered is told apart from what the server says now`() {
+        val work = listener.book(FoundFile("epub"))
+        fun said() = waitFor { narrations.of(work).first { it!!.server != Narrated.Server.Asked } }!!
+        assertThat(said().server).isEqualTo(Narrated.Server.There)
+        listener.server.silent = true
+        assertThat(of(work)!!.server).isEqualTo(Narrated.Server.Asked)
+        listener.server.silent = false
+        listener.server.offline = true
+        assertThat(said().server).isEqualTo(Narrated.Server.Away)
+        assertThat(said().chapters).hasSize(3)
+    }
+
+    @Test
+    fun `a server that doesn't answer isn't one without voices`() {
+        listener.server.offline = true
+        fun english() = waitFor { listener.voices.of("en").first { it.all } }
+        assertThat(english().onServer).isEmpty()
+        assertThat(english().away).isTrue()
+        listener.server.offline = false
+        assertThat(english().away).isFalse()
     }
 
     @Test

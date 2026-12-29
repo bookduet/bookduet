@@ -22,6 +22,7 @@ import org.bookduet.library.sync.SyncParts
 import org.bookduet.library.sync.Syncing
 import org.bookduet.ratings.KeptScores
 import org.bookduet.ratings.Ratings
+import org.bookduet.shops.Shops
 import org.bookduet.sources.ServerClocks
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
@@ -52,6 +53,9 @@ internal class TestParts(ratings: Ratings = silent(), tastes: (Tastes) -> Tastes
         silent()
     )
 
+    private val free = FreeBooks(silent(), database.books(), clock)
+    private val country = Country(settings, ApplicationProvider.getApplicationContext())
+
     private fun syncing() = Syncing(
         SyncParts(
             silent(),
@@ -78,14 +82,16 @@ internal class TestParts(ratings: Ratings = silent(), tastes: (Tastes) -> Tastes
         ratings,
         emptySet(),
         syncing(),
-        Country(settings, ApplicationProvider.getApplicationContext())
+        country,
+        Shops(silent(), country),
+        free
     )
 
     val elsewhere = ElsewhereParts(
         database.others(),
         OwnLists(database.lists(), clock),
         SaidOfOthers(database.imports(), database.pastBooks(), clock),
-        FreeBooks(silent(), database.books(), clock),
+        free,
         BroughtFiles(
             ApplicationProvider.getApplicationContext(),
             silent(),

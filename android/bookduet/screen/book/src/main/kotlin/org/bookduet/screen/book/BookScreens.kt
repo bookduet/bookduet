@@ -76,8 +76,9 @@ class BookScreens(
     private fun Yours(book: BookRef.Yours, go: Go) {
         val model = viewModel { BookViewModel(parts, more, book.work) }
         val state by model.state.collectAsStateWithLifecycle()
+        val recorded by model.recorded.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
-        val shown = state ?: return
+        val shown = state?.copy(recorded = recorded) ?: return
         BookScreen(
             shown,
             BookTaps(
