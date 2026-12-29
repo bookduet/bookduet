@@ -41,7 +41,30 @@ export function saysNothingNew(more: string): boolean {
 export const isALaterOne = (more: string) => /^\s*[([]?\s*(?!0*1(?!\d))\d+\s*(?:of|из|\/)\s*\d+\s*[)\]]?\s*$/iu.test(more);
 
 /** "Dune Chronicles": what an album may say behind the name of its first book without being another one. */
-export const isOfASeries = (more: string) => /^\P{L}*(?:trilogy|saga|chronicles|series|cycle|трилогия|сага|хроники|серия|цикл)\P{L}*$/iu.test(more);
+export const isOfASeries = (more: string) => OF_A_SERIES.test(more);
+const OF_A_SERIES = /^[^\p{L}\d]*(?:trilogy|saga|chronicles|series|cycle|трилогия|сага|хроники|серия|цикл)[^\p{L}\d]*$/iu;
+
+/** Whether the volume in the name of a file is one of this title: "Author - Overlord Vol 2", but not "Overlord Vol 2 - The Dark Warrior" for the latter. */
+export function isVolumeOf(title: string, file: string, author: string): boolean {
+  const words = (text: string) =>
+    ` ${
+      text
+        .toLowerCase()
+        .match(/[\p{L}\d]+/gu)
+        ?.join(' ') ?? ''
+    } `;
+  const before = words(file.slice(0, Math.max(0, file.search(VOLUME))));
+  const by = `${words(`by ${author}`)}`;
+  const wanted = words(
+    title
+      .split(/\s+/)
+      .filter((word, at) => at === 0 || !isOfASeries(word))
+      .join(' '),
+  );
+  return (
+    wanted.trim() !== '' && (before.endsWith(wanted) || (author !== '' && before.endsWith(by) && before.slice(0, 1 - by.length).endsWith(wanted)))
+  );
+}
 
 export const withoutParts = (text: string) => text.replace(PART, ' ');
 

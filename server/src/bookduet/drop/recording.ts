@@ -1,5 +1,5 @@
 import { titlesAlike, type Name } from '../works/names';
-import { isALaterOne, isOfAChapter, isOfASeries, saysNothingNew, uncounted, volumeIn, withoutVolumes } from './parts';
+import { isALaterOne, isOfAChapter, isOfASeries, isVolumeOf, saysNothingNew, uncounted, volumeIn, withoutVolumes } from './parts';
 
 /** What there is to know a recording by. */
 interface Given {
@@ -57,7 +57,8 @@ export function recordingOf(given: Given): Recording {
   if (titles.length === 0) titles.push(place.title);
   // "Overlord, Vol. 2.m4b" may be tagged as "Overlord".
   const named = given.file.replace(/\.[^.]+$/, '');
-  const isSaid = titles.some((title) => volumeIn(title) || shopName(title) || titlesAlike(withoutVolumes(named), title) !== 'sure');
+  const isOfIt = (title: string) => isVolumeOf(title, named, author) || titlesAlike(withoutVolumes(named), title) === 'sure';
+  const isSaid = titles.some((title) => volumeIn(title) || shopName(title) || !isOfIt(title));
   const volume = given.alone && !isSaid ? volumeIn(named) : '';
   if (volume) {
     series.push(...titles);

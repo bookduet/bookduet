@@ -52,6 +52,9 @@ describe('Finding the book of a recording', () => {
     ['Дозор 2. Дневной дозор', 'Дозор', 'asked'],
     ['Emma: BBC Radio Full-Cast Drama', 'Emma', 'own'],
     ['Dune: The Graphic Novel', 'Dune', 'asked'],
+    ['Red Rising Series 2', 'Red Rising', 'asked'],
+    ['Red Rising Saga #2', 'Red Rising', 'asked'],
+    ['Дозор цикл 2', 'Дозор', 'asked'],
     ['Foundation Trilogy', 'Foundation', 'joined'],
     ['Dune Chronicles', 'Dune', 'joined'],
   ])('does with album %s and title %s what is safe: %s', (album, title, how) => {
@@ -82,6 +85,18 @@ describe('Finding the book of a recording', () => {
       alone: true,
     });
     expect(decide({ ...called, formats: ['m4b'] }, [inLibrary('Golden Son', 'Pierce Brown')]).how).toBe('joined');
+  });
+
+  it.each([
+    ['Overlord', null, 'Some Author - Overlord Vol 2.m4b', 'asked'],
+    ['Overlord', null, '02 - Overlord Vol 2.m4b', 'asked'],
+    ['Overlord', 'Overlord', 'Some Author. Overlord. Том 2.m4b', 'asked'],
+    ['Overlord', null, 'Overlord by Some Author Vol 2.m4b', 'asked'],
+    ['Overlord Series', null, 'Overlord, Vol. 2.m4b', 'own'],
+    ['Overlord Series', 'Overlord', 'Overlord Vol 2 - The Dark Warrior.m4b', 'asked'],
+  ])('does not take album %s and title %s for the first volume when the file is %s: %s', (album, title, file, how) => {
+    const called = recordingOf({ album, title, author: 'Some Author', file, folder: null, alone: true });
+    expect(decide({ ...called, formats: ['m4b'] }, [inLibrary('Overlord', 'Some Author')]).how).toBe(how);
   });
 
   it('tells volumes apart by the names of their files when their tags do not', () => {
