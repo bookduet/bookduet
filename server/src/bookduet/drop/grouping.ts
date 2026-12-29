@@ -43,8 +43,14 @@ export function mayBelong(path: string, book: readonly AudioFile[], loose: boole
   const isLikeIt = (file: AudioFile) =>
     nameOfAll(file.path) === nameOfAll(path) ||
     (/\d/.test(name) && /\d/.test(stem(file)) && beforeNumber(stem(file)) === beforeNumber(name)) ||
-    (album(file) !== '' && plain(name).startsWith(album(file)));
+    isIn(name, file.album ?? '');
   return book.some(isLikeIt) || (!loose && !book.every(isLong));
+}
+
+/** Whether these words, but for those in brackets, are in a name. */
+function isIn(name: string, words: string): boolean {
+  const wanted = plain(words.replace(/[([][^)\]]*[)\]]/g, ' '));
+  return wanted !== '' && ` ${plain(name)} `.includes(` ${wanted} `);
 }
 
 const beforeNumber = (name: string) => plain(name.split(/\d/)[0]);
@@ -92,7 +98,7 @@ function wholeBooks(files: AudioFile[], loose: boolean): AudioFile[][] {
 /** A file with a whole volume is mostly a book of its own. */
 function byVolume(files: AudioFile[]): AudioFile[][] {
   const volumes = grouped(files, volumeOf);
-  return files.every(isLong) && [...volumes.keys()].filter(Boolean).length > 1 ? [...volumes.values()] : [files];
+  return files.some(isLong) && [...volumes.keys()].filter(Boolean).length > 1 ? [...volumes.values()] : [files];
 }
 
 function areParts(files: AudioFile[], loose: boolean): boolean {

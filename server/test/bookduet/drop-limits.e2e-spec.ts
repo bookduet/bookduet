@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { eq } from 'drizzle-orm';
 import { vi } from 'vitest';
 import type { Drops } from '@bookorbit/types';
 
 import { drops } from '../../src/bookduet/db/schema';
-import { bookDockFiles, bookMetadata, libraries } from '../../src/db/schema';
+import { authors, bookAuthors, bookDockFiles, bookMetadata, libraries } from '../../src/db/schema';
 import { AppSettingsService } from '../../src/modules/app-settings/app-settings.service';
 import { BookDockFinalizeService } from '../../src/modules/book-dock/book-dock-finalize.service';
 import { createDropWorld, type DropWorld } from './drop-world';
@@ -121,6 +121,23 @@ describe('The drop folder, and what the owner can put right', () => {
     await writeFile(world.inDrop('Coverless/cover.jpg'), 'another');
     await until(async () => expect(await world.told('Coverless')).toMatchObject([{ how: 'own' }]));
     expect(existsSync(world.inDrop('Coverless/cover.jpg'))).toBe(true);
+  }, 60_000);
+
+  it('reads the names in old Russian tags', async () => {
+    await world.record(world.inDrop('plain.mp3'), {});
+    const tag = Buffer.alloc(128);
+    tag.write('TAG');
+    Buffer.from([0xd1, 0xea, 0xe0, 0xe7, 0xea, 0xe0]).copy(tag, 33); // Its artist is "Сказка", in windows-1251.
+    const sound = await readFile(world.inDrop('plain.mp3'));
+    // Without the newer kind of tags that stands before the sound.
+    const newer = 10 + sound.subarray(6, 10).reduce((size, byte) => size * 128 + byte, 0);
+    await writeFile(world.inDrop('Курочка.mp3'), Buffer.concat([sound.subarray(newer), tag]));
+    await rm(world.inDrop('plain.mp3'));
+    await until(async () => expect(await world.told('Курочка')).toHaveLength(1));
+    const [{ bookId }] = await world.told('Курочка');
+    const by = world.db.select({ name: authors.name }).from(authors).innerJoin(bookAuthors, eq(bookAuthors.authorId, authors.id));
+    expect(await by.where(eq(bookAuthors.bookId, bookId!))).toEqual([{ name: 'Сказка' }]);
+    expect((await world.filesOf(bookId!))[0]).toContain('/Сказка/');
   }, 60_000);
 
   it('still knows its second copies when the folder was away for a while', async () => {

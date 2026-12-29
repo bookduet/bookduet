@@ -161,4 +161,30 @@ describe('Audio files of one folder, told apart as books', () => {
   ])('has %s wait for %s', (one, other) => {
     expect(mayBelong(other, [file(one, 'Emma', 300)], true)).toBe(true);
   });
+
+  it.each([
+    [560, 610, 90],
+    [110, 130, 125],
+  ])('keeps volumes apart although one is short: %s, %s and %s minutes', (...minutes) => {
+    for (const [format, album] of [
+      ['m4b', null],
+      ['m4b', 'Overlord'],
+      ['mp3', null],
+    ] as const) {
+      const volumes = minutes.map((each, n) => file(`Overlord, Vol. ${n + 1}.${format}`, album, each));
+      expect(paths(volumes, true)).toHaveLength(3);
+    }
+  });
+
+  it.each([
+    ['Jane Austen - Emma - Volume One.mp3', 'Jane Austen - Emma - Volume Two.mp3', 'Emma'],
+    ['Лев Толстой - Воскресение - Книга первая.mp3', 'Лев Толстой - Воскресение - Книга вторая.mp3', 'Воскресение'],
+    ['Emma - Volume One.mp3', 'Emma - Volume Two.mp3', 'Emma (Unabridged)'],
+  ])('has %s wait for %s', (one, other, album) => {
+    for (const loose of [true, false]) expect(mayBelong(other, [file(one, album, 300)], loose)).toBe(true);
+  });
+
+  it('waits for no book that only has the letters of its name', () => {
+    expect(mayBelong('Items.mp3', [file('It.mp3', 'It', 300)], true)).toBe(false);
+  });
 });

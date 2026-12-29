@@ -27,7 +27,7 @@ const LATER = new RegExp(
 /** "1965", "64 kbps", "50th Anniversary Edition", "Book 1", "Part 1 of 2" */
 const NOTHING_NEW = new RegExp(
   `^(?:\\d{4}|\\d+\\s*kb\\p{L}*(?:/s)?|(?:.*\\P{L})?(?:edition|издание)|(?:un)?abridged|audiobook|аудиокнига|` +
-    `(?:\\p{L}+\\.?)\\s*${ONE}${OF_ALL})$`,
+    `(?:${WORD}|vol|volume|том|book|книга|chapter|глава|track|трек)\\.?\\s*${ONE}${OF_ALL})$`,
   'iu',
 );
 
@@ -39,6 +39,9 @@ export function saysNothingNew(more: string): boolean {
 
 /** " (2 of 3)" */
 export const isALaterOne = (more: string) => /^\s*[([]?\s*(?!0*1(?!\d))\d+\s*(?:of|из|\/)\s*\d+\s*[)\]]?\s*$/iu.test(more);
+
+/** Whether it says that this is a later volume or part: ", Vol. 2", " - Part Two", " 2" */
+export const isLater = (more: string) => LATER.test(more) || isALaterOne(more);
 
 export const withoutParts = (text: string) => text.replace(PART, ' ');
 

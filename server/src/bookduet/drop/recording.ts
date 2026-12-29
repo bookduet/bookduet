@@ -1,5 +1,5 @@
 import { titlesAlike, type Name } from '../works/names';
-import { isALaterOne, isOfAChapter, saysNothingNew, uncounted } from './parts';
+import { isALaterOne, isLater, isOfAChapter, saysNothingNew, uncounted } from './parts';
 
 /** What there is to know a recording by. */
 interface Given {
@@ -51,8 +51,8 @@ export function recordingOf(given: Given): Recording {
   const [album, tagged, author] = [given.album, given.title, given.author].map((text) => bare(readable(text ?? '').trim()));
   const place = fromPath(given.folder ?? given.file.replace(/\.[^.]+$/, ''));
   const own = given.alone && !isOfAChapter(tagged) ? tagged : '';
-  // Of an album and a title that aren't the same, the longer one says which book it is when it begins with the other.
-  const apart = album.toLowerCase().startsWith(own.toLowerCase()) ? [[album], [own]] : [[own], [album]];
+  // An album is mostly named after the series then, as "Dune Chronicles", but "Foundation, Vol. 2" says more than "Foundation".
+  const apart = album.toLowerCase().startsWith(own.toLowerCase()) && isLater(album.slice(own.length)) ? [[album], [own]] : [[own], [album]];
   const [titles, series] = own && album && !areSame(album, own, author) ? apart : [[album, own].filter(Boolean), []];
   if (titles.length === 0) titles.push(place.title);
   const by = author || place.author;
@@ -93,7 +93,7 @@ function fromPath(name: string): { title: string; author: string } {
 }
 
 /** Old Russian tags are in an encoding they don't name, and come out as "Äîñòîåâñêèé". */
-function readable(text: string): string {
+export function readable(text: string): string {
   if (text.includes('\ufffd')) return '';
   const letters = text.replace(/[^\p{L}]/gu, '');
   const strange = letters.replace(/[^À-ÿ¸¨]/g, '');

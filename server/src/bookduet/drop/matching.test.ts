@@ -318,4 +318,23 @@ describe('What a recording is called', () => {
       expect(called({ album: 'Dune', title, author: 'Frank Herbert' })).toMatchObject({ title: 'Dune', hints: [] });
     },
   );
+
+  it.each([
+    ['Foundation Trilogy', 'Foundation'],
+    ['Dune Chronicles', 'Dune'],
+    ['Red Rising Saga', 'Red Rising'],
+  ])('goes by the title when the album %s only names its series', (album, title) => {
+    expect(called({ album, title, author: 'Some Author' })).toMatchObject({ title, names: [{ title }], hints: [{ title: album }] });
+  });
+
+  it.each(['Foundation, Part Two', 'Foundation 2'])('goes by the album %s for a later one', (album) => {
+    expect(called({ album, title: 'Foundation', author: 'Isaac Asimov' })).toMatchObject({ title: album });
+  });
+
+  it.each(['Stone', 'Gemini', 'Day One'])('takes %s behind the name of a series for a book of it', (name) => {
+    expect(called({ album: 'Saga of Fire', title: `Saga of Fire - ${name}`, author: 'Some Author' })).toMatchObject({
+      title: `Saga of Fire - ${name}`,
+      hints: [{ title: 'Saga of Fire' }],
+    });
+  });
 });

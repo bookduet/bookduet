@@ -23,7 +23,7 @@ import { decide, type Decision } from './matching';
 import { markOf, whileFailing } from './marks';
 import { isThere, moveTo, withoutHalves } from './moving';
 import { Patience } from './patience';
-import { recordingOf, type Recording } from './recording';
+import { readable, recordingOf, type Recording } from './recording';
 import { tagsOf, type Tags } from './tags';
 
 const UNREAD = new Set(['pending', 'extracting', 'fetching']);
@@ -309,7 +309,8 @@ export class FilingService {
  * All of it is written down here, as BookOrbit names the folder from more than it says beforehand.
  */
 function described(row: BookDockFileRow, { title, author, names, shop }: Recording): Partial<BookDockFileRow> {
-  const { fetchedMetadata: found, embeddedMetadata: said, selectedMetadata } = row;
+  const { fetchedMetadata: found, selectedMetadata } = row;
+  const said = row.embeddedMetadata && { ...row.embeddedMetadata, authors: row.embeddedMetadata.authors?.map(readable).filter(Boolean) };
   const authors = found?.authors ?? [];
   const isIt = authors.some(
     (by) => sameBook({ names: [...names, { title, author }] }, { names: [{ title: found?.title ?? '', author: by }] }) === 'sure',
