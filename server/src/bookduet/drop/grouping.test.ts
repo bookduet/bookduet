@@ -1,0 +1,59 @@
+import { booksOf, type AudioFile } from './grouping';
+
+const file = (path: string, album: string | null = null, minutes = 60, title: string | null = null): AudioFile => ({
+  path,
+  format: path.split('.').pop()!,
+  album,
+  title,
+  seconds: minutes * 60,
+});
+const paths = (files: AudioFile[]) => booksOf(files).map((book) => book.map((each) => each.path));
+
+describe('Audio files of one folder, told apart as books', () => {
+  it('makes a book of each M4B in a folder of unrelated ones', () => {
+    expect(
+      paths([
+        file('1984_ep7.m4b', '1984', 660),
+        file('AnimalFarm_ep9.m4b', 'Animal Farm', 204),
+        file('TheMist_ep6.m4b', 'The Mist', 72),
+        file('Untagged.m4b', null, 300),
+        file('Other.m4b', null, 300),
+      ]),
+    ).toEqual([['1984_ep7.m4b'], ['AnimalFarm_ep9.m4b'], ['Other.m4b'], ['Untagged.m4b'], ['TheMist_ep6.m4b']]);
+  });
+
+  it('keeps the same recording twice as two, so that the second is found to be there already', () => {
+    expect(paths([file('SimplePath_ep5.m4b', 'The Simple Path', 396), file('SimplePath_ep6.m4b', 'The Simple Path', 396)])).toHaveLength(2);
+    expect(paths([file('Dust.m4b', 'Dust', 726), file('Dust (1).m4b', 'Dust', 726)])).toHaveLength(2);
+  });
+
+  it('joins the parts of one M4B book', () => {
+    expect(paths([file('Dune - Part 1.m4b', 'Dune', 500), file('Dune - Part 2.m4b', 'Dune', 520)])).toHaveLength(1);
+    expect(paths([file('Dune 1.m4b', 'Dune (Disc 1)', 500), file('Dune 2.m4b', 'Dune (Disc 2)', 520)])).toHaveLength(1);
+    expect(paths([file('01.m4b', null, 30), file('02.m4b', null, 41)])).toHaveLength(1);
+  });
+
+  it('joins short M4B chapters whatever they are called, and keeps whole books of one series apart', () => {
+    expect(paths([file('01 The Riddle House.m4b', 'Goblet', 40), file('02 The Scar.m4b', 'Goblet', 35)])).toHaveLength(1);
+    expect(paths([file('Odyssey I.m4b', 'Odyssey of the West', 516), file('Odyssey IV.m4b', 'Odyssey of the West', 492)])).toHaveLength(2);
+  });
+
+  it('takes a folder of MP3s for one book, however badly it is tagged', () => {
+    const jazz = [1, 2, 3].map((n) => file(`0${n}.mp3`, n < 3 ? 'Jazz: The First Hundred Years' : 'How To Listen To Jazz', 30));
+    expect(paths(jazz)).toHaveLength(1);
+    expect(paths([file('Koshkin dom - 1.mp3'), file('Koshkin dom - 2.mp3')])).toHaveLength(1);
+    expect(paths([file('Lisa_i_drozd.mp3'), file('Kurochka_Ryaba.mp3')])).toHaveLength(1);
+  });
+
+  it('tells MP3s apart when each says it is another book', () => {
+    expect(paths([file('a.mp3', 'Emma', 600), file('b.mp3', 'Persuasion', 500)])).toHaveLength(2);
+    expect(paths([file('a.mp3', 'Emma (CD 1)', 60), file('b.mp3', 'Emma (CD 2)', 60)])).toHaveLength(1);
+  });
+
+  it('does not mix formats', () => {
+    expect(paths([file('Emma.m4b', 'Emma', 600), file('01.mp3', 'Emma', 30), file('02.mp3', 'Emma', 30)])).toEqual([
+      ['01.mp3', '02.mp3'],
+      ['Emma.m4b'],
+    ]);
+  });
+});
