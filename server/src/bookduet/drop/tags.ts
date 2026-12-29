@@ -28,19 +28,9 @@ const ENCRYPTED = new Set(['aavd', 'drms', 'enca']);
 export async function tagsOf(path: string, ffprobe: string): Promise<Tags | 'locked' | 'broken'> {
   if (/\.(?:aa|aaxc)$/i.test(path)) return 'locked';
   await mustBeMovable(path);
-  let probe: Probe;
-  try {
-    const { stdout } = await promisify(execFile)(ffprobe, ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', path], {
-      timeout: 60_000,
-      killSignal: 'SIGKILL',
-      maxBuffer: 16 * 1024 * 1024,
-    });
-    probe = JSON.parse(stdout) as Probe;
-  } catch (error) {
-    // Only when ffprobe looked at the file and gave up is the file at fault.
-    if (typeof (error as { code?: unknown }).code === 'number') return /\.aax$/i.test(path) ? 'locked' : 'broken';
-    throw error;
-  }
+  // Some MP3s begin like a WAV, and players play them all the same.
+  const probe = (await probed(path, ffprobe)) ?? (/\.mp3$/i.test(path) ? await probed(path, ffprobe, ['-f', 'mp3']) : null);
+  if (!probe) return /\.aax$/i.test(path) ? 'locked' : 'broken';
   // An M4B may show a picture for each chapter, which looks like a film.
   const isWrapped = /\.(?:mp4|aax)$/i.test(path);
   const audio = probe.streams?.find((stream) => stream.codec_type === 'audio');
@@ -53,6 +43,21 @@ export async function tagsOf(path: string, ffprobe: string): Promise<Tags | 'loc
   );
   const tag = (...names: string[]) => names.map((name) => all.get(name)).find(Boolean) ?? null;
   return { album: tag('album'), title: tag('title'), author: tag('album_artist', 'albumartist', 'artist'), seconds };
+}
+
+/** Nothing when ffprobe looked at the file and gave up: only then is the file at fault. */
+async function probed(path: string, ffprobe: string, as: string[] = []): Promise<Probe | null> {
+  try {
+    const { stdout } = await promisify(execFile)(ffprobe, ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', ...as, path], {
+      timeout: 60_000,
+      killSignal: 'SIGKILL',
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    return JSON.parse(stdout) as Probe;
+  } catch (error) {
+    if (typeof (error as { code?: unknown }).code === 'number') return null;
+    throw error;
+  }
 }
 
 const isFilm = (stream: NonNullable<Probe['streams']>[number]) =>
