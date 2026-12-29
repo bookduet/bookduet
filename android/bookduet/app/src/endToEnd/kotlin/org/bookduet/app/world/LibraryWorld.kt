@@ -150,6 +150,11 @@ val UnratedAcademy = World.Part {
         val isAbout = request.target.endsWith("/bookduet/score") && "The Academy" in request.body!!.utf8()
         MockResponse(code = 404).takeIf { isAbout }
     }
+    // Where a shop has a recording, the page says so instead of naming the voice.
+    network.add(0) { request ->
+        val isAbout = request.target.endsWith("/bookduet/offers") && "The Academy" in request.body!!.utf8()
+        MockResponse(body = Json.encodeToString(Offers(emptyList(), emptyList()))).takeIf { isAbout }
+    }
     network.add(0) { request ->
         if (!request.target.endsWith("/bookduet/sites")) return@add null
         serverTold += "sites" to request.body!!.utf8()

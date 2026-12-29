@@ -61,8 +61,11 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `taste`                                | History, likes, suggestions                                               |
 | `places`                               | One place per device in each book, and whether the book is finished       |
 | `backup`                               | The last copy of what each app holds, and an older one                    |
+| `voices`                               | Says a sentence with an AI voice, and keeps the sound                     |
 
 What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else.
+
+The app takes a book of any format apart and asks `voices` for one sentence after another, a few ahead. The models run in a program of their own, audio.cpp, started by `docker-compose.voices.yml`. How a language is to be read, where to pause and what to cut, is in a file of rules for each language. A sentence's file is named by its pieces and its voice, so a changed rule makes again only what it changes.
 
 Our tables have their own database schema, migration folder and journal in `db`, and are brought up to date at start. BookOrbit's migration tool skips every migration older than the last one applied, so mixing ours in could make it skip theirs without an error.
 

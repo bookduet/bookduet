@@ -75,7 +75,8 @@ class KeptScoresTest {
         sites.beforeAnswer = { withContext(Dispatchers.Default) { while (seen.isEmpty()) delay(5) } }
         backgroundScope.launch { scores.of(emma.id).collect { seen += it } }
         scores.wanted(listOf(war, emma))
-        assertThat(scores.of(war.id).first { it != Rating.Looking }).isEqualTo(Rating.None)
+        // It may be told that the sites were asked a moment before what they said.
+        scores.of(war.id).first { it == Rating.None }
         assertThat(seen.first()).isEqualTo(Rating.Looking)
         assertThat(seen).doesNotContain(Rating.None)
     }

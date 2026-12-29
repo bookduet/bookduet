@@ -350,3 +350,14 @@ data class BackupSent(
     val replacing: Boolean,
     val body: String
 )
+
+/** GET voices: who can read a book aloud. None when the server has no program for it. */
+@Serializable
+data class Voices(val voices: List<ServerVoice>)
+
+@Serializable
+data class ServerVoice(val id: String, val name: String, val language: String, val about: String)
+
+/** POST voices/{id}/say: answered with the sound of it. */
+@Serializable
+data class Say(val text: String)
