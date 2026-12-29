@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { chmod, copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { eq, like } from 'drizzle-orm';
 import { vi } from 'vitest';
@@ -60,6 +60,18 @@ describe('The drop folder, when it has to try again', () => {
     expect(basename(dirname(files[0]))).toBe('Alone Here');
     const known = await world.db.select({ title: bookMetadata.title }).from(bookMetadata);
     expect(known.filter(({ title }) => title?.startsWith('Alone Here'))).toEqual([{ title: 'Alone Here' }]);
+  }, 60_000);
+
+  it('leaves no half of a copy in the library, but those that are being written', async () => {
+    await chapters('Halved', { album: 'Halved', artist: 'Some Author' });
+    const [half, other] = [1, 2].map((n) => `.bookorbit-upload-0000000${n}-0000-4000-8000-000000000000.tmp`);
+    const id = await stopAfter('Halved', 2, async () => {
+      const [{ files }] = await world.db.select().from(dropMoves);
+      for (const name of [half, other]) await writeFile(join(dirname(files[0].to), name), 'half');
+      await utimes(join(dirname(files[0].to), half), new Date(0), new Date(0));
+    });
+    const files = await world.filesOf(id);
+    expect((await readdir(dirname(files[0]))).sort()).toEqual([other, '01.mp3', '02.mp3', '03.mp3', '04.mp3']);
   }, 60_000);
 
   it('gives a book its title when it was stopped just before that', async () => {

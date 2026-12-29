@@ -21,7 +21,7 @@ import { causeOf, DropFault, EVENT, reasonOf } from './fault';
 import { folderOf } from './folders';
 import { decide, type Decision } from './matching';
 import { markOf, whileFailing } from './marks';
-import { isThere, moveTo } from './moving';
+import { isThere, moveTo, withoutHalves } from './moving';
 import { Patience } from './patience';
 import { recordingOf, type Recording } from './recording';
 import { tagsOf, type Tags } from './tags';
@@ -111,6 +111,7 @@ export class FilingService {
    * The move is kept then, as the library may know half of the recording by now, and would be asked in vain where it belongs.
    */
   private async isResumed(row: BookDockFileRow, move: Move): Promise<boolean> {
+    await withoutHalves(new Set(move.files.flatMap((file) => [dirname(file.from), dirname(file.to)])));
     const owners = await this.repository.ownersOf(move.files.map((file) => file.to));
     const left = await Promise.all(move.files.map((file) => isThere(file.from, file.size)));
     const [bookId, ...others] = new Set(move.files.map((file) => owners.get(file.to)));

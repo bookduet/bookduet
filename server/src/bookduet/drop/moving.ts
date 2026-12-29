@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
-import { access, stat, unlink } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { access, readdir, stat, unlink } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 import type { UploadStorageService } from '../../modules/upload/upload-storage.service';
 import { DropFault } from './fault';
@@ -9,6 +9,19 @@ import { DropFault } from './fault';
 export async function moveTo(storage: UploadStorageService, from: string, to: string): Promise<void> {
   await storage.linkToPath(from, to);
   await unlink(from);
+}
+
+const HALF = /^\.bookorbit-upload-[\da-f-]{36}\.tmp$/;
+
+/** Takes away what a stop of the server left of copies to another disk. What was written since it started may still grow. */
+export async function withoutHalves(folders: Iterable<string>): Promise<void> {
+  const started = Date.now() - process.uptime() * 1000;
+  for (const folder of folders) {
+    for (const name of (await readdir(folder).catch(() => [])).filter((each) => HALF.test(each))) {
+      const path = join(folder, name);
+      if ((await stat(path)).mtimeMs < started) await unlink(path);
+    }
+  }
 }
 
 /** What may be read but not moved would be copied to the library, and be found in the folder again. */
