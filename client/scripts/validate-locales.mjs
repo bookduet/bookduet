@@ -21,6 +21,12 @@ for (const locale of SUPPORTED_LOCALES) {
   catalogs.set(locale, flattenCatalog(JSON.parse(raw)))
 }
 
+// BookDuet's texts are checked like the others. English stands in for the languages it has none in.
+const ourTexts = path.join(clientRoot, 'src/bookduet/texts')
+for (const file of (await readdir(ourTexts)).filter((name) => name.endsWith('.json'))) {
+  flattenCatalog(JSON.parse(await readFile(path.join(ourTexts, file), 'utf8')), 'bookduet', catalogs.get(path.basename(file, '.json')))
+}
+
 const reference = catalogs.get('en')
 if (!reference) throw new Error('English reference catalog is required')
 

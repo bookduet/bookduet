@@ -5,8 +5,8 @@ import { activateI18nLocale, loadLocaleMessages } from '@/i18n'
 import { api } from '@/lib/api'
 import DropPage from '../DropPage.vue'
 
-const { failure } = vi.hoisted(() => ({ failure: vi.fn() }))
-vi.mock('@/lib/api', async (original) => ({ ...(await original<object>()), api: vi.fn() }))
+const { failure } = vi.hoisted(() => ({ failure: vi.fn<(message: string) => void>() }))
+vi.mock('@/lib/api', async (original) => ({ ...(await original<object>()), api: vi.fn<typeof api>() }))
 vi.mock('vue-sonner', () => ({ toast: { error: failure } }))
 
 const book = (id: number, title: string, formats: string[]) => ({ id, title, authors: ['Terry Pratchett'], formats })
