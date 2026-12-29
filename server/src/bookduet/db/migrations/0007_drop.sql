@@ -19,7 +19,6 @@ CREATE TABLE "bookduet_own"."drops" (
 	"how" text NOT NULL,
 	"book_id" integer,
 	"other_id" integer,
-	"same" boolean,
 	"why" text,
 	CONSTRAINT "drops_mark_unique" UNIQUE("mark")
 );

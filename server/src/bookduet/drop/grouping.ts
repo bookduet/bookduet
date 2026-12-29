@@ -1,5 +1,5 @@
 import { naturalCompare } from '../../common/utils/natural-sort.utils';
-import { ofAllParts, withoutParts } from './parts';
+import { ofAllParts, withoutParts, withoutVolumes } from './parts';
 
 /** An audio file and what its tags say. */
 export interface AudioFile {
@@ -21,7 +21,7 @@ const plain = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 const album = (file: AudioFile) => plain(withoutParts(file.album ?? ''));
-const stem = (file: AudioFile) => (file.path.split('/').pop() ?? '').replace(/\.[^.]+$/, '');
+const stem = (file: Pick<AudioFile, 'path'>) => (file.path.split('/').pop() ?? '').replace(/\.[^.]+$/, '');
 /** "Dune (1)" is a second copy that a browser or a desktop made, and no part. "1984" is a name. */
 const NUMBER = /(?<![(\d])\d{1,3}(?!\d*\))(?!\d)/g;
 /** The same, to ask once. */
@@ -29,6 +29,8 @@ const NUMBERED = new RegExp(NUMBER.source);
 const unnumbered = (text: string) => plain(withoutParts(text).replace(NUMBER, ' '));
 /** Lengths of the same recording from two shops differ by a moment. */
 const A_MOMENT = 2;
+/** What the files of one book have in common in their names. */
+export const nameOfAll = (path: string) => unnumbered(stem({ path }));
 const isLong = (file: AudioFile) => file.seconds >= A_BOOK;
 
 /** The files of one folder as books, each with its files in order. BookOrbit takes all audio in a folder for one book. */
@@ -53,7 +55,7 @@ function chapters(files: AudioFile[]): AudioFile[][] {
   if (twice) return [...named, ...(nameless.length > 0 ? [nameless] : [])];
   if (!files.every(isLong)) return [files];
   // "Emma 3" without an album is of Emma, and "02 Volume Two" of whatever is beside it.
-  const calledAlike = grouped(files, (file) => album(file) || unnumbered(stem(file)));
+  const calledAlike = grouped(files, (file) => album(file) || unnumbered(withoutVolumes(stem(file))));
   return [...calledAlike.keys()].filter(Boolean).length <= 1 ? [files] : [...calledAlike.values()];
 }
 

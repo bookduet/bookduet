@@ -274,6 +274,7 @@ describe('What a recording is called', () => {
   );
 
   it('knows another number for another book', () => {
-    expect(called({ album: 'Foundation', title: 'Foundation 2', author: 'Isaac Asimov' }).title).toBe('Foundation 2');
+    for (const title of ['Foundation 2', 'Foundation 02', 'Foundation, Vol. 2'])
+      expect(called({ album: 'Foundation', title, author: 'Isaac Asimov' }).title).toBe(title);
   });
 });

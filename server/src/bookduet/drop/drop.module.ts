@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
 import { audioToolsConfig, storageConfig } from '../../config/config';
+import { AppSettingsModule } from '../../modules/app-settings/app-settings.module';
 import { BookDockModule } from '../../modules/book-dock/book-dock.module';
 import { MetadataModule } from '../../modules/metadata/metadata.module';
 import { UploadModule } from '../../modules/upload/upload.module';
@@ -18,6 +19,7 @@ import { OwnerService } from './owner.service';
     ConfigModule.forFeature(dropConfig),
     ConfigModule.forFeature(audioToolsConfig),
     ConfigModule.forFeature(storageConfig),
+    AppSettingsModule,
     BookDockModule,
     UploadModule,
     MetadataModule,

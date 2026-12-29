@@ -296,7 +296,7 @@ export const drops = bookduet.table(
   {
     id: serial('id').primaryKey(),
     at: at('at').notNull().defaultNow(),
-    /** Its first file with the size and the time, so that nothing is told twice. */
+    /** Its first file, as `marks.ts` in `drop` writes it, so that nothing is told twice. */
     mark: text('mark').notNull().unique(),
     title: text('title').notNull(),
     author: text('author').notNull(),
@@ -305,8 +305,6 @@ export const drops = bookduet.table(
     bookId: integer('book_id'),
     /** The book it may be the same as. */
     otherId: integer('other_id'),
-    /** What the owner said to that. */
-    same: boolean('same'),
     /** Why it couldn't be filed. */
     why: text('why').$type<DropReason>(),
   },
@@ -319,12 +317,12 @@ export const dropLibrary = bookduet.table('drop_library', {
   libraryId: integer('library_id').notNull(),
 });
 
-/** Where the files of a book go while they are moved. Whatever is here at a start was interrupted. */
+/** Where the files of a book go while they are moved. Whatever is here when a book is looked at anew was interrupted or failed. */
 export const dropMoves = bookduet.table('drop_moves', {
   dockFileId: integer('dock_file_id').primaryKey(),
   files: jsonb('files').$type<{ from: string; to: string; size: number | null }[]>().notNull(),
   /** What is told of it in the end. */
   drop: jsonb('drop').$type<typeof drops.$inferInsert>().notNull(),
-  /** It was interrupted, and its files are where they came from again. */
+  /** Its files went back to where they came from, or are on their way. The library may know some of them by now. */
   isBack: boolean('is_back').notNull(),
 });

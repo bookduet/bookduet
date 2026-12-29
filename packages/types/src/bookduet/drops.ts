@@ -1,11 +1,11 @@
 /** What became of a dropped book. Locked, broken and second copies ("there") stay in the drop folder. */
 export type DropHow = "joined" | "there" | "asked" | "own" | "locked" | "broken" | "failed";
 
-/** Why nothing is taken: no library is chosen, it can't be written to, the drop folder and one that BookOrbit watches overlap, or the library is just being read. */
-export type DropProblem = "library" | "locked" | "inside" | "reading";
+/** Why nothing is taken: no library is chosen, it can't be written to, the drop folder and one that BookOrbit watches overlap, the library is just being read, or BookOrbit's dock is paused. */
+export type DropProblem = "library" | "locked" | "inside" | "reading" | "paused";
 
-/** Why a book couldn't be filed yet: an M4B of the same name is beside an MP4, its file may not be read, or its book has a file of that name. */
-export type DropReason = "beside" | "unreadable" | "taken";
+/** Why a book couldn't be filed yet: an M4B of the same name is beside an MP4, its file may not be read or moved, its book has a file of that name, or the library takes no such files. */
+export type DropReason = "beside" | "unreadable" | "taken" | "format";
 
 export interface DropBook {
   id: number;
@@ -14,7 +14,7 @@ export interface DropBook {
   formats: string[];
 }
 
-/** Whether a recording and a book are the same. */
+/** Whether a dropped book, mostly a recording, and one of the library are the same. */
 export interface DropQuestion {
   id: number;
   dropped: DropBook;
@@ -48,7 +48,7 @@ export interface Drops {
   questions: DropQuestion[];
   /** How many wait. */
   waiting: number;
-  /** What lies in the drop folder and couldn't be filed. */
+  /** What still lies in the drop folder: second copies, and what couldn't be filed. */
   problems: DropReport[];
   /** What became of the others. */
   recent: DropReport[];

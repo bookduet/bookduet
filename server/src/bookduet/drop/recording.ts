@@ -66,7 +66,9 @@ function areSame(album: string, title: string, author: string): boolean {
   const [one, other] = [album, title].map((name) => uncounted(withoutAuthor(shopName(name)?.name ?? name, author)));
   if (titlesAlike(one, other) === 'sure') return true;
   const [short, long] = one.length < other.length ? [one, other] : [other, one];
-  return long.toLowerCase().startsWith(short.toLowerCase()) && /^\s*[-\u2013\u2014([,]/.test(long.slice(short.length));
+  const more = long.slice(short.length);
+  // "Foundation, Vol. 2" is another book.
+  return long.toLowerCase().startsWith(short.toLowerCase()) && /^\s*[-\u2013\u2014([,]/.test(more) && !/\d/.test(more);
 }
 
 /** "Frank Herbert - Dune", "Dune by Frank Herbert" */

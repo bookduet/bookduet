@@ -1,0 +1,117 @@
+import { existsSync } from 'node:fs';
+import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
+import { eq } from 'drizzle-orm';
+import { vi } from 'vitest';
+import type { Drops } from '@bookorbit/types';
+
+import { bookDockFiles, libraries } from '../../src/db/schema';
+import { AppSettingsService } from '../../src/modules/app-settings/app-settings.service';
+import { BookDockFinalizeService } from '../../src/modules/book-dock/book-dock-finalize.service';
+import { createDropWorld, type DropWorld } from './drop-world';
+
+describe('The drop folder, and what the owner can put right', () => {
+  let world: DropWorld;
+
+  const state = async () => (await world.ask('GET', 'drops')).body as Drops;
+  const until = (so: () => Promise<void> | void) =>
+    vi.waitFor(
+      async () => {
+        world.wait();
+        await world.sweep();
+        await so();
+      },
+      { timeout: 20_000, interval: 200 },
+    );
+  const library = (values: Partial<typeof libraries.$inferInsert>) =>
+    world.db.update(libraries).set(values).where(eq(libraries.id, world.library.libraryId));
+
+  beforeAll(async () => {
+    world = await createDropWorld();
+  }, 90_000);
+  afterAll(() => world?.close());
+
+  it('has the folder before there is a library for the books', async () => {
+    await rm(world.drop, { recursive: true });
+    await library({ readOnly: true });
+    await world.sweep();
+    expect(existsSync(world.drop)).toBe(true);
+    await library({ readOnly: false });
+  });
+
+  it('lists a second copy as long as it is in the folder', async () => {
+    await world.shelve('Copied', 'Some Author');
+    await world.record(world.inDrop('one.m4b'), { album: 'Copied', artist: 'Some Author' });
+    await until(async () => expect(await world.told('Copied')).toHaveLength(1));
+    await world.record(world.inDrop('two.m4b'), { album: 'Copied', artist: 'Some Author' }, 700);
+    await until(async () => expect((await state()).problems).toMatchObject([{ title: 'Copied', how: 'there' }]));
+    expect((await state()).recent).toMatchObject([{ title: 'Copied', how: 'joined' }]);
+    await rm(world.inDrop('two.m4b'));
+    expect((await state()).problems).toEqual([]);
+  }, 60_000);
+
+  it('takes nothing it could only copy, and says so', async () => {
+    for (let n = 1; n <= 3; n++) await world.record(world.inDrop(`Rooted/0${n}.mp3`), { album: 'Rooted' });
+    await chmod(world.inDrop('Rooted'), 0o555);
+    await until(async () => expect((await state()).problems).toHaveLength(3));
+    expect((await state()).problems[0]).toMatchObject({ how: 'failed', why: 'unreadable' });
+    await chmod(world.inDrop('Rooted'), 0o755);
+    await until(async () => expect(await world.told('Rooted')).toMatchObject([{ how: 'own' }]));
+    expect((await state()).problems).toEqual([]);
+  }, 60_000);
+
+  it('makes no new books of files that BookOrbit copied but could not take away', async () => {
+    for (let n = 1; n <= 3; n++) await world.record(world.inDrop(`Sticky/0${n}.mp3`), { album: 'Sticky' });
+    const finalizer = world.app.get(BookDockFinalizeService, { strict: false });
+    const finalize = finalizer.finalizeManagedFile.bind(finalizer);
+    const spy = vi.spyOn(finalizer, 'finalizeManagedFile').mockImplementationOnce((async (...given: Parameters<typeof finalize>) => {
+      const done = await finalize(...given);
+      for (let n = 1; n <= 3; n++) await world.record(world.inDrop(`Sticky/0${n}.mp3`), { album: 'Sticky' });
+      return done;
+    }) as never);
+    await until(() => expect(spy).toHaveBeenCalled());
+    spy.mockRestore();
+    for (let n = 0; n < 3; n++) {
+      world.wait();
+      await world.sweep();
+    }
+    expect((await world.told('Sticky')).map((each) => each.how)).toEqual(['own', 'there', 'there', 'there']);
+    await rm(world.inDrop('Sticky'), { recursive: true });
+  }, 60_000);
+
+  it('says that the library takes no such files', async () => {
+    await library({ allowedFormats: ['epub'] });
+    await world.record(world.inDrop('Unwanted.m4b'), { album: 'Unwanted', artist: 'Some Author' });
+    await until(async () => expect((await state()).problems).toMatchObject([{ how: 'failed', why: 'format' }]));
+    await library({ allowedFormats: [] });
+    await until(async () => expect(await world.told('Unwanted')).toMatchObject([{ how: 'own', why: null }]));
+  }, 60_000);
+
+  it('says that the dock is paused', async () => {
+    const settings = world.app.get(AppSettingsService, { strict: false });
+    const spy = vi.spyOn(settings, 'isBookDockPaused').mockResolvedValue(true);
+    expect(await state()).toMatchObject({ problem: 'paused' });
+    spy.mockRestore();
+    expect(await state()).toMatchObject({ problem: null });
+  });
+
+  it('is not stopped by a cover that lies in the folder of the book', async () => {
+    await mkdir(world.inLibrary('Some Author/Coverless'), { recursive: true });
+    await writeFile(world.inLibrary('Some Author/Coverless/cover.jpg'), 'left behind');
+    await world.record(world.inDrop('Coverless/a.m4b'), { album: 'Coverless', artist: 'Some Author' });
+    await writeFile(world.inDrop('Coverless/cover.jpg'), 'another');
+    await until(async () => expect(await world.told('Coverless')).toMatchObject([{ how: 'own' }]));
+    expect(existsSync(world.inDrop('Coverless/cover.jpg'))).toBe(true);
+  }, 60_000);
+
+  it('forgets what somebody threw away on the page of BookOrbit', async () => {
+    await world.record(world.inDrop('Thrown.m4b'), { album: 'Thrown', artist: 'Some Author' });
+    const spy = vi
+      .spyOn(world.app.get(BookDockFinalizeService, { strict: false }), 'finalizeManagedFile')
+      .mockResolvedValue({ success: false } as never);
+    await until(async () => expect((await state()).problems).toMatchObject([{ title: 'Thrown', how: 'failed' }]));
+    spy.mockRestore();
+    await rm(world.inDrop('Thrown.m4b'));
+    await world.db.delete(bookDockFiles).where(eq(bookDockFiles.absolutePath, world.inDrop('Thrown.m4b')));
+    expect((await state()).problems).toEqual([]);
+  }, 60_000);
+});

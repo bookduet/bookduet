@@ -8,17 +8,19 @@ import type { DropProblem } from '@bookorbit/types';
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { audioToolsConfig, storageConfig } from '../../config/config';
+import { AppSettingsService } from '../../modules/app-settings/app-settings.service';
 import { BookDockIngestService } from '../../modules/book-dock/book-dock-ingest.service';
 import { BookDockRepository } from '../../modules/book-dock/book-dock.repository';
 import { classifyFile } from '../../modules/scanner/lib/classify';
 import { UploadDestinationExistsError, UploadStorageService } from '../../modules/upload/upload-storage.service';
 import { dropConfig } from './drop.config';
 import { DropRepository, type Target } from './drop.repository';
-import { DropFault, reasonOf } from './fault';
-import { causeOf, EVENT, FilingService, markOf, whileClosed } from './filing.service';
+import { causeOf, DropFault, EVENT, reasonOf } from './fault';
+import { FilingService } from './filing.service';
+import { markOf, whileFailing } from './marks';
 import { overlap, settledFolders, type Folder, type Found } from './folders';
-import { booksOf, type AudioFile } from './grouping';
-import { moveTo, mustBeReadable } from './moving';
+import { booksOf, nameOfAll, type AudioFile } from './grouping';
+import { moveTo, mustBeMovable } from './moving';
 import { Patience } from './patience';
 import { tagsOf, type Tags } from './tags';
 import { whyUseless } from './texts';
@@ -44,13 +46,13 @@ export class DropService {
     private readonly ingest: BookDockIngestService,
     private readonly filing: FilingService,
     private readonly mover: UploadStorageService,
+    private readonly settings: AppSettingsService,
   ) {}
 
   /** The library the books go to: the one chosen, or the only one there can be. */
   async target(): Promise<Target | DropProblem> {
     const [all, chosen, folders] = await Promise.all([this.repository.libraries(), this.repository.chosen(), this.repository.folders()]);
-    const writable = all.filter((library) => !library.readOnly);
-    const target = writable.find((library) => library.id === chosen) ?? (chosen === null && writable.length === 1 ? writable[0] : null);
+    const target = theOne(all, chosen);
     if (!target) return 'library';
     if ([this.storage.bookDockPath, ...folders].some((path) => overlap(this.config.path, path))) return 'inside';
     const isWritable = await access(target.path, constants.W_OK).then(
@@ -58,6 +60,7 @@ export class DropService {
       () => false,
     );
     if (!isWritable) return 'locked';
+    if (await this.settings.isBookDockPaused()) return 'paused';
     return (await this.repository.isBeingRead(target.id)) ? 'reading' : target;
   }
 
@@ -68,8 +71,9 @@ export class DropService {
     try {
       await this.trying(this.config.path, now, async () => {
         const target = await this.target();
+        // Whoever is asked to choose a library may put books into it already.
+        if (target !== 'inside') await mkdir(this.config.path, { recursive: true });
         if (typeof target === 'string') return;
-        await mkdir(this.config.path, { recursive: true });
         let taken = 0;
         for (const folder of await settledFolders(this.config.path, now)) {
           if (taken < AT_ONCE) await this.trying(`${folder.path}/`, now, async () => void (taken += await this.take(folder, target, now)));
@@ -100,27 +104,26 @@ export class DropService {
     for (const file of folder.wrapped.filter(isNew)) await this.opening(file, now, () => this.unwrap(file));
     let taken = 0;
     for (const file of folder.texts.filter(isNew)) {
-      const why = await this.opening(file, now, () => mustBeReadable(file.path).then(() => whyUseless(file.path, file.format)));
+      const why = await this.opening(file, now, () => mustBeMovable(file.path).then(() => whyUseless(file.path, file.format)));
       if (why) await this.tellUseless(file, why);
       else if (why === null) await this.claim([file], [], target);
       if (why !== undefined) taken++;
     }
     const audio: (AudioFile & Found)[] = [];
-    const unread = new Set<string>();
+    const unread: string[] = [];
     for (const file of folder.audio.filter(isNew)) {
       const tags = this.known.get(markOf(file)) ?? (await this.opening(file, now, () => tagsOf(file.path, this.tools.ffprobePath)));
-      if (typeof tags === 'string') {
-        await this.tellUseless(file, tags);
-        continue;
-      }
-      if (tags) this.known.set(markOf(file), tags);
-      else unread.add(file.path);
-      audio.push({ ...file, ...(tags ?? { album: null, title: null, seconds: 0 }) });
+      if (typeof tags === 'string') await this.tellUseless(file, tags);
+      else if (tags) {
+        this.known.set(markOf(file), tags);
+        audio.push({ ...file, ...tags });
+      } else unread.push(file.path);
     }
     const loose = folder.path === this.config.path;
     const books = booksOf(audio, loose) as (AudioFile & Found)[][];
-    // A book waits until each of its files can be read.
-    for (const book of books.filter((files) => !files.some((file) => unread.has(file.path)))) {
+    // Any book it may be a part of waits for a file that can't be opened: without tags nobody knows which.
+    const waits = (book: Found[]) => unread.some((path) => !loose || book.some((file) => nameOfAll(file.path) === nameOfAll(path)));
+    for (const book of books.filter((files) => !waits(files))) {
       await this.claim(book, books.length === 1 && !loose ? folder.beside : [], target);
       for (const file of book) this.known.delete(markOf(file));
       taken++;
@@ -135,12 +138,12 @@ export class DropService {
     try {
       const seen = await look();
       this.patience.done(mark);
-      await this.repository.untell(whileClosed(file.path));
+      await this.repository.untell(whileFailing(file.path));
       return seen;
     } catch (error) {
       this.patience.failed(mark, now);
       const why = reasonOf(error);
-      if (why) await this.repository.tell({ ...unnamed(file), mark: whileClosed(file.path), how: 'failed', why });
+      if (why) await this.repository.tell({ ...unnamed(file), mark: whileFailing(file.path), how: 'failed', why });
       this.logger.warn(`[${EVENT}] [fail] file="${sanitizeLogValue(basename(file.path))}" ${causeOf(error)} - tried again later`);
       return undefined;
     }
@@ -189,6 +192,12 @@ export class DropService {
     this.logger.warn(`[${EVENT}] [fail] file="${sanitizeLogValue(basename(file.path))}" how=${how} - stays in the drop folder`);
     await this.repository.tell({ ...unnamed(file), how });
   }
+}
+
+/** The library that is chosen, or the only one there can be. */
+export function theOne(libraries: readonly Target[], chosen: number | null): Target | null {
+  const writable = libraries.filter((library) => !library.readOnly);
+  return writable.find(({ id }) => id === chosen) ?? (chosen === null && writable.length === 1 ? writable[0] : null);
 }
 
 const unnamed = (file: Found) => ({ mark: markOf(file), title: basename(file.path), author: '' });

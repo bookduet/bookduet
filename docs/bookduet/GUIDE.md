@@ -60,17 +60,17 @@ docker build --build-arg APP_VERSION=$(git describe --tags --exact-match 2>/dev/
 
 Then follow [BookOrbit's steps](../../README.md#quick-start-docker) with `bookduet` as the image. Set `BOOK_REQUEST_ENCRYPTION_KEY` too: without it the server can't keep the key of a site such as Hardcover.
 
+To reach the server from outside your home, a private network such as Tailscale is the simplest way.
+
 ### Drop books in
 
 The server has one folder for everything new: `drop` in its data folder. Copy ebooks and audiobooks there, single files or folders, in any mixture. A minute after the last file has arrived, each is filed in your library:
 
 - An audiobook goes to its ebook, also when the two spell the title differently. Open the book and press Play.
 - When the server isn't sure, the audiobook becomes a book of its own, which plays at once, and the owner is asked whether the two are the same: Drop folder, in the sidebar of the website.
-- A second copy, a file that can't be opened and one that its shop has encrypted stay in the folder. The same page says so.
+- A second copy, a file that can't be opened and one that its shop has encrypted stay in the folder. The same page says so. If the second copy is another reading that you want too, choose Keep both for it in the Library Dock.
 
-Nothing is deleted or written over. The library must keep a folder for each book, and the server must be allowed to write to it. With more than one such library, choose one on the page. To have the folder somewhere else, mount it into the container and set `BOOKDUET_DROP_PATH` to it. It can't be inside a library.
-
-To reach it from outside your home, a private network such as Tailscale is the simplest way.
+Nothing is deleted or written over. The library must keep a folder for each book, and the server must be allowed to write to it, and to the drop folder. With more than one such library, choose one on the page. To have the folder somewhere else, mount it into the container and set `BOOKDUET_DROP_PATH` to it. It can't be inside a library.
 
 ## Something is wrong
 

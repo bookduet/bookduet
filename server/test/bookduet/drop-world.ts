@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm';
 import { vi } from 'vitest';
 
 import { drops } from '../../src/bookduet/db/schema';
-import { authors, bookAuthors, bookFiles, bookMetadata, books } from '../../src/db/schema';
+import { authors, bookAuthors, bookDockFiles, bookFiles, bookMetadata, books, libraries } from '../../src/db/schema';
 import { seedLibrary } from '../e2e/app-harness';
 
 const installed = createRequire(__filename);
@@ -41,6 +41,9 @@ export async function createDropWorld() {
   const { createWorld } = await import('./world');
   const { DropService: Service } = await import('../../src/bookduet/drop/drop.service');
   const world = await createWorld({ realMetadata: true });
+  // Other tests may have used the same database.
+  await world.db.delete(bookDockFiles);
+  await world.db.delete(libraries);
   const service = world.app.get(Service, { strict: false });
   const { MetadataFetchPipeline } = await import('../../src/modules/metadata-fetch/metadata-fetch-pipeline');
   const online = { sources: {}, providerIds: {}, diagnostics: {}, cache: {} };
@@ -55,11 +58,11 @@ export async function createDropWorld() {
   const inLibrary = (path: string) => join(root, 'library', path);
 
   /** An audio file with these tags. [pitch] makes it another recording. */
-  const record = async (path: string, tags: Record<string, string>, pitch = 440) => {
+  const record = async (path: string, tags: Record<string, string>, pitch = 440, seconds = 2) => {
     await mkdir(dirname(path), { recursive: true });
     const said = Object.entries(tags).flatMap(([name, value]) => ['-metadata', `${name}=${value}`]);
     const codec = path.endsWith('.mp3') ? ['-c:a', 'libmp3lame'] : ['-c:a', 'aac', '-f', 'mp4'];
-    await promisify(execFile)(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=${pitch}:duration=2`, ...said, ...codec, path]);
+    await promisify(execFile)(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=${pitch}:duration=${seconds}`, ...said, ...codec, path]);
   };
 
   /** A book as Calibre keeps it: a folder of its own, with a cover and a description beside it. */

@@ -65,7 +65,7 @@ What the app and the server say to each other is in [api](api/): one sample for 
 
 What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else.
 
-The drop folder is looked at every 20 seconds. `folders` finds what is copied to the end, `grouping` says which files are one book, `recording` what it is called, and `matching` which book of the library it belongs to: pure functions but the first. BookOrbit's Book Dock then reads and files it, so a dropped book ends up exactly as one that BookOrbit filed. Nothing is ever deleted or written over: what can't be filed stays in the folder. Only a sure match joins. An unsure one is filed alone, and the owner is asked on the page in `client/src/bookduet/drop/`.
+The drop folder is looked at every 20 seconds. `folders` finds what is copied to the end, and `grouping` says which files are one book. BookOrbit's Book Dock reads it. Then `recording` says what it is called and `matching` which book of the library it belongs to, and the Book Dock files it there, so a dropped book ends up exactly as one that BookOrbit filed. Nothing is ever deleted or written over: what can't be filed stays in the folder. Only a sure match joins. An unsure one is filed alone, and the owner is asked on the page in `client/src/bookduet/drop/`.
 
 Our tables have their own database schema, migration folder and journal in `db`, and are brought up to date at start. BookOrbit's migration tool skips every migration older than the last one applied, so mixing ours in could make it skip theirs without an error.
 

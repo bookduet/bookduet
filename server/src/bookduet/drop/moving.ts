@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
-import { constants, createReadStream } from 'node:fs';
+import { constants } from 'node:fs';
 import { access, stat, unlink } from 'node:fs/promises';
-import { pipeline } from 'node:stream/promises';
+import { dirname } from 'node:path';
 
 import type { UploadStorageService } from '../../modules/upload/upload-storage.service';
 import { DropFault } from './fault';
@@ -12,11 +11,15 @@ export async function moveTo(storage: UploadStorageService, from: string, to: st
   await unlink(from);
 }
 
-export async function mustBeReadable(path: string): Promise<void> {
-  await access(path, constants.R_OK).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'EACCES' || error.code === 'EPERM') throw new DropFault('unreadable', 'The server may not read this file');
-    throw error;
-  });
+/** What may be read but not moved would be copied to the library, and be found in the folder again. */
+export async function mustBeMovable(path: string): Promise<void> {
+  try {
+    await access(path, constants.R_OK);
+    await access(dirname(path), constants.W_OK);
+  } catch (error) {
+    if (!['EACCES', 'EPERM', 'EROFS'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+    throw new DropFault('unreadable', 'The server may not read or move this file');
+  }
 }
 
 export async function isThere(path: string, size: number | null): Promise<boolean> {
@@ -27,15 +30,4 @@ export async function isThere(path: string, size: number | null): Promise<boolea
     if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return false;
     throw error;
   }
-}
-
-export async function areEqual(one: string, other: string): Promise<boolean> {
-  const [a, b] = await Promise.all([one, other].map(digest));
-  return a === b;
-}
-
-async function digest(path: string): Promise<string> {
-  const hash = createHash('sha256');
-  await pipeline(createReadStream(path), hash);
-  return hash.digest('hex');
 }

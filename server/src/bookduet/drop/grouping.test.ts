@@ -117,6 +117,16 @@ describe('Audio files of one folder, told apart as books', () => {
     expect(paths([file('01 Emma.mp3', null, 300), file('02 Persuasion.mp3', null, 310)])).toHaveLength(2);
   });
 
+  it('keeps the volumes of a series apart', () => {
+    const [one, two] = ['Overlord, Vol. 1', 'Overlord, Vol. 2'];
+    for (const loose of [true, false]) {
+      expect(paths([file(`${one}.m4b`, one, 560, one), file(`${two}.m4b`, two, 610, two)], loose)).toHaveLength(2);
+      expect(paths([file('Overlord 1.mp3', one, 560), file('Overlord 2.mp3', two, 610)], loose)).toHaveLength(2);
+    }
+    const chapters = [1, 2].flatMap((volume) => [1, 2].map((n) => file(`Overlord v${volume} - 0${n}.mp3`, volume === 1 ? one : two, 30)));
+    expect(paths(chapters, true).map((book) => book.length)).toEqual([2, 2]);
+  });
+
   it('does not join loose M4Bs over a number in their names', () => {
     expect(paths([file('12 Angry Men.m4b', null, 118), file('3 Little Pigs.m4b', null, 10)], true)).toHaveLength(2);
   });

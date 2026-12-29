@@ -1,12 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { rmdir, stat, unlink } from 'node:fs/promises';
+import { readdir, rmdir, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
 import type { BookDockMetadata } from '@bookorbit/types';
 
-import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { computeContentHash } from '../../common/utils/file-move.utils';
 import { audioToolsConfig } from '../../config/config';
-import type { BookDockFileRow } from '../../db/schema';
+import type { BookDockFileRow, BookDockUnitFileRow } from '../../db/schema';
 import { BookDockFinalizeService, mergeBookDockMetadata } from '../../modules/book-dock/book-dock-finalize.service';
 import { BookDockIngestService } from '../../modules/book-dock/book-dock-ingest.service';
 import { BookDockRepository } from '../../modules/book-dock/book-dock.repository';
@@ -17,15 +17,15 @@ import { UploadValidatorService } from '../../modules/upload/upload-validator.se
 import { sameBook } from '../works/names';
 import { dropConfig } from './drop.config';
 import { DropRepository, type Move, type NewDrop, type Target } from './drop.repository';
-import { DropFault, reasonOf } from './fault';
-import { folderOf, type Found } from './folders';
+import { causeOf, DropFault, EVENT, reasonOf } from './fault';
+import { folderOf } from './folders';
 import { decide, type Decision } from './matching';
-import { areEqual, isThere, moveTo } from './moving';
+import { markOf, whileFailing } from './marks';
+import { isThere, moveTo } from './moving';
 import { Patience } from './patience';
 import { recordingOf, type Recording } from './recording';
 import { tagsOf, type Tags } from './tags';
 
-export const EVENT = 'bookduet.drop';
 const UNREAD = new Set(['pending', 'extracting', 'fetching']);
 /** BookOrbit says that it has read a file a moment before it asks the sites about it. */
 const A_MOMENT = 3_000;
@@ -60,7 +60,13 @@ export class FilingService {
   async fileAll(target: Target, now: number): Promise<void> {
     const all = (await this.repository.taken(this.config.path)).filter((row) => this.patience.mayTry(row.id, now));
     const rows: BookDockFileRow[] = [];
-    for (const row of all) await this.trying(row, now, async () => void ((await this.isWhole(row)) && !row.holdReason && rows.push(row)));
+    const [units, moves] = await Promise.all([this.dock.findUnitFilesByDockFileIds(all.map((row) => row.id)), this.repository.moves()]);
+    for (const row of all) {
+      await this.trying(row, now, async () => {
+        const isWhole = await this.isWhole(row, units.get(row.id) ?? [], moves.get(row.id));
+        if (isWhole && !row.holdReason) rows.push(row);
+      });
+    }
 
     const unread = rows.filter((row) => UNREAD.has(row.status));
     const isStuck = unread.length > 0 && rows.every((row) => now - row.updatedAt.getTime() > STUCK);
@@ -85,16 +91,15 @@ export class FilingService {
   }
 
   /** Whether all its files are where they were. If somebody took one out, what is left is looked at anew. */
-  private async isWhole(row: BookDockFileRow): Promise<boolean> {
-    const move = await this.repository.moveOf(row.id);
+  private async isWhole(row: BookDockFileRow, unit: BookDockUnitFileRow[], move: Move | undefined): Promise<boolean> {
     if (move && (await this.isResumed(row, move))) return false;
-    for (const { from, size } of await this.filesOf(row)) {
+    for (const { from, size } of filesOf(row, unit)) {
       if (await isThere(from, size)) continue;
       await this.dock.deleteById(row.id);
-      await this.repository.untell(whileTrying(row));
+      await this.repository.untell(whileFailing(row.absolutePath));
       return false;
     }
-    const beside = (await this.dock.findUnitFiles(row.id)).filter((file) => file.role !== 'content').map((file) => file.absolutePath);
+    const beside = unit.filter((file) => file.role !== 'content').map((file) => file.absolutePath);
     const gone: string[] = [];
     for (const path of beside) if (!(await isThere(path, null))) gone.push(path);
     if (gone.length > 0) await this.repository.withoutFiles(row.id, gone);
@@ -111,25 +116,35 @@ export class FilingService {
     const [bookId, ...others] = new Set(move.files.map((file) => owners.get(file.to)));
     if (bookId !== undefined && others.length === 0 && !left.includes(true)) {
       // Its details are written last, so they may be missing.
-      if (!(await this.repository.hasTitle(bookId))) await this.metadata.extractAndSave(bookId, move.files[0].to, row.format ?? '');
+      if (!(await this.repository.hasTitle(bookId))) await this.describe(bookId, row, move.files[0].to);
       await this.finish(row, { ...move.drop, bookId }, move.files);
       return true;
     }
-    let isBack = false;
-    for (const [at, { from, to, size }] of move.files.entries()) {
-      if (!(await isThere(to, size))) continue;
-      if (!left[at]) {
-        await moveTo(this.mover, to, from);
-        isBack = true;
-      } else if (await areEqual(from, to)) {
+    const there = await Promise.all(move.files.map((file) => isThere(file.to, file.size)));
+    if (there.includes(true)) {
+      // Said before the first one goes back, as there may be a stop on the way.
+      await this.repository.moving({ ...move, isBack: true });
+      for (const [at, { from, to }] of move.files.entries()) {
+        if (!there[at]) continue;
+        if (!left[at]) await moveTo(this.mover, to, from);
         // Nothing was there before the move, so this is its copy.
-        await unlink(to);
-        isBack ||= owners.has(to);
+        else if ((await computeContentHash(from)) === (await computeContentHash(to))) await unlink(to);
       }
-    }
-    if (!isBack && !move.isBack) await this.repository.moved(row.id);
-    else if (isBack) await this.repository.moving({ ...move, isBack });
+    } else if (!move.isBack) await this.repository.moved(row.id);
     return false;
+  }
+
+  /** What was found out before the stop, over what its file says. */
+  private async describe(bookId: number, row: BookDockFileRow, file: string): Promise<void> {
+    await this.metadata.extractAndSave(bookId, file, row.format ?? '');
+    if (!row.selectedMetadata?.title) return;
+    await this.repository.call(bookId, row.selectedMetadata);
+    const authors = row.selectedMetadata.authors ?? [];
+    if (authors.length > 0)
+      await this.metadata.replaceAuthors(
+        bookId,
+        authors.map((name) => ({ name, sortName: null })),
+      );
   }
 
   private async file(id: number, target: Target): Promise<void> {
@@ -139,7 +154,7 @@ export class FilingService {
     const info = await stat(row.absolutePath);
     const mark = markOf({ path: row.absolutePath, size: info.size, changed: info.ctimeMs });
     if (row.status === 'error' && (await this.repository.told([mark])).has(mark)) return;
-    const files = await this.filesOf(row);
+    const files = filesOf(row, await this.dock.findUnitFiles(id));
     const recording = await this.nameOf(row, files.length);
     const { title, author } = recording;
     const named = { mark, title, author };
@@ -160,6 +175,8 @@ export class FilingService {
     const how = decision.how === 'joined' && !join ? 'asked' : decision.how;
     const drop: NewDrop = { ...named, how, bookId: join?.bookId, otherId: how === 'asked' && 'bookId' in decision ? decision.bookId : null };
     try {
+      const { allowedFormats } = target;
+      if (allowedFormats.length > 0 && !allowedFormats.includes(row.format ?? '')) throw new DropFault('format', 'The library takes no such files');
       const moves = join ? await this.pathsInBook(row, target, files, join) : await this.pathsOfItsOwn(row, target, files, move);
       await this.repository.moving({ dockFileId: id, files: moves, drop, isBack: false });
       if (join) await this.repository.withoutSidecars(id);
@@ -168,7 +185,7 @@ export class FilingService {
       if (!done.success || !done.bookId) throw new Error(done.message ?? 'BookOrbit could not file it');
       await this.finish(row, { ...drop, bookId: done.bookId }, moves);
     } catch (error) {
-      await this.repository.tell({ ...drop, mark: whileTrying(row), how: 'failed', bookId: null, otherId: null, why: reasonOf(error) });
+      await this.repository.tell({ ...drop, mark: whileFailing(row.absolutePath), how: 'failed', bookId: null, otherId: null, why: reasonOf(error) });
       throw error;
     }
   }
@@ -185,11 +202,17 @@ export class FilingService {
     await this.tell(row, drop);
     await this.repository.moved(row.id);
     await this.dock.deleteById(row.id);
+    // BookOrbit goes on when it could copy a file but not take it away. It must not be a new book then.
+    for (const { from, size } of files) {
+      const info = await stat(from).catch(() => null);
+      if (info?.size === size)
+        await this.repository.tell({ ...drop, mark: markOf({ path: from, size: info.size, changed: info.ctimeMs }), how: 'there' });
+    }
     await this.tidy(files.map((file) => dirname(file.from)));
   }
 
   private async tell(row: BookDockFileRow, drop: NewDrop): Promise<void> {
-    await this.repository.untell(whileTrying(row));
+    await this.repository.untell(whileFailing(row.absolutePath));
     this.patience.done(row.id);
     await this.repository.tell({ otherId: null, why: null, ...drop });
     this.logger.log(`[${EVENT}] [end] dockFileId=${row.id} bookId=${drop.bookId ?? 'none'} how=${drop.how} - dropped book looked at`);
@@ -215,7 +238,10 @@ export class FilingService {
       const paths = this.pathsIn(folder, files, basename(to));
       const isFree = (await Promise.all(paths.map((path) => isThere(path.to, null)))).every((is) => !is);
       const there = isFree ? await this.repository.bookIn(target.id, folder) : null;
-      if (isFree && (there === null || (await isHalfOfIt(there)))) return paths;
+      if (!isFree || (there !== null && !(await isHalfOfIt(there)))) continue;
+      // A cover that lies there without a book would be in the way of this one's.
+      if ((await readdir(folder).catch(() => [])).length > 0) await this.repository.withoutSidecars(row.id);
+      return paths;
     }
     throw new Error('Too many books have this name');
   }
@@ -243,15 +269,6 @@ export class FilingService {
         .map((part) => this.validator.sanitizeFilename(part))
         .join('/'),
     );
-  }
-
-  private async filesOf(row: BookDockFileRow): Promise<Files> {
-    const files = (await this.dock.findUnitFiles(row.id)).filter((file) => file.role === 'content');
-    if (files.length === 0) return [{ from: row.absolutePath, size: row.fileSize }];
-    // As BookOrbit moves them.
-    return [...files]
-      .sort((a, b) => Number(b.absolutePath === row.absolutePath) - Number(a.absolutePath === row.absolutePath))
-      .map((file) => ({ from: file.absolutePath, size: file.fileSize }));
   }
 
   private async nameOf(row: BookDockFileRow, files: number): Promise<Recording> {
@@ -310,13 +327,13 @@ function decided({ how, bookId, otherId }: NewDrop): Decision {
   return how === 'asked' && otherId ? { how, bookId: otherId } : { how: 'own' };
 }
 
-/** Its files change as they are moved there and back, so this is what a book is known by until it is filed. */
-const whileTrying = (row: BookDockFileRow) => `taken ${row.id}`;
+function filesOf(row: BookDockFileRow, unit: readonly BookDockUnitFileRow[]): Files {
+  const files = unit.filter((file) => file.role === 'content');
+  if (files.length === 0) return [{ from: row.absolutePath, size: row.fileSize }];
+  // As BookOrbit moves them.
+  return [...files]
+    .sort((a, b) => Number(b.absolutePath === row.absolutePath) - Number(a.absolutePath === row.absolutePath))
+    .map((file) => ({ from: file.absolutePath, size: file.fileSize }));
+}
+
 const isAudio = (row: BookDockFileRow) => isAudioFormat(row.format ?? '');
-export const markOf = ({ path, size, changed }: Pick<Found, 'path' | 'size' | 'changed'>) => `${size} ${Math.round(changed)} ${path}`;
-/** What a file is known by that can't be opened for now, whatever is done about it. */
-export const whileClosed = (path: string) => `failed ${path}`;
-/** The file it is of, unless it was taken already. */
-export const pathOf = (mark: string) => /^(?:\d+ \d+|failed) (.+)$/s.exec(mark)?.[1] ?? null;
-export const causeOf = (error: unknown) =>
-  `errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message.slice(0, 200) : String(error))}"`;

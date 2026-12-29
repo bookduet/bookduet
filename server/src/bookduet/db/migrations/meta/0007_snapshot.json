@@ -1,5 +1,5 @@
 {
-  "id": "8c27c196-6c3d-4e50-98d8-c80ef232794b",
+  "id": "758c7115-21dd-4e45-91a0-4ba6812b144c",
   "prevId": "b77b09e0-1ee7-4cf3-90d0-7d9eadde42b3",
   "version": "7",
   "dialect": "postgresql",
@@ -371,12 +371,6 @@
         "other_id": {
           "name": "other_id",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "same": {
-          "name": "same",
-          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },

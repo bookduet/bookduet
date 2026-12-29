@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
-import { AUDIO_FORMAT_LIST, type DropHow, type DropQuestion, type DropReport } from '@bookorbit/types';
+import { and, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { AUDIO_FORMAT_LIST, type BookDockMetadata, type DropHow, type DropQuestion, type DropReport } from '@bookorbit/types';
 
 import { DB } from '../../db/db.module';
 import {
@@ -29,6 +29,8 @@ export interface Target {
   readOnly: boolean;
   folderId: number;
   path: string;
+  /** All, when it names none. */
+  allowedFormats: string[];
 }
 
 /** "Neil Gaiman, Terry Pratchett" are two, and "Taylor, Dennis" is one. */
@@ -48,7 +50,7 @@ export class DropRepository {
   /** The libraries that can have a text and a recording in one book. */
   async libraries(): Promise<Target[]> {
     const { rows } = await this.db.execute<Record<string, unknown> & Target>(sql`
-      select distinct on (l.id) l.id, l.name, l.read_only as "readOnly", f.id as "folderId", f.path
+      select distinct on (l.id) l.id, l.name, l.read_only as "readOnly", l.allowed_formats as "allowedFormats", f.id as "folderId", f.path
       from public.libraries l join public.library_folders f on f.library_id = l.id
       where l.organization_mode = 'book_per_folder' order by l.id, f.id`);
     return rows;
@@ -135,6 +137,10 @@ export class DropRepository {
     return !!book?.title;
   }
 
+  async call(bookId: number, { title, seriesName, seriesIndex }: BookDockMetadata): Promise<void> {
+    await this.db.update(bookMetadata).set({ title, seriesName, seriesIndex }).where(eq(bookMetadata.bookId, bookId));
+  }
+
   /** Which book each of these files is of, as far as the library knows them. */
   async ownersOf(paths: readonly string[]): Promise<Map<string, number>> {
     const rows = await this.db
@@ -142,6 +148,11 @@ export class DropRepository {
       .from(bookFiles)
       .where(inArray(bookFiles.absolutePath, [...paths]));
     return new Map(rows.map(({ path, bookId }) => [path, bookId]));
+  }
+
+  /** Those that were begun, by what BookOrbit calls the dropped book. */
+  async moves(): Promise<Map<number, Move>> {
+    return new Map((await this.db.select().from(dropMoves)).map((move) => [move.dockFileId, move]));
   }
 
   async moveOf(dockFileId: number): Promise<Move | null> {
@@ -206,7 +217,7 @@ export class DropRepository {
 
   /** Those still waiting for an answer, as long as both books are there and the other hasn't got a recording since. */
   async questions(most: number): Promise<{ questions: DropQuestion[]; waiting: number }> {
-    const isOpen = sql`d.how = 'asked' and d.same is null
+    const isOpen = sql`d.how = 'asked'
       and (select count(*) from ${books} b where b.id in (d.book_id, d.other_id) and b.status = 'present') = 2
       and (select count(distinct f.book_id) from ${bookFiles} f
         where f.book_id in (d.book_id, d.other_id) and f.role = 'content' and lower(f.format) in ${[...AUDIO_FORMAT_LIST]}) < 2`;
@@ -226,14 +237,14 @@ export class DropRepository {
     const [row] = await this.db
       .select()
       .from(drops)
-      .where(and(eq(drops.id, id), eq(drops.how, 'asked'), isNull(drops.same)));
+      .where(and(eq(drops.id, id), eq(drops.how, 'asked')));
     return row ?? null;
   }
 
   async answer(id: number, same: boolean): Promise<void> {
     await this.db
       .update(drops)
-      .set({ same, how: same ? 'joined' : 'own' })
+      .set({ how: same ? 'joined' : 'own' })
       .where(eq(drops.id, id));
   }
 }

@@ -1,14 +1,19 @@
 /** "3", "III", "Three", "третья", as the parts of a book are counted. */
 const COUNT =
-  '(?:\\d+|[ivx]+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|' +
+  '(?:\\d+|[ivx]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third|fourth|fifth|' +
   'перв|втор|треть?|четв[её]рт|пят|шест|седьм|восьм|девят|десят)(?:ая|ый|ой|ья|ий)?(?!\\p{L})';
-const WORD = '(?<!\\p{L})(?:part|pt|vol|volume|dis[ck]|cd|часть|ч|том|т|диск)';
+const WORD = '(?<!\\p{L})(?:part|pt|dis[ck]|cd|часть|ч|диск)';
 const OF_ALL = '(?:\\s*(?:of|из|\\/)\\s*\\d+)?';
-/** "(Disc 1 of 9)", "Part One", "Vol. II", "Часть первая", "первая часть" */
-const PART = new RegExp(`[([]?${WORD}\\.?[\\s_-]*${COUNT}${OF_ALL}[)\\]]?|(?<!\\p{L})${COUNT}\\s+(?:part|часть|том)(?!\\p{L})`, 'giu');
+/** "(Disc 1 of 9)", "Part One", "Pt. II", "Часть первая", "первая часть" */
+const PART = new RegExp(`[([]?${WORD}\\.?[\\s_-]*${COUNT}${OF_ALL}[)\\]]?|(?<!\\p{L})${COUNT}\\s+(?:part|часть)(?!\\p{L})`, 'giu');
 const ROMAN_AT_END = /\s+[ivx]+\s*$/iu;
-const FIRST = new RegExp(`[\\s,:.-]*(?:[([]?${WORD}\\.?\\s*(?:0*1|i|one|first|первая|первый)[)\\]]?|(?<!\\d)0\\d+)\\s*$`, 'iu');
+const FIRST = new RegExp(`[\\s,:.-]*(?:[([]?${WORD}\\.?\\s*(?:0*1|i|one|first|первая|первый)[)\\]]?|(?<!\\d)0+1)\\s*$`, 'iu');
 const NUMBER_BEFORE = /^\s*\d{1,3}(?:\s*[.)-]+\s*|\s+)(?=\p{L})/u;
+
+/** "Volume Two", "Том 1". Volumes are mostly books of their own, so this counts only for files that say nothing else. */
+const VOLUME = new RegExp(`(?<!\\p{L})(?:vol|volume|том)\\.?[\\s_-]*${COUNT}`, 'giu');
+
+export const withoutVolumes = (text: string) => text.replace(VOLUME, ' ');
 
 export const withoutParts = (text: string) => text.replace(PART, ' ');
 

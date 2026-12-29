@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import type { Drops } from '@bookorbit/types';
 
 import { dropMoves, drops } from '../../src/bookduet/db/schema';
+import { DropRepository, type Move } from '../../src/bookduet/drop/drop.repository';
 import { bookMetadata, books, scanJobs } from '../../src/db/schema';
 import { BookDockFinalizeService } from '../../src/modules/book-dock/book-dock-finalize.service';
 import { triggerAndWaitForLibraryScan } from '../e2e/app-harness';
@@ -30,7 +31,7 @@ describe('The drop folder, when it has to try again', () => {
       { timeout: 20_000, interval: 200 },
     );
   /** The server stops as this many files have arrived. */
-  const stopAfter = async (title: string, count: number, then: () => Promise<unknown>) => {
+  const stopAfter = async (title: string, count: number, then: () => Promise<unknown>, how = 'own') => {
     const stop = vi.spyOn(finalizer(), 'finalizeManagedFile').mockImplementationOnce((async () => {
       const [{ files }] = await world.db.select().from(dropMoves);
       for (const { from, to } of files.slice(0, count)) {
@@ -42,7 +43,7 @@ describe('The drop folder, when it has to try again', () => {
     }) as never);
     await until(() => expect(stop).toHaveBeenCalled());
     stop.mockRestore();
-    await until(async () => expect((await world.told(title)).map((each) => each.how)).toEqual(['own']));
+    await until(async () => expect((await world.told(title)).map((each) => each.how)).toEqual([how]));
     return (await world.told(title))[0].bookId!;
   };
   beforeAll(async () => {
@@ -75,6 +76,39 @@ describe('The drop folder, when it has to try again', () => {
     expect(await world.db.select({ title: bookMetadata.title }).from(bookMetadata).where(eq(bookMetadata.bookId, id))).toEqual([
       { title: 'Nameless' },
     ]);
+  }, 60_000);
+
+  it('keeps the author and series it had worked out when it was stopped just before writing them', async () => {
+    await world.record(world.inDrop('Jane Roe - x.m4b'), { album: 'Untold Things: Things, Book 2', artist: 'Jane Roe' });
+    const id = await stopAfter('Untold Things', 1, async () => {
+      await scan();
+      const [{ files }] = await world.db.select().from(dropMoves);
+      const [book] = await world.db
+        .select()
+        .from(books)
+        .where(eq(books.folderPath, dirname(files[0].to)));
+      await world.db.update(bookMetadata).set({ title: null }).where(eq(bookMetadata.bookId, book.id));
+    });
+    const [known] = await world.db.select().from(bookMetadata).where(eq(bookMetadata.bookId, id));
+    expect(known).toMatchObject({ title: 'Untold Things', seriesName: 'Things' });
+  }, 60_000);
+
+  it('knows its book after a second stop, while the files were coming back', async () => {
+    const { id } = await world.shelve('Stopped Twice', 'Some Author');
+    await chapters('Stopped Twice', { album: 'Stopped Twice', artist: 'Some Author' });
+    const repository = world.app.get(DropRepository, { strict: false });
+    const second = async () => {
+      await scan();
+      const moving = repository.moving.bind(repository);
+      const spy = vi.spyOn(repository, 'moving').mockImplementationOnce((async (move: Move) => {
+        await moving(move);
+        for (const { from, to } of move.files.slice(0, 2)) await rename(to, from);
+        spy.mockRestore();
+        throw new Error('stopped again');
+      }) as never);
+    };
+    expect(await stopAfter('Stopped Twice', 2, second, 'joined')).toBe(id);
+    expect((await world.filesOf(id)).filter((file) => file.endsWith('.mp3'))).toHaveLength(4);
   }, 60_000);
 
   it('tries ever more seldom, and says so once', async () => {
@@ -134,6 +168,25 @@ describe('The drop folder, when it has to try again', () => {
     expect(await world.filesOf((await world.told('Whole Only'))[0].bookId!)).toHaveLength(3);
   }, 60_000);
 
+  it.each(['Long Story/', ''])(
+    'waits for a part that cannot be read, in %s',
+    async (folder) => {
+      const title = folder ? 'Long Story' : 'Longer Tale';
+      const part = (n: number) => world.inDrop(`${folder}${title} - Part ${n}.m4b`);
+      for (const n of [1, 2]) await world.record(part(n), { album: title, artist: 'Some Author' }, 300 + n, n * 4);
+      await chmod(part(2), 0);
+      for (let n = 0; n < 2; n++) {
+        world.wait();
+        await world.sweep();
+      }
+      expect(await world.told(title)).toEqual([]);
+      await chmod(part(2), 0o644);
+      await until(async () => expect(await world.told(title)).toMatchObject([{ how: 'own' }]));
+      expect(await world.filesOf((await world.told(title))[0].bookId!)).toHaveLength(2);
+    },
+    60_000,
+  );
+
   it('does without a cover that was taken out again', async () => {
     await world.record(world.inDrop('Covered/a.m4b'), { album: 'Covered', artist: 'Some Author' });
     await writeFile(world.inDrop('Covered/cover.jpg'), 'a picture');
@@ -171,7 +224,7 @@ describe('The drop folder, when it has to try again', () => {
     const answers = await Promise.all([true, false].map((same) => world.ask('POST', `drops/questions/${id}`, { same })));
     expect(answers.map(({ status }) => status)).toEqual([204, 409]);
     const [row] = await world.db.select().from(drops).where(eq(drops.id, id));
-    expect(row).toMatchObject({ same: true, how: 'joined' });
+    expect(row).toMatchObject({ how: 'joined' });
     expect((await state()).recent.find((each) => each.id === id)).toMatchObject({ how: 'joined', bookId: other.id });
   }, 60_000);
 });

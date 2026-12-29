@@ -7,12 +7,14 @@ import type { RequestUser } from '../../common/types/request-user';
 import { BookMergeService } from '../../modules/book-merge/book-merge.service';
 import { dropConfig } from './drop.config';
 import { DropRepository } from './drop.repository';
-import { DropService } from './drop.service';
-import { pathOf } from './filing.service';
+import { DropService, theOne } from './drop.service';
+import { pathOf } from './marks';
 import { isThere } from './moving';
 
 const MOST = 50;
 const MOST_PROBLEMS = 200;
+/** Some of these are gone from the folder by now. */
+const MOST_LOOKED_AT = 2_000;
 /** On the same disk it takes a moment. A longer one goes on by itself, and the question goes away with it. */
 const LONGEST = 20_000;
 const BETWEEN = 200;
@@ -37,11 +39,12 @@ export class OwnerService {
       this.repository.libraries(),
       this.repository.chosen(),
       this.repository.questions(MOST),
-      this.repository.reports(['joined', 'own', 'asked', 'there'], MOST),
-      this.repository.reports(['failed', 'broken', 'locked'], MOST_PROBLEMS),
+      this.repository.reports(['joined', 'own', 'asked'], MOST),
+      this.repository.reports(['there', 'failed', 'broken', 'locked'], MOST_LOOKED_AT),
     ]);
     const libraries = all.filter((library) => !library.readOnly).map(({ id, name }) => ({ id, name }));
-    const library = libraries.find(({ id }) => id === chosen) ?? (chosen === null && libraries.length === 1 ? libraries[0] : null);
+    const one = theOne(all, chosen);
+    const library = one && { id: one.id, name: one.name };
     return {
       path: this.config.path,
       problem: typeof target === 'string' ? target : null,
@@ -49,7 +52,7 @@ export class OwnerService {
       libraries,
       questions,
       waiting,
-      problems: await stillThere(problems),
+      problems: (await stillThere(problems)).slice(0, MOST_PROBLEMS),
       recent: recent.map(shown),
     };
   }
@@ -101,11 +104,7 @@ const shown = ({ id, at, title, author, how, bookId, why }: Marked): DropReport 
 
 /** Whoever took a file out of the folder knows about it. */
 async function stillThere(problems: readonly Marked[]): Promise<DropReport[]> {
-  const isThereStill = async ({ mark }: Marked) => {
-    const path = pathOf(mark);
-    return path === null || isThere(path, null).catch(() => true);
-  };
-  const are = await Promise.all(problems.map(isThereStill));
+  const are = await Promise.all(problems.map(({ mark }) => isThere(pathOf(mark), null).catch(() => true)));
   return problems.filter((_, at) => are[at]).map(shown);
 }
 

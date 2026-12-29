@@ -1,6 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 
+import { isInsideRoot } from '../../common/utils/file-move.utils';
 import { isIgnoredDockEntryName } from '../../modules/book-dock/book-dock-ignored-entries';
 import { classifyFile, isAudioFormat } from '../../modules/scanner/lib/classify';
 import { isDiscDirectory } from '../../modules/scanner/lib/walk';
@@ -77,8 +78,7 @@ async function found(path: string): Promise<Found[]> {
 
 /** Whether one of them is in the other, or they are the same. */
 export function overlap(one: string, other: string): boolean {
-  const isIn = (inner: string, outer: string) => `${inner}/`.startsWith(`${outer.replace(/\/+$/, '')}/`);
-  return isIn(one, other) || isIn(other, one);
+  return resolve(one) === resolve(other) || isInsideRoot(one, other) || isInsideRoot(other, one);
 }
 
 export function folderOf(file: string): string {
