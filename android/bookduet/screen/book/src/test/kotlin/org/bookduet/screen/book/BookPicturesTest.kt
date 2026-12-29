@@ -76,6 +76,18 @@ class BookPicturesTest {
     }
 
     @Test
+    fun `to read and to hear`() = checkPictures("book_recorded") {
+        val toRead = guard.copy(copies = listOf(text))
+        BookScreen(state.copy(book = toRead, recorded = Recorded.For("£12.99")), taps)
+    }
+
+    @Test
+    fun `no voice can read it but there is a recording`() = checkPictures("book_scan_recorded") {
+        val scan = guard.copy(copies = listOf(text.copy(format = "pdf")))
+        BookScreen(state.copy(book = scan, silent = WhySilent.Scan, recorded = Recorded.Free), taps)
+    }
+
+    @Test
     fun finishedAndSaving() = checkPictures("book_finished") {
         val finished = guard.copy(reading = Reading(1, 1.0, finishedAt = 1_786_000_000_000, stars = 4))
         val saving = Saving(2, SavingState.Running, 130_000_000, 310_000_000, 0)

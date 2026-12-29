@@ -11,6 +11,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.bookduet.library.Country
 import org.bookduet.library.FreeBook
+import org.bookduet.library.edition
+import org.bookduet.library.format
+import org.bookduet.library.minutes
 import org.bookduet.library.yearsUntilFree
 import org.bookduet.ui.ActionRow
 import org.bookduet.ui.Heading

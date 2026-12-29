@@ -17,6 +17,7 @@ import org.bookduet.library.Country
 import org.bookduet.library.ShopSite
 import org.bookduet.server.Offer
 import org.bookduet.server.Rights
+import org.bookduet.shops.ShopsWith
 import org.bookduet.store.Other
 import org.bookduet.ui.ActionRow
 import org.bookduet.ui.GoRow

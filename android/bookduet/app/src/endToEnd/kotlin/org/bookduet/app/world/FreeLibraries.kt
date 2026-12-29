@@ -3,6 +3,7 @@
 package org.bookduet.app.world
 
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import mockwebserver3.MockResponse
@@ -66,6 +67,13 @@ val FreeFantasy = World.Part {
 /** The free libraries don't answer. */
 val FreeLibrariesSilent = World.Part { sources.values.filterIsInstance<Library>().forEach { it.silent = true } }
 
+/** LibriVox has [title], read as often as there are [minutes]. */
+internal fun World.freeReadings(title: String, author: String, vararg minutes: Int, language: String = "en") =
+    library("librivox", minutes.map { read(title, author, "Reader of $it", it, language) })
+
+/** How often LibriVox was asked for something. */
+val World.askedLibriVox: Int get() = (sources["librivox"] as Library).asked.get()
+
 private fun World.library(id: String, books: List<FoundBook>) {
     sources[id] = Library(this, books)
 }
@@ -90,6 +98,7 @@ private fun read(title: String, author: String, narrator: String, minutes: Int, 
 
 private class Library(private val world: World, private val all: List<FoundBook>) : Source, Catalogue {
     var silent = false
+    val asked = AtomicInteger()
 
     override val catalogue get() = this
 
@@ -98,6 +107,7 @@ private class Library(private val world: World, private val all: List<FoundBook>
     override suspend fun open(copy: Copy) = Opened.There(world.server.url("/free/${copy.id}.${copy.format}"))
 
     override suspend fun find(text: String, language: String?, audio: Boolean?, limit: Int): List<FoundBook> {
+        asked.incrementAndGet()
         if (silent || world.offline) throw SourceProblem.Unreachable("free.example", null)
         val words = text.lowercase(Locale.ROOT)
         return all.filter {

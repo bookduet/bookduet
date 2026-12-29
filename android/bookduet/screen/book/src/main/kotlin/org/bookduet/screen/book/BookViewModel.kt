@@ -6,17 +6,23 @@ import dev.zacsweers.metro.Inject
 import java.time.Clock
 import java.time.LocalDate
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import org.bookduet.library.Aloud
 import org.bookduet.library.Country
+import org.bookduet.library.FreeBooks
+import org.bookduet.library.FreeEditions
 import org.bookduet.library.Hearing
 import org.bookduet.library.NextReads
 import org.bookduet.library.Opinions
@@ -24,12 +30,17 @@ import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Undo
 import org.bookduet.library.WhySilent
+import org.bookduet.library.editionsOf
 import org.bookduet.library.history.HistoryFormat
 import org.bookduet.library.sync.Syncing
 import org.bookduet.ratings.KeptScores
 import org.bookduet.ratings.Rating
 import org.bookduet.ratings.Ratings
 import org.bookduet.server.Advice
+import org.bookduet.server.bookName
+import org.bookduet.shops.Shops
+import org.bookduet.shops.ShopsWith
+import org.bookduet.shops.cheapest
 import org.bookduet.sources.Saver
 import org.bookduet.sources.SourceKind
 import org.bookduet.sources.Sources
@@ -65,8 +76,18 @@ class BookAdvice(
     val ratings: Ratings,
     val formats: Set<HistoryFormat>,
     val devices: Syncing,
-    val country: Country
+    val country: Country,
+    val shops: Shops,
+    val free: FreeBooks
 )
+
+/** A recording that isn't the reader's. */
+sealed interface Recorded {
+    data object Free : Recorded
+
+    /** The lowest price, as its shop writes it. [asOf] is when it was that, if it isn't sure that it still is. */
+    data class For(val price: String, val asOf: Long? = null) : Recorded
+}
 
 data class BookState(
     val book: ShelfBook,
@@ -78,6 +99,8 @@ data class BookState(
     val heardLast: Boolean = false,
     /** Null for the moment until it is known. */
     val rating: Rating? = null,
+    /** Where a recording is to be had of a book that the reader only has to read. */
+    val recorded: Recorded? = null,
     /** Why nobody can read it aloud, once that is known. */
     val silent: WhySilent? = null,
     /** When a server last said where the other devices are. */
@@ -118,6 +141,32 @@ class BookViewModel(private val parts: BookParts, private val more: BookAdvice, 
     }.combine(silence()) { state, silent -> state?.copy(silent = silent) }
         .combine(rating()) { state, rating -> state?.copy(rating = rating) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
+
+    /**
+     * Only the page asks for it: the menu has no use for what costs shops and free libraries a question. What is known
+     * stays when the page is opened again and nobody answers.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val recorded: StateFlow<Recorded?> = parts.shelf.book(work)
+        .map { it?.work?.bookName()?.takeUnless { _ -> it.hasAudio } }.distinctUntilChanged()
+        .flatMapLatest { name ->
+            if (name == null) return@flatMapLatest flowOf(null)
+            combine(
+                more.shops.with(name).onStart { emit(ShopsWith()) },
+                more.free.editionsOf(name.title, name.author, audio = true, language = name.language)
+                    .onStart { emit(FreeEditions()) },
+                ::recorded
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
+
+    private fun recorded(shops: ShopsWith, free: FreeEditions): Recorded? {
+        val before = recorded.value
+        return when {
+            free.readings.isNotEmpty() || before == Recorded.Free && (free.busy || free.failed) -> Recorded.Free
+            else -> shops.audiobooks.cheapest()?.let { Recorded.For(it, shops.asOf) }
+                ?: before.takeIf { it is Recorded.For && shops.busy }
+        }
+    }
 
     private fun rating(): Flow<Rating?> = more.scores.of(work).onStart<Rating?> { emit(null) }
 

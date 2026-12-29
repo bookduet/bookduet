@@ -39,7 +39,9 @@ data class VoicesFor(
     val onServer: List<ReadingVoice.OnServer>,
     val onPhone: List<ReadingVoice.OnPhone>,
     val chosen: ReadingVoice?,
-    val all: Boolean
+    val all: Boolean,
+    /** Whether a server didn't say now which voices it has. */
+    val away: Boolean = false
 ) {
     /** Why the phone can't read this language. Null when it can, and as long as that isn't known. */
     val phoneSilence: WhySilent? get() = when {
@@ -76,8 +78,14 @@ data class Narrated(
     val source: String,
     val voices: List<ReadingVoice.OnServer>,
     val voice: String,
-    val chapters: List<Chapter>
+    val chapters: List<Chapter>,
+    val server: Server = Server.There
 ) {
+    /** Whether the server says so now, or the phone remembers it. It is [Gone] when it can't read the book any more. */
+    enum class Server { Asked, There, Away, Gone }
+
+    /** Nothing else can be heard than what is on the phone. */
+    val onlySaved: Boolean get() = server == Server.Away || server == Server.Gone
 
     /** [atMillis] is where it starts when this voice plays the book. */
     data class Chapter(val number: Int, val title: String, val minutes: Int?, val atMillis: Long, val state: State)

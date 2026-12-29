@@ -1,4 +1,4 @@
-package org.bookduet.screen.book
+package org.bookduet.library
 
 import android.content.Context
 import androidx.room.Room
@@ -12,8 +12,6 @@ import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import org.bookduet.library.FreeBook
-import org.bookduet.library.FreeBooks
 import org.bookduet.sources.Catalogue
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Saver
@@ -25,7 +23,6 @@ import org.bookduet.store.Copy
 import org.bookduet.store.DuetDatabase
 import org.bookduet.store.FoundBook
 import org.bookduet.store.FoundFile
-import org.bookduet.store.Other
 import org.bookduet.store.Saving
 import org.bookduet.store.SavingState
 import org.junit.After
@@ -64,7 +61,7 @@ class GettingTest {
             book("3", "mp3"),
             book("4", "epub", "Alice for children")
         )
-        val found = free.editionsOf(Other(key = "w", title = "Alice", author = "Lewis Carroll")).last()
+        val found = free.editionsOf("Alice", "Lewis Carroll").last()
         assertThat(found.texts.map { it.found.key }).containsExactly("2", "1").inOrder()
         assertThat(found.readings.map { it.found.key }).containsExactly("3")
         assertThat(found.busy).isFalse()
@@ -92,16 +89,6 @@ class GettingTest {
         assertThat(getting.untilHere(alice) {}).isNotNull()
         saver.saves = { put(it, SavingState.Failed, 0) }
         assertThat(getting.untilHere(alice) {}).isNull()
-    }
-
-    @Test
-    fun `the shops the phone knows by itself are those of the reader's country`() {
-        val book = Other(key = "w", title = "Alice", author = "Lewis Carroll")
-        val french = waysInto(book, "FR")
-        assertThat(french.there).isFalse()
-        assertThat(french.audiobooks.map { it.name }).containsExactly("Audible")
-        assertThat(french.books.first { it.name == "Amazon" }.address).startsWith("https://www.amazon.fr/")
-        assertThat((french.books + french.audiobooks).map { it.price }.toSet()).containsExactly(null)
     }
 
     private suspend fun put(copy: Long, state: SavingState, bytes: Long) =

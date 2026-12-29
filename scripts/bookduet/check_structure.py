@@ -12,7 +12,7 @@ SERVER = "server/src/bookduet"
 
 # What a module may use of ours. "screen" stands for every module in screen/, and so on.
 MAY_USE = {
-    "app": {"ui", "nav", "store", "sources", "file", "library", "server", "player", "ratings", "source", "rating",
+    "app": {"ui", "nav", "store", "sources", "file", "library", "server", "player", "ratings", "shops", "source", "rating",
             "history", "screen"},
     "ui": set(),
     "nav": set(),
@@ -22,13 +22,15 @@ MAY_USE = {
     "library": {"store", "sources"},
     "server": {"store", "sources"},
     "ratings": {"library", "server", "sources", "store"},
+    "shops": {"library", "server"},
     "suggestions": {"ui", "nav", "library", "ratings", "server", "sources", "store"},
     "player": {"file", "library", "sources", "store"},
     # "server" for our own: it says where the app's other half is.
     "source": {"sources", "server"},
     "rating": {"ratings", "server", "sources"},
     "history": {"library", "ratings", "server", "sources", "store"},
-    "screen": {"ui", "nav", "file", "library", "ratings", "server", "sources", "store", "suggestions"},
+    "screen": {"ui", "nav", "file", "library", "ratings", "server", "shops", "sources", "store",
+               "suggestions"},
     "testing": {"ui", "library", "ratings", "server", "sources", "store", "suggestions"},
 }
 # Any module named in a build file, however it is written: project(":x"), project(path = ":x"), over several lines.

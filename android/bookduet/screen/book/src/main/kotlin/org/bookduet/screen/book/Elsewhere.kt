@@ -23,21 +23,19 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import org.bookduet.library.BroughtFiles
 import org.bookduet.library.FreeBooks
+import org.bookduet.library.FreeEditions
 import org.bookduet.library.Listable
 import org.bookduet.library.OwnLists
 import org.bookduet.library.ShelfBook
-import org.bookduet.library.ShopSite
 import org.bookduet.library.Shown
 import org.bookduet.library.Undo
+import org.bookduet.library.editionsOf
 import org.bookduet.library.history.SaidOfOthers
 import org.bookduet.ratings.Rating
 import org.bookduet.server.BookName
 import org.bookduet.server.Offer
-import org.bookduet.server.Offers
-import org.bookduet.server.OffersAsked
-import org.bookduet.server.Rights
-import org.bookduet.server.asked
 import org.bookduet.server.settled
+import org.bookduet.shops.ShopsWith
 import org.bookduet.store.Other
 import org.bookduet.store.Others
 
@@ -52,18 +50,6 @@ class ElsewhereParts(
 )
 
 internal fun Other.bookName() = BookName(title, author, language = language, key = key)
-
-/** Where one can buy a book. */
-data class ShopsWith(
-    val books: List<Offer> = emptyList(),
-    val audiobooks: List<Offer> = emptyList(),
-    /** Whether there is a server to ask. Without one these are only the ways into the shops. */
-    val there: Boolean = true,
-    val busy: Boolean = true,
-    val failed: Boolean = false,
-    /** When the prices were these, if that wasn't now. */
-    val since: Long? = null
-)
 
 data class ElsewhereState(
     val other: Other,
@@ -138,26 +124,9 @@ class ElsewhereModel(
     }.distinctUntilChanged()
 
     private fun free(other: Other): Flow<FreeEditions> =
-        tries.flatMapLatest { elsewhere.free.editionsOf(other) }.onStart { emit(FreeEditions()) }
+        tries.flatMapLatest { elsewhere.free.editionsOf(other.title, other.author, other.key) }
+            .onStart { emit(FreeEditions()) }
             .settled { it.busy && !it.any }
 
-    private fun shops(other: Other): Flow<ShopsWith> =
-        combine(more.country.now, more.advice.there, tries) { country, there, _ -> country to there }
-            .flatMapLatest { (country, there) ->
-                if (!there) return@flatMapLatest flowOf(waysInto(other, country))
-                more.advice.offers(OffersAsked(other.bookName(), country)).asked().map { asked ->
-                    val known = asked.what ?: Offers(emptyList(), emptyList())
-                    val since = asked.told?.at?.takeIf { asked.told?.old == true }
-                    ShopsWith(known.books, known.audiobooks, there = true, asked.busy, asked.failed, since)
-                }
-            }.settled { it.busy && it.books.isEmpty() && it.audiobooks.isEmpty() }
-}
-
-/** The shops whose address the phone knows by itself. What they ask for the book is to be seen there. */
-internal fun waysInto(book: Other, country: String): ShopsWith {
-    val (audio, text) = ShopSite.entries.filter { country in it.countries }.map { site ->
-        val address = site.searchIn(country, "${book.title} ${book.author}")
-        site to Offer(site.shop, site.title, address, rights = Rights.TheirAppOnly)
-    }.partition { it.first == ShopSite.Audible }
-    return ShopsWith(text.map { it.second }, audio.map { it.second }, there = false, busy = false)
+    private fun shops(other: Other): Flow<ShopsWith> = tries.flatMapLatest { more.shops.with(other.bookName()) }
 }

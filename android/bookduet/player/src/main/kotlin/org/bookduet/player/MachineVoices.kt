@@ -64,8 +64,9 @@ class MachineVoices internal constructor(
             phoneVoices(short).onStart<List<ReadingVoice.OnPhone>?> { emit(null) },
             settings.of(ListenChoices.voiceFor(short)),
             settings.of(ListenChoices.Aloud)
-        ) { (onServer, asked), onPhone, chosen, reader ->
-            val all = asked && onPhone != null
+        ) { named, onPhone, chosen, reader ->
+            val onServer = named.voices
+            val all = named.all && onPhone != null
             val allowed = onPhone.orEmpty().filter { it.allowed }
             val own = (onServer + allowed).find { it.id == chosen }
             val server = onServer.firstOrNull()
@@ -73,7 +74,7 @@ class MachineVoices internal constructor(
             val usual = if (reader == ListenChoices.Reader.Server) server ?: phone else phone ?: server
             // Who prefers the phone needn't wait for a server.
             val sure = all || chosen == null && reader == ListenChoices.Reader.Phone && phone != null
-            VoicesFor(onServer, onPhone.orEmpty(), own ?: usual.takeIf { sure }, all)
+            VoicesFor(onServer, onPhone.orEmpty(), own ?: usual.takeIf { sure }, all, named.away)
         }.distinctUntilChanged()
     }
 
@@ -100,12 +101,16 @@ class MachineVoices internal constructor(
         )
     }
 
+    /** The [voices] that the servers have named so far. [away] says that one of them didn't answer. */
+    private class Named(val voices: List<ReadingVoice.OnServer>, val all: Boolean, val away: Boolean = false)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun serverVoices(language: String): Flow<Pair<List<ReadingVoice.OnServer>, Boolean>> =
+    private fun serverVoices(language: String): Flow<Named> =
         servers.flatMapLatest { all ->
             flow {
                 val lists = all.mapValues { (source, _) -> rememberedVoices(source, language) }.toMutableMap()
-                emit(lists.voices() to all.isEmpty())
+                emit(Named(lists.voices(), all.isEmpty()))
+                var away = false
                 all.forEach { (source, narration) ->
                     try {
                         lists[source] = narration.voices(language)
@@ -117,9 +122,10 @@ class MachineVoices internal constructor(
                             }
                     } catch (_: SourceProblem) {
                         // What is remembered will do until the server answers.
+                        away = true
                     }
                 }
-                emit(lists.voices() to true)
+                emit(Named(lists.voices(), all = true, away))
             }
         }
 

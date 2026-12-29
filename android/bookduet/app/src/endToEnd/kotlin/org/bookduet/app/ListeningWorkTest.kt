@@ -55,8 +55,8 @@ class ListeningWorkTest : Checks() {
     fun `who prefers the voice of the phone sees that it reads a book`() =
         walk("D4", set(ListenChoices.Aloud.name, Reader.Phone)) {
             open(To.Narrators(book("Черный маг")))
-            assertThat(soon { isOn("D4", "This phone's voice") == true }).isTrue()
-            assertThat(isOn("D4", "AI voice")).isFalse()
+            assertThat(soon { isOn("D15", "This phone's voice") == true }).isTrue()
+            assertThat(isOn("D15", "AI voice")).isFalse()
         }
 
     @Test
@@ -76,7 +76,7 @@ class ListeningWorkTest : Checks() {
         tap("H11", "Phone voice 2")
         assertThat(soon { isOn("H11", "Phone voice 2") == true }).isTrue()
         open(To.Narrators(book("Черный маг")))
-        assertThat(sees("D4", "Online, gets the text it reads")).isTrue()
+        assertThat(sees("D15", "Online, gets the text it reads")).isTrue()
     }
 
     private object WithOnlineVoice : Speech by DrawnSpeech {

@@ -1,5 +1,7 @@
 package org.bookduet.screen.listen
 
+import java.time.LocalDate
+import org.bookduet.library.FreeBook
 import org.bookduet.library.ListenChoices.Reader
 import org.bookduet.library.Narrated
 import org.bookduet.library.Narrated.State
@@ -8,6 +10,11 @@ import org.bookduet.library.ReadingVoice
 import org.bookduet.library.Voice
 import org.bookduet.library.VoicesFor
 import org.bookduet.library.WhySilent
+import org.bookduet.server.Offer
+import org.bookduet.server.Rights
+import org.bookduet.store.Connected
+import org.bookduet.store.FoundBook
+import org.bookduet.store.FoundFile
 import org.bookduet.testing.checkPictures
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +29,7 @@ class ListenPicturesTest {
         listOf(Playing.Chapter("Глава 30", 0), Playing.Chapter("Глава 31", 600_000)), 1_445_000, 2_617_000, 1f, null
     )
 
-    private object NoTaps : PlayerTaps, ListeningTaps, AiVoiceTaps {
+    private object NoTaps : PlayerTaps, ListeningTaps, AiVoiceTaps, NarratorsTaps {
         override fun back() = Unit
         override fun menu() = Unit
         override fun speed() = Unit
@@ -49,6 +56,12 @@ class ListenPicturesTest {
         override fun stop(chapter: Int) = Unit
         override fun removeAll() = Unit
         override fun listen() = Unit
+        override fun choose(voice: Voice) = Unit
+        override fun aiVoice() = Unit
+        override fun how(why: NarratorsLook.Why) = Unit
+        override fun get(reading: FreeBook) = Unit
+        override fun shop(offer: Offer) = Unit
+        override fun country() = Unit
     }
 
     @Test
@@ -123,47 +136,133 @@ class ListenPicturesTest {
         )
     }
 
+    private fun offer(name: String, price: String? = null, rights: Rights = Rights.TheirAppOnly) =
+        Offer(name, name, "https://example.org/", price, rights)
+
+    private val annaReads = NarratorsLook.AiVoice.Ready(Voice.Server("home", "anna"), "Анна")
+    private val arthurReads = NarratorsLook.AiVoice.Ready(Voice.Server("home", "arthur"), "Arthur")
+    private val shops =
+        listOf(offer("Libro.fm", rights = Rights.Kept), offer("Apple Books", "£12.99"), offer("Audible"), offer("Kobo"))
+    private val hyperion =
+        NarratorsLook(
+            "Hyperion",
+            "en",
+            "GB",
+            shops = shops,
+            ai = arthurReads,
+            fromPhone = true,
+            chosen = arthurReads.voice
+        )
+
+    private fun reading(minutes: Int) = FreeBook(
+        Connected("librivox", "librivox", "LibriVox", addedAt = 1),
+        FoundBook("$minutes", "Dracula", "Bram Stoker", listOf(FoundFile("mp3")), minutes = minutes)
+    )
+
+    private fun narrators(name: String, look: NarratorsLook) = checkPictures(name) { NarratorsScreen(look, NoTaps) }
+
     @Test
-    fun narrators() = checkPictures("narrators") {
-        NarratorsScreen(
-            NarratorsLook(
-                "Белая гвардия",
-                listOf(NarratorsLook.Yours(Voice.Narrator(1), "Первый чтец", 760, false, NarrationScore(4.6, 2_000))),
-                listOf(NarratorsLook.InShop("Второй чтец", 665, "Litres", "", NarrationScore(3.1, 90))),
-                fromServer = true,
-                fromPhone = true,
-                silent = null,
-                chosen = Voice.Narrator(1)
+    fun narrators() = narrators(
+        "narrators",
+        NarratorsLook(
+            "Белая гвардия",
+            "ru",
+            "GB",
+            yours = listOf(
+                NarratorsLook.Yours(
+                    Voice.Narrator(1),
+                    "Первый чтец",
+                    760,
+                    NarratorsLook.Place.Server,
+                    NarrationScore(4.6, 2_000)
+                )
             ),
-            {},
-            {},
-            {},
-            {}
+            inShops = listOf(NarratorsLook.InShop("Второй чтец", 665, offer("Litres"), NarrationScore(3.1, 90))),
+            ai = annaReads,
+            fromPhone = true,
+            chosen = Voice.Narrator(1)
         )
-    }
+    )
 
     @Test
-    fun `narrators of a comic`() = checkPictures("narrators_silent") {
-        val shop = NarratorsLook.InShop("Второй чтец", 665, "Litres", "", NarrationScore(3.1, 90))
-        NarratorsScreen(
-            NarratorsLook("Бэтмен", emptyList(), listOf(shop), false, false, WhySilent.Pictures, null),
-            {},
-            {},
-            {},
-            {}
-        )
-    }
+    fun `narrators to buy`() = narrators("narrators_shops", hyperion)
 
     @Test
-    fun `narrators with an online voice`() = checkPictures("narrators_online") {
-        val phone = ReadingVoice.OnPhone("ru-net", offline = false)
-        NarratorsScreen(
-            NarratorsLook("Черный маг", emptyList(), emptyList(), true, true, null, Voice.Phone, phone),
-            {},
-            {},
-            {},
-            {}
+    fun `narrators for free`() = narrators(
+        "narrators_free",
+        hyperion.copy(title = "Dracula", free = listOf(928, 1025, 700, 800).map(::reading))
+    )
+
+    @Test
+    fun `many rated narrators, and a server that is away`() = narrators(
+        "narrators_rated",
+        hyperion.copy(
+            inShops = (1..5).map {
+                NarratorsLook.InShop("Reader $it", 1200 + it, offer("Audible"), NarrationScore(4.5, 900))
+            },
+            pricesFrom = 1_798_000_000_000,
+            today = LocalDate.of(2026, 12, 29),
+            ai = NarratorsLook.AiVoice.No(NarratorsLook.Why.Away, saved = 3),
+            chosen = Voice.Phone
         )
+    )
+
+    @Test
+    fun `narrators without a server`() = narrators(
+        "narrators_alone",
+        hyperion.copy(
+            shops = listOf(offer("Audible")),
+            ai = NarratorsLook.AiVoice.No(NarratorsLook.Why.NoServer),
+            chosen = Voice.Phone
+        )
+    )
+
+    @Test
+    fun `narrators when no voice knows the language`() = narrators(
+        "narrators_voiceless",
+        hyperion.copy(
+            shops = emptyList(),
+            ai = NarratorsLook.AiVoice.No(NarratorsLook.Why.NoVoice),
+            fromPhone = false,
+            silent = WhySilent.NoVoice,
+            chosen = null
+        )
+    )
+
+    @Test
+    fun `narrators of a comic`() = narrators(
+        "narrators_silent",
+        NarratorsLook(
+            "Бэтмен",
+            "ru",
+            "GB",
+            shops = listOf(offer("Litres", rights = Rights.Kept)),
+            ai = NarratorsLook.AiVoice.No(NarratorsLook.Why.NoText),
+            silent = WhySilent.Pictures
+        )
+    )
+
+    @Test
+    fun `narrators with an online voice`() = narrators(
+        "narrators_online",
+        NarratorsLook(
+            "Черный маг",
+            "ru",
+            "GB",
+            ai = annaReads,
+            fromPhone = true,
+            chosen = Voice.Phone,
+            phoneVoice = ReadingVoice.OnPhone("ru-net", offline = false)
+        )
+    )
+
+    @Test
+    fun `ai voice of a server that is away`() = checkPictures("ai_voice_away") {
+        val chapters = listOf(State.Saved, State.OnServer).mapIndexed { index, state ->
+            Narrated.Chapter(index + 1, "Глава ${index + 1}", 31, index * 1_860_000L, state)
+        }
+        val narrated = Narrated("home", listOf(anna, dmitry), "anna", chapters, Narrated.Server.Away)
+        AiVoiceScreen(AiVoiceLook("Белая гвардия", narrated), NoTaps)
     }
 
     @Test

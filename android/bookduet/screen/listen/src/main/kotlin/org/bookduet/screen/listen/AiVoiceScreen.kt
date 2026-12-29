@@ -57,7 +57,11 @@ fun AiVoiceScreen(look: AiVoiceLook, taps: AiVoiceTaps) {
         when (look.problem) {
             AiVoiceLook.Problem.NoVoice -> item { Note(stringResource(R.string.no_server_voice)) }
             AiVoiceLook.Problem.Away -> item { Note(stringResource(R.string.server_away)) }
-            null -> Unit
+            null -> when (narrated?.server) {
+                Narrated.Server.Away -> item { Note(stringResource(R.string.server_away)) }
+                Narrated.Server.Gone -> item { Note(stringResource(R.string.ai_no_text)) }
+                else -> Unit
+            }
         }
         if (narrated != null) parts(narrated, look.playing, taps)
     }
@@ -73,16 +77,18 @@ private fun LazyListScope.parts(narrated: Narrated, playing: Int?, taps: AiVoice
     item { Heading(stringResource(R.string.save_offline)) }
     items(narrated.chapters.size, { narrated.chapters[it].number }) { index ->
         val chapter = narrated.chapters[index]
-        ChapterRow(chapter, chapter.number == playing, taps)
+        val isPlaying = chapter.number == playing
+        val isOff = narrated.onlySaved && chapter.state != State.Saved && !isPlaying
+        ChapterRow(chapter, isPlaying, isOff, taps)
     }
 }
 
 @Composable
-private fun ChapterRow(chapter: Narrated.Chapter, playing: Boolean, taps: AiVoiceTaps) {
+private fun ChapterRow(chapter: Narrated.Chapter, playing: Boolean, isOff: Boolean, taps: AiVoiceTaps) {
     val state = chapter.state
     PlainRow(
         chapter.title,
-        Modifier.clickable(role = Role.Button, onClick = { taps.chapter(chapter) }),
+        Modifier.clickable(enabled = !isOff, role = Role.Button, onClick = { taps.chapter(chapter) }),
         text = if (playing) stringResource(R.string.playing) else stateText(chapter),
         icon = when {
             playing -> UiR.drawable.ic_pause
@@ -90,13 +96,15 @@ private fun ChapterRow(chapter: Narrated.Chapter, playing: Boolean, taps: AiVoic
             state is State.Coming -> UiR.drawable.ic_voice
             state == State.Waiting -> UiR.drawable.ic_clock
             else -> UiR.drawable.ic_download
-        }
+        },
+        enabled = !isOff
     ) {
         when (state) {
             State.Saved -> Unit
             is State.Coming, State.Waiting -> LinkText(stringResource(R.string.stop), { taps.stop(chapter.number) })
-            State.OnServer, State.Failed ->
+            State.OnServer, State.Failed -> if (!isOff) {
                 LinkText(stringResource(R.string.save), { taps.save(listOf(chapter.number)) })
+            }
         }
     }
 }
@@ -112,7 +120,7 @@ private fun stateText(chapter: Narrated.Chapter): String? = when (val state = ch
 
 @Composable
 private fun Actions(narrated: Narrated, taps: AiVoiceTaps) {
-    MainButton(stringResource(R.string.listen_now), taps::listen)
+    MainButton(stringResource(R.string.listen_now), taps::listen, enabled = narrated.allSaved || !narrated.onlySaved)
     if (narrated.allSaved) {
         SoftButton(stringResource(R.string.remove_saved), taps::removeAll)
     } else {
@@ -120,7 +128,7 @@ private fun Actions(narrated: Narrated, taps: AiVoiceTaps) {
         SoftButton(
             stringResource(R.string.save_whole),
             { taps.save(rest.map { it.number }) },
-            enabled = rest.isNotEmpty()
+            enabled = rest.isNotEmpty() && !narrated.onlySaved
         )
     }
 }

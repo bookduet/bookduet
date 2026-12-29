@@ -15,5 +15,6 @@ fun ActionRow(
     modifier: Modifier = Modifier,
     text: String? = null,
     @DrawableRes icon: Int? = null,
+    below: (@Composable () -> Unit)? = null,
     end: (@Composable RowScope.() -> Unit)? = null
-) = PlainRow(title, modifier.clickable(role = Role.Button, onClick = onClick), text, icon, end = end)
+) = PlainRow(title, modifier.clickable(role = Role.Button, onClick = onClick), text, icon, below = below, end = end)

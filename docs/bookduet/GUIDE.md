@@ -19,7 +19,7 @@ One book that is in several places is shown once, with its text and its recordin
 ## Read and listen
 
 - Tap the middle of the page for the controls. Play is at the bottom: hold it to choose who reads.
-- A book with a recording goes on from the page you are on, and the page follows the voice. Without a recording the phone reads the book aloud, or your server makes an AI voice, if it is set up for that. Comics, scanned pages and books locked by a shop have no text to read: "Listen" is grey and says why. PDFs need Android 15.
+- A book with a recording goes on from the page you are on, and the page follows the voice. Without one, "Listen" shows where to get an audiobook: free from LibriVox, or in the shops you use. The phone can also read the book aloud, or your server with an AI voice ([give the server voices](#give-the-server-voices)). Comics, scanned pages and books locked by a shop have no text to read: without an audiobook to get, "Listen" is grey and says why. PDFs need Android 15.
 - Turning a page while the voice reads leaves the voice where it is. "Back to the voice" returns to it.
 - Look, font and page width are under Aa. On an unfolded phone there are two pages. Change that for one evening, for one book, or for all in Settings, Page.
 
@@ -71,6 +71,13 @@ The server has one folder for everything new: `drop` in its data folder. Copy eb
 - A second copy, a file that can't be opened and one that its shop has encrypted stay in the folder. The same page says so. If the second copy is another reading that you want too, choose Keep both for it in the Library Dock.
 
 Nothing is deleted or written over. The library must keep a folder for each book, and the server must be allowed to write to it, and to the drop folder. With more than one such library, choose one on the page. To have the folder somewhere else, mount it into the container and set `BOOKDUET_DROP_PATH` to it. It can't be inside a library.
+
+### Give the server voices
+
+The server makes AI voices with any speech service that speaks OpenAI's audio API, such as [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI). On the server's website open Settings, Admin, Text-to-Speech:
+
+1. Choose "Add provider" and give the address of the service, for example `http://kokoro:8880/v1`.
+2. Choose "Manage voices" and add each voice with its language. The app offers a voice only for books in that language.
 
 ## Something is wrong
 

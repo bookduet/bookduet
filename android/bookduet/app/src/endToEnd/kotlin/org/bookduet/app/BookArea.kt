@@ -2,18 +2,23 @@ package org.bookduet.app
 
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.bookduet.app.world.DraculaToHear
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.DrawnNarrators
 import org.bookduet.app.world.DrawnVoices
+import org.bookduet.app.world.EnglishVoices
 import org.bookduet.app.world.GuardFetched
 import org.bookduet.app.world.GuardInShops
 import org.bookduet.app.world.HomeServer
+import org.bookduet.app.world.HyperionToRead
+import org.bookduet.app.world.NoVoicesYet
 import org.bookduet.app.world.OtherReaders
 import org.bookduet.app.world.PiHeard
 import org.bookduet.app.world.ReadLately
 import org.bookduet.app.world.UnratedAcademy
 import org.bookduet.app.world.work
 import org.bookduet.nav.To
+import org.bookduet.store.isAudio
 
 object BookArea : Area('D') {
 
@@ -32,6 +37,7 @@ object BookArea : Area('D') {
 
         elsewhere()
         unrated()
+        audiobooks()
 
         tapping("D6", "Not my taste", "keep it out of suggestions") { reading("Белая гвардия")?.notMyTaste == true }
         tapping("D6", "Remove from this phone", "take the server's file from the phone") {
@@ -62,6 +68,29 @@ object BookArea : Area('D') {
         tapping("D8", "Stop", "end the making") { !exists("Being made, 40%") }
         tapping("D8", "Save", "ask for the chapter") { sees("D8", "Waiting for its turn") }
         tapping("D8", "Save the whole book", "ask for the rest") { sees("D8", "Waiting for its turn") }
+    }
+
+    private fun audiobooks() {
+        walkFrom("B2", "D14", OtherReaders, EnglishVoices, HyperionToRead) { tap("B2", "Hyperion") }
+        from("D14", "D15", "Listen")
+        at("D16", DrawnLibrary, EnglishVoices, DraculaToHear) {
+            open(To.Narrators(runBlocking { world.work("Dracula") }))
+        }
+        at("D17", DrawnLibrary, NoVoicesYet, HyperionToRead) {
+            open(To.Narrators(runBlocking { world.work("Hyperion") }))
+        }
+        listOf("D15", "D17").forEach { code ->
+            tapping(code, "2 more shops", "show them") { sees(code, "Kobo") && !exists("2 more shops") }
+        }
+        tapping("D16", "4 shops", "show them") { sees("D16", "Audible") && sees("D16", "£9.99") }
+        // The reading is the reader's own from then on, and read by it is what "Listen now" does.
+        listOf("LibriVox" to "15 h 28 min", "Get" to "15 h 28 min", "LibriVox, another" to "17 h 5 min")
+            .forEach { (label, length) ->
+                tapping("D16", label, "get it, and choose it") {
+                    val copies = runBlocking { world.database.books().copies(world.work("Dracula")) }
+                    copies.count { it.isAudio } == 1 && isOn("D4", length) == true
+                }
+            }
     }
 
     private fun unrated() {
