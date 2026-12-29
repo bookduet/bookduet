@@ -1,4 +1,4 @@
-import type { DropHow } from '@bookorbit/types';
+import type { DropHow, DropReason } from '@bookorbit/types';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -308,7 +308,7 @@ export const drops = bookduet.table(
     /** What the owner said to that. */
     same: boolean('same'),
     /** Why it couldn't be filed. */
-    why: text('why'),
+    why: text('why').$type<DropReason>(),
   },
   (t) => [index('drops_how_idx').on(t.how, t.id)],
 );

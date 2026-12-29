@@ -1,20 +1,22 @@
 import { createHash } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
-import { copyFile, link, mkdir, stat, unlink } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { access, stat, unlink } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 
-/** Moves a file, but never over another one: then it fails with EEXIST. */
-export async function moveTo(from: string, to: string): Promise<void> {
-  await mkdir(dirname(to), { recursive: true });
-  try {
-    await link(from, to);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw error;
-    // Another disk, or one without links.
-    await copyFile(from, to, constants.COPYFILE_EXCL);
-  }
+import type { UploadStorageService } from '../../modules/upload/upload-storage.service';
+import { DropFault } from './fault';
+
+/** Moves a file, but never over another one, and to another disk only as a whole. */
+export async function moveTo(storage: UploadStorageService, from: string, to: string): Promise<void> {
+  await storage.linkToPath(from, to);
   await unlink(from);
+}
+
+export async function mustBeReadable(path: string): Promise<void> {
+  await access(path, constants.R_OK).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'EACCES' || error.code === 'EPERM') throw new DropFault('unreadable', 'The server may not read this file');
+    throw error;
+  });
 }
 
 export async function isThere(path: string, size: number | null): Promise<boolean> {

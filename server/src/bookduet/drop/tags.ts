@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
+import { mustBeReadable } from './moving';
+
 export interface Tags {
   album: string | null;
   title: string | null;
@@ -25,6 +27,7 @@ const ENCRYPTED = new Set(['aavd', 'drms', 'enca']);
 /** What an audio file says about itself, or why it is no use. Fails when that can't be found out now. */
 export async function tagsOf(path: string, ffprobe: string): Promise<Tags | 'locked' | 'broken'> {
   if (/\.(?:aa|aaxc)$/i.test(path)) return 'locked';
+  await mustBeReadable(path);
   let probe: Probe;
   try {
     const { stdout } = await promisify(execFile)(ffprobe, ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', path], {

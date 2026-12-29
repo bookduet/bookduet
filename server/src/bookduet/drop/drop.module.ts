@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 
 import { audioToolsConfig, storageConfig } from '../../config/config';
 import { BookDockModule } from '../../modules/book-dock/book-dock.module';
+import { MetadataModule } from '../../modules/metadata/metadata.module';
 import { UploadModule } from '../../modules/upload/upload.module';
 import { BookMergeModule } from '../../modules/book-merge/book-merge.module';
 import { DropController } from './drop.controller';
@@ -19,6 +20,7 @@ import { OwnerService } from './owner.service';
     ConfigModule.forFeature(storageConfig),
     BookDockModule,
     UploadModule,
+    MetadataModule,
     BookMergeModule,
   ],
   controllers: [DropController],

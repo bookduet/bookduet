@@ -1,9 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { DropQuestion, DropReport } from '@bookorbit/types';
+import { and, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import { AUDIO_FORMAT_LIST, type DropHow, type DropQuestion, type DropReport } from '@bookorbit/types';
 
 import { DB } from '../../db/db.module';
-import { bookDockFiles, bookDockUnitFiles, bookFiles, books, libraryFolders, type BookDockFileRow } from '../../db/schema';
+import {
+  bookDockFiles,
+  bookDockUnitFiles,
+  bookFiles,
+  bookMerges,
+  bookMetadata,
+  books,
+  libraryFolders,
+  scanJobs,
+  type BookDockFileRow,
+} from '../../db/schema';
 import type { Db } from '../db/db';
 import { dropLibrary, dropMoves, drops } from '../db/schema';
 import { bareTitle, type Name } from '../works/names';
@@ -42,6 +52,12 @@ export class DropRepository {
       from public.libraries l join public.library_folders f on f.library_id = l.id
       where l.organization_mode = 'book_per_folder' order by l.id, f.id`);
     return rows;
+  }
+
+  /** While a library is read for the first time, most of its books would be missed. */
+  async isBeingRead(libraryId: number): Promise<boolean> {
+    const running = and(eq(scanJobs.libraryId, libraryId), eq(scanJobs.status, 'running'));
+    return (await this.db.select({ id: scanJobs.id }).from(scanJobs).where(running).limit(1)).length > 0;
   }
 
   /** Every folder of every library. */
@@ -109,6 +125,16 @@ export class DropRepository {
     return book?.id ?? null;
   }
 
+  /** The files the library knows of a book. */
+  async filesOf(bookId: number): Promise<string[]> {
+    return (await this.db.select({ path: bookFiles.absolutePath }).from(bookFiles).where(eq(bookFiles.bookId, bookId))).map((file) => file.path);
+  }
+
+  async hasTitle(bookId: number): Promise<boolean> {
+    const [book] = await this.db.select({ title: bookMetadata.title }).from(bookMetadata).where(eq(bookMetadata.bookId, bookId));
+    return !!book?.title;
+  }
+
   /** Which book each of these files is of, as far as the library knows them. */
   async ownersOf(paths: readonly string[]): Promise<Map<string, number>> {
     const rows = await this.db
@@ -139,12 +165,20 @@ export class DropRepository {
     await this.db.delete(bookDockUnitFiles).where(and(eq(bookDockUnitFiles.dockFileId, dockFileId), sql`${bookDockUnitFiles.role} <> 'content'`));
   }
 
+  /** Covers and descriptions that somebody took out are not waited for. */
+  async withoutFiles(dockFileId: number, paths: readonly string[]): Promise<void> {
+    await this.db
+      .delete(bookDockUnitFiles)
+      .where(and(eq(bookDockUnitFiles.dockFileId, dockFileId), inArray(bookDockUnitFiles.absolutePath, [...paths])));
+  }
+
+  /** Those that nothing more is done about. */
   async told(marks: readonly string[]): Promise<Set<string>> {
     if (marks.length === 0) return new Set();
     const rows = await this.db
       .select({ mark: drops.mark })
       .from(drops)
-      .where(inArray(drops.mark, [...marks]));
+      .where(and(inArray(drops.mark, [...marks]), ne(drops.how, 'failed')));
     return new Set(rows.map((row) => row.mark));
   }
 
@@ -155,27 +189,37 @@ export class DropRepository {
       .onConflictDoUpdate({ target: drops.mark, set: { ...drop, at: new Date() } });
   }
 
-  /** The last ones. The link of a book that was put together with another leads there. */
-  async recent(most: number): Promise<DropReport[]> {
-    const present = (id: unknown) => sql`(select b.id from public.books b where b.id = ${id} and b.status = 'present')`;
-    const { rows } = await this.db.execute<Record<string, unknown> & DropReport>(sql`
-      select id, at, title, author, how, why, coalesce(${present(drops.bookId)}, ${present(drops.otherId)}) as "bookId"
-      from ${drops} order by at desc, id desc limit ${most}`);
+  async untell(mark: string): Promise<void> {
+    await this.db.delete(drops).where(eq(drops.mark, mark));
+  }
+
+  /** The last of these. The link of a book that was put together with another leads there. */
+  async reports(hows: readonly DropHow[], most: number): Promise<(DropReport & { mark: string })[]> {
+    const { rows } = await this.db.execute<Record<string, unknown> & DropReport & { mark: string }>(sql`
+      select d.id, d.at, d.title, d.author, d.why, d.mark, b.id as "bookId", case when d.how = 'asked' and m.source_book_id is not null then 'joined' else d.how end as how
+      from ${drops} d
+        left join ${bookMerges} m on m.source_book_id = d.book_id
+        left join ${books} b on b.id = coalesce(m.target_book_id, d.book_id) and b.status = 'present'
+      where d.how in ${[...hows]} order by d.at desc, d.id desc limit ${most}`);
     return rows.map((row) => ({ ...row, at: new Date(row.at).toISOString() }));
   }
 
-  /** Those still waiting for an answer, as long as both books are there. */
-  async questions(most: number): Promise<DropQuestion[]> {
-    const book = (id: unknown) => sql`(
-      select json_build_object('id', b.id, 'title', coalesce(m.title, ''),
-        'authors', array(select a.name from public.book_authors ba join public.authors a on a.id = ba.author_id where ba.book_id = b.id order by ba.display_order),
-        'formats', array(select distinct lower(f.format) from public.book_files f where f.book_id = b.id and f.role = 'content' and f.format is not null))
-      from public.books b left join public.book_metadata m on m.book_id = b.id where b.id = ${id} and b.status = 'present')`;
-    const { rows } = await this.db.execute<Record<string, unknown> & DropQuestion>(sql`
-      select * from (select ${drops.id} as id, ${book(drops.bookId)} as dropped, ${book(drops.otherId)} as other
-        from ${drops} where ${drops.how} = 'asked' and ${drops.same} is null) asked
-      where dropped is not null and other is not null order by id limit ${most}`);
-    return rows;
+  /** Those still waiting for an answer, as long as both books are there and the other hasn't got a recording since. */
+  async questions(most: number): Promise<{ questions: DropQuestion[]; waiting: number }> {
+    const isOpen = sql`d.how = 'asked' and d.same is null
+      and (select count(*) from ${books} b where b.id in (d.book_id, d.other_id) and b.status = 'present') = 2
+      and (select count(distinct f.book_id) from ${bookFiles} f
+        where f.book_id in (d.book_id, d.other_id) and f.role = 'content' and lower(f.format) in ${[...AUDIO_FORMAT_LIST]}) < 2`;
+    const book = (id: SQL) => sql`(
+      select json_build_object('id', ${id}, 'title', coalesce((select m.title from public.book_metadata m where m.book_id = ${id}), ''),
+        'authors', array(select a.name from public.book_authors ba join public.authors a on a.id = ba.author_id where ba.book_id = ${id} order by ba.display_order),
+        'formats', array(select distinct lower(f.format) from public.book_files f where f.book_id = ${id} and f.role = 'content' and f.format is not null)))`;
+    const [{ rows }, counted] = await Promise.all([
+      this.db.execute<Record<string, unknown> & DropQuestion>(sql`
+        select d.id, ${book(sql`d.book_id`)} as dropped, ${book(sql`d.other_id`)} as other from ${drops} d where ${isOpen} order by d.id limit ${most}`),
+      this.db.execute<Record<string, unknown> & { waiting: number }>(sql`select count(*)::int as waiting from ${drops} d where ${isOpen}`),
+    ]);
+    return { questions: rows, waiting: counted.rows[0].waiting };
   }
 
   async question(id: number): Promise<Drop | null> {
@@ -187,6 +231,9 @@ export class DropRepository {
   }
 
   async answer(id: number, same: boolean): Promise<void> {
-    await this.db.update(drops).set({ same }).where(eq(drops.id, id));
+    await this.db
+      .update(drops)
+      .set({ same, how: same ? 'joined' : 'own' })
+      .where(eq(drops.id, id));
   }
 }

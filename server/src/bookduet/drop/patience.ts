@@ -14,6 +14,7 @@ export class Patience<K> {
     this.waiting.set(key, { wait, until: now + wait });
   }
 
+  /** It worked, so the next fault is a new one. */
   done(key: K): void {
     this.waiting.delete(key);
   }

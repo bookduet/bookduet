@@ -21,6 +21,7 @@ const LATER = 120_000;
 
 /** What the sites say to a search for a book. */
 const ONLINE: Record<string, object> = {
+  'Ninth Wave': { title: 'Ninth Wave', authors: ['Ann First'], seriesName: 'Waves', seriesIndex: 9, publishedYear: 1999 },
   Wraith: { title: 'WRAITH', authors: ['M.R. Forbes'], description: 'A starship is found.' },
   'Город под снегом': { title: 'Шёлковый город под снегом', authors: ['Анна Ладожская'], description: 'Another book.' },
 };

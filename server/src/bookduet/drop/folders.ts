@@ -39,9 +39,10 @@ export async function settledFolders(root: string, now = Date.now()): Promise<Fo
     if (entry.isFile()) loose.push(...(await found(path)));
     if (!entry.isDirectory() || isIgnoredDockEntryName(entry.name)) continue;
     const inside = await walk(path);
-    if (isQuiet(inside, now)) settled.push(...inside.files);
+    // One by one, as there may be more than can be handed over at once.
+    if (isQuiet(inside, now)) for (const file of inside.files) settled.push(file);
   }
-  if (isQuiet({ files: loose, changed: 0 }, now)) settled.push(...loose);
+  if (isQuiet({ files: loose, changed: 0 }, now)) for (const file of loose) settled.push(file);
   return sorted(settled.filter((file) => !isIgnoredDockEntryName(basename(file.path))));
 }
 

@@ -37,13 +37,13 @@ describe('The drop folder, when something is wrong', () => {
 
   it('keeps texts that broke off or are locked out of the library', async () => {
     await writeFile(world.inDrop('Empty.epub'), '');
-    await writeFile(world.inDrop('Page.pdf'), '<html>Not found</html>');
+    for (const name of ['Page.pdf', 'Page.cbr']) await writeFile(world.inDrop(name), '<html>Not found</html>');
     for (const name of ['town.epub', 'alice.azw3', 'kashtanka.fb2']) {
       await copyFile(join(SAMPLES, name), world.inDrop(`Half ${name}`));
       await truncate(world.inDrop(`Half ${name}`), Math.floor((await readFile(join(SAMPLES, name))).length / 2));
     }
-    await world.settle(5);
-    for (const name of ['Empty.epub', 'Page.pdf', 'Half town.epub', 'Half alice.azw3', 'Half kashtanka.fb2']) {
+    await world.settle(6);
+    for (const name of ['Empty.epub', 'Page.pdf', 'Page.cbr', 'Half town.epub', 'Half alice.azw3', 'Half kashtanka.fb2']) {
       expect(await world.told(name)).toMatchObject([{ how: 'broken', bookId: null }]);
       expect(existsSync(world.inDrop(name))).toBe(true);
     }

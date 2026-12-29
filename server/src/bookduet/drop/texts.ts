@@ -4,6 +4,8 @@ import * as unzipper from 'unzipper';
 /** These only scramble the letters' pictures. */
 const OF_FONTS = new Set(['http://www.idpf.org/2008/embedding', 'http://ns.adobe.com/pdf/enc#RC']);
 const EDGE = 64 * 1024;
+/** RAR, 7z and zip: comics often have the name of another one. */
+const ARCHIVES = ['Rar!', '7z\xbc\xaf', 'PK'];
 
 /** Why a text can't be read: it is encrypted for whoever bought it, or a copy that broke off. */
 export async function whyUseless(path: string, format: string): Promise<'locked' | 'broken' | null> {
@@ -16,6 +18,7 @@ export async function whyUseless(path: string, format: string): Promise<'locked'
     const [start, end] = [await part(file, 0), await part(file, Math.max(0, size - EDGE))].map((bytes) =>
       bytes.toString('latin1').replaceAll('\0', ''),
     );
+    if (['cbr', 'cb7'].includes(format)) return ARCHIVES.some((archive) => start.startsWith(archive)) ? null : 'broken';
     if (format === 'pdf') return start.includes('%PDF-') && /%%EOF|startxref/.test(end) ? null : 'broken';
     if (format === 'fb2') return start.includes('<FictionBook') && end.includes('</FictionBook') ? null : 'broken';
     return null;
@@ -47,8 +50,9 @@ async function ofKindle(file: FileHandle, size: number): Promise<'locked' | 'bro
   if (start.includes('DRMION')) return 'locked';
   const count = start.length > 78 ? start.readUInt16BE(76) : 0;
   const last = 78 + (count - 1) * 8;
-  if (start.toString('latin1', 60, 68) !== 'BOOKMOBI' || count === 0 || last + 4 > start.length) return isOther(start) ? null : 'broken';
-  if (start.readUInt32BE(last) >= size) return 'broken';
+  const place = await part(file, last, 4);
+  if (start.toString('latin1', 60, 68) !== 'BOOKMOBI' || count === 0) return isOther(start) ? null : 'broken';
+  if (place.length < 4 || place.readUInt32BE(0) >= size) return 'broken';
   const first = await part(file, start.readUInt32BE(78), 16);
   return first.length < 14 ? 'broken' : first.readUInt16BE(12) === 0 ? null : 'locked';
 }
