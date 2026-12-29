@@ -2,6 +2,8 @@ import { Injectable, Logger, NotFoundException, type OnModuleDestroy, ServiceUna
 
 import type { MadeBook } from '@bookorbit/types';
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
+import { having } from '../voices/correcting';
+import { CorrectionsService } from '../voices/corrections.service';
 import { CannotSay } from '../voices/engine';
 import { VoicesService } from '../voices/voices.service';
 import { VoicesSettings } from '../voices/voices.settings';
@@ -30,7 +32,10 @@ export class MadeService implements OnModuleDestroy {
     private readonly repository: MadeRepository,
     private readonly voices: VoicesService,
     private readonly chosen: VoicesSettings,
-  ) {}
+    private readonly corrections: CorrectionsService,
+  ) {
+    corrections.onChange((...what) => void this.again(...what));
+  }
 
   onModuleDestroy() {
     this.closed = true;
@@ -55,13 +60,22 @@ export class MadeService implements OnModuleDestroy {
     };
   }
 
-  async ask(userId: number, key: string, { title, author, voice, atNight, chapters }: MakeDto): Promise<void> {
+  async ask(userId: number, key: string, { title, author, voice, atNight, chapters, book }: MakeDto): Promise<void> {
     if (!(await this.voices.has(voice))) throw new NotFoundException('This server has no such voice');
-    await this.repository.ask({
-      ...{ userId, key, title: clean(title), author: clean(author), voice, atNight },
+    const asked = {
+      ...{ userId, key, title: clean(title), author: clean(author), voice, atNight, book },
       chapters: chapters.map(({ title, sentences }) => ({ title: title ? clean(title) : null, sentences: sentences.length, made: 0 })),
       texts: chapters.map(({ sentences }) => sentences.map(clean)),
-    });
+    };
+    const nameless = async () => (await this.repository.of(userId)).find((one) => one.key === key && one.book !== book);
+    if (book && (await nameless())) {
+      await this.alone(async () => {
+        // It may have got further meanwhile.
+        const before = await nameless();
+        if (before) await this.name(before, book);
+        await this.repository.ask(asked);
+      });
+    } else await this.repository.ask(asked);
     void this.everyMinute();
   }
 
@@ -79,7 +93,7 @@ export class MadeService implements OnModuleDestroy {
   /** Its sound goes too. What is listened to again is made again. */
   async remove(userId: number, key: string): Promise<void> {
     const gone = await this.repository.remove(userId, key);
-    if (gone) await this.alone(() => this.voices.forget(gone.voice, gone.texts.flat()));
+    if (gone) await this.alone(async () => this.voices.forget(gone.voice, gone.texts.flat(), await this.corrections.of(userId, gone.book)));
   }
 
   /** Goes on with what waits: after a restart, at night, and when the engine is back. */
@@ -129,17 +143,48 @@ export class MadeService implements OnModuleDestroy {
       const text = await this.repository.textOf(book.id, at);
       for (let done = made; done < text.length; done++) {
         if (this.closed) return;
-        const now = await this.alone(async () => ((await this.say(book, text[done])) ? this.repository.made(book.id, at, done + 1) : null));
+        const now = await this.alone(async () =>
+          (await this.say(book, text[done])) ? this.repository.made(book.id, at, done + 1, book.book) : null,
+        );
         if (!now || !(await this.mayMake(now.atNight))) return;
       }
     }
     await this.repository.end(book.id);
   }
 
+  /** An older app gave the book no [name]: what is corrected in this book alone isn't in its sound yet. */
+  private async name({ id, userId, voice, chapters }: Row, name: string): Promise<void> {
+    const correct = await this.corrections.of(userId, name);
+    for (const [at, { made }] of chapters.entries()) {
+      const first = (await this.voices.kept(voice, (await this.repository.textOf(id, at)).slice(0, made), correct)).indexOf(false);
+      if (first >= 0) await this.repository.lost(id, at, first, 'Waiting');
+    }
+  }
+
+  /** From the first sentence with [word] on: the others are found where they are. */
+  private async again(userId: number, word: string, name: string | null): Promise<void> {
+    const has = having(word);
+    try {
+      await this.alone(async () => {
+        for (const { id, book, chapters } of await this.repository.of(userId)) {
+          if (name !== null && name !== book) continue;
+          for (const [at, { made }] of chapters.entries()) {
+            const first = (await this.repository.textOf(id, at)).slice(0, made).findIndex(has);
+            if (first >= 0) await this.repository.lost(id, at, first, 'Waiting');
+          }
+        }
+      });
+    } catch (error) {
+      // Not made ahead then: whoever listens still hears the word as it is to be said.
+      this.logger.warn(`[bookduet.made] [fail] errorClass=${error instanceof Error ? error.name : 'UnknownError'} - a correction waits`);
+    }
+    void this.everyMinute();
+  }
+
   /** False when the voices are off, or there is no such voice any more: then the book stops. */
   private async say(book: Row, sentence: string): Promise<boolean> {
     try {
-      await this.voices.say(book.voice, sentence);
+      await this.voices.say(book.voice, sentence, await this.corrections.of(book.userId, book.book));
     } catch (error) {
       if (error instanceof NotFoundException) {
         if (!this.voices.knows(book.voice)) await this.repository.stop(book.userId, book.key);

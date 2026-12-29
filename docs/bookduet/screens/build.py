@@ -44,6 +44,7 @@ T = {
     "E7": ("Audio only", "For audiobooks, or with the screen away.", s.e8), "E8": ("Two devices", "Asks by itself when they disagree.", s.e9),
     "E9": ("Check other devices", "Any time, from the book or the reader.", m.e9), "E10": ("Reader menu", "", m.e10), "E11": ("Search in the book", "", m.e11),
     "E12": ("Speed", "", m.e12), "E13": ("Sleep timer", "", m.e13), "E14": ("Write a note", "", m.e14), "E15": ("Notes in this book", "Bookmarks are below.", m.e15), "E16": ("One or two pages", "Now lasts until the book is closed.", m.e16),
+    "E17": ("A word said wrong", "While a voice of your server reads.", m.e17), "E18": ("How is it said?", "The voice says it so from then on.", m.e18),
     "F1": ("More", "", s.more), "F2": ("Week", "Reading and listening in one total.", s.stats), "F3": ("Month", "Tap a day to see its books.", s.month),
     "F4": ("Year", "", s.year), "F5": ("Goals and streak", "Forgiving, and all of it can be off.", s.goals), "F6": ("All notes", "Tap one to open its page.", s.notes),
     "F7": ("Downloads", "", s.dl), "F8": ("Finished books", "", m.f8), "F9": ("Time by book", "", m.f9), "F10": ("Awards", "", m.f10),
@@ -133,7 +134,8 @@ GO = {
     "E9": {"Check again": HERE, "Go": "E1", "This phone": "E1", "Tablet": "E1", "Audiobook, tablet": "E7", "Web reader": "E1"},
     "E10": {"Contents": "E5", "Bookmark this page": UNDO, "Notes and bookmarks": "E15", "Check other devices": "E9", "Listen with": "D4", "Page settings": "H3", "About this book": "D7"},
     "E12": here("0.8×", "1.2×", "1.5×", "2.0×"), "E13": here("End of chapter", "15 minutes", "30 minutes", "Other time"),
-    "E16": here("Now", "All books"),
+    "E16": here("Now", "All books"), "E17": {**here("Highlight", "Copy", "Translate"), "Note": "E14", "Said wrong": "E18"},
+    "E18": {"All my books": HERE, "Save": "E3"},
     "E15": {"Contents": "E5", "Bookmarks": HERE, "Page 38": "E1", "1 h 12 min": "E3", "Share these notes": "F11"},
     "F1": {"Last 7 days 5 h 40 min": "F2", "Notes and highlights": "F6", "Finished books": "F8", "Your taste": "G1", "Sources": "I1", "Downloads": "F7", "Settings": "H1", "Help and about": "F12"},
     "F2": {**STATS, "12 days in a row, best 31": "F5", "17 of 24 books this year": "F8", "42 pages an hour": "F9", "21:00 your usual time": "F3", "By book": "F9"},
@@ -173,7 +175,7 @@ GO["E11"] = {n: ("E1" if n != "звезда" else HERE) for n in taps(m.e11)}
 GO["D8"].update({n: HERE for n in ("Глава 1", "Глава 2", "Глава 3")})
 # Ways in that aren't a tap on a listed element.
 WAYS = {"A1": "first start", "B1": "the Home tab", "B2": "the Library tab", "C1": "the Discover tab", "F1": "the More tab", "B4": "long-press a book in B2", "B14": "the Library tab without a server", "B5": "Home without a connection", "B16": "Home before a book was opened", "D12": "a book in B2 that nobody rated", "D14": "a book in B2 without a recording", "D16": "Listen in D14, of a book that is free", "D17": "Listen in D14, while the server has no voices",
-        "C6": "long-press a suggestion in C1 or C2", "C12": "after any action with undo", "C13": "a search with no result", "C14": "C2 without a server", "E2": "tap the middle of E1", "E6": "long-press a word in E1", "E8": "opening a book that is further along elsewhere",
+        "C6": "long-press a suggestion in C1 or C2", "C12": "after any action with undo", "C13": "a search with no result", "C14": "C2 without a server", "E2": "tap the middle of E1", "E6": "long-press a word in E1", "E17": "long-press a word in E3, while a voice reads that can learn", "E8": "opening a book that is further along elsewhere",
         "D9": "a free cover in C7", "B13": "leaving a book that is playing", "I9": "a switch in the lower group of I8", "A3": "Home without books", "G13": "typing in G11", "D10": "coming back from a shop", "I18": "Ratings in I1 without a server", "H13": "any setting with a few values"}
 
 LEADS = {HERE: "here", WEB: "browser", PHONE: "android", UNDO: "undo"}

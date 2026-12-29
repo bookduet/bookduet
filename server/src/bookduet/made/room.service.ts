@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
+import { CorrectionsService } from '../voices/corrections.service';
 import { Said } from '../voices/said';
 import { VoicesService } from '../voices/voices.service';
 import { VoicesSettings } from '../voices/voices.settings';
@@ -19,6 +20,7 @@ export class RoomService {
     private readonly voices: VoicesService,
     private readonly chosen: VoicesSettings,
     private readonly said: Said,
+    private readonly corrections: CorrectionsService,
   ) {}
 
   @SystemCron('30 4 * * *')
@@ -29,10 +31,12 @@ export class RoomService {
 
   /** Whoever wants a book again that was ready asks for it again. One that waits is made from the first gap on. */
   private async recount(): Promise<void> {
-    for (const { id, voice, chapters } of await this.repository.all())
+    for (const { id, userId, book, voice, chapters } of await this.repository.all()) {
+      const correct = await this.corrections.of(userId, book);
       for (const [at, { made }] of chapters.entries()) {
-        const kept = await this.voices.kept(voice, (await this.repository.textOf(id, at)).slice(0, made));
+        const kept = await this.voices.kept(voice, (await this.repository.textOf(id, at)).slice(0, made), correct);
         if (kept.filter((is) => !is).length > mostGaps(made)) await this.repository.lost(id, at, kept.indexOf(false));
       }
+    }
   }
 }

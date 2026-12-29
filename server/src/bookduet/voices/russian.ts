@@ -1,7 +1,7 @@
 import { isCutShort, type Piece } from './piece';
 
 // GigaEdge reads a sentence best at its natural length, and pauses at every comma, where a person often doesn't. These
-// rules were tuned by ear on two chapters of Chekhov. A letter with "+" before it has the stress.
+// rules were tuned by ear on two chapters of Chekhov. An acute accent after a letter is its stress.
 
 /** What fits, in the engine's own counting. Longer sentences lose their melody. */
 const LONGEST = 180;
@@ -9,8 +9,8 @@ const AFTER_SENTENCE = 500;
 const AFTER_CLAUSE = 150;
 
 // JavaScript's own \w and \b know only Latin letters.
-const W = String.raw`[\p{L}\p{N}_]`;
-const START = String.raw`(?<![\p{L}\p{N}_-])`;
+const W = String.raw`[\p{L}\p{N}_\p{M}]`;
+const START = String.raw`(?<![\p{L}\p{N}_\p{M}-])`;
 
 const LETTERS: Record<string, string> = {
   ...Object.fromEntries(
@@ -20,8 +20,11 @@ const LETTERS: Record<string, string> = {
   ь: 'мягкий знак',
   ы: 'ы',
 };
-const ASIDES =
-  'вероятно|наверное|наверно|конечно|кажется|пожалуй|видимо|по-видимому|очевидно|разумеется|впрочем|должно быть|может быть|быть может|стало быть|к счастью|к сожалению';
+/** Also with a stress that somebody wrote down. */
+const orStressed = (words: string): string => words.replace(/[аеёиоуыэюя]/g, '$&\u0301?');
+const ASIDES = orStressed(
+  'вероятно|наверное|наверно|конечно|кажется|пожалуй|видимо|по-видимому|очевидно|разумеется|впрочем|должно быть|может быть|быть может|стало быть|к счастью|к сожалению',
+);
 
 const LONE_SIGN = /(?<![\p{L}\p{N}_.-])([ъьы])(?![\p{L}\p{N}_-])/gu;
 const LONE_INITIAL = /(?<![\p{L}\p{N}_.-])([БВГДЖЗКЛМНПРСТФХЦЧШЩ])\.(?=[,;:])/gu;
@@ -47,16 +50,19 @@ const CLAUSE_START = new RegExp(
   'iu',
 );
 const HANGING = new Set(['и', 'но', 'а', 'что', 'кто', 'когда']);
-const words = (text: string): string[] => text.match(/[\p{L}\p{N}_]+/gu) ?? [];
+const words = (text: string): string[] => text.match(/[\p{L}\p{N}_\p{M}]+/gu) ?? [];
 
 function measure(text: string): number {
-  const said = (text.match(/[\p{L}\p{N}_+-]+/gu) ?? []).reduce((sum, word) => sum + word.replaceAll('+', '').length + 3, 0);
+  const said = (text.match(/[\p{L}\p{N}_\p{M}-]+/gu) ?? []).reduce((sum, word) => sum + word.replace(/\p{M}/gu, '').length + 3, 0);
   return said + 3 * (text.match(/[,.!?:«»"]/g) ?? []).length;
 }
 
 /** What it costs to end a piece at [at], where the mark is [mark]. */
 function costOfCut(sentence: string, at: number, mark: string): number {
-  const [before, after] = [sentence.slice(0, at), sentence.slice(at)];
+  // No more of it than counts: a sentence may have a thousand marks.
+  const [before, after] = [sentence.slice(Math.max(0, at - LONGEST), at), sentence.slice(at, at + LONGEST)].map((part) =>
+    part.replaceAll('\u0301', ''),
+  );
   const startsClause = CLAUSE_START.test(after);
   // Two names in a row are a list, and cutting it in the middle is heard.
   const last =
@@ -105,6 +111,9 @@ const BETWEEN_SENTENCES = /(?<=[.!?…;])\s+(?=[«—\p{L}\p{N}_+])|(?<=[.!?…]
 /** Whether there is anything GigaEdge can say. It refuses a text in other letters, and what else is asked with it. */
 const canBeSaid = (text: string): boolean => /[а-яёa-z0-9]/i.test(text);
 
+/** GigaEdge wants the stress before its vowel. */
+const stressed = (text: string): string => text.replace(/([аеёиоуыэюя])\u0301/giu, '+$1').replaceAll('\u0301', '');
+
 /** [text], a sentence or a paragraph, as GigaEdge is to be given it. */
 export function russianPieces(text: string): Piece[] {
   const atEnd = isCutShort(text) ? AFTER_CLAUSE : AFTER_SENTENCE;
@@ -113,8 +122,8 @@ export function russianPieces(text: string): Piece[] {
     .filter(canBeSaid)
     .flatMap((sentence, number, all) => {
       // Before a full stop "им" is taken for "имени". The engine puts one there itself.
-      const pieces = cut(sentence.replace(/(?<=[\p{L}\p{N}_])\.$/u, '')).filter(canBeSaid);
+      const pieces = cut(sentence.replace(/(?<=[\p{L}\p{N}_\p{M}])\.$/u, '')).filter(canBeSaid);
       const after = number === all.length - 1 ? atEnd : AFTER_SENTENCE;
-      return pieces.map((piece, at) => ({ text: piece, pause: at === pieces.length - 1 ? after : AFTER_CLAUSE }));
+      return pieces.map((piece, at) => ({ text: stressed(piece), pause: at === pieces.length - 1 ? after : AFTER_CLAUSE }));
     });
 }

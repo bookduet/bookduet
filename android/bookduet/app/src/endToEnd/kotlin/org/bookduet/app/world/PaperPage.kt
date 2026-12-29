@@ -8,6 +8,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.bookduet.file.BookFiles
+import org.bookduet.screen.reader.page.Bounds
 import org.bookduet.screen.reader.page.FromPage
 import org.bookduet.screen.reader.page.Page
 import org.bookduet.screen.reader.page.ToPage
@@ -34,17 +35,8 @@ class PaperPage(context: Context, private val paper: Paper) : Page {
 
     override fun tell(message: ToPage) {
         when (message) {
-            is ToPage.Open -> {
-                val toc = paper.chapters.mapIndexed { index, (title, depth) ->
-                    FromPage.Opened.Entry(index, title, "$index", depth)
-                }
-                said.trySend(FromPage.Opened(toc))
-                move(message.fraction ?: 0.0)
-            }
-            is ToPage.GoTo -> goTo(
-                message.fraction ?: message.href?.let { paper.chapters[it.toInt()].third }
-                    ?: message.cfi?.let(::where) ?: at
-            )
+            is ToPage.Open -> open(message.fraction ?: 0.0)
+            is ToPage.GoTo -> goTo(placeOf(message))
             is ToPage.ShowFound -> goTo(where(message.cfi))
             is ToPage.Bookmarks -> {
                 bookmarks = message.items.map { it.id }
@@ -59,8 +51,25 @@ class PaperPage(context: Context, private val paper: Paper) : Page {
                 said.trySend(FromPage.Measured(listOf(0.0, 1.0), places, paper.characters))
             }
             is ToPage.Where -> said.trySend(FromPage.Where(message.asked, message.cfis.associateWith(::where)))
+            ToPage.ClearSelection -> said.trySend(FromPage.Unselected)
             else -> Unit
         }
+    }
+
+    private fun placeOf(to: ToPage.GoTo) =
+        to.fraction ?: to.href?.let { paper.chapters[it.toInt()].third } ?: to.cfi?.let(::where) ?: at
+
+    private fun open(at: Double) {
+        val toc = paper.chapters.mapIndexed { index, (title, depth) ->
+            FromPage.Opened.Entry(index, title, "$index", depth)
+        }
+        said.trySend(FromPage.Opened(toc))
+        move(at)
+    }
+
+    /** The reader holds [word], which is somewhere on the upper half of the page. */
+    fun hold(word: String, place: String?) {
+        said.trySend(FromPage.Selected(place ?: "$Own$at)", word, AboveMiddle))
     }
 
     private fun where(cfi: String) = paper.found.entries.find { it.key.cfi == cfi }?.value
@@ -86,5 +95,6 @@ class PaperPage(context: Context, private val paper: Paper) : Page {
     private companion object {
         /** How a place it names itself starts: what follows is how far it is. */
         const val Own = "epubcfi(/6/2!/"
+        val AboveMiddle = Bounds(left = 0.3, top = 0.3, right = 0.6, bottom = 0.33)
     }
 }

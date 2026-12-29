@@ -42,3 +42,13 @@ export interface MadeBook {
   state: "Waiting" | "Making" | "Stopped" | "Ready";
   chapters: { title?: string; sentences: number; made: number }[];
 }
+
+/** A word that this reader wants to hear said otherwise. */
+export interface WordCorrection {
+  id: number;
+  word: string;
+  /** In Russian an acute accent after a vowel is the stress. */
+  said: string;
+  /** The app's name for the one book that it is for. None when it is for all. */
+  book?: string;
+}

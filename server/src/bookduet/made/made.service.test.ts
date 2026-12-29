@@ -1,7 +1,9 @@
 import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 
+import type { Correct } from '../voices/correcting';
+import type { Changed } from '../voices/corrections.service';
 import { CannotSay } from '../voices/engine';
-import type { MadeRepository, Row } from './made.repository';
+import type { MadeRepository, New, Row } from './made.repository';
 import { MadeService } from './made.service';
 
 /** Two books of two sentences, and voices that do what a test says. */
@@ -13,21 +15,35 @@ function world() {
       key: `book${id}`,
       voice,
       atNight: false,
+      book: null,
       state: 'Waiting',
       chapters: [{ title: null, sentences: 2, made: 0 }],
     }) as unknown as Row;
   const rows = [row(1, 'arthur'), row(2, 'anna')];
   const repository = {
-    of: () => Promise.resolve(rows),
-    next: (_: boolean, but: number | null) => Promise.resolve(rows.find(({ id, state }) => state === 'Waiting' && id !== but)),
+    of: () => Promise.resolve(structuredClone(rows)),
+    next: (_: boolean, but: number | null) => Promise.resolve(structuredClone(rows.find(({ id, state }) => state === 'Waiting' && id !== but))),
     goOn: (_: number, key: string) => Promise.resolve(void (rows.find((each) => each.key === key)!.state = 'Waiting')),
     textOf: (id: number) => Promise.resolve([`${id} one`, `${id} two`]),
-    made: (id: number, _: number, count: number) => {
-      const one = rows.find((each) => each.id === id && each.state === 'Waiting');
+    ask: ({ key, book }: New) =>
+      Promise.resolve(
+        void Object.assign(
+          rows.find((each) => each.key === key)!,
+          { book, state: 'Waiting' },
+        ),
+      ),
+    made: (id: number, _: number, count: number, book: string | null) => {
+      const one = rows.find((each) => each.id === id && each.state === 'Waiting' && each.book === book && each.chapters[0].made === count - 1);
       if (one) one.chapters[0].made = count;
       return Promise.resolve(one ? { atNight: one.atNight } : null);
     },
     end: (id: number) => Promise.resolve(void (rows.find((each) => each.id === id)!.state = 'Ready')),
+    lost: (id: number, _: number, left: number, then: Row['state']) => {
+      const one = rows.find((each) => each.id === id)!;
+      one.chapters[0].made = left;
+      if (one.state === 'Ready') one.state = then;
+      return Promise.resolve();
+    },
     stop: (_: number, key: string) => Promise.resolve(void (rows.find((each) => each.key === key)!.state = 'Stopped')),
   };
   const said: string[] = [];
@@ -39,7 +55,9 @@ function world() {
     answers: () => Promise.resolve(),
     knows: (id: string) => voices.known.includes(id),
     has: (id: string) => Promise.resolve(voices.isOn && voices.known.includes(id)),
-    say: (_: string, text: string) => {
+    kept: (_: string, texts: string[], correct: Correct) => Promise.resolve(texts.map((text) => said.includes(correct(text)))),
+    say: (_: string, written: string, correct: Correct) => {
+      const text = correct(written);
       const problem = voices.problem?.(text);
       if (problem) return Promise.reject(problem);
       said.push(text);
@@ -47,10 +65,15 @@ function world() {
     },
   };
   const chosen = { onlyAtNight: false, get: () => Promise.resolve({ onlyAtNight: chosen.onlyAtNight }) };
-  const service = new MadeService(repository as unknown as MadeRepository, voices as never, chosen as never);
+  const corrections = {
+    listener: (() => undefined) as Changed,
+    onChange: (listener: Changed) => void (corrections.listener = listener),
+    of: (_: number, book: string | null) => Promise.resolve((text: string) => (book ? text.replace('two', 'second') : text)),
+  };
+  const service = new MadeService(repository as unknown as MadeRepository, voices as never, chosen as never, corrections as never);
   const night = vi.spyOn(service, 'isNight').mockReturnValue(false);
   const states = () => rows.map(({ state, chapters }) => [state, chapters[0].made]);
-  return { rows, service, voices, chosen, said, night, states };
+  return { rows, repository, corrections, service, voices, chosen, said, night, states };
 }
 
 describe('MadeService', () => {
@@ -145,6 +168,47 @@ describe('MadeService', () => {
     voices.isOn = true;
     await service.goOn(1, 'book1');
     await vi.waitFor(() => expect(rows[0].state).toBe('Ready'));
+  });
+
+  it('makes what a correction changes again, in the book that it is for', async () => {
+    const { rows, corrections, service, said, states } = world();
+    await service.everyMinute();
+    said.length = 0;
+    rows[0].book = 'one';
+    rows[1].book = 'other';
+    corrections.listener(1, 'two', 'other');
+    await vi.waitFor(() => expect(said).toEqual(['2 second']));
+    corrections.listener(1, 'two', null);
+    await vi.waitFor(() => expect(said).toEqual(['2 second', '1 second', '2 second']));
+    await vi.waitFor(() => expect(states()).toEqual([1, 2].map(() => ['Ready', 2])));
+  });
+
+  it('says a book as it is corrected from the moment that it has its name', async () => {
+    const ask = (service: MadeService) =>
+      service.ask(1, 'book1', { title: '', author: '', voice: 'arthur', atNight: false, chapters: [{ sentences: ['1 one', '1 two'] }], book: 'one' });
+    // While a sentence before the corrected one is said, and while that one is.
+    for (const during of ['1 one', '1 two']) {
+      const { rows, service, voices, said, states } = world();
+      rows[1].state = 'Stopped';
+      let named: Promise<void> | undefined;
+      voices.problem = (text) => void (text === during ? (named ??= ask(service)) : undefined);
+      await service.everyMinute();
+      await named;
+      await vi.waitFor(() => expect(states()[0]).toEqual(['Ready', 2]));
+      expect(said.at(-1)).toBe('1 second');
+    }
+  });
+
+  it('goes on when a correction could not be worked in', async () => {
+    const { repository, corrections, said } = world();
+    const { of } = repository;
+    repository.of = () => Promise.reject(new Error('no database'));
+    corrections.listener(1, 'two', null);
+    await vi.waitFor(() => expect(said).toEqual(['1 one', '1 two', '2 one', '2 two']));
+    repository.of = of;
+    said.length = 0;
+    corrections.listener(1, 'two', null);
+    await vi.waitFor(() => expect(said).toEqual(['1 two', '2 two']));
   });
 
   it('makes nothing when the server is going down', async () => {

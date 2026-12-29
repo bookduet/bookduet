@@ -2,6 +2,7 @@
   "title": "Hyperion",
   "author": "Dan Simmons",
   "voice": "arthur",
+  "book": "hyperion",
   "atNight": false,
   "chapters": [
     { "sentences": ["For my brother."] },

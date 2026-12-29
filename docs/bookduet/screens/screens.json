@@ -5631,6 +5631,125 @@
   "sheet": true
  },
  {
+  "code": "E17",
+  "title": "A word said wrong",
+  "about": "While a voice of your server reads.",
+  "way": "long-press a word in E3, while a voice reads that can learn",
+  "taps": [
+   {
+    "label": "Highlight",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Note",
+    "leads": "screen",
+    "to": [
+     "E14"
+    ]
+   },
+   {
+    "label": "Copy",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Said wrong",
+    "leads": "screen",
+    "to": [
+     "E18"
+    ]
+   },
+   {
+    "label": "Translate",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Highlight",
+   "Note",
+   "Copy",
+   "Said wrong",
+   "пастушеская",
+   "Translate",
+   "«Пастушеская звезда»: old name for Venus, seen at dusk when the herds come home."
+  ],
+  "switches": [],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": true,
+  "sheet": true
+ },
+ {
+  "code": "E18",
+  "title": "How is it said?",
+  "about": "The voice says it so from then on.",
+  "way": null,
+  "taps": [
+   {
+    "label": "All my books",
+    "leads": "here",
+    "to": []
+   },
+   {
+    "label": "Save",
+    "leads": "screen",
+    "to": [
+     "E3"
+    ]
+   }
+  ],
+  "texts": [
+   "How is it said?",
+   "Tap a reading to hear it in its sentence.",
+   "пастушеская",
+   "As it was said",
+   "па́стушеская",
+   "пасту́шеская",
+   "Write it as it sounds",
+   "For foreign names, for example",
+   "Where",
+   "Save"
+  ],
+  "switches": [],
+  "choices": [
+   {
+    "label": "пастушеская",
+    "on": false
+   },
+   {
+    "label": "па́стушеская",
+    "on": true
+   },
+   {
+    "label": "пасту́шеская",
+    "on": false
+   },
+   {
+    "label": "Write it as it sounds",
+    "on": false
+   },
+   {
+    "label": "This book",
+    "on": true
+   },
+   {
+    "label": "All my books",
+    "on": false
+   }
+  ],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
+ },
+ {
   "code": "F1",
   "title": "More",
   "about": "",

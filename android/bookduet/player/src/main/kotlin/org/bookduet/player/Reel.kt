@@ -36,6 +36,9 @@ internal interface Reel {
     /** Says so each time that the pieces after the one that is heard sound otherwise from now on. */
     val changes: Flow<Unit> get() = emptyFlow()
 
+    /** Whether such a change is about the piece that is heard too, as when a word in it was said wrong. */
+    val changesHeard: Boolean get() = false
+
     /** Where the sound of [piece] is. It may take a while: a voice says it first. */
     suspend fun open(piece: Int): Opened
 

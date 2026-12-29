@@ -50,7 +50,10 @@ import org.bookduet.ui.R as UiR
 import org.bookduet.ui.SoftText
 import org.bookduet.ui.besideCutoutAndBars
 
-/** E6: what can be done with the selected words beside them, and what they mean on the other half of the page. */
+/**
+ * E6, or E17 while a voice reads that can learn: what can be done with the selected words beside them, and what they
+ * mean on the other half of the page.
+ */
 @Composable
 internal fun SelectedWords(model: ReaderModel, words: FromPage.Selected, go: Go) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -104,7 +107,12 @@ private fun Actions(model: ReaderModel, words: FromPage.Selected, modifier: Modi
                 messages.say(copied)
                 model.clearSelection()
             }
-            Action(R.string.listen, UiR.drawable.ic_headphones) { model.listen(words) }
+            // Five don't fit. Who listens goes on from another sentence with a tap on it, after a pause once it plays.
+            if (model.saidWrong.offered != null) {
+                Action(R.string.said_wrong, UiR.drawable.ic_voice) { model.correct() }
+            } else {
+                Action(R.string.listen, UiR.drawable.ic_headphones) { model.listen(words) }
+            }
         }
     }
 }

@@ -173,7 +173,7 @@ class ReaderModelTest {
         reader.voice.says(work, cfi(0.0))
         read()
         assertThat(asked).containsExactly("pause")
-        reader.voice.says(work, cfi(0.0), atMillis = 100)
+        reader.voice.says(work, cfi(0.0), atMillis = 100, paused = true)
         settle(millis = 50)
         assertThat(model.book.voice.isOn.value).isFalse()
     }

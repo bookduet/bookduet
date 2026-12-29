@@ -35,6 +35,7 @@ import org.bookduet.player.text.TextChapter
 import org.bookduet.sources.Saver
 
 /** Books as a voice of the reader's server reads them, and bringing chapters to the phone, sentence by sentence. */
+@Suppress("TooManyFunctions") // One for each thing the reader does with them.
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
@@ -122,7 +123,10 @@ class ServerNarrations internal constructor(
 
     override suspend fun save(work: Long, chapters: List<Int>) = withContext(Dispatchers.IO) {
         val narrating = looked.narratingOf(work) ?: return@withContext
-        val read = looked.readOf(work) ?: return@withContext
+        save(narrating, looked.readOf(work) ?: return@withContext, chapters)
+    }
+
+    internal suspend fun save(narrating: Narrating, read: LookedAt.Read, chapters: List<Int>) {
         val missing = missing(narrating, read, chapters)
         // All of them first: the last one done is the one with nothing left to ask for.
         missing.forEach { sentences.of(narrating).wishes.add(it) }
@@ -172,4 +176,4 @@ class ServerNarrations internal constructor(
     }
 }
 
-private fun TextChapter.names() = sentences.map { SavedSentences.nameOf(it.text) }
+internal fun TextChapter.names() = sentences.map { SavedSentences.nameOf(it.text) }

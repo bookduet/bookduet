@@ -8,9 +8,13 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.encodeUtf8
+import org.bookduet.library.Shelf
 import org.bookduet.sources.Narration
 import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Sources
@@ -27,8 +31,18 @@ internal class ServerCantSay(cause: SourceProblem) : IOException("the server can
 /** What the voices of servers say, and those sentences of it that the reader keeps on the phone. */
 @SingleIn(AppScope::class)
 @Inject
-internal class SavedSentences(context: Context, private val sources: Sources, scope: CoroutineScope) {
+internal class SavedSentences(
+    context: Context,
+    private val sources: Sources,
+    private val shelf: Shelf,
+    scope: CoroutineScope
+) {
     private val all = File(context.filesDir, "voices")
+
+    private val changed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Something is said otherwise from now on. */
+    val changes: SharedFlow<Unit> = changed
 
     init {
         // Whole chapters, as servers made them before the phone sent them its text.
@@ -44,7 +58,25 @@ internal class SavedSentences(context: Context, private val sources: Sources, sc
     fun of(reading: Narrating) = SavedReading(
         // Named by a digest: what a server calls a voice needn't be a name of a file.
         all.resolve("${reading.work}/${nameOf("${reading.source}\n${reading.voice}")}")
-    ) { text -> narration(reading.source).say(text, reading.voice) }
+    ) { text -> narration(reading.source).say(text, reading.voice, nameOf(reading.work)) }
+
+    /**
+     * How servers are told which book it is. Not by its text: another copy, or a new way to divide it into sentences,
+     * is still the book whose words the reader has corrected.
+     */
+    suspend fun nameOf(work: Long): String {
+        val book = shelf.book(work).first()?.work ?: throw SourceProblem.NotFound()
+        return nameOf("${book.title}\n${book.author}".lowercase())
+    }
+
+    /** The books of which anything is on the phone. */
+    suspend fun works(): List<Long> = withContext(Dispatchers.IO) {
+        all.list().orEmpty().mapNotNull { it.toLongOrNull() }
+    }
+
+    fun tellChange() {
+        changed.tryEmit(Unit)
+    }
 
     /** Whether anything of [work] is on the phone, by whichever voice. */
     suspend fun hasAnyOf(work: Long): Boolean = withContext(Dispatchers.IO) {
@@ -88,6 +120,9 @@ internal class SavedReading(
 
     /** The names of the sentences that are on the phone. */
     fun names(): Set<String> = folder.list().orEmpty().filter { '.' !in it }.toSet()
+
+    /** Takes the sentences called [names] from the phone. */
+    fun forget(names: Set<String>) = names.forEach { folder.resolve(it).delete() }
 
     suspend fun hasAny(): Boolean = withContext(Dispatchers.IO) { folder.list().orEmpty().any { '.' !in it } }
 

@@ -5,6 +5,7 @@ import { DB } from '../../db/db.module';
 import type { Db } from '../db/db';
 import { isGone } from '../db/forget';
 import { madeBooks } from '../db/schema';
+import { withoutItsValues } from '../db/without-its-values';
 
 const { texts, ...ABOUT } = getTableColumns(madeBooks);
 
@@ -12,7 +13,7 @@ const countOf = (chapter: number) => sql`(${madeBooks.chapters} -> ${chapter}::i
 
 /** All of a book but its text. */
 export type Row = Omit<typeof madeBooks.$inferSelect, 'texts'>;
-export type New = Pick<typeof madeBooks.$inferInsert, 'userId' | 'key' | 'title' | 'author' | 'voice' | 'atNight' | 'chapters' | 'texts'>;
+export type New = Pick<typeof madeBooks.$inferInsert, 'userId' | 'key' | 'title' | 'author' | 'voice' | 'atNight' | 'chapters' | 'texts' | 'book'>;
 
 @Injectable()
 export class MadeRepository {
@@ -24,20 +25,15 @@ export class MadeRepository {
 
   /** What was made of it before stays made. */
   async ask(book: New): Promise<void> {
-    try {
-      await this.db
+    await withoutItsValues(
+      this.db
         .insert(madeBooks)
         .values({ ...book, state: 'Waiting' })
         .onConflictDoUpdate({
           target: [madeBooks.userId, madeBooks.key],
-          set: { title: book.title, author: book.author, atNight: book.atNight, state: 'Waiting' },
-        });
-    } catch (error) {
-      // The error itself has the whole book in it, and would end up in the log.
-      const { code } = ((error as Error).cause ?? error) as { code?: string };
-      // eslint-disable-next-line preserve-caught-error -- for the same reason
-      throw new Error(`The book could not be kept: ${code ?? 'no answer from the database'}`);
-    }
+          set: { title: book.title, author: book.author, atNight: book.atNight, ...(book.book ? { book: book.book } : {}), state: 'Waiting' },
+        }),
+    );
   }
 
   async stop(userId: number, key: string): Promise<void> {
@@ -55,8 +51,8 @@ export class MadeRepository {
   }
 
   /** Gives its voice and text, unless somebody else still has the same one. */
-  async remove(userId: number, key: string): Promise<{ voice: string; texts: string[][] } | null> {
-    const [gone] = await this.db.delete(madeBooks).where(this.is(userId, key)).returning({ voice: madeBooks.voice, texts });
+  async remove(userId: number, key: string): Promise<Pick<typeof madeBooks.$inferSelect, 'voice' | 'texts' | 'book'> | null> {
+    const [gone] = await this.db.delete(madeBooks).where(this.is(userId, key)).returning({ voice: madeBooks.voice, texts, book: madeBooks.book });
     const [same] = await this.db.select({ id: madeBooks.id }).from(madeBooks).where(eq(madeBooks.key, key)).limit(1);
     return gone && !same ? gone : null;
   }
@@ -82,12 +78,19 @@ export class MadeRepository {
     return row?.text ?? [];
   }
 
-  /** Counts one more. Gives what the reader wants of the book by now: null when nobody waits for it, or its sound was thrown away meanwhile. */
-  async made(id: number, chapter: number, sentences: number): Promise<{ atNight: boolean } | null> {
+  /** Counts one more, that was said as the book named [book] is to be. Gives what the reader wants of the book by now: null when nobody waits for it, it has another name now, or its sound was thrown away meanwhile. */
+  async made(id: number, chapter: number, sentences: number, book: string | null): Promise<{ atNight: boolean } | null> {
     const [now] = await this.db
       .update(madeBooks)
       .set({ chapters: sql`jsonb_set(${madeBooks.chapters}, array[${chapter}::text, 'made'], to_jsonb(${sentences}::int))` })
-      .where(and(eq(madeBooks.id, id), eq(madeBooks.state, 'Waiting'), sql`${countOf(chapter)} = ${sentences - 1}`))
+      .where(
+        and(
+          eq(madeBooks.id, id),
+          eq(madeBooks.state, 'Waiting'),
+          sql`${countOf(chapter)} = ${sentences - 1}`,
+          sql`${madeBooks.book} is not distinct from ${book}::text`,
+        ),
+      )
       .returning({ atNight: madeBooks.atNight });
     return now ?? null;
   }
@@ -105,13 +108,13 @@ export class MadeRepository {
     return this.db.select(ABOUT).from(madeBooks);
   }
 
-  /** Only the first [left] sentences of a chapter have their sound still. */
-  async lost(id: number, chapter: number, left: number): Promise<void> {
+  /** Only the first [left] sentences of a chapter have their sound still. One that was ready is [then] in another state. */
+  async lost(id: number, chapter: number, left: number, then: 'Stopped' | 'Waiting' = 'Stopped'): Promise<void> {
     await this.db
       .update(madeBooks)
       .set({
         chapters: sql`jsonb_set(${madeBooks.chapters}, array[${chapter}::text, 'made'], to_jsonb(${left}::int))`,
-        state: sql`case when ${madeBooks.state} = 'Ready' then 'Stopped' else ${madeBooks.state} end`,
+        state: sql`case when ${madeBooks.state} = 'Ready' then ${then} else ${madeBooks.state} end`,
       })
       .where(and(eq(madeBooks.id, id), sql`${countOf(chapter)} > ${left}`));
   }

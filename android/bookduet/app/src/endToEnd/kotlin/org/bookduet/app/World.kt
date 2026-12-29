@@ -106,7 +106,9 @@ class World private constructor(private val queries: ThreadPoolExecutor, val dat
     }.build()
 
     /** What draws a book: the real page on a phone, and [PaperPage] where there is none. */
-    var pages: Pages = if (Checks.OnPhone) WebPages else Pages { context, _ -> PaperPage(context, paper) }
+    var pages: Pages =
+        if (Checks.OnPhone) WebPages else Pages { context, _ -> PaperPage(context, paper).also { paperPage = it } }
+    @Volatile var paperPage: PaperPage? = null
 
     /** What the phone can say by itself. */
     var speech: Speech = DrawnSpeech

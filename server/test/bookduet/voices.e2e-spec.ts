@@ -47,7 +47,7 @@ describe('The voices of the server', () => {
 
   it('are none when the server has no engine', async () => {
     config.engineUrl = undefined;
-    expect(await world.ask('GET', 'voices')).toEqual({ status: 200, body: { voices: [] } });
+    expect(await world.ask('GET', 'voices')).toEqual({ status: 200, body: { voices: [], learns: true } });
     expect((await listen('POST', 'arthur/say', 'Hello.')).status).toBe(404);
   });
 

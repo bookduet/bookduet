@@ -5,8 +5,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import org.bookduet.player.text.BookText
-import org.bookduet.player.text.Cfi
 import org.bookduet.player.text.Sentence
+import org.bookduet.player.text.at
+import org.bookduet.player.text.places
 import org.bookduet.sources.Opened
 
 /**
@@ -34,6 +35,9 @@ internal class Spoken(
     override val changes: Flow<Unit> = others.filter { it != speaker.voice }
         .map { speaker = Speaker(it, speaker.turn + 1) }
 
+    /** A server's voice has learnt a word. Another voice of the phone goes on with the next sentence. */
+    override val changesHeard = voice is SavedReading
+
     init {
         folder.deleteRecursively()
     }
@@ -59,14 +63,9 @@ internal class Spoken(
 
     override fun sentence(piece: Int): Sentence = sentences[piece]
 
-    private val places by lazy { sentences.map { sentence -> sentence.at?.let(Cfi::of) } }
+    private val places by lazy { sentences.places() }
 
-    override fun pieceAt(place: String): Int? {
-        val wanted = Cfi.of(place) ?: return null
-        // The place of a whole page or paragraph is that of its first sentence.
-        val first = places.indexOfFirst { it != null && it in wanted }
-        return (if (first >= 0) first else places.indexOfLast { it != null && it <= wanted }).takeIf { it >= 0 }
-    }
+    override fun pieceAt(place: String): Int? = places.at(place)
 
     override fun close() {
         folder.deleteRecursively()

@@ -1,5 +1,16 @@
 package org.bookduet.player.text
 
+/** Where each sentence starts. */
+internal fun List<Sentence>.places(): List<Cfi?> = map { sentence -> sentence.at?.let(Cfi::of) }
+
+/** Which of these sentences is at [place]. */
+internal fun List<Cfi?>.at(place: String): Int? {
+    val wanted = Cfi.of(place) ?: return null
+    // The place of a whole page or paragraph is that of its first sentence.
+    val first = indexOfFirst { it != null && it in wanted }
+    return (if (first >= 0) first else indexOfLast { it != null && it <= wanted }).takeIf { it >= 0 }
+}
+
 /** Where something is in a book, as the reader's page writes it, so that two places can be compared. */
 internal class Cfi private constructor(private val steps: List<Int>) : Comparable<Cfi> {
 

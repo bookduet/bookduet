@@ -242,7 +242,7 @@ describe('Books that are read aloud ahead', () => {
       .get(MadeRepository, { strict: false })
       .ask({ userId: 1, key: 'b', title: 'A secret', author: '', voice: 'arthur', atNight: false, chapters: [], texts: [['Secret\u0000']] })
       .catch((error: Error) => error);
-    expect(inspect(problem)).toContain('could not be kept');
+    expect(inspect(problem)).toContain('Could not be kept');
     expect(inspect(problem)).not.toMatch(/secret/i);
   });
 

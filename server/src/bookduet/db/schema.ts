@@ -346,6 +346,22 @@ export const madeBooks = bookduet.table(
     chapters: jsonb('chapters').$type<{ title: string | null; sentences: number; made: number }[]>().notNull(),
     /** The sentences themselves, chapter by chapter. Apart, as they are long and seldom read. */
     texts: jsonb('texts').$type<string[][]>().notNull(),
+    /** The app's own name for this text, whoever reads it. None from an app that knows of no corrections. */
+    book: text('book'),
   },
   (t) => [uniqueIndex('made_books_key').on(t.userId, t.key)],
+);
+
+/** Words that a reader wants to hear said otherwise. */
+export const corrections = bookduet.table(
+  'corrections',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id').notNull(),
+    /** Empty for all books of the reader. */
+    book: text('book').notNull(),
+    word: text('word').notNull(),
+    said: text('said').notNull(),
+  },
+  (t) => [uniqueIndex('corrections_word').on(t.userId, t.book, t.word)],
 );

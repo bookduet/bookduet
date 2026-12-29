@@ -25,6 +25,7 @@ import org.bookduet.library.ListenChoices
 import org.bookduet.library.Listening
 import org.bookduet.library.Opinions
 import org.bookduet.library.Playing
+import org.bookduet.library.SaidWords
 import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
@@ -61,6 +62,7 @@ class ReaderTools(
     val saver: Saver,
     val opinions: Opinions,
     val words: Words,
+    val saidWords: SaidWords,
     val syncing: Syncing,
     val shelf: Shelf,
     val places: Places,
@@ -116,6 +118,8 @@ class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTool
 
     val hearing: StateFlow<Hearing?> = book.hearing
 
+    val saidWrong = SaidWrong(work, tools.saidWords, book.voice, tools.listening, viewModelScope)
+
     var controls by mutableStateOf(false)
         private set
     var selected by mutableStateOf<FromPage.Selected?>(null)
@@ -148,7 +152,7 @@ class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTool
         viewModelScope.launch { book.touches.collect(::touched) }
         viewModelScope.launch { now.collect { stayAwake() } }
         viewModelScope.launch {
-            snapshotFlow { selected != null || writing != null }.collect(book.voice::hold)
+            snapshotFlow { selected != null || writing != null || saidWrong.asked != null }.collect(book.voice::hold)
         }
         // When Android brings the app back, no voice starts or stops by itself.
         if (isAnew) hear(place)
@@ -208,6 +212,7 @@ class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTool
         val same = selected?.text == words.text
         selected = words
         controls = false
+        saidWrong.selected(words)
         if (same) return
         meanings = null
         viewModelScope.launch {
@@ -222,10 +227,16 @@ class ReaderModel(place: To.Read, isAnew: Boolean, private val tools: ReaderTool
 
     private fun unselect() {
         selected = null
+        saidWrong.selected(null)
         meanings = null
     }
 
     fun clearSelection() = book.clearSelection()
+
+    fun correct() {
+        saidWrong.open()
+        clearSelection()
+    }
 
     fun highlight(words: FromPage.Selected) {
         book.marks.highlight(words, colour)

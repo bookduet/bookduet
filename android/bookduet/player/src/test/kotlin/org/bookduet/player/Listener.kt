@@ -33,6 +33,7 @@ import org.bookduet.library.RoomShelf
 import org.bookduet.library.Settings
 import org.bookduet.player.text.Texts
 import org.bookduet.sources.Ahead
+import org.bookduet.sources.Corrections
 import org.bookduet.sources.Narration
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SavedFiles
@@ -92,16 +93,9 @@ internal class Listener {
         scope
     )
     val planned = CopyOnWriteArrayList<Pair<Narrating, Boolean>>()
-    val sentences = SavedSentences(context, sources, scope)
-    val voices = MachineVoices(
-        sources,
-        allowed,
-        settings,
-        database.books(),
-        database.answers(),
-        Samples(context, http, clock),
-        clock
-    )
+    val sentences = SavedSentences(context, sources, shelf, scope)
+    private val samples = Samples(context, http, clock)
+    val voices = MachineVoices(sources, allowed, settings, database.books(), database.answers(), samples, clock)
 
     /** The books that were asked for, and those that are there. */
     val awaited = AtomicInteger()
@@ -127,6 +121,8 @@ internal class Listener {
     }
     val narrations =
         ServerNarrations(shelf, voices, looked, sentences, bringing, made, saver, settings, ready)
+    private val anew = SaidAnew(looked, sentences, bringing, narrations)
+    val words = ServerWords(context, sentences, looked, anew, samples, scope)
     val aloud = HeardBooks(shelf, texts, voices, sentences)
     private val reels = Reels(
         context, Recordings(context, http, sources, database.answers(), clock), bookTexts, allowed, voices, sentences
@@ -146,6 +142,9 @@ internal class Listener {
             database.books().add(source, listOf(foundBook(title, *files, language = language)), 1)
             database.books().search(title).single().id
         }
+
+    suspend fun sentenceOf(work: Long, text: String) =
+        checkNotNull(looked.readOf(work)).text.chapters.flatMap { it.sentences }.first { it.text == text }
 
     suspend fun onShelf(work: Long) = shelf.book(work).filterNotNull().first()
 
@@ -229,6 +228,9 @@ internal class TestServer : Source {
     /** What each voice was asked to say. */
     val said = CopyOnWriteArrayList<Pair<String, String>>()
 
+    /** What it was told of the book each time. */
+    val named = CopyOnWriteArrayList<String>()
+
     var onSay: (String) -> Unit = {}
 
     /** Whether it takes questions and never answers. */
@@ -254,22 +256,48 @@ internal class TestServer : Source {
             return voices.map { (id, name) -> Narration.Voice(id, name, language, null) }
         }
 
-        override suspend fun say(text: String, voice: String): ByteArray {
+        override suspend fun say(text: String, voice: String, book: String): ByteArray {
             if (offline) throw SourceProblem.Unreachable("home", null)
             if (silent || text == slow) awaitCancellation()
             if (isLocked) throw SourceProblem.WrongLogin()
             if (voice !in voices) throw SourceProblem.NotFound()
             if (text == unsayable) throw SourceProblem.Broken("500")
             said += voice to text
+            named += book
             onSay(text)
             return silence(millis = 1_000)
         }
 
         override fun ahead(voice: String) = reader
+
+        override suspend fun corrections(voice: String) = teacher.takeIf { ':' !in voice }
     }
+
+    /** Learns words. Null when it is a server whose voices can't. */
+    var teacher: TestTeacher? = null
 
     /** Reads whole books ahead. Null when it is a server that can't. */
     var reader: TestReader? = null
+}
+
+/** Knows every word in two ways. */
+internal class TestTeacher : Corrections {
+    /** What was tried, and what was kept: the words, how they are said, and the book. */
+    val tried = CopyOnWriteArrayList<List<String?>>()
+    val kept = CopyOnWriteArrayList<List<String?>>()
+    var onCorrect: suspend () -> Unit = {}
+
+    override suspend fun readings(word: String, book: String) = Corrections.Readings(word, listOf(word.uppercase()))
+
+    override suspend fun hear(text: String, word: String, said: String, book: String): ByteArray {
+        tried += listOf(text, word, said, book)
+        return silence(millis = 1_000)
+    }
+
+    override suspend fun correct(word: String, said: String, book: String?) {
+        kept += listOf(word, said, book)
+        onCorrect()
+    }
 }
 
 /** Has [books], by the key they were asked for with, and makes nothing by itself. */

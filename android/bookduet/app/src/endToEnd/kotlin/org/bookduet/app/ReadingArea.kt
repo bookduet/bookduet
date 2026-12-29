@@ -8,12 +8,14 @@ import kotlinx.coroutines.runBlocking
 import org.bookduet.app.world.CheckedLately
 import org.bookduet.app.world.DrawnLibrary
 import org.bookduet.app.world.DrawnPlace
+import org.bookduet.app.world.DrawnVoices
 import org.bookduet.app.world.FurtherOnTablet
 import org.bookduet.app.world.Guard
 import org.bookduet.app.world.GuardAloud
 import org.bookduet.app.world.GuardDictionary
 import org.bookduet.app.world.GuardIsHeard
 import org.bookduet.app.world.GuardMarks
+import org.bookduet.app.world.GuardReadByAnna
 import org.bookduet.app.world.NearTheEnd
 import org.bookduet.app.world.OnOtherDevices
 import org.bookduet.app.world.TwoPagesInGuard
@@ -75,6 +77,15 @@ object ReadingArea : Area('E') {
             type("звезда")
         }
         from("E6", "E14", "Note")
+        at("E17", DrawnLibrary, Guard, GuardDictionary, DrawnVoices, GuardReadByAnna) {
+            open(To.Read(book(), listen = true))
+            if (!soon { heard()?.sentence != null }) throw AssertionError("The voice says nothing: ${heard()}")
+            holdWord("пастушеская", heard()?.sentence)
+        }
+        walkFrom("E17", "E18") {
+            tap("E17", "Said wrong")
+            tap("E18", "па\u0301стушеская")
+        }
         over("E15", GuardMarks) { To.Contents(it, ContentsPart.Notes) }
         over("E16", TwoPagesInGuard) { To.TwoPages(it) }
         listening()
@@ -141,11 +152,14 @@ object ReadingArea : Area('E') {
     }
 
     private fun words() {
-        tapping("E6", "Highlight", "highlight the words") {
-            now { marks(Book).any { it.kind == MarkKind.Highlight && it.text == "пастушеская" } } && "E1" in shown()
+        mapOf("E6" to "E1", "E17" to "E3").forEach { (words, page) ->
+            tapping(words, "Highlight", "highlight the words") {
+                now { marks(Book).any { it.kind == MarkKind.Highlight && it.text == "пастушеская" } } && page in shown()
+            }
+            tapping(words, "Copy", "copy the words") { copied() == "пастушеская" }
+            tapping(words, "Translate", "hand the words over") { "translate пастушеская" in world.phone.asked }
         }
-        tapping("E6", "Copy", "copy the words") { copied() == "пастушеская" }
-        tapping("E6", "Translate", "hand the words to a translator") { "translate пастушеская" in world.phone.asked }
+        tapping("E18", "All my books", "change the word everywhere") { isOn("E18", "All my books") == true }
         differs("E14", Quote, "пастушеская", "the note is about the word that was held in the drawing E6")
         tapping("E14", "Save", "keep the note") { now { marks(Book).any { it.text == "пастушеская" } } }
     }
@@ -203,8 +217,9 @@ object ReadingArea : Area('E') {
         tapping("E13", "Other time", "offer other times") { sees("E13", "45 min") }
     }
 
-    private fun heardAt(): Long =
-        ApplicationProvider.getApplicationContext<TestDuet>().graph.listening.now.value?.atMillis ?: 0
+    private fun heard() = ApplicationProvider.getApplicationContext<TestDuet>().graph.listening.now.value
+
+    private fun heardAt(): Long = heard()?.atMillis ?: 0
 
     /** The skipping and the marking are there once the file is open. */
     private fun Walker.openPlayer() {

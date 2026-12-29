@@ -85,7 +85,7 @@ class Web(private val http: OkHttpClient, val base: HttpUrl, val login: Login? =
         NotFound -> throw SourceProblem.NotFound()
         // What stands before the server is there, the server itself isn't.
         in Down -> throw SourceProblem.Unreachable(base.host, base.port)
-        else -> throw SourceProblem.Broken("Answered ${answer.code}")
+        else -> throw SourceProblem.Broken("Answered ${answer.code}", code = answer.code)
     }
 
     companion object {

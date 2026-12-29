@@ -55,6 +55,22 @@ internal class LookedAt(
         null
     }
 
+    /** The text of [work] while the reader looks at another one. Null when it can't be read now. */
+    suspend fun asideOf(work: Long): Read? = last?.takeIf { it.work == work } ?: try {
+        shelf.book(work).first()?.let { texts.of(it) }?.let { (copy, text) -> Read(work, copy, text) }
+    } catch (_: SourceProblem) {
+        null
+    } catch (_: NoWords) {
+        null
+    }
+
+    /** The voices of the server [source] that could have read [work]. */
+    suspend fun voicesOf(work: Long, source: String): List<Narrating> {
+        val book = shelf.book(work).first() ?: return emptyList()
+        val known = voices.of(book.language()).first { it.onServer.isNotEmpty() || it.all }
+        return known.onServer.filter { it.source == source }.map { Narrating(source, work, it.voice) }
+    }
+
     suspend fun narratingOf(work: Long): Narrating? {
         val book = shelf.book(work).first() ?: return null
         val known = voices.of(book.language()).first { it.onServer.isNotEmpty() || it.all }

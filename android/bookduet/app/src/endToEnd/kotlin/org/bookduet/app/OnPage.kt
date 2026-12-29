@@ -75,8 +75,12 @@ fun Walker.tapText(text: String, within: String = "*") {
     app.waitForIdle()
 }
 
-/** Holds a finger on [word] until it is selected. */
-fun Walker.holdWord(word: String) {
+/** Holds a finger on [word] until it is selected. An emulated page has to be told its [place], if that matters. */
+fun Walker.holdWord(word: String, place: String? = null) {
+    if (!Checks.OnPhone) {
+        if (!soon { world.paperPage != null }) fail("There is no page, only ${shown()}")
+        return world.paperPage?.hold(word, place) ?: Unit
+    }
     val page = page() ?: return fail("There is no page")
     val at = page.place(word) ?: return fail("\"$word\" isn't on the page")
     touch(page.left + at.first * page.density, page.top + at.second * page.density, HoldMillis)

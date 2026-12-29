@@ -17,6 +17,9 @@ import mockwebserver3.MockResponse
 import okhttp3.Headers
 import okhttp3.Headers.Companion.headersOf
 import org.bookduet.app.World
+import org.bookduet.library.ListenChoices
+import org.bookduet.library.Settings
+import org.bookduet.library.Voice
 import org.bookduet.player.PhoneVoice
 import org.bookduet.player.Speech
 import org.bookduet.server.HasAdvice
@@ -24,6 +27,7 @@ import org.bookduet.server.Offer
 import org.bookduet.server.Offers
 import org.bookduet.server.Rights
 import org.bookduet.sources.Ahead
+import org.bookduet.sources.Corrections
 import org.bookduet.sources.Narration
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Source
@@ -67,16 +71,22 @@ class DrawnServer(
         }
 
         /** The first chapter is quickly made. The second stays as far as the drawing has it. */
-        override suspend fun say(text: String, voice: String): ByteArray {
+        override suspend fun say(text: String, voice: String, book: String): ByteArray {
             answer()
+            said += text
             if (text == sentence(chapter = 2, number = 109)) awaitCancellation()
-            return silence()
+            // In another book the reader has time to do something to a sentence.
+            return silence(seconds = if (text.startsWith("Предложение")) 1 else 60)
         }
+
+        override suspend fun corrections(voice: String) = teacher
 
         override fun ahead(voice: String) = reader
     }
 
+    val said = CopyOnWriteArrayList<String>()
     val reader = DrawnReader(::answer)
+    val teacher = DrawnTeacher(::answer)
 
     private fun answer() {
         if (isAway) throw SourceProblem.Unreachable("home.example", null)
@@ -103,10 +113,33 @@ class DrawnReader(private val answer: () -> Unit) : Ahead {
     }
 }
 
-/** A second of nothing, as a WAV file. */
-private fun silence(): ByteArray {
+/** Knows two other ways to say a word, and what the reader has chosen. */
+class DrawnTeacher(private val answer: () -> Unit) : Corrections {
+    val corrected = CopyOnWriteArrayList<String>()
+    val heard = CopyOnWriteArrayList<String>()
+
+    override suspend fun readings(word: String, book: String): Corrections.Readings {
+        answer()
+        val vowels = word.indices.filter { word[it] in "аеёиоуыэюя" }
+        return Corrections.Readings(word, vowels.take(2).map { word.replaceRange(it, it + 1, "${word[it]}\u0301") })
+    }
+
+    override suspend fun hear(text: String, word: String, said: String, book: String): ByteArray {
+        answer()
+        heard += "$said in $text"
+        return silence()
+    }
+
+    override suspend fun correct(word: String, said: String, book: String?) {
+        answer()
+        corrected += "$word $said ${if (book == null) "everywhere" else "in one book"}"
+    }
+}
+
+/** Nothing for some [seconds], as a WAV file. */
+private fun silence(seconds: Int = 1): ByteArray {
     val rate = 8_000
-    val data = rate * 2
+    val data = rate * 2 * seconds
     return ByteBuffer.allocate(44 + data).order(ByteOrder.LITTLE_ENDIAN)
         .put("RIFF".toByteArray()).putInt(36 + data).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1)
         .putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray())
@@ -144,6 +177,11 @@ private val RussianVoices = mapOf("ru" to listOf("Анна", "Дмитрий"))
 val DrawnVoices = World.Part {
     nothingMade()
     sources[HomeServer.Id] = DrawnServer(this)
+}
+
+/** Белая гвардия was last listened to with a voice of the server. */
+val GuardReadByAnna = World.Part {
+    Settings(database.settings()).set(ListenChoices.voiceOf(work("Белая гвардия")), Voice.Server(HomeServer.Id, "Анна"))
 }
 
 private fun nothingMade() = File(context.filesDir, "voices").deleteRecursively()

@@ -3,7 +3,6 @@ package org.bookduet.player
 import android.content.Context
 import dev.zacsweers.metro.Inject
 import java.util.Locale
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Voice
@@ -27,8 +26,8 @@ internal class Reels(
     suspend fun open(book: ShelfBook, voice: Voice, read: Long?): Reel = when (voice) {
         is Voice.Narrator -> recordings.open(book.copies.first { it.id == voice.copy })
         is Voice.Server -> {
-            val sayer = sentences.of(Narrating(voice.source, book.work.id, voice.voice))
-            spoken(book, read) { sayer to emptyFlow() }
+            val narrating = Narrating(voice.source, book.work.id, voice.voice)
+            spoken(book, read) { sentences.of(narrating) to sentences.changes.map { sentences.of(narrating) } }
         }
         Voice.Phone -> spoken(book, read) { language ->
             PhoneSays(speech, voices.phoneVoice(language)) to

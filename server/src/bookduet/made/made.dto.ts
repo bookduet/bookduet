@@ -1,7 +1,18 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsBoolean,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 
-import { MOST_SAID } from '../voices/voices.dto';
+import { MOST_SAID, NAME } from '../voices/voices.dto';
 
 export class ChapterDto {
   @IsOptional()
@@ -30,6 +41,12 @@ export class MakeDto {
   @IsString()
   @IsNotEmpty()
   voice: string;
+
+  /** The app's own name for the text, whoever reads it: for the words that are corrected in it. */
+  @IsOptional()
+  @IsString()
+  @Matches(NAME)
+  book?: string;
 
   /** Only while the house sleeps. */
   @IsBoolean()

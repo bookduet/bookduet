@@ -351,16 +351,37 @@ data class BackupSent(
     val body: String
 )
 
-/** GET voices: who can read a book aloud. None when the server has no program for it. */
+/**
+ * GET voices: who can read a book aloud. None when the server has no program for it. One that doesn't say that it
+ * [learns] words is too old for them, and refuses a question that names a book.
+ */
 @Serializable
-data class Voices(val voices: List<ServerVoice>)
+data class Voices(val voices: List<ServerVoice>, val learns: Boolean = false)
 
 @Serializable
 data class ServerVoice(val id: String, val name: String, val language: String, val about: String)
 
-/** POST voices/{id}/say: answered with the sound of it. */
+/**
+ * POST voices/{id}/say: answered with the sound of it. [book] is the app's own name for the text of the book, for the
+ * words that the reader corrected in it. With [tried] it is said once in another way.
+ */
 @Serializable
-data class Say(val text: String)
+data class Say(val text: String, val book: String? = null, val tried: Said? = null) {
+    @Serializable
+    data class Said(val word: String, val said: String)
+}
+
+/** PUT voices/corrections: from now on [word] is [said] otherwise in this [book], or in all. */
+@Serializable
+data class Correction(val word: String, val said: String, val book: String? = null)
+
+/** POST voices/{id}/readings asks how [word] is said in the text named [book]. */
+@Serializable
+data class ReadingsRequest(val word: String, val book: String)
+
+/** The answer: how the word is said [now], and the other ways to say it. */
+@Serializable
+data class Readings(val now: String, val readings: List<String>)
 
 /** PUT made/{key}: has a voice read a whole book ahead. The key is the app's own name for this text and voice. */
 @Serializable
@@ -369,7 +390,8 @@ data class Make(
     val author: String,
     val voice: String,
     val atNight: Boolean,
-    val chapters: List<Chapter>
+    val chapters: List<Chapter>,
+    val book: String? = null
 ) {
     @Serializable
     data class Chapter(val sentences: List<String>, val title: String? = null)

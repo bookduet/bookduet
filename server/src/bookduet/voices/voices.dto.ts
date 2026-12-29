@@ -1,10 +1,58 @@
 import type { VoiceSettingsUpdate } from '@bookorbit/types';
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsString, Max, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
 import { SPEAKERS } from './catalogue';
 
 /** The app cuts its sentences shorter than that. */
 export const MOST_SAID = 1000;
+
+/** What the app names a book by: a digest of its text. */
+export const NAME = /^[\w-]{1,200}$/;
+/** Something to say, and no character that Postgres refuses. */
+const HAS_WORDS = /^(?=[^\p{L}\p{N}]*[\p{L}\p{N}])[^\0]*$/u;
+
+/** A word to be said otherwise. */
+export class SaidDto {
+  @IsString()
+  @MaxLength(100)
+  @Matches(HAS_WORDS)
+  word: string;
+
+  @IsString()
+  @MaxLength(200)
+  @Matches(HAS_WORDS)
+  said: string;
+}
+
+export class CorrectionDto extends SaidDto {
+  /** The app's own name for the text of one book. Without it the word is said so in all books. */
+  @IsOptional()
+  @IsString()
+  @Matches(NAME)
+  book?: string;
+}
+
+/** Which one to take back. */
+export class CorrectionNumberDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(2 ** 31 - 1)
+  number: number;
+}
+
+export class ReadingsDto {
+  @IsString()
+  @MaxLength(100)
+  @Matches(HAS_WORDS)
+  word: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(NAME)
+  book?: string;
+}
 
 export class SayDto {
   /** A sentence. The app sends the next ones ahead. */
@@ -12,6 +60,19 @@ export class SayDto {
   @IsNotEmpty()
   @MaxLength(MOST_SAID)
   text: string;
+
+  /** The app's own name for the book, for the words that are corrected in it. */
+  @IsOptional()
+  @IsString()
+  @Matches(NAME)
+  book?: string;
+
+  /** Just to hear it once. */
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SaidDto)
+  tried?: SaidDto;
 }
 
 export class VoiceSettingsDto implements VoiceSettingsUpdate {

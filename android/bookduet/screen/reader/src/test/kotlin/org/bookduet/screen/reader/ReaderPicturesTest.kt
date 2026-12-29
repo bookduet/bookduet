@@ -21,8 +21,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import org.bookduet.library.PageColours
 import org.bookduet.library.Playing
+import org.bookduet.library.SaidWord
 import org.bookduet.library.Settings
 import org.bookduet.library.ShelfBook
+import org.bookduet.library.Voice
 import org.bookduet.library.WhySilent
 import org.bookduet.library.sync.Checked
 import org.bookduet.nav.ContentsPart
@@ -201,6 +203,30 @@ class ReaderPicturesTest {
         val seen = today.minusMinutes(50).toInstant().toEpochMilli()
         val heard = Place(1, "t", PlaceKind.Audio, 0.1, "7080000", deviceName = "Tablet", seenAt = seen, copy = 2)
         Sheet { TwoDevices(heard, 41, 5, today, {}, {}, {}) }
+    }
+
+    private val wrong = SaidWrong.Asked("пастушеская", "", Voice.Server("home", "anna"))
+
+    private object NoWords : SaidWrongTaps {
+        override fun hear(said: String) = Unit
+        override fun keep(said: String, inAll: Boolean) = Unit
+        override fun ask() = Unit
+    }
+
+    @Test
+    fun saidWrong() = checkPictures("said_wrong") {
+        val known = SaidWord("пастушеская", listOf("па\u0301стушеская", "пасту\u0301шеская", "пастуше\u0301ская"))
+        Sheet { SaidWrongSheet(wrong.copy(known = known), NoWords) }
+    }
+
+    @Test
+    fun `said wrong, while the server thinks`() = checkPictures("said_wrong_asking") {
+        Sheet { SaidWrongSheet(wrong.copy(doing = SaidWrong.Doing.Asking), NoWords) }
+    }
+
+    @Test
+    fun `said wrong, and the server is away`() = checkPictures("said_wrong_away") {
+        Sheet { SaidWrongSheet(wrong.copy(problem = SaidWrong.Problem.NoAnswer), NoWords) }
     }
 
     private fun at(kind: PlaceKind, fraction: Double, at: String, hoursAgo: Long) =

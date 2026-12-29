@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -119,6 +120,13 @@ internal class Bringing(
                 delay(retries.next() ?: throw problem)
             }
         }
+    }
+
+    /** The same, and nothing more is written when it returns. */
+    suspend fun end(isMeant: (Task) -> Boolean) {
+        val jobs = running.filterKeys(isMeant).values.toList()
+        stop(isMeant)
+        jobs.joinAll()
     }
 
     /** Stops what [isMeant], and forgets how far it was. */

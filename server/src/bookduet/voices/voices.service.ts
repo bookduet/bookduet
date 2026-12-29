@@ -6,6 +6,7 @@ import type { ConfigType } from '@nestjs/config';
 import type { ServerVoice, VoiceSettings, VoiceSettingsUpdate } from '@bookorbit/types';
 import { audioToolsConfig } from '../../config/config';
 import { SPEAKERS, type Speaker } from './catalogue';
+import { type Correct, readingsOf } from './correcting';
 import { Engine } from './engine';
 import type { Piece } from './piece';
 import { Said } from './said';
@@ -30,11 +31,11 @@ export class VoicesService {
   ) {}
 
   /** None when the server has no engine, or its owner wants none. An engine that is silent is a problem to tell the reader about. */
-  async list(): Promise<{ voices: ServerVoice[] }> {
-    if (!(await this.areOn())) return { voices: [] };
+  async list(): Promise<{ voices: ServerVoice[]; learns: true }> {
+    if (!(await this.areOn())) return { voices: [], learns: true };
     await this.answers();
     const { voices } = await this.chosen.get();
-    return { voices: SPEAKERS.filter(({ id }) => voices.includes(id)).map(about) };
+    return { voices: SPEAKERS.filter(({ id }) => voices.includes(id)).map(about), learns: true };
   }
 
   async settings(): Promise<VoiceSettings> {
@@ -64,8 +65,13 @@ export class VoicesService {
   }
 
   /** Also with a voice that is no longer offered: somebody is in the middle of a book with it. */
-  async say(id: string, text: string): Promise<Buffer> {
-    return this.soundOf(await this.speaker(id), text);
+  async say(id: string, text: string, correct: Correct = asWritten): Promise<Buffer> {
+    return this.soundOf(await this.speaker(id), correct(text));
+  }
+
+  /** How a word can be said, for the reader to choose from. */
+  async readings(id: string, word: string): Promise<string[]> {
+    return readingsOf(word, (await this.speaker(id)).language);
   }
 
   /** Whether there is such a voice, on or off. */
@@ -78,16 +84,16 @@ export class VoicesService {
   }
 
   /** Throws the sound of [texts] away. */
-  async forget(id: string, texts: string[]): Promise<void> {
+  async forget(id: string, texts: string[], correct: Correct = asWritten): Promise<void> {
     const speaker = SPEAKERS.find((one) => one.id === id);
-    if (speaker) for (const text of texts) await this.said.forget(nameOf(speaker, speaker.pieces(text)));
+    if (speaker) for (const text of texts) await this.said.forget(nameOf(speaker, speaker.pieces(correct(text))));
   }
 
   /** Of each of [texts], whether its sound is there. */
-  async kept(id: string, texts: string[]): Promise<boolean[]> {
+  async kept(id: string, texts: string[], correct: Correct = asWritten): Promise<boolean[]> {
     const speaker = SPEAKERS.find((one) => one.id === id);
     const kept: boolean[] = [];
-    for (const text of texts) kept.push(!!speaker && (await this.said.has(nameOf(speaker, speaker.pieces(text)))));
+    for (const text of texts) kept.push(!!speaker && (await this.said.has(nameOf(speaker, speaker.pieces(correct(text))))));
     return kept;
   }
 
@@ -120,6 +126,8 @@ export class VoicesService {
     return sound;
   }
 }
+
+const asWritten: Correct = (text) => text;
 
 const about = ({ id, name, language, about }: Speaker): ServerVoice => ({ id, name, language, about });
 

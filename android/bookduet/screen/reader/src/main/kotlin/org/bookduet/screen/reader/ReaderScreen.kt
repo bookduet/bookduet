@@ -47,7 +47,7 @@ import org.bookduet.screen.reader.look.now
 import org.bookduet.screen.reader.look.paper
 import org.bookduet.ui.drawn
 
-/** E1, or E3 while listening, and E2 and E6 over it; E8 and E14 are sheets of its own. */
+/** E1, or E3 while listening, and E2, E6 and E17 over it; E8, E14 and E18 are sheets of its own. */
 @Composable
 internal fun ReaderScreen(model: ReaderModel, work: Long, go: Go) {
     val now by model.now.collectAsStateWithLifecycle()
@@ -125,7 +125,7 @@ internal fun BackTo(page: Int?, onGo: () -> Unit, modifier: Modifier = Modifier)
 
 /** Which drawing the screen is at the moment. */
 private fun codeOf(model: ReaderModel, listening: Boolean) = when {
-    model.selected != null -> "E6"
+    model.selected != null -> if (model.saidWrong.offered == null) "E6" else "E17"
     model.controls -> "E2"
     listening -> "E3"
     else -> "E1"

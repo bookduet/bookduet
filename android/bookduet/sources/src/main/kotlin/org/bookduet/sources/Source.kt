@@ -150,11 +150,31 @@ interface Narration {
 
     suspend fun voices(language: String): List<Voice>
 
-    /** The sound of [text], a sentence, as a sound file. */
-    suspend fun say(text: String, voice: String): ByteArray
+    /** The sound of [text], a sentence of [book], as a sound file. The app has its own name for each book. */
+    suspend fun say(text: String, voice: String, book: String): ByteArray
 
     /** How [voice] reads whole books ahead. Null when it says only what it is asked for. */
     fun ahead(voice: String): Ahead? = null
+
+    /** How [voice] learns to say a word otherwise. Null when it can't, or when its server is too old for that. */
+    suspend fun corrections(voice: String): Corrections? = null
+}
+
+/**
+ * Words that a server says as the reader wants them, in one book or in all. An acute accent after a vowel is the
+ * stress.
+ */
+interface Corrections {
+    /** How a word is said [now], and the [others] to choose from. */
+    data class Readings(val now: String, val others: List<String>)
+
+    suspend fun readings(word: String, book: String): Readings
+
+    /** The sound of [text] with [word] as it is [said], just this once. */
+    suspend fun hear(text: String, word: String, said: String, book: String): ByteArray
+
+    /** Without a [book] it is for all of them. */
+    suspend fun correct(word: String, said: String, book: String?)
 }
 
 /**
@@ -162,7 +182,8 @@ interface Narration {
  * of its own. A server that is too old for it has nothing at all: [SourceProblem.NotFound].
  */
 interface Ahead {
-    class Book(val title: String, val author: String, val chapters: List<Chapter>)
+    /** [name] is the app's own, for the words that are corrected in it. */
+    class Book(val name: String, val title: String, val author: String, val chapters: List<Chapter>)
 
     class Chapter(val title: String?, val sentences: List<String>)
 
@@ -214,6 +235,6 @@ sealed class SourceProblem(message: String, cause: Throwable? = null) : Exceptio
 
     class NotFound : SourceProblem("not there any more")
 
-    /** Anything else. [message] is for a report, not for the screen. */
-    class Broken(message: String, cause: Throwable? = null) : SourceProblem(message, cause)
+    /** Anything else. [message] is for a report, not for the screen; [code] is the server's, if that is what it is. */
+    class Broken(message: String, cause: Throwable? = null, val code: Int? = null) : SourceProblem(message, cause)
 }

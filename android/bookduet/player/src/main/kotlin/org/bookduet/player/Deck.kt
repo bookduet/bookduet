@@ -90,8 +90,13 @@ internal class Deck(private val context: Context, private val http: OkHttpClient
         if (player.playbackState == SoundPlayer.STATE_IDLE) player.prepare()
     }
 
-    /** Fetches anew what comes after the piece that is heard. */
+    /** Fetches anew what comes after the piece that is heard. In a pause that one may start over too. */
     fun renew() {
+        if (reel?.changesHeard == true && !player.playWhenReady && player.mediaItemCount > 0) {
+            wanted = null
+            player.setMediaSources(listOf(sourceOf(piece)), 0, 0)
+            return fill()
+        }
         val old = player.mediaItemCount - player.currentMediaItemIndex - 1
         // The new ones first: with nothing behind the piece that is heard, the book would be over.
         fill(from = piece + 1)

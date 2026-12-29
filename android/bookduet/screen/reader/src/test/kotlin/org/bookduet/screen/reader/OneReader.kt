@@ -13,9 +13,11 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.bookduet.library.Aloud
 import org.bookduet.library.Hearing
@@ -33,6 +36,8 @@ import org.bookduet.library.Playing
 import org.bookduet.library.Progress
 import org.bookduet.library.RoomOpinions
 import org.bookduet.library.RoomShelf
+import org.bookduet.library.SaidWord
+import org.bookduet.library.SaidWords
 import org.bookduet.library.Settings
 import org.bookduet.library.Sleep
 import org.bookduet.library.Voice
@@ -60,6 +65,7 @@ import org.bookduet.sources.Saver
 import org.bookduet.sources.ServerClocks
 import org.bookduet.sources.Source
 import org.bookduet.sources.SourceKind
+import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Sources
 import org.bookduet.store.Connected
 import org.bookduet.store.Copy
@@ -84,6 +90,7 @@ internal class OneReader {
     val saver = TestSaver()
     val voice = TestVoice()
     val aloud = TestAloud()
+    val saidWords = TestSaidWords()
 
     /** Every page that was made, the last one last. */
     val pages = CopyOnWriteArrayList<TestPage>()
@@ -187,6 +194,7 @@ internal class OneReader {
         saver,
         RoomOpinions(database.readings(), database.places(), clock) {},
         OkHttpClient().let { Words(Dictionaries(context, it), Wiktionary(it), settings) },
+        saidWords,
         syncing,
         shelf,
         database.places(),
@@ -320,9 +328,13 @@ internal class TestVoice : Listening {
     override val now = MutableStateFlow<Playing?>(null)
     val asked = CopyOnWriteArrayList<String>()
 
+    /** Who reads aloud. */
+    var by: Voice? = null
+
     fun says(work: Long, sentence: String?, atMillis: Long = 0, paused: Boolean = false, copy: Long? = null) {
         now.value = Playing(
-            work, "", "", null, paused, null, 0, emptyList(), atMillis, WholeBook, 1f, null, sentence, textOf = copy
+            work, "", "", null, paused, null, 0, emptyList(), atMillis, WholeBook, 1f, null, sentence, textOf = copy,
+            voice = by
         )
     }
 
@@ -336,10 +348,12 @@ internal class TestVoice : Listening {
 
     override fun pause() {
         asked += "pause"
+        now.value = now.value?.copy(paused = true)
     }
 
     override fun resume() {
         asked += "resume"
+        now.value = now.value?.copy(paused = false)
     }
 
     override fun skip(seconds: Int) = Unit
@@ -350,6 +364,36 @@ internal class TestVoice : Listening {
 
     companion object {
         const val WholeBook = 1_000_000L
+    }
+}
+
+/** A server that knows two ways to say a word. */
+internal class TestSaidWords : SaidWords {
+    val asked = CopyOnWriteArrayList<String>()
+    var learns = true
+    var problem: Exception? = null
+
+    /** Until when it takes to answer. */
+    var answers = CompletableDeferred(Unit)
+
+    override suspend fun canLearn(voice: Voice) = learns
+
+    override suspend fun of(work: Long, voice: Voice.Server, word: String): SaidWord {
+        ask("$word?")
+        return SaidWord(word, listOf("one", "other"))
+    }
+
+    override suspend fun hear(work: Long, voice: Voice.Server, word: String, said: String, place: String) =
+        ask("$word as $said at $place")
+
+    override suspend fun change(work: Long, voice: Voice.Server, word: String, said: String, inAll: Boolean) =
+        ask("$word is $said" + if (inAll) " everywhere" else "")
+
+    private suspend fun ask(what: String) {
+        asked += what
+        // As the real one: what was begun is ended.
+        withContext(NonCancellable) { answers.await() }
+        problem?.let { throw it }
     }
 }
 

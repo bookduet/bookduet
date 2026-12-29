@@ -75,6 +75,11 @@ internal fun ReaderSheets(model: ReaderModel, now: BookNow, work: Long, go: Go) 
             }
         }
     }
+    model.saidWrong.asked?.let { asked ->
+        ModalBottomSheet(model.saidWrong::leave, sheetState = whole) {
+            SaidWrongSheet(asked, model.saidWrong)
+        }
+    }
     if (leaving != null) {
         val outside = LocalOutside.current
         ModalBottomSheet({ model.leaving = null }) {
