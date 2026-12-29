@@ -50,6 +50,13 @@
       "when": 1798485833626,
       "tag": "0006_better_names",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798568562884,
+      "tag": "0007_made",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { Inject, Injectable } from '@nestjs/common';
@@ -32,6 +32,10 @@ export class Said {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(part, sound);
     await rename(part, path);
+  }
+
+  async forget(name: string): Promise<void> {
+    await rm(this.pathOf(name), { force: true });
   }
 
   private pathOf(name: string): string {

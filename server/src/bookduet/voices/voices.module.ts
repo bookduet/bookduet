@@ -11,5 +11,6 @@ import { VoicesService } from './voices.service';
   imports: [ConfigModule.forFeature(voicesConfig)],
   controllers: [VoicesController],
   providers: [VoicesService, Engine, Said],
+  exports: [VoicesService],
 })
 export class VoicesModule {}

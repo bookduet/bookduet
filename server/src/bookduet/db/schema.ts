@@ -13,6 +13,7 @@ import {
   smallint,
   text,
   timestamp,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 import { bytea } from '../../db/schema/columns';
@@ -288,3 +289,25 @@ export const switches = bookduet.table('switches', {
   name: text('name').primaryKey(),
   on: boolean('on').notNull(),
 });
+
+/** The books that readers want read aloud ahead. The sound itself is kept by `voices`. */
+export const madeBooks = bookduet.table(
+  'made_books',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id').notNull(),
+    /** The app's own name for this text read by this voice. */
+    key: text('key').notNull(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    voice: text('voice').notNull(),
+    atNight: boolean('at_night').notNull(),
+    state: text('state').$type<'Waiting' | 'Stopped' | 'Ready'>().notNull(),
+    askedAt: at('asked_at').notNull().defaultNow(),
+    /** How many sentences each has, and how many of them are made. */
+    chapters: jsonb('chapters').$type<{ title: string | null; sentences: number; made: number }[]>().notNull(),
+    /** The sentences themselves, chapter by chapter. Apart, as they are long and seldom read. */
+    texts: jsonb('texts').$type<string[][]>().notNull(),
+  },
+  (t) => [uniqueIndex('made_books_key').on(t.userId, t.key)],
+);

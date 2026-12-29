@@ -361,3 +361,37 @@ data class ServerVoice(val id: String, val name: String, val language: String, v
 /** POST voices/{id}/say: answered with the sound of it. */
 @Serializable
 data class Say(val text: String)
+
+/** PUT made/{key}: has a voice read a whole book ahead. The key is the app's own name for this text and voice. */
+@Serializable
+data class Make(
+    val title: String,
+    val author: String,
+    val voice: String,
+    val atNight: Boolean,
+    val chapters: List<Chapter>
+) {
+    @Serializable
+    data class Chapter(val sentences: List<String>, val title: String? = null)
+}
+
+/** GET made: the books of this reader that a voice reads ahead, or has read. */
+@Serializable
+data class Made(val books: List<Book>) {
+    @Serializable
+    data class Book(
+        val key: String,
+        val title: String,
+        val author: String,
+        val voice: String,
+        val atNight: Boolean,
+        val state: State,
+        val chapters: List<Chapter>
+    )
+
+    /** How many sentences it has, and how many of them are there. */
+    @Serializable
+    data class Chapter(val sentences: Int, val made: Int, val title: String? = null)
+
+    enum class State { Waiting, Making, Stopped, Ready }
+}

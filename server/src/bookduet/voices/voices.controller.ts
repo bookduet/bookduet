@@ -4,11 +4,14 @@ import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 import { VoicesService } from './voices.service';
 
+/** The app cuts its sentences shorter than that. */
+export const MOST_SAID = 1000;
+
 export class SayDto {
   /** A sentence. The app sends the next ones ahead. */
   @IsString()
   @IsNotEmpty()
-  @MaxLength(1000)
+  @MaxLength(MOST_SAID)
   text: string;
 }
 

@@ -4,10 +4,11 @@ import { AdviceModule } from './advice/advice.module';
 import { BackupModule } from './backup/backup.module';
 import { Migrator } from './db/migrator';
 import { LibraryModule } from './library/library.module';
+import { MadeModule } from './made/made.module';
 import { PlacesModule } from './places/places.module';
 import { TasteModule } from './taste/taste.module';
 import { VoicesModule } from './voices/voices.module';
 
 /** All that BookDuet adds to the server. */
-@Module({ imports: [AdviceModule, LibraryModule, TasteModule, PlacesModule, BackupModule, VoicesModule], providers: [Migrator] })
+@Module({ imports: [AdviceModule, LibraryModule, TasteModule, PlacesModule, BackupModule, VoicesModule, MadeModule], providers: [Migrator] })
 export class BookduetModule {}

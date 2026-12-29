@@ -1,0 +1,100 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
+
+import { DB } from '../../db/db.module';
+import type { Db } from '../db/db';
+import { isGone } from '../db/forget';
+import { madeBooks } from '../db/schema';
+
+const { texts, ...ABOUT } = getTableColumns(madeBooks);
+
+/** All of a book but its text. */
+export type Row = Omit<typeof madeBooks.$inferSelect, 'texts'>;
+export type New = Pick<typeof madeBooks.$inferInsert, 'userId' | 'key' | 'title' | 'author' | 'voice' | 'atNight' | 'chapters' | 'texts'>;
+
+@Injectable()
+export class MadeRepository {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  of(userId: number): Promise<Row[]> {
+    return this.db.select(ABOUT).from(madeBooks).where(eq(madeBooks.userId, userId)).orderBy(asc(madeBooks.askedAt), asc(madeBooks.id));
+  }
+
+  /** What was made of it before stays made. */
+  async ask(book: New): Promise<void> {
+    try {
+      await this.db
+        .insert(madeBooks)
+        .values({ ...book, state: 'Waiting' })
+        .onConflictDoUpdate({
+          target: [madeBooks.userId, madeBooks.key],
+          set: { title: book.title, author: book.author, atNight: book.atNight, state: 'Waiting' },
+        });
+    } catch (error) {
+      // The error itself has the whole book in it, and would end up in the log.
+      const { code } = ((error as Error).cause ?? error) as { code?: string };
+      // eslint-disable-next-line preserve-caught-error -- for the same reason
+      throw new Error(`The book could not be kept: ${code ?? 'no answer from the database'}`);
+    }
+  }
+
+  async stop(userId: number, key: string): Promise<void> {
+    await this.db
+      .update(madeBooks)
+      .set({ state: 'Stopped' })
+      .where(and(this.is(userId, key), eq(madeBooks.state, 'Waiting')));
+  }
+
+  /** Gives its voice and text, unless somebody else still has the same one. */
+  async remove(userId: number, key: string): Promise<{ voice: string; texts: string[][] } | null> {
+    const [gone] = await this.db.delete(madeBooks).where(this.is(userId, key)).returning({ voice: madeBooks.voice, texts });
+    const [same] = await this.db.select({ id: madeBooks.id }).from(madeBooks).where(eq(madeBooks.key, key)).limit(1);
+    return gone && !same ? gone : null;
+  }
+
+  /** The one that waits longest. */
+  async next(isNight: boolean): Promise<Row | undefined> {
+    const waits = eq(madeBooks.state, 'Waiting');
+    const [row] = await this.db
+      .select(ABOUT)
+      .from(madeBooks)
+      .where(isNight ? waits : and(waits, eq(madeBooks.atNight, false)))
+      .orderBy(asc(madeBooks.askedAt), asc(madeBooks.id))
+      .limit(1);
+    return row;
+  }
+
+  async textOf(id: number, chapter: number): Promise<string[]> {
+    const [row] = await this.db
+      .select({ text: sql<string[] | null>`${texts} -> ${chapter}::int` })
+      .from(madeBooks)
+      .where(eq(madeBooks.id, id));
+    return row?.text ?? [];
+  }
+
+  /** Gives what the reader wants of the book by now: null when nobody waits for it any more. */
+  async made(id: number, chapter: number, sentences: number): Promise<{ atNight: boolean } | null> {
+    const [now] = await this.db
+      .update(madeBooks)
+      .set({ chapters: sql`jsonb_set(${madeBooks.chapters}, array[${chapter}::text, 'made'], to_jsonb(${sentences}::int))` })
+      .where(and(eq(madeBooks.id, id), eq(madeBooks.state, 'Waiting')))
+      .returning({ atNight: madeBooks.atNight });
+    return now ?? null;
+  }
+
+  async end(id: number, state: 'Ready' | 'Stopped'): Promise<void> {
+    await this.db
+      .update(madeBooks)
+      .set({ state })
+      .where(and(eq(madeBooks.id, id), eq(madeBooks.state, 'Waiting')));
+  }
+
+  /** Books of users that are gone. */
+  ofNobody(): Promise<{ userId: number; key: string }[]> {
+    return this.db.select({ userId: madeBooks.userId, key: madeBooks.key }).from(madeBooks).where(isGone(madeBooks.userId));
+  }
+
+  private is(userId: number, key: string) {
+    return and(eq(madeBooks.userId, userId), eq(madeBooks.key, key));
+  }
+}

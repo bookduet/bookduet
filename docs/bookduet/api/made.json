@@ -1,0 +1,16 @@
+{
+  "books": [
+    {
+      "key": "one",
+      "title": "Hyperion",
+      "author": "Dan Simmons",
+      "voice": "arthur",
+      "atNight": false,
+      "state": "Ready",
+      "chapters": [
+        { "sentences": 1, "made": 1 },
+        { "title": "Prologue", "sentences": 3, "made": 3 }
+      ]
+    }
+  ]
+}
