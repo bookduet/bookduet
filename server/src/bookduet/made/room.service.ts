@@ -1,0 +1,38 @@
+import { Injectable } from '@nestjs/common';
+
+import { SystemCron } from '../../common/decorators/system-cron.decorator';
+import { Said } from '../voices/said';
+import { VoicesService } from '../voices/voices.service';
+import { VoicesSettings } from '../voices/voices.settings';
+import { MadeRepository } from './made.repository';
+
+const GIGABYTE = 1e9;
+
+/** Fewer gaps than that are filled while somebody listens. The engine can't say every sentence, so one is always fine. */
+const mostGaps = (sentences: number) => Math.max(1, sentences * 0.1);
+
+/** Keeps the sound within the space that the owner of the server gives it. */
+@Injectable()
+export class RoomService {
+  constructor(
+    private readonly repository: MadeRepository,
+    private readonly voices: VoicesService,
+    private readonly chosen: VoicesSettings,
+    private readonly said: Said,
+  ) {}
+
+  @SystemCron('30 4 * * *')
+  async everyDay(): Promise<void> {
+    await this.said.makeRoom((await this.chosen.get()).gigabytes * GIGABYTE);
+    await this.recount();
+  }
+
+  /** Whoever wants a book again that was ready asks for it again. One that waits is made from the first gap on. */
+  private async recount(): Promise<void> {
+    for (const { id, voice, chapters } of await this.repository.all())
+      for (const [at, { made }] of chapters.entries()) {
+        const kept = await this.voices.kept(voice, (await this.repository.textOf(id, at)).slice(0, made));
+        if (kept.filter((is) => !is).length > mostGaps(made)) await this.repository.lost(id, at, kept.indexOf(false));
+      }
+  }
+}

@@ -4,6 +4,6 @@
     { "id": "eleanor", "name": "Eleanor", "language": "en", "about": "British, warm" },
     { "id": "sam", "name": "Sam", "language": "en", "about": "American, lively" },
     { "id": "anna", "name": "Анна", "language": "ru", "about": "Calm" },
-    { "id": "dmitry", "name": "Дмитрий", "language": "ru", "about": "Calm" }
+    { "id": "dmitry", "name": "Дмитрий", "language": "ru", "about": "Deep" }
   ]
 }

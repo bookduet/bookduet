@@ -3,6 +3,7 @@ import { Injectable, Logger, NotFoundException, type OnModuleDestroy, ServiceUna
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
 import { CannotSay } from '../voices/engine';
 import { VoicesService } from '../voices/voices.service';
+import { VoicesSettings } from '../voices/voices.settings';
 import type { MakeDto } from './made.dto';
 import { MadeRepository, type Row } from './made.repository';
 
@@ -32,6 +33,7 @@ export class MadeService implements OnModuleDestroy {
   constructor(
     private readonly repository: MadeRepository,
     private readonly voices: VoicesService,
+    private readonly chosen: VoicesSettings,
   ) {}
 
   onModuleDestroy() {
@@ -40,13 +42,14 @@ export class MadeService implements OnModuleDestroy {
 
   async list(userId: number): Promise<{ books: MadeBook[] }> {
     const rows = await this.repository.of(userId);
+    const { onlyAtNight } = await this.chosen.get();
     return {
       books: rows.map(({ id, key, title, author, voice, atNight, state, chapters }) => ({
         key,
         title,
         author,
         voice,
-        atNight,
+        atNight: atNight || onlyAtNight,
         state: state === 'Waiting' && id === this.making ? 'Making' : state,
         chapters: chapters.map(({ title, ...rest }) => ({ ...(title === null ? {} : { title }), ...rest })),
       })),
@@ -54,7 +57,7 @@ export class MadeService implements OnModuleDestroy {
   }
 
   async ask(userId: number, key: string, { title, author, voice, atNight, chapters }: MakeDto): Promise<void> {
-    if (!this.voices.has(voice)) throw new NotFoundException('This server has no such voice');
+    if (!(await this.voices.has(voice))) throw new NotFoundException('This server has no such voice');
     await this.repository.ask({
       ...{ userId, key, title: clean(title), author: clean(author), voice, atNight },
       chapters: chapters.map(({ title, sentences }) => ({ title: title ? clean(title) : null, sentences: sentences.length, made: 0 })),
@@ -103,7 +106,13 @@ export class MadeService implements OnModuleDestroy {
   }
 
   private async next(): Promise<Row | undefined> {
-    return this.closed ? undefined : this.repository.next(this.isNight());
+    if (this.closed || !(await this.voices.areOn()) || !(await this.mayMake(false))) return undefined;
+    return this.repository.next(this.isNight());
+  }
+
+  /** Whether it is time for a book that is to be made [atNight], or for any. */
+  private async mayMake(atNight: boolean): Promise<boolean> {
+    return this.isNight() || !(atNight || (await this.chosen.get()).onlyAtNight);
   }
 
   private async make(book: Row): Promise<void> {
@@ -114,19 +123,19 @@ export class MadeService implements OnModuleDestroy {
       for (let done = made; done < text.length; done++) {
         if (this.closed) return;
         const now = await this.alone(async () => ((await this.say(book, text[done])) ? this.repository.made(book.id, at, done + 1) : null));
-        if (!now || (now.atNight && !this.isNight())) return;
+        if (!now || !(await this.mayMake(now.atNight))) return;
       }
     }
-    await this.repository.end(book.id, 'Ready');
+    await this.repository.end(book.id);
   }
 
-  /** False when there is no such voice any more. */
+  /** False when the voices are off, or there is no such voice any more: then the book stops. */
   private async say(book: Row, sentence: string): Promise<boolean> {
     try {
       await this.voices.say(book.voice, sentence);
     } catch (error) {
       if (error instanceof NotFoundException) {
-        await this.repository.end(book.id, 'Stopped');
+        if (!this.voices.knows(book.voice)) await this.repository.stop(book.userId, book.key);
         return false;
       }
       if (!(error instanceof CannotSay || (error instanceof ServiceUnavailableException && this.isToBlame(sentence)))) throw error;

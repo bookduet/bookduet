@@ -3,12 +3,14 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 
+import type { ServerVoice, VoiceSettings, VoiceSettingsUpdate } from '@bookorbit/types';
 import { audioToolsConfig } from '../../config/config';
-import { SPEAKERS, type Speaker, type Voice } from './catalogue';
+import { SPEAKERS, type Speaker } from './catalogue';
 import { Engine } from './engine';
 import type { Piece } from './piece';
 import { Said } from './said';
 import { packed, silence, trimmed } from './sound';
+import { VoicesSettings } from './voices.settings';
 
 /** Where the text has a line of stars, or nothing to say. */
 const NOTHING_TO_SAY = 500;
@@ -23,14 +25,31 @@ export class VoicesService {
   constructor(
     private readonly engine: Engine,
     private readonly said: Said,
+    private readonly chosen: VoicesSettings,
     @Inject(audioToolsConfig.KEY) private readonly tools: ConfigType<typeof audioToolsConfig>,
   ) {}
 
-  /** None when the server has no engine. One that is silent is a problem to tell the reader about. */
-  async list(): Promise<{ voices: Voice[] }> {
-    if (!this.engine.isSetUp) return { voices: [] };
+  /** None when the server has no engine, or its owner wants none. An engine that is silent is a problem to tell the reader about. */
+  async list(): Promise<{ voices: ServerVoice[] }> {
+    if (!(await this.areOn())) return { voices: [] };
     await this.answers();
-    return { voices: SPEAKERS.map(({ id, name, language, about }) => ({ id, name, language, about })) };
+    const { voices } = await this.chosen.get();
+    return { voices: SPEAKERS.filter(({ id }) => voices.includes(id)).map(about) };
+  }
+
+  async settings(): Promise<VoiceSettings> {
+    const { voices, ...chosen } = await this.chosen.get();
+    const all = SPEAKERS.map((one) => ({ ...about(one), isUsual: one.isUsual, isOffered: voices.includes(one.id) }));
+    return { ...chosen, isSetUp: this.engine.isSetUp, usedBytes: await this.said.usedBytes(), voices: all };
+  }
+
+  async choose(what: VoiceSettingsUpdate): Promise<VoiceSettings> {
+    await this.chosen.set(what);
+    return this.settings();
+  }
+
+  async areOn(): Promise<boolean> {
+    return this.engine.isSetUp && (await this.chosen.get()).isOn;
   }
 
   /** Throws when nothing can be said now. */
@@ -39,17 +58,23 @@ export class VoicesService {
     await this.engine.answers();
   }
 
-  sample(id: string): Promise<Buffer> {
-    const speaker = this.speaker(id);
+  async sample(id: string): Promise<Buffer> {
+    const speaker = await this.speaker(id);
     return this.soundOf(speaker, speaker.sample);
   }
 
-  say(id: string, text: string): Promise<Buffer> {
-    return this.soundOf(this.speaker(id), text);
+  /** Also with a voice that is no longer offered: somebody is in the middle of a book with it. */
+  async say(id: string, text: string): Promise<Buffer> {
+    return this.soundOf(await this.speaker(id), text);
   }
 
-  has(id: string): boolean {
-    return !!this.find(id);
+  /** Whether there is such a voice, on or off. */
+  knows(id: string): boolean {
+    return SPEAKERS.some((one) => one.id === id);
+  }
+
+  async has(id: string): Promise<boolean> {
+    return !!(await this.find(id));
   }
 
   /** Throws the sound of [texts] away. */
@@ -58,12 +83,20 @@ export class VoicesService {
     if (speaker) for (const text of texts) await this.said.forget(nameOf(speaker, speaker.pieces(text)));
   }
 
-  private find(id: string): Speaker | undefined {
-    return this.engine.isSetUp ? SPEAKERS.find((one) => one.id === id) : undefined;
+  /** Of each of [texts], whether its sound is there. */
+  async kept(id: string, texts: string[]): Promise<boolean[]> {
+    const speaker = SPEAKERS.find((one) => one.id === id);
+    const kept: boolean[] = [];
+    for (const text of texts) kept.push(!!speaker && (await this.said.has(nameOf(speaker, speaker.pieces(text)))));
+    return kept;
   }
 
-  private speaker(id: string): Speaker {
-    const speaker = this.find(id);
+  private async find(id: string): Promise<Speaker | undefined> {
+    return (await this.areOn()) ? SPEAKERS.find((one) => one.id === id) : undefined;
+  }
+
+  private async speaker(id: string): Promise<Speaker> {
+    const speaker = await this.find(id);
     if (!speaker) throw new NotFoundException('This server has no such voice');
     return speaker;
   }
@@ -87,6 +120,8 @@ export class VoicesService {
     return sound;
   }
 }
+
+const about = ({ id, name, language, about }: Speaker): ServerVoice => ({ id, name, language, about });
 
 /** By what is said and how: when a rule changes, what it changes is made again, and nothing else. */
 const nameOf = ({ request }: Speaker, pieces: Piece[]) =>

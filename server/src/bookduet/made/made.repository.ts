@@ -8,6 +8,8 @@ import { madeBooks } from '../db/schema';
 
 const { texts, ...ABOUT } = getTableColumns(madeBooks);
 
+const countOf = (chapter: number) => sql`(${madeBooks.chapters} -> ${chapter}::int ->> 'made')::int`;
+
 /** All of a book but its text. */
 export type Row = Omit<typeof madeBooks.$inferSelect, 'texts'>;
 export type New = Pick<typeof madeBooks.$inferInsert, 'userId' | 'key' | 'title' | 'author' | 'voice' | 'atNight' | 'chapters' | 'texts'>;
@@ -72,21 +74,38 @@ export class MadeRepository {
     return row?.text ?? [];
   }
 
-  /** Gives what the reader wants of the book by now: null when nobody waits for it any more. */
+  /** Counts one more. Gives what the reader wants of the book by now: null when nobody waits for it, or its sound was thrown away meanwhile. */
   async made(id: number, chapter: number, sentences: number): Promise<{ atNight: boolean } | null> {
     const [now] = await this.db
       .update(madeBooks)
       .set({ chapters: sql`jsonb_set(${madeBooks.chapters}, array[${chapter}::text, 'made'], to_jsonb(${sentences}::int))` })
-      .where(and(eq(madeBooks.id, id), eq(madeBooks.state, 'Waiting')))
+      .where(and(eq(madeBooks.id, id), eq(madeBooks.state, 'Waiting'), sql`${countOf(chapter)} = ${sentences - 1}`))
       .returning({ atNight: madeBooks.atNight });
     return now ?? null;
   }
 
-  async end(id: number, state: 'Ready' | 'Stopped'): Promise<void> {
+  /** It is ready when no sentence is missing. */
+  async end(id: number): Promise<void> {
+    const isWhole = sql`not jsonb_path_exists(${madeBooks.chapters}, '$[*] ? (@.made < @.sentences)')`;
     await this.db
       .update(madeBooks)
-      .set({ state })
-      .where(and(eq(madeBooks.id, id), eq(madeBooks.state, 'Waiting')));
+      .set({ state: 'Ready' })
+      .where(and(eq(madeBooks.id, id), eq(madeBooks.state, 'Waiting'), isWhole));
+  }
+
+  all(): Promise<Row[]> {
+    return this.db.select(ABOUT).from(madeBooks);
+  }
+
+  /** Only the first [left] sentences of a chapter have their sound still. */
+  async lost(id: number, chapter: number, left: number): Promise<void> {
+    await this.db
+      .update(madeBooks)
+      .set({
+        chapters: sql`jsonb_set(${madeBooks.chapters}, array[${chapter}::text, 'made'], to_jsonb(${left}::int))`,
+        state: sql`case when ${madeBooks.state} = 'Ready' then 'Stopped' else ${madeBooks.state} end`,
+      })
+      .where(and(eq(madeBooks.id, id), sql`${countOf(chapter)} > ${left}`));
   }
 
   /** Books of users that are gone. */

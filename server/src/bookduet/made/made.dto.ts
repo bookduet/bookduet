@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
 
-import { MOST_SAID } from '../voices/voices.controller';
+import { MOST_SAID } from '../voices/voices.dto';
 
 export class ChapterDto {
   @IsOptional()

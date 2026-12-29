@@ -1,19 +1,10 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, StreamableFile } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
+import { Permission } from '@bookorbit/types';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { SayDto, VoiceSettingsDto } from './voices.dto';
 import { VoicesService } from './voices.service';
-
-/** The app cuts its sentences shorter than that. */
-export const MOST_SAID = 1000;
-
-export class SayDto {
-  /** A sentence. The app sends the next ones ahead. */
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(MOST_SAID)
-  text: string;
-}
 
 const SOUND = 'audio/ogg';
 
@@ -26,6 +17,18 @@ export class VoicesController {
   @Get()
   list() {
     return this.voices.list();
+  }
+
+  @Get('settings')
+  @RequirePermission(Permission.ManageAppSettings)
+  settings() {
+    return this.voices.settings();
+  }
+
+  @Put('settings')
+  @RequirePermission(Permission.ManageAppSettings)
+  choose(@Body() chosen: VoiceSettingsDto) {
+    return this.voices.choose(chosen);
   }
 
   @Get(':id/sample')
