@@ -1,3 +1,4 @@
+import type { DropHow } from '@bookorbit/types';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -299,7 +300,7 @@ export const drops = bookduet.table(
     mark: text('mark').notNull().unique(),
     title: text('title').notNull(),
     author: text('author').notNull(),
-    how: text('how').$type<'joined' | 'there' | 'asked' | 'own' | 'locked' | 'broken' | 'failed'>().notNull(),
+    how: text('how').$type<DropHow>().notNull(),
     /** Where it is now. */
     bookId: integer('book_id'),
     /** The book it may be the same as. */

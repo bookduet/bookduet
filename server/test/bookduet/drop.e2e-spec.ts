@@ -1,10 +1,12 @@
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import type { Drops } from '@bookorbit/types';
 import { eq } from 'drizzle-orm';
 
 import { bookDockFiles, bookMetadata, bookNarrators } from '../../src/db/schema';
 import { loadLibraryBookState, seedLibrary, triggerAndWaitForLibraryScan } from '../e2e/app-harness';
+import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
 import { createDropWorld, SAMPLES, type DropWorld } from './drop-world';
 
 describe('The drop folder', () => {
@@ -185,5 +187,52 @@ describe('The drop folder', () => {
     await world.db.delete(libraryFolders).where(eq(libraryFolders.libraryId, libraryId));
     await world.settle(1);
     expect(await world.told('Mine')).toMatchObject([{ how: 'own' }]);
+  }, 60_000);
+
+  it('puts the two together when the owner says they are the same, and leaves them when not', async () => {
+    const state = async () => (await world.ask('GET', 'drops')).body as Drops;
+    const river = (await world.told("Heaven's River"))[0];
+    const others = await world.shelve('Night Watch', 'Terry Pratchett');
+    await world.record(world.inDrop('watch.m4b'), { album: 'Night Watch: Discworld, Book 29', artist: 'Terry Pratchett' }, 800);
+    await world.settle(1);
+
+    const before = await state();
+    expect(before).toMatchObject({ path: world.drop, problem: null, library: { name: 'Family' }, libraries: [{ name: 'Family' }] });
+    expect(before.questions).toMatchObject([
+      {
+        dropped: { id: river.bookId, title: "Heaven's River", formats: ['m4b'] },
+        other: { id: river.otherId, formats: ['fb2'] },
+      },
+      { dropped: { title: 'Night Watch' }, other: { id: others.id, authors: ['Terry Pratchett'] } },
+    ]);
+    expect(before.recent[0]).toMatchObject({ title: 'Night Watch', author: 'Terry Pratchett', how: 'asked' });
+
+    const [same, different] = before.questions;
+    expect((await world.ask('POST', `drops/questions/${same.id}`, { same: true })).status).toBe(204);
+    expect((await world.ask('POST', `drops/questions/${different.id}`, { same: false })).status).toBe(204);
+    const files = await world.filesOf(river.otherId!);
+    expect(files.map((file) => file.split('.').pop())).toEqual(expect.arrayContaining(['fb2', 'm4b']));
+    expect(files.every((file) => existsSync(file))).toBe(true);
+    expect(await world.filesOf(others.id)).toHaveLength(1);
+
+    const after = await state();
+    expect(after.questions).toEqual([]);
+    expect(after.recent.find((each) => each.title === "Heaven's River")?.bookId).toBe(river.otherId);
+    expect((await world.ask('POST', `drops/questions/${same.id}`, { same: true })).status).toBe(404);
+  }, 60_000);
+
+  it('lets the owner choose the library, and nobody else see or do anything', async () => {
+    await mkdir(join(world.root, 'second'));
+    const second = await seedLibrary(world.db, { rootPath: join(world.root, 'second'), mode: 'book_per_folder', name: 'Second' });
+    const flat = await seedLibrary(world.db, { rootPath: join(world.root, 'flat'), mode: 'book_per_file', name: 'Flat' });
+    expect((await world.ask('GET', 'drops')).body).toMatchObject({ problem: 'library', library: null });
+    expect((await world.ask('PUT', 'drops/library', { libraryId: flat.libraryId })).status).toBe(400);
+    expect((await world.ask('PUT', 'drops/library', { libraryId: second.libraryId })).status).toBe(204);
+    expect((await world.ask('GET', 'drops')).body).toMatchObject({ problem: null, library: { name: 'Second' } });
+
+    const { accessToken } = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);
+    expect((await world.ask('GET', 'drops', undefined, accessToken)).status).toBe(403);
+    expect((await world.ask('PUT', 'drops/library', { libraryId: second.libraryId }, accessToken)).status).toBe(403);
+    expect((await world.ask('POST', 'drops/questions/1', { same: true }, accessToken)).status).toBe(403);
   }, 60_000);
 });

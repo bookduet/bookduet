@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import type { DropQuestion, DropReport } from '@bookorbit/types';
 
 import { DB } from '../../db/db.module';
 import { bookDockFiles, bookDockUnitFiles, bookFiles, books, libraryFolders, type BookDockFileRow } from '../../db/schema';
@@ -154,19 +155,27 @@ export class DropRepository {
       .onConflictDoUpdate({ target: drops.mark, set: { ...drop, at: new Date() } });
   }
 
-  recent(most: number): Promise<Drop[]> {
-    return this.db.select().from(drops).orderBy(desc(drops.id)).limit(most);
+  /** The last ones. The link of a book that was put together with another leads there. */
+  async recent(most: number): Promise<DropReport[]> {
+    const present = (id: unknown) => sql`(select b.id from public.books b where b.id = ${id} and b.status = 'present')`;
+    const { rows } = await this.db.execute<Record<string, unknown> & DropReport>(sql`
+      select id, at, title, author, how, why, coalesce(${present(drops.bookId)}, ${present(drops.otherId)}) as "bookId"
+      from ${drops} order by at desc, id desc limit ${most}`);
+    return rows.map((row) => ({ ...row, at: new Date(row.at).toISOString() }));
   }
 
   /** Those still waiting for an answer, as long as both books are there. */
-  questions(most: number): Promise<Drop[]> {
-    const isThere = (id: unknown) => sql`exists (select from public.books b where b.id = ${id} and b.status = 'present')`;
-    return this.db
-      .select()
-      .from(drops)
-      .where(and(eq(drops.how, 'asked'), isNull(drops.same), isThere(drops.bookId), isThere(drops.otherId)))
-      .orderBy(drops.id)
-      .limit(most);
+  async questions(most: number): Promise<DropQuestion[]> {
+    const book = (id: unknown) => sql`(
+      select json_build_object('id', b.id, 'title', coalesce(m.title, ''),
+        'authors', array(select a.name from public.book_authors ba join public.authors a on a.id = ba.author_id where ba.book_id = b.id order by ba.display_order),
+        'formats', array(select distinct lower(f.format) from public.book_files f where f.book_id = b.id and f.role = 'content' and f.format is not null))
+      from public.books b left join public.book_metadata m on m.book_id = b.id where b.id = ${id} and b.status = 'present')`;
+    const { rows } = await this.db.execute<Record<string, unknown> & DropQuestion>(sql`
+      select * from (select ${drops.id} as id, ${book(drops.bookId)} as dropped, ${book(drops.otherId)} as other
+        from ${drops} where ${drops.how} = 'asked' and ${drops.same} is null) asked
+      where dropped is not null and other is not null order by id limit ${most}`);
+    return rows;
   }
 
   async question(id: number): Promise<Drop | null> {

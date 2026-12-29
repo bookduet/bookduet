@@ -4,10 +4,13 @@ import { ConfigModule } from '@nestjs/config';
 import { audioToolsConfig, storageConfig } from '../../config/config';
 import { BookDockModule } from '../../modules/book-dock/book-dock.module';
 import { UploadModule } from '../../modules/upload/upload.module';
+import { BookMergeModule } from '../../modules/book-merge/book-merge.module';
+import { DropController } from './drop.controller';
 import { dropConfig } from './drop.config';
 import { DropRepository } from './drop.repository';
 import { DropService } from './drop.service';
 import { FilingService } from './filing.service';
+import { OwnerService } from './owner.service';
 
 @Module({
   imports: [
@@ -16,7 +19,9 @@ import { FilingService } from './filing.service';
     ConfigModule.forFeature(storageConfig),
     BookDockModule,
     UploadModule,
+    BookMergeModule,
   ],
-  providers: [DropService, FilingService, DropRepository],
+  controllers: [DropController],
+  providers: [DropService, FilingService, OwnerService, DropRepository],
 })
 export class DropModule {}

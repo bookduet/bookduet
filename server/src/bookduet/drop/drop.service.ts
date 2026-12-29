@@ -3,6 +3,7 @@ import type { ConfigType } from '@nestjs/config';
 import { constants } from 'node:fs';
 import { access, mkdir } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
+import type { DropProblem } from '@bookorbit/types';
 
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -23,9 +24,6 @@ import { whyUseless } from './texts';
 /** So that a great many are filed while others are still read. */
 const AT_ONCE = 50;
 
-/** Why nothing is taken: no library is chosen, it can't be written to, or BookOrbit watches the drop folder too. */
-export type Problem = 'library' | 'locked' | 'inside';
-
 /** Looks what people put into the drop folder, and hands each book to be filed. */
 @Injectable()
 export class DropService {
@@ -44,7 +42,7 @@ export class DropService {
   ) {}
 
   /** The library the books go to: the one chosen, or the only one there can be. */
-  async target(): Promise<Target | Problem> {
+  async target(): Promise<Target | DropProblem> {
     const [all, chosen, folders] = await Promise.all([this.repository.libraries(), this.repository.chosen(), this.repository.folders()]);
     const writable = all.filter((library) => !library.readOnly);
     const target = writable.find((library) => library.id === chosen) ?? (chosen === null && writable.length === 1 ? writable[0] : null);
