@@ -237,7 +237,6 @@ class ListenPicturesTest {
             "ru",
             "GB",
             shops = listOf(offer("Litres", rights = Rights.Kept)),
-            ai = NarratorsLook.AiVoice.No(NarratorsLook.Why.NoText),
             silent = WhySilent.Pictures
         )
     )
@@ -259,7 +258,8 @@ class ListenPicturesTest {
     @Test
     fun `ai voice of a server that is away`() = checkPictures("ai_voice_away") {
         val chapters = listOf(State.Saved, State.OnServer).mapIndexed { index, state ->
-            Narrated.Chapter(index + 1, "Глава ${index + 1}", 31, index * 1_860_000L, state)
+            // What comes before the first heading has no name.
+            Narrated.Chapter(index, "Глава $index".takeIf { index > 0 }, 31, index * 1_860_000L, state)
         }
         val narrated = Narrated("home", listOf(anna, dmitry), "anna", chapters, Narrated.Server.Away)
         AiVoiceScreen(AiVoiceLook("Белая гвардия", narrated), NoTaps)

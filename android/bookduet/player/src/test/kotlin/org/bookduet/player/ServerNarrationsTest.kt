@@ -8,7 +8,10 @@ import org.bookduet.library.ListenChoices.Reader
 import org.bookduet.library.Narrated
 import org.bookduet.library.Narrated.State
 import org.bookduet.library.ReadingVoice
+import org.bookduet.sources.Opened
+import org.bookduet.sources.SourceProblem
 import org.bookduet.store.FoundFile
+import org.bookduet.store.SavingState
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,32 +30,99 @@ class ServerNarrationsTest {
     private fun states(work: Long) = of(work)!!.chapters.map { it.state }
 
     @Test
-    fun `chapters are made and brought one by one`() {
-        val work = listener.book(FoundFile("epub"))
+    fun `chapters are brought one by one, sentence by sentence`() {
+        val work = listener.book(listener.chapters())
         assertThat(of(work)!!.voices.map { it.name }).containsExactly("Анна", "Дмитрий").inOrder()
+        assertThat(of(work)!!.chapters.map { it.title }).containsExactly("Chapter 1", "Chapter 2", "Chapter 3")
         assertThat(states(work)).containsExactly(State.OnServer, State.OnServer, State.OnServer)
 
-        listener.server.slow = setOf(2)
-        waitFor { narrations.save(work, listOf(1, 2, 3)) }
+        listener.server.slow = "Sentence 2-3."
+        waitFor { narrations.save(work, listOf(0, 1, 2)) }
         soon("the first") { states(work) == listOf(State.Saved, State.Coming(0.4), State.Waiting) }
         assertThat(listener.told).isEmpty()
 
-        waitFor { narrations.stop(work, 2) }
+        waitFor { narrations.stop(work, 1) }
         soon("the third") { states(work) == listOf(State.Saved, State.OnServer, State.Saved) }
-
         assertThat(listener.awaited.get()).isEqualTo(1)
         soon("word of it") { listener.told == listOf(work) }
 
-        // What is saved stays when the server is away.
-        listener.server.offline = true
-        assertThat(states(work).first()).isEqualTo(State.Saved)
+        // What came of the second chapter isn't asked for again.
+        listener.server.slow = null
+        waitFor { narrations.save(work, listOf(1)) }
+        soon("the second") { of(work)!!.allSaved }
+        assertThat(listener.server.said).containsNoDuplicates()
+        assertThat(listener.server.said).hasSize(15)
+
         waitFor { narrations.remove(work) }
         assertThat(states(work)).containsExactly(State.OnServer, State.OnServer, State.OnServer)
     }
 
     @Test
-    fun `what is remembered is told apart from what the server says now`() {
-        val work = listener.book(FoundFile("epub"))
+    fun `what was asked for still comes after the app was closed`() {
+        val work = listener.book(listener.chapters())
+        val copy = waitFor { listener.database.books().copies(work) }.single().id
+        val reading = listener.sentences.of(Narrating("home", work, "anna"))
+        reading.wishes.add(ChapterOf(copy, 1))
+        // Another copy may have another chapter there.
+        reading.wishes.add(ChapterOf(copy + 1, 0))
+        // Whoever looks at the book next starts it.
+        soon("the second") { states(work) == listOf(State.OnServer, State.Saved, State.OnServer) }
+        soon("word of it") { listener.told == listOf(work) }
+        assertThat(reading.wishes.all()).containsExactly(ChapterOf(copy + 1, 0))
+    }
+
+    @Test
+    fun `a lost connection is waited for`() {
+        val work = listener.book(listener.chapters())
+        assertThat(states(work)).hasSize(3)
+        listener.server.offline = true
+        waitFor { narrations.save(work, listOf(0)) }
+        soon("the try") { states(work).first() == State.Coming(0.0) }
+        listener.server.offline = false
+        soon("the chapter") { states(work).first() == State.Saved }
+    }
+
+    /** Every new look at a book tries once more, so this is one look. */
+    private fun fails(work: Long) = waitFor {
+        narrations.of(work).first { it!!.chapters.first().state == State.Failed }
+    }
+
+    @Test
+    fun `a chapter is there once the book is too, or nothing would be heard without a connection`() {
+        listener.server.opened = { Opened.Here(listener.chapters().saved!!) }
+        val work = listener.book(FoundFile("fb2"))
+        assertThat(states(work)).hasSize(3)
+        // Taps on what the page shows do no harm while the server is away.
+        listener.server.offline = true
+        listener.server.opened = { throw SourceProblem.Unreachable("home", null) }
+        waitFor {
+            narrations.stop(work, 0)
+            narrations.save(work, listOf(0))
+        }
+        listener.server.offline = false
+        soon("the sentences") { listener.server.said.size == 5 }
+        listener.server.opened = { Opened.Here(listener.chapters().saved!!) }
+        soon("the wait for the book") { states(work).first() == State.Waiting }
+        assertThat(listener.told).isEmpty()
+
+        val copy = waitFor { listener.database.books().copies(work) }.single()
+        assertThat(waitFor { listener.database.savings().all().first() }.map { it.copy }).containsExactly(copy.id)
+        waitFor { listener.database.savings().update(copy.id, SavingState.Failed, 0) }
+        fails(work)
+        // The reader stopped it among the downloads.
+        waitFor { listener.database.savings().delete(copy.id) }
+        fails(work)
+        waitFor { narrations.save(work, listOf(0)) }
+        soon("the chapter") { states(work).first() == State.Saved }
+        soon("word of it") { listener.told == listOf(work) }
+        // Without the book it isn't there any more.
+        waitFor { listener.database.books().setSaved(copy.id, null) }
+        soon("the loss") { states(work).first() == State.OnServer }
+    }
+
+    @Test
+    fun `voices that are remembered are told apart from those a server names now`() {
+        val work = listener.book(listener.chapters())
         fun said() = waitFor { narrations.of(work).first { it!!.server != Narrated.Server.Asked } }!!
         assertThat(said().server).isEqualTo(Narrated.Server.There)
         listener.server.silent = true
@@ -68,15 +138,15 @@ class ServerNarrationsTest {
         listener.server.offline = true
         fun english() = waitFor { listener.voices.of("en").first { it.all } }
         assertThat(english().onServer).isEmpty()
-        assertThat(english().away).isTrue()
+        assertThat(english().away).containsExactly("home")
         listener.server.offline = false
-        assertThat(english().away).isFalse()
+        assertThat(english().away).isEmpty()
     }
 
     @Test
     fun `each voice has its own chapters`() {
-        val work = listener.book(FoundFile("epub"))
-        waitFor { narrations.save(work, listOf(1)) }
+        val work = listener.book(listener.chapters())
+        waitFor { narrations.save(work, listOf(0)) }
         soon("the chapter") { states(work).first() == State.Saved }
         val another = of(work)!!.voices[1]
         waitFor { narrations.choose(work, another) }
@@ -85,21 +155,10 @@ class ServerNarrationsTest {
     }
 
     @Test
-    fun `a book only the phone has can't be read by the server`() {
-        waitFor {
-            listener.database.books().add(
-                "phone",
-                listOf(foundBook("Mine", FoundFile("epub", saved = "/a"))),
-                1
-            )
-        }
-        val work = waitFor { listener.database.books().search("Mine").single().id }
-        assertThat(of(work)).isNull()
-    }
-
-    @Test
-    fun `a book the server has only as audio can't be read by its voices`() {
-        assertThat(of(listener.book(FoundFile("m4b")))).isNull()
+    fun `the server reads what only the phone has, but nothing without a text`() {
+        assertThat(states(listener.book(listener.chapters(), title = "Mine", source = "phone"))).hasSize(3)
+        assertThat(of(listener.book(FoundFile("m4b"), title = "Heard"))).isNull()
+        assertThat(of(listener.book(FoundFile("cbz"), title = "Seen"))).isNull()
     }
 
     @Test
@@ -132,7 +191,7 @@ class ServerNarrationsTest {
 
     @Test
     fun `a voice is chosen for a language, until another reader is for all`() {
-        listener.book(FoundFile("epub"))
+        listener.book(listener.chapters())
         fun all(language: String) = waitFor { listener.voices.of(language).first { it.all } }
         assertThat((all("en").chosen as ReadingVoice.OnServer).name).isEqualTo("Анна")
         assertThat(all("en").onPhone.single().name).isEqualTo("en-1")

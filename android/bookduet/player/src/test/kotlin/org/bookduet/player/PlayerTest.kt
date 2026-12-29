@@ -216,6 +216,7 @@ class PlayerTest : PlayerSteps() {
 
     @Test
     fun `the phone reads a book without a narrator, sentence by sentence`() {
+        listener.server.voices = emptyMap()
         val work = listener.book(text(words(40)), source = "phone")
         assertThat(startOf(work)).isEqualTo("epubcfi(/6/2!/4,/2/2/1:0,/2/2/1:7)")
         assertThat(now.voice).isEqualTo(Voice.Phone)
@@ -325,22 +326,6 @@ class PlayerTest : PlayerSteps() {
     }
 
     @Test
-    fun `a chapter is found again once the server knows how long all are`() {
-        listener.server.minutes = null
-        val work = listener.book(FoundFile("epub"))
-        val voice = Voice.Server("home", "anna")
-        play(work, voice)
-        player.seek(now.chapters[1].atMillis)
-        pause(work)
-        player.stop()
-        listener.server.minutes = 31
-        waitFor { listener.narrations.of(work).first { it?.chapters?.first()?.minutes == 31 } }
-        player.play(work)
-        soon("the book") { listener.now?.ofMillis == 93 * 60_000L }
-        assertThat(now.chapterIndex).isEqualTo(1)
-    }
-
-    @Test
     fun `what is told of a voice never jumps while another takes over, nor when it stops`() {
         val copies = arrayOf(FoundFile("m4b", saved = audio("short.m4a").path), text(words(40)))
         val work = listener.book(*copies, source = "phone")
@@ -401,6 +386,7 @@ class PlayerTest : PlayerSteps() {
             problemWith(listener.book(FoundFile("cbz", saved = broken.path), title = "B", source = "phone"))
         ).contains("made of pictures")
         assertThat(problemWith(listener.book(FoundFile("mp3"), title = "C"))).contains("can't be reached")
+        listener.server.voices = emptyMap()
         listener.speech.fails = true
         assertThat(
             problemWith(listener.book(text(words(4)), title = "D", source = "phone"))
@@ -417,6 +403,7 @@ class PlayerTest : PlayerSteps() {
 
     @Test
     fun `an online voice gets no text unless the reader lets it have that`() {
+        listener.server.voices = emptyMap()
         listener.speech.all = listOf(PhoneVoice("en-net", Locale.UK, offline = false, quality = 300))
         val work = listener.book(text(words(40)), source = "phone")
         player.play(work)
@@ -441,6 +428,7 @@ class PlayerTest : PlayerSteps() {
 
     @Test
     fun `another voice of the phone goes on with the next sentence`() {
+        listener.server.voices = emptyMap()
         fun voice(name: String) = PhoneVoice(name, Locale.UK, offline = true, quality = 300)
         fun choose(id: String) = waitFor { listener.settings.set(ListenChoices.voiceFor("en"), id) }
         fun hearUntil(what: String, isSo: () -> Boolean) = soon(what) {
@@ -524,21 +512,53 @@ class PlayerTest : PlayerSteps() {
     }
 
     @Test
-    fun `a server's voice reads chapter by chapter, the next one made in time`() {
-        val work = listener.book(FoundFile("epub"))
+    fun `a server's voice reads the text of the phone, a few sentences ahead, and the page follows it`() {
+        val work = listener.book(listener.chapters(), source = "phone")
         val voice = Voice.Server("home", "anna")
         play(work, voice)
         assertThat(now.voice).isEqualTo(voice)
         assertThat(now.chapters.map { it.title }).containsExactly("Chapter 1", "Chapter 2", "Chapter 3")
-        soon("the next chapter") { 2 in listener.server.made }
-
-        // The minutes a server names are rounded: the sound of this one lasts half as long.
-        player.seek(60_000 + 30_000)
-        soon("the sound") {
+        assertThat(now.sentence).isNotNull()
+        soon("some sentences ahead") {
             listener.hear(20)
-            player.deck.player.isPlaying && player.deck.piece == 1
+            "anna" to "Sentence 1-4." in listener.server.said
         }
-        assertThat(player.deck.player.currentPosition).isWithin(1_500).of(15_000)
+        assertThat(listener.speech.said).isEmpty()
+    }
+
+    @Test
+    fun `what is saved of a server's voice is heard without the server`() {
+        val work = listener.book(listener.chapters(), source = "phone")
+        waitFor { listener.narrations.save(work, listOf(0, 1, 2)) }
+        soon("the book") { waitFor { listener.narrations.of(work).first() }!!.allSaved }
+        waitFor { listener.voices.choose(ListenChoices.Reader.Server) }
+        listener.server.offline = true
+        play(work)
+        assertThat(now.voice).isEqualTo(Voice.Server("home", "anna"))
+        soon("a later sentence") {
+            listener.hear(20)
+            player.deck.piece > 3
+        }
+        assertThat(now.problem).isNull()
+    }
+
+    @Test
+    fun `a server's voice goes on once the reader has signed in again`() {
+        val work = listener.book(listener.chapters(), source = "phone")
+        listener.server.isLocked = true
+        player.play(work, Voice.Server("home", "anna"))
+        soon("a problem") {
+            listener.hear(20)
+            listener.now?.problem != null
+        }
+        assertThat(now.problem).contains("sign in again")
+        listener.server.isLocked = false
+        player.resume()
+        soon("a sentence") {
+            listener.hear(20)
+            "anna" to "Sentence 1-2." in listener.server.said
+        }
+        assertThat(now.problem).isNull()
     }
 
     @Test

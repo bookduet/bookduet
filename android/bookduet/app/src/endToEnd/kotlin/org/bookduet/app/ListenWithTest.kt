@@ -20,7 +20,9 @@ import org.bookduet.app.world.DrawnSpeech
 import org.bookduet.app.world.EnglishVoices
 import org.bookduet.app.world.HomeServer
 import org.bookduet.app.world.askedLibriVox
+import org.bookduet.app.world.day
 import org.bookduet.app.world.freeReadings
+import org.bookduet.app.world.textOnPhone
 import org.bookduet.app.world.work
 import org.bookduet.library.Voice
 import org.bookduet.nav.BookRef
@@ -31,6 +33,7 @@ import org.bookduet.sources.Source
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Copy
 import org.bookduet.store.FoundBook
+import org.bookduet.store.FoundFile
 import org.bookduet.store.isAudio
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,25 +45,31 @@ class ListenWithTest : Checks() {
 
     private fun Walker.book(title: String) = runBlocking { world.work(title) }
 
-    private fun voices(problem: SourceProblem) = World.Part {
-        sources[HomeServer.Id] = DrawnServer(this, mapOf("en" to listOf("Arthur")), problem)
+    private val away = World.Part {
+        sources[HomeServer.Id] = DrawnServer(this, mapOf("en" to listOf("Arthur")), isAway = true)
     }
 
     @Test
-    fun `a server that cannot read a book says why and the phone reads it`() {
-        walk("D17", voices(SourceProblem.Unreachable("home.example", null))) {
-            see("D17", "Your server doesn't answer now")
-            assertThat(isOn("D17", "This phone's voice")).isTrue()
-            tap("D17", "Listen now")
-            expect("E3")
-            assertThat(soon { listening.now.value?.voice == Voice.Phone }).isTrue()
-        }
-        walk("D17", voices(SourceProblem.NotFound())) { see("D17", "Your server can't read this book") }
+    fun `while the server is away it says so and the phone reads the book`() = walk("D17", away) {
+        see("D17", "Your server doesn't answer now")
+        assertThat(isOn("D17", "This phone's voice")).isTrue()
+        tap("D17", "Listen now")
+        expect("E3")
+        assertThat(soon { listening.now.value?.voice == Voice.Phone }).isTrue()
     }
 
-    /** The server of the drawings goes away while its voices and chapters are remembered. */
-    private fun Walker.loseServer(why: SourceProblem = SourceProblem.Unreachable("home.example", null)) {
-        (world.sources.getValue(HomeServer.Id) as DrawnServer).problem = why
+    @Test
+    fun `nobody reads a comic aloud and it says why`() = walk("D15") {
+        val comic = FoundBook("sandman", "Sandman", "Someone", listOf(FoundFile("cbz")), language = "en")
+        runBlocking { world.database.books().add(HomeServer.Id, listOf(comic), day(2)) }
+        tap("D15", "Back")
+        open(To.Narrators(book("Sandman")))
+        see("D17", "It's made of pictures, with no text to read aloud.")
+    }
+
+    /** The server of the drawings goes away while its voices are remembered. */
+    private fun Walker.loseServer() {
+        (world.sources.getValue(HomeServer.Id) as DrawnServer).isAway = true
     }
 
     private fun canListen() = app.onAllNodes(hasText("Listen now") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
@@ -79,7 +88,7 @@ class ListenWithTest : Checks() {
     }
 
     @Test
-    fun `what is saved of a voice can be heard while its server is away`() = walk("D15") {
+    fun `what is saved of a voice can be heard while its server is away`() = walk("D15", textOnPhone("Hyperion")) {
         tap("D15", "Change")
         expect("D8")
         tap("D8", "Save")
@@ -95,17 +104,8 @@ class ListenWithTest : Checks() {
     }
 
     @Test
-    fun `a book that the server cannot read any more says so`() = walk("D15") {
-        assertThat(soon { canListen() }).isTrue()
-        tap("D15", "Back")
-        loseServer(SourceProblem.NotFound())
-        open(To.Narrators(book("Hyperion")))
-        see("D17", "Your server can't read this book")
-    }
-
-    @Test
     fun `a server that never said which voices it has is away and not without voices`() = walk("D17") {
-        val server = DrawnServer(world, emptyMap(), SourceProblem.Unreachable("home.example", null))
+        val server = DrawnServer(world, emptyMap(), isAway = true)
         world.sources[HomeServer.Id] = server
         tap("D17", "Back")
         open(To.Narrators(book("Белая гвардия")))

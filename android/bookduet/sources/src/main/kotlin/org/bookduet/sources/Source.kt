@@ -137,7 +137,7 @@ data class Finish(val at: Long?, val saidAt: Long)
 
 data class RemoteMark(val id: String, val mark: Mark, val changedAt: Long)
 
-/** A server that can read a book aloud. */
+/** A server that can read aloud. The app gives it the text, so that every book can be read, wherever it is from. */
 interface Narration {
     /** [sample] lets one hear it before choosing. */
     data class Voice(
@@ -148,16 +148,10 @@ interface Narration {
         val sample: Opened.There? = null
     )
 
-    data class Chapter(val number: Int, val title: String, val minutes: Int?, val made: Double)
-
     suspend fun voices(language: String): List<Voice>
 
-    suspend fun chapters(key: String, voice: String): List<Chapter>
-
-    /** Asks for [chapter], and says how far it is until it is made. */
-    fun make(key: String, voice: String, chapter: Int): Flow<Double>
-
-    suspend fun open(key: String, voice: String, chapter: Int): Opened
+    /** The sound of [text], a sentence, as a sound file. */
+    suspend fun say(text: String, voice: String): ByteArray
 }
 
 /** A source too large to list, such as a free library: it is searched, and a book is added when it is wanted. */

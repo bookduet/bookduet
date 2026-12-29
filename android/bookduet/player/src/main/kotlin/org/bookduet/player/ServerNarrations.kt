@@ -4,31 +4,23 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.IOException
-import java.time.Clock
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.coroutines.withContext
 import org.bookduet.library.ListenChoices
 import org.bookduet.library.Narrated
 import org.bookduet.library.Narrated.State
@@ -38,176 +30,154 @@ import org.bookduet.library.Ready
 import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
-import org.bookduet.library.Voice
-import org.bookduet.sources.Narration
+import org.bookduet.player.Bringing.Task
+import org.bookduet.player.text.BookText
+import org.bookduet.player.text.NoWords
+import org.bookduet.player.text.TextChapter
+import org.bookduet.sources.Saver
 import org.bookduet.sources.SourceProblem
-import org.bookduet.store.Answer
-import org.bookduet.store.Answers
-import org.bookduet.store.isAudio
+import org.bookduet.store.Copy
 
-/** Books read by a voice of the reader's server: which chapters there are, and bringing them to the phone. */
+/** Books as a voice of the reader's server reads them, and bringing chapters to the phone, sentence by sentence. */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
 class ServerNarrations internal constructor(
     private val shelf: Shelf,
     private val voices: MachineVoices,
-    private val files: NarrationFiles,
+    private val texts: BookTexts,
+    private val sentences: SavedSentences,
+    private val bringing: Bringing,
+    private val saver: Saver,
     private val settings: Settings,
-    private val answers: Answers,
-    private val ready: Ready,
-    private val clock: Clock,
-    private val scope: CoroutineScope
+    private val ready: Ready
 ) : Narrations {
-    private data class Task(val work: Long, val narrating: Narrating, val chapter: Int)
-
-    private val states = MutableStateFlow<Map<Task, State>>(emptyMap())
-
-    /** Counts what was taken from the phone, which [states] says nothing of. */
+    /** Counts what was taken from the phone, which [bringing] says nothing of. */
     private val removed = MutableStateFlow(0)
-    private val running = ConcurrentHashMap<Task, Job>()
 
-    /** A voice reads one chapter at a time, in the order they were asked for. */
-    private val turn = Semaphore(1)
-    private val inOrder = Dispatchers.Default.limitedParallelism(1)
+    /** The last book that was looked at: what is asked for next is of that one, also when its server is away. */
+    @Volatile private var last: Read? = null
+
+    private class Read(val work: Long, val copy: Copy, val text: BookText)
+
+    private data class Voiced(val own: ReadingVoice.OnServer?, val all: List<ReadingVoice.OnServer>, val by: By)
+
+    private typealias By = Narrated.Server
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun of(work: Long): Flow<Narrated?> = shelf.book(work).flatMapLatest { book ->
-        if (book == null) return@flatMapLatest flowOf(null)
-        combine(voices.of(book.language()), settings.of(ListenChoices.voiceOf(work))) { all, last ->
-            val able = all.onServer.filter { book.keyIn(it.source) != null }
-            Triple(
-                able,
-                able.find { it.asVoice() == last } ?: able.find { it == all.chosen } ?: able.firstOrNull(),
-                all.all
-            )
-        }.distinctUntilChanged().flatMapLatest { (able, own, all) ->
-            if (own != null) narrated(book, own, able) else if (all) flowOf(null) else emptyFlow()
-        }
-    }
+    override fun of(work: Long): Flow<Narrated?> = shelf.book(work)
+        .distinctUntilChanged { one, other -> one?.copies == other?.copies && one?.work == other?.work }
+        .flatMapLatest { book -> if (book == null) flowOf(null) else of(book) }
+        .catch { if (it is NoWords) emit(null) else throw it }
 
-    private fun narrated(book: ShelfBook, voice: ReadingVoice.OnServer, all: List<ReadingVoice.OnServer>) =
-        Narrating(voice.source, checkNotNull(book.keyIn(voice.source)), voice.voice).let { narrating ->
-            files.asked(narrating).forEach { save(Task(book.work.id, narrating, it)) }
-            combine(chapters(narrating), states, removed) { (chapters, server), now, _ ->
-                val line = lineOf(chapters)
-                Narrated(
-                    voice.source,
-                    all,
-                    voice.voice,
-                    chapters.mapIndexed { index, chapter ->
-                        val state = if (files.isSaved(narrating, chapter.number)) State.Saved else null
-                        Narrated.Chapter(
-                            chapter.number,
-                            chapter.title,
-                            chapter.minutes,
-                            line.startOf(index),
-                            state ?: now[Task(book.work.id, narrating, chapter.number)] ?: State.OnServer
-                        )
-                    },
-                    server
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun of(book: ShelfBook): Flow<Narrated?> = flow {
+        var read: Read? = null
+        val voiced = combine(
+            voices.of(book.language()),
+            settings.of(ListenChoices.voiceOf(book.work.id))
+        ) { known, last ->
+            val own = known.onServerAfter(last)
+            val by = if (own?.source in known.away) By.Away else if (known.all) By.There else By.Asked
+            Voiced(own, known.onServer, by)
+        }
+        emitAll(
+            voiced.distinctUntilChanged().flatMapLatest { now ->
+                when {
+                    now.own != null -> {
+                        val known = read ?: read(book).also { read = it }
+                        narrated(Narrating(now.own.source, book.work.id, now.own.voice), known, now)
+                    }
+                    now.by == By.Asked -> flow {}
+                    else -> flowOf(null)
+                }
+            }
+        )
+    }.flowOn(Dispatchers.IO)
+
+    private suspend fun read(book: ShelfBook): Read =
+        texts.of(book).let { (copy, text) -> Read(book.work.id, copy, text) }.also { last = it }
+
+    private fun narrated(narrating: Narrating, read: Read, voiced: Voiced): Flow<Narrated> {
+        val text = read.text
+        val line = lineOf(text)
+        val names = text.chapters.map { it.names() }
+        val reading = sentences.of(narrating)
+        reading.wishes.all().filter { it.copy == read.copy.id }.forEach { chapter ->
+            text.chapters.getOrNull(chapter.number)?.let { bringing.bring(Task(narrating, chapter), it) }
+        }
+        return combine(bringing.states, removed) { now, _ ->
+            val saved = reading.names()
+            val chapters = text.chapters.mapIndexed { index, chapter ->
+                val start = line.chapters[index].at
+                Narrated.Chapter(
+                    index,
+                    chapter.title,
+                    ((line.endOf(index) - start) / MillisPerMinute).roundToInt().coerceAtLeast(1),
+                    start,
+                    // Without the text itself nothing is heard where there is no connection.
+                    if (read.copy.saved != null && saved.containsAll(names[index])) State.Saved
+                    else now[Task(narrating, ChapterOf(read.copy.id, index))] ?: State.OnServer
                 )
             }
-        }
-
-    internal data class Listed(val chapters: List<Narration.Chapter>, val by: Narrated.Server)
-
-    /** The chapters as they were known, then as the server has them now. */
-    internal fun chapters(narrating: Narrating): Flow<Listed> = flow {
-        val question = with(narrating) { "narration?$source?$key?$voice" }
-        val known = answers.to(question).first()?.let { Json.decodeFromString<List<Known>>(it.body) }
-            ?.map { Narration.Chapter(it.number, it.title, it.minutes, it.made) }
-        if (known != null) emit(Listed(known, Narrated.Server.Asked))
-        try {
-            val now = files.narration(narrating.source).chapters(narrating.key, narrating.voice)
-            answers.put(
-                Answer(
-                    question,
-                    Json.encodeToString(now.map { Known(it.number, it.title, it.minutes, it.made) }),
-                    clock.millis()
-                )
-            )
-            emit(Listed(now, Narrated.Server.There))
-        } catch (problem: SourceProblem.NotFound) {
-            emit(Listed(known ?: throw problem, Narrated.Server.Gone))
-        } catch (problem: SourceProblem) {
-            emit(Listed(known ?: throw problem, Narrated.Server.Away))
-        }
+            Narrated(narrating.source, voiced.all, narrating.voice, chapters, voiced.by)
+        }.distinctUntilChanged()
     }
-
-    @Serializable
-    private data class Known(val number: Int, val title: String, val minutes: Int?, val made: Double)
 
     override suspend fun choose(work: Long, voice: ReadingVoice.OnServer) =
         settings.set(ListenChoices.voiceOf(work), voice.asVoice())
 
-    override suspend fun save(work: Long, chapters: List<Int>) {
-        val narrating = narratingOf(work) ?: return
-        val missing = chapters.filterNot { files.isSaved(narrating, it) }
+    override suspend fun save(work: Long, chapters: List<Int>) = withContext(Dispatchers.IO) {
+        val narrating = narratingOf(work) ?: return@withContext
+        val read = readOf(work) ?: return@withContext
+        val copy = shelf.book(work).first()?.copies?.find { it.id == read.copy.id } ?: return@withContext
+        if (copy.saved == null) saver.save(listOf(copy))
+        val reading = sentences.of(narrating)
+        val saved = reading.names()
+        val missing = chapters.filter { number ->
+            read.text.chapters.getOrNull(number)?.let { copy.saved == null || !saved.containsAll(it.names()) } == true
+        }.map { ChapterOf(copy.id, it) }
         // All of them first: the last one done is the one with nothing left to ask for.
-        missing.forEach { files.ask(narrating, it) }
-        missing.forEach { save(Task(work, narrating, it)) }
+        missing.forEach { reading.wishes.add(it) }
+        missing.forEach { bringing.bring(Task(narrating, it), read.text.chapters[it.number]) }
         if (missing.isNotEmpty()) ready.awaited()
     }
 
-    private fun save(task: Task) {
-        val job = scope.launch(inOrder, CoroutineStart.LAZY) { turn.withPermit { bring(task) } }
-        if (running.putIfAbsent(task, job) != null) return job.cancel()
-        states.update { it + (task to State.Waiting) }
-        job.invokeOnCompletion { running.remove(task, job) }
-        job.start()
-    }
-
-    private suspend fun bring(task: Task) {
-        val end = try {
-            files.save(task.narrating, task.chapter) { made ->
-                states.update { it + (task to State.Coming(made)) }
-            }
-            State.Saved
-        } catch (_: IOException) {
-            State.Failed
-        } catch (_: SourceProblem) {
-            State.Failed
-        }
-        states.update { it + (task to end) }
-        if (end == State.Saved && files.asked(task.narrating).isEmpty()) ready.voice(task.work)
-    }
-
     override suspend fun stop(work: Long, chapter: Int) {
-        val task = Task(work, narratingOf(work) ?: return, chapter)
-        files.forget(task.narrating, chapter)
-        running.remove(task)?.cancel()
-        states.update { it - task }
+        val copy = readOf(work)?.copy ?: return
+        val task = Task(narratingOf(work) ?: return, ChapterOf(copy.id, chapter))
+        sentences.of(task.narrating).wishes.remove(task.chapter)
+        bringing.stop { it == task }
     }
 
-    override suspend fun remove(work: Long) {
-        val narrating = narratingOf(work) ?: return
-        running.keys.filter { it.narrating == narrating }.forEach { running.remove(it)?.cancel() }
-        files.remove(narrating)
-        states.update { all -> all.filterKeys { it.narrating != narrating } }
+    override suspend fun remove(work: Long) = withContext(Dispatchers.IO) {
+        val narrating = narratingOf(work) ?: return@withContext
+        bringing.stop { it.narrating == narrating }
+        sentences.of(narrating).remove()
         removed.update { it + 1 }
+    }
+
+    /** What the reader sees of [work], or null when nothing of it can be read now. */
+    private suspend fun readOf(work: Long): Read? = last?.takeIf { it.work == work } ?: try {
+        shelf.book(work).first()?.let { read(it) }
+    } catch (_: SourceProblem) {
+        null
+    } catch (_: NoWords) {
+        null
     }
 
     private suspend fun narratingOf(work: Long): Narrating? {
         val book = shelf.book(work).first() ?: return null
-        val shown = of(work).first() ?: return null
-        return Narrating(shown.source, book.keyIn(shown.source) ?: return null, shown.voice)
+        val known = voices.of(book.language()).first { it.onServer.isNotEmpty() || it.all }
+        val voice = known.onServerAfter(settings.of(ListenChoices.voiceOf(work)).first()) ?: return null
+        return Narrating(voice.source, work, voice.voice)
+    }
+
+    private companion object {
+        const val MillisPerMinute = 60_000.0
     }
 }
 
-internal fun ReadingVoice.OnServer.asVoice() = Voice.Server(source, voice)
-
-/** What the server [source] calls the text of the book. Null when it has none. */
-internal fun ShelfBook.keyIn(source: String): String? = copies.find { it.source == source && !it.isAudio }?.key
-
-/** Throws a [SourceProblem]: [SourceProblem.NotFound] also when the server can't read this book. */
-internal suspend fun ServerNarrations.chaptersOf(
-    book: ShelfBook,
-    voice: Voice.Server
-): Pair<Narrating, List<Narration.Chapter>> {
-    val key = book.keyIn(voice.source) ?: throw SourceProblem.NotFound()
-    val narrating = Narrating(voice.source, key, voice.voice)
-    return narrating to chapters(narrating).first().chapters
-}
+private fun TextChapter.names() = sentences.map { SavedSentences.nameOf(it.text) }
 
 internal fun ShelfBook.language(): String = work.language ?: Locale.getDefault().language

@@ -19,8 +19,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import okhttp3.OkHttpClient
 import org.bookduet.file.Opener
@@ -85,7 +85,7 @@ internal class Listener {
         NoJobs,
         scope
     )
-    private val files = NarrationFiles(context, sources, http)
+    val sentences = SavedSentences(context, sources, scope)
     val voices = MachineVoices(
         sources,
         allowed,
@@ -108,17 +108,19 @@ internal class Listener {
             told += work
         }
     }
-    val narrations = ServerNarrations(shelf, voices, files, settings, database.answers(), ready, clock, scope)
     private val texts = Texts(Opener(context), saver)
-    val aloud = HeardBooks(shelf, texts, narrations, voices)
+    private val bookTexts = BookTexts(texts, database.places())
+    private val bringing = Bringing(shelf, database.books(), database.savings(), sentences, ready, scope)
+    val narrations = ServerNarrations(shelf, voices, bookTexts, sentences, bringing, saver, settings, ready)
+    val aloud = HeardBooks(shelf, texts, voices, sentences)
     private val reels = Reels(
-        context, Recordings(context, http, sources, database.answers(), clock), texts, allowed, voices,
-        narrations, files, scope
+        context, Recordings(context, http, sources, database.answers(), clock), bookTexts, allowed, voices, sentences
     )
     val lastBook = LastBook(context)
     val progress = Progress(database.books(), database.readings(), database.places(), database.sittings(), clock)
+    val readers = Readers(voices, sentences, settings)
     val player = Player(
-        context, http, shelf, database.places(), Readers(voices, narrations, settings), reels, settings, progress,
+        context, http, shelf, database.places(), readers, reels, settings, progress,
         RoomOpinions(database.readings(), database.places(), clock) {}, lastBook, Online(context), clock, scope
     )
 
@@ -129,6 +131,19 @@ internal class Listener {
             database.books().add(source, listOf(foundBook(title, *files, language = language)), 1)
             database.books().search(title).single().id
         }
+
+    suspend fun onShelf(work: Long) = shelf.book(work).filterNotNull().first()
+
+    /** A file on the phone with three chapters of five sentences, their titles among them. */
+    fun chapters(): FoundFile {
+        val file = File(context.cacheDir, "chapters.fb2")
+        val sections = (1..3).joinToString("") { chapter ->
+            val said = (2..5).joinToString("") { "<p>Sentence $chapter-$it.</p>" }
+            "<section><title><p>Chapter $chapter</p></title>$said</section>"
+        }
+        file.writeText("<FictionBook><body>$sections</body></FictionBook>")
+        return FoundFile("fb2", saved = file.path)
+    }
 
     fun recording(name: String = "short.m4a") = book(FoundFile("m4b", saved = audio(name).path, narrator = "Someone"))
 
@@ -189,23 +204,24 @@ internal class TestSpeech : Speech {
     }
 }
 
-/** A server that has books and two voices. */
+/** A server that has books and two [voices], which say everything as silence. */
 internal class TestServer : Source {
     var opened: suspend (Copy) -> Opened = { throw SourceProblem.Unreachable("home", null) }
     var offline = false
-    val made = CopyOnWriteArrayList<Int>()
 
-    /** Of each chapter. Null as long as the server hasn't counted them. */
-    var minutes: Int? = 1
+    var voices = mapOf("anna" to "Анна", "dmitry" to "Дмитрий")
+
+    /** What each voice was asked to say. */
+    val said = CopyOnWriteArrayList<Pair<String, String>>()
 
     /** Whether it takes questions and never answers. */
     var silent = false
 
-    /** Whether it can read the books it has. */
-    var reads = true
+    /** Whether the reader has to sign in again. */
+    var isLocked = false
 
-    /** Chapters it never finishes. */
-    var slow = emptySet<Int>()
+    /** What it never finishes. */
+    var slow: String? = null
 
     override fun books(): Flow<List<FoundBook>> = flowOf(emptyList())
 
@@ -215,27 +231,16 @@ internal class TestServer : Source {
         override suspend fun voices(language: String): List<Narration.Voice> {
             if (offline) throw SourceProblem.Unreachable("home", null)
             if (silent) awaitCancellation()
-            return listOf("anna" to "Анна", "dmitry" to "Дмитрий")
-                .map { (id, name) -> Narration.Voice(id, name, language, null) }
+            return voices.map { (id, name) -> Narration.Voice(id, name, language, null) }
         }
 
-        override suspend fun chapters(key: String, voice: String): List<Narration.Chapter> {
+        override suspend fun say(text: String, voice: String): ByteArray {
             if (offline) throw SourceProblem.Unreachable("home", null)
-            if (silent) awaitCancellation()
-            if (!reads) throw SourceProblem.NotFound()
-            return (1..3).map { Narration.Chapter(it, "Chapter $it", minutes, if (it in made) 1.0 else 0.0) }
-        }
-
-        override fun make(key: String, voice: String, chapter: Int): Flow<Double> = flow {
-            emit(0.4)
-            if (chapter in slow) awaitCancellation()
-            made += chapter
-            emit(1.0)
-        }
-
-        override suspend fun open(key: String, voice: String, chapter: Int): Opened {
-            check(chapter in made) { "Not made yet" }
-            return Opened.Here(audio("short.mp3").path)
+            if (silent || text == slow) awaitCancellation()
+            if (isLocked) throw SourceProblem.WrongLogin()
+            if (voice !in voices) throw SourceProblem.NotFound()
+            said += voice to text
+            return silence(millis = 1_000)
         }
     }
 }

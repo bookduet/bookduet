@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.bookduet.library.Choices
 import org.bookduet.library.Hearing
+import org.bookduet.library.Narrated.State
 import org.bookduet.library.WhySilent
 import org.bookduet.sources.Opened
 import org.bookduet.store.FoundFile
@@ -32,7 +33,7 @@ class HeardBooksTest {
     @After
     fun close() = listener.close()
 
-    /** Of a book on the phone only: a server reads whatever it has. */
+    /** Of a book on the phone. */
     private fun hearing(vararg files: FoundFile, source: String = "phone", language: String = "en"): Hearing {
         val work = listener.book(*files, title = "Book ${books++}", source = source, language = language)
         return waitFor { listener.aloud.of(work).first() }
@@ -112,13 +113,6 @@ class HeardBooksTest {
     }
 
     @Test
-    fun `a server may read what the phone can't`() {
-        val work = listener.book(FoundFile("lit"))
-        assertThat(waitFor { listener.aloud.of(work).first { it != Hearing.No(WhySilent.Format) } })
-            .isEqualTo(Hearing.OnServer)
-    }
-
-    @Test
     fun `an odd file is no worse than a damaged one`() {
         assertThat(hearing(saved("odd.epub", epubOf("100% wool.xhtml")))).isEqualTo(Hearing.Yes)
         val cut = sample("alice.epub").let { it.copyOf(it.size / 2) }
@@ -128,25 +122,34 @@ class HeardBooksTest {
     }
 
     @Test
-    fun `what is about the book itself isn't asked of a server`() {
-        val work = listener.book(saved("locked.epub", lockedByAdobe(sample("alice.epub"))))
-        assertThat(settled(work)).isNotEqualTo(Hearing.OnServer)
-        assertThat(settled(work)).isEqualTo(Hearing.No(WhySilent.Locked))
+    fun `without a voice for the language a book is silent, unless a server has one`() {
+        val text = saved("alice.epub", sample("alice.epub"))
+        val work = listener.book(text, language = "fr", source = "phone")
+        assertThat(settled(work)).isEqualTo(Hearing.Yes)
+        listener.server.offline = true
+        assertThat(settled(work)).isEqualTo(Hearing.No(WhySilent.NoVoice))
+        assertThat(settled(listener.book(text, title = "English", source = "phone"))).isEqualTo(Hearing.Yes)
     }
 
     @Test
-    fun `without a voice for the language a book is silent, unless a server has one`() {
-        val text = saved("alice.epub", sample("alice.epub"))
-        val alone = listener.book(text, language = "fr", source = "phone")
-        assertThat(settled(alone)).isEqualTo(Hearing.No(WhySilent.NoVoice))
-        val atHome = listener.book(text, language = "fr", title = "At home")
-        assertThat(settled(atHome)).isEqualTo(Hearing.Yes)
-        assertThat(settled(listener.book(text, title = "English", source = "phone"))).isEqualTo(Hearing.Yes)
+    fun `what is saved of a server's voice is heard while the server is away`() {
+        val work = listener.book(listener.chapters(), language = "fr", source = "phone")
+        waitFor { listener.narrations.save(work, listOf(0)) }
+        soon("the chapter") {
+            waitFor { listener.narrations.of(work).first() }!!.chapters.first().state == State.Saved
+        }
+        listener.server.offline = true
+        assertThat(settled(work)).isEqualTo(Hearing.Yes)
     }
 
     @Test
     fun `nothing is said while the voices aren't known, so that a silent book doesn't seem to be heard`() {
         val work = listener.book(saved("alice.epub", sample("alice.epub")), language = "fr", source = "phone")
+        listener.server.silent = true
+        assertThat(settled(work)).isNull()
+        // Not even when the server had one the last time.
+        listener.server.silent = false
+        assertThat(settled(work)).isEqualTo(Hearing.Yes)
         listener.server.silent = true
         assertThat(settled(work)).isNull()
         val english = listener.book(FoundFile("epub"), title = "English", source = "phone")
@@ -155,19 +158,13 @@ class HeardBooksTest {
 
     @Test
     fun `an online voice counts once the reader allows it`() {
+        listener.server.voices = emptyMap()
         val french = PhoneVoice("fr-net", Locale.FRENCH, offline = false, quality = 300)
         listener.speech.all += french
         val work = listener.book(saved("alice.epub", sample("alice.epub")), language = "fr", source = "phone")
         assertThat(settled(work)).isEqualTo(Hearing.No(WhySilent.OnlineVoice))
         waitFor { listener.settings.set(Choices.AiOutside, true) }
         assertThat(settled(work)).isEqualTo(Hearing.Yes)
-    }
-
-    @Test
-    fun `a server is asked about a damaged copy, whatever is beside it`() {
-        val cut = saved("cut.epub", sample("alice.epub").copyOf(2_000))
-        val work = listener.book(cut, saved("comic.cbz", sample("town.cbz")))
-        assertThat(settled(work)).isEqualTo(Hearing.OnServer)
     }
 
     @Test

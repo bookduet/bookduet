@@ -1,9 +1,6 @@
 package org.bookduet.source.bookorbit
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
-import java.io.File
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
@@ -28,8 +25,7 @@ import org.junit.Test
 
 class BookorbitTest : KindTest() {
 
-    private val context = ApplicationProvider.getApplicationContext<Context>()
-    override val kind by lazy { BookorbitKind(http, database.connections(), secrets, context) }
+    override val kind by lazy { BookorbitKind(http, database.connections(), secrets) }
 
     private fun answers() {
         listOf(
@@ -43,9 +39,7 @@ class BookorbitTest : KindTest() {
             "books/5/bookmarks" to "bookmarks",
             "audiobooks/5/bookmarks" to "audioBookmarks",
             "books/5/annotations" to "annotations",
-            "epub/5/info" to "info",
-            "tts/voices" to "voices",
-            "tts/text/7" to "text"
+            "tts/voices" to "voices"
         ).forEach { (path, name) -> server.answer("GET /books/api/v1/$path", recorded("$name.json")) }
         server.answer("POST /books/api/v1/libraries/1/books", recorded("library1.json"))
         server.answer("POST /books/api/v1/libraries/3/books", recorded("library3.json"))
@@ -263,29 +257,36 @@ class BookorbitTest : KindTest() {
     }
 
     @Test
-    fun `it reads a chapter aloud, piece by piece`() = runBlocking<Unit> {
+    fun `it says a sentence with its own voices and with those that its owner added`() = runBlocking<Unit> {
         answers()
-        server.answer("POST /books/api/v1/tts/synthesize", "sound")
+        fun voice(id: String, language: String) =
+            """{"id":"$id","name":"${id.uppercase()}","language":"$language","about":"Calm"}"""
+        server.answer(
+            "GET /books/api/v1/bookduet/voices",
+            """{"voices":[${voice("dmitry", "ru")},${voice("arthur", "en")}]}"""
+        )
+        server.answer("POST /books/api/v1/bookduet/voices/dmitry/say", "his")
+        server.answer("POST /books/api/v1/tts/synthesize", "hers")
         val narration = open().narration!!
-        val voice = narration.voices("ru").single()
-        assertThat(voice.name to voice.about).isEqualTo("Irina" to "Piper")
-        val chapter = narration.chapters("5", voice.id).single()
-        assertThat(chapter.title to chapter.made).isEqualTo("Start" to 0.0)
-        assertThat(narration.make("5", voice.id, chapter.number).toList()).containsExactly(0.0, 1.0).inOrder()
+        val (own, added) = narration.voices("ru")
+        assertThat(own.name to own.about).isEqualTo("DMITRY" to "Calm")
+        assertThat(added.name to added.about).isEqualTo("Irina" to "Piper")
+        assertThat("${(own.sample as Opened.There).address}").endsWith("/books/api/v1/bookduet/voices/dmitry/sample")
+        assertThat(narration.say("Вечер.", own.id).decodeToString()).isEqualTo("his")
+        assertThat(server.sentTo("dmitry/say").single()).isEqualTo("""{"text":"Вечер."}""")
+        assertThat(narration.say("Вечер.", added.id).decodeToString()).isEqualTo("hers")
         assertThat(server.sentTo("synthesize").single()).contains(""""voiceId":"ru-irina","providerId":"2"""")
-        val opened = narration.open("5", voice.id, chapter.number) as Opened.Here
-        assertThat(File(opened.address).readText()).isEqualTo("sound")
-        assertThat(narration.chapters("5", voice.id).single().made).isEqualTo(1.0)
     }
 
     @Test
-    fun `a chapter goes on in the files without a title, and a text is cut between sentences`() {
-        val toc = Contents.Entry(children = listOf(Contents.Entry("One", "a#top"), Contents.Entry("Two", "c")))
-        val contents = Contents(listOf("cover", "a", "b", "c").map(Contents::Part), toc)
-        assertThat(contents.chapters()).containsExactly(1..2 to "One", 3..3 to "Two").inOrder()
-        assertThat(contents.copy(toc = null).chapters()).hasSize(4)
-        assertThat(BookorbitNarration.pieces(listOf("One. ", "", "Two.", "Three four."), 12))
-            .containsExactly("One. Two.", "Three four.").inOrder()
+    fun `a server without voices of ours, or that lets this reader use none, has no voice`() = runBlocking<Unit> {
+        answers()
+        assertThat(open().narration!!.voices("ru").map { it.name }).containsExactly("Irina")
+        server.answer("GET /books/api/v1/tts/voices", """{"message":"Forbidden"}""", 403)
+        assertThat(open().narration!!.voices("ru")).isEmpty()
+        // Our voices are only silent, and not gone.
+        server.answer("GET /books/api/v1/bookduet/voices", "{}", 503)
+        assertThrows(SourceProblem.Unreachable::class.java) { runBlocking { open().narration!!.voices("ru") } }
     }
 
     override suspend fun liveSync(source: Source, books: List<FoundBook>) {

@@ -64,7 +64,15 @@ To reach it from outside your home, a private network such as Tailscale is the s
 
 ### Give the server voices
 
-The server makes AI voices with any speech service that speaks OpenAI's audio API, such as [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI). On the server's website open Settings, Admin, Text-to-Speech:
+BookDuet's own server has two Russian and three English voices. Start it together with `docker-compose.voices.yml`:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.voices.yml up -d
+```
+
+The first start downloads 500 MB. The voices need 1.5 GB of memory and no graphics card, and no text leaves your server. The app sends it one sentence after another, so the voices also read books that are only on your phone.
+
+A server of either kind can also use any speech service that speaks OpenAI's audio API, such as [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI). On the server's website open Settings, Admin, Text-to-Speech:
 
 1. Choose "Add provider" and give the address of the service, for example `http://kokoro:8880/v1`.
 2. Choose "Manage voices" and add each voice with its language. The app offers a voice only for books in that language.

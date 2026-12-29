@@ -19,6 +19,7 @@ internal sealed interface Trouble {
     data object Gone : Trouble
     data object Damaged : Trouble
     data object VoiceFails : Trouble
+    data object ServerVoiceFails : Trouble
     data class Silent(val why: WhySilent) : Trouble
     data class NoVoice(val language: Locale, val online: Boolean) : Trouble
 }
@@ -30,6 +31,7 @@ internal fun troubleOf(problem: Throwable): Trouble =
             is NoVoice -> Trouble.NoVoice(cause.language, cause.online)
             is NoWords -> Trouble.Silent(cause.why)
             is CantSay -> Trouble.VoiceFails
+            is ServerCantSay -> Trouble.ServerVoiceFails
             is SourceProblem.WrongLogin -> Trouble.Login
             is SourceProblem.Unreachable, is SourceProblem.OtherServer -> Trouble.Connection
             is SourceProblem.NotFound, is FileNotFoundException -> Trouble.Gone
@@ -52,6 +54,7 @@ internal fun Context.say(trouble: Trouble): String = when (trouble) {
     Trouble.Gone -> getString(R.string.file_gone)
     Trouble.Damaged -> getString(R.string.file_damaged)
     Trouble.VoiceFails -> getString(R.string.voice_fails)
+    Trouble.ServerVoiceFails -> getString(R.string.server_voice_fails)
     is Trouble.Silent -> getString(trouble.why.text)
     is Trouble.NoVoice ->
         getString(

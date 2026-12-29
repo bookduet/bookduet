@@ -59,7 +59,6 @@ fun AiVoiceScreen(look: AiVoiceLook, taps: AiVoiceTaps) {
             AiVoiceLook.Problem.Away -> item { Note(stringResource(R.string.server_away)) }
             null -> when (narrated?.server) {
                 Narrated.Server.Away -> item { Note(stringResource(R.string.server_away)) }
-                Narrated.Server.Gone -> item { Note(stringResource(R.string.ai_no_text)) }
                 else -> Unit
             }
         }
@@ -87,7 +86,7 @@ private fun LazyListScope.parts(narrated: Narrated, playing: Int?, taps: AiVoice
 private fun ChapterRow(chapter: Narrated.Chapter, playing: Boolean, isOff: Boolean, taps: AiVoiceTaps) {
     val state = chapter.state
     PlainRow(
-        chapter.title,
+        chapter.title ?: stringResource(R.string.chapter_number, chapter.number + 1),
         Modifier.clickable(enabled = !isOff, role = Role.Button, onClick = { taps.chapter(chapter) }),
         text = if (playing) stringResource(R.string.playing) else stateText(chapter),
         icon = when {

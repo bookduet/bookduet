@@ -16,6 +16,7 @@ import org.bookduet.app.world.OtherReaders
 import org.bookduet.app.world.PiHeard
 import org.bookduet.app.world.ReadLately
 import org.bookduet.app.world.UnratedAcademy
+import org.bookduet.app.world.textOnPhone
 import org.bookduet.app.world.work
 import org.bookduet.nav.To
 import org.bookduet.store.isAudio
@@ -54,7 +55,7 @@ object BookArea : Area('D') {
             val _ = sees("D4", "Buy")
         }
 
-        at("D8", DrawnLibrary, DrawnVoices) {
+        at("D8", DrawnLibrary, DrawnVoices, textOnPhone("Белая гвардия")) {
             open(To.AiVoice(runBlocking { world.work("Белая гвардия") }))
             // The first chapter is made at once, the second one takes its time.
             tap("D8", "Save")

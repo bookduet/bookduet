@@ -93,7 +93,6 @@
     <string name="ai_needs_server">Needs a server of your own</string>
     <!-- "Your server has no English voice yet" -->
     <string name="ai_no_voice">Your server has no %1$s voice yet</string>
-    <string name="ai_no_text">Your server can\'t read this book</string>
     <string name="ai_server_away">Your server doesn\'t answer now</string>
     <plurals name="ai_saved">
         <item quantity="one">Your server doesn\'t answer now. %1$d chapter is on this phone.</item>
@@ -128,6 +127,7 @@
     <string name="open_failed">No app here can open %1$s</string>
 
     <!-- D8, AI voice -->
+    <string name="chapter_number">Chapter %1$d</string>
     <string name="voice">Voice</string>
     <string name="save_offline">Save for offline</string>
     <string name="saved">Saved</string>
@@ -140,6 +140,6 @@
     <string name="save_whole">Save the whole book</string>
     <string name="remove_saved">Remove from this phone</string>
     <string name="playing">Playing</string>
-    <string name="no_server_voice">None of your servers has the text of this book and a voice for its language.</string>
+    <string name="no_server_voice">None of your servers has a voice for this book.</string>
     <string name="server_away">Your server can\'t be reached. Check the connection and open this again.</string>
 </resources>

@@ -16,8 +16,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -35,9 +33,6 @@ internal interface Reel {
     /** Whether the lengths in [line] are guesses, as before a voice has said a sentence. */
     val guessed: Boolean get() = false
 
-    /** How far a server is with the piece that is waited for, from 0 to 1. */
-    val made: StateFlow<Double?> get() = Nothing
-
     /** Says so each time that the pieces after the one that is heard sound otherwise from now on. */
     val changes: Flow<Unit> get() = emptyFlow()
 
@@ -54,10 +49,6 @@ internal interface Reel {
     fun pieceAt(place: String): Int? = null
 
     fun close() = Unit
-
-    private companion object {
-        val Nothing = MutableStateFlow<Double?>(null)
-    }
 }
 
 /** Why a piece can't be heard, on its way through the player, which only knows failures of files. */

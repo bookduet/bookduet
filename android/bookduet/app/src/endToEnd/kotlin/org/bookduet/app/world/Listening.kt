@@ -11,7 +11,6 @@ import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
@@ -46,44 +45,58 @@ fun audioFile(name: String): File = File(context.cacheDir, name).apply {
 class DrawnServer(
     private val world: World,
     private val voices: Map<String, List<String>> = RussianVoices,
-    /** Why it can't read a book. One that can't be reached doesn't say either which voices it has. */
-    @Volatile var problem: SourceProblem? = null
+    @Volatile var isAway: Boolean = false
 ) :
     Source,
     HasAdvice {
-    private val made = mutableSetOf<Int>()
-
     override fun books(): Flow<List<FoundBook>> = flowOf(emptyList())
 
-    override suspend fun open(copy: Copy): Opened = throw SourceProblem.NotFound()
+    override suspend fun open(copy: Copy): Opened = Opened.Here(threeChapters().path)
 
     override suspend fun advice(): Pair<okhttp3.HttpUrl, Headers> = world.server.url("/") to headersOf()
 
     override val narration = object : Narration {
         private val sample = Opened.There(world.server.url("/sample"))
 
+        private fun answer() {
+            if (isAway) throw SourceProblem.Unreachable("home.example", null)
+        }
+
         override suspend fun voices(language: String): List<Narration.Voice> {
-            problem?.let { if (it is SourceProblem.Unreachable) throw it }
+            answer()
             return voices[language].orEmpty().mapIndexed { index, name ->
                 Narration.Voice(name, name, language, listOf("Calm", "Deep")[index], sample)
             }
         }
 
-        override suspend fun chapters(key: String, voice: String): List<Narration.Chapter> {
-            problem?.let { throw it }
-            return (1..3).map { Narration.Chapter(it, "Глава $it", 31, if (it in made) 1.0 else 0.0) }
+        /** The first chapter is quickly made. The second stays as far as the drawing has it. */
+        override suspend fun say(text: String, voice: String): ByteArray {
+            answer()
+            if (text == sentence(chapter = 2, number = 109)) awaitCancellation()
+            return silence()
         }
-
-        /** The first chapter is quickly made. The others stay as far as the drawing has them. */
-        override fun make(key: String, voice: String, chapter: Int): Flow<Double> = flow {
-            emit(0.4)
-            if (chapter > 1) awaitCancellation()
-            made += chapter
-            emit(1.0)
-        }
-
-        override suspend fun open(key: String, voice: String, chapter: Int) = Opened.Here(audioFile("short.mp3").path)
     }
+}
+
+/** A second of nothing, as a WAV file. */
+private fun silence(): ByteArray {
+    val rate = 8_000
+    val data = rate * 2
+    return ByteBuffer.allocate(44 + data).order(ByteOrder.LITTLE_ENDIAN)
+        .put("RIFF".toByteArray()).putInt(36 + data).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1)
+        .putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray())
+        .putInt(data).array()
+}
+
+private fun sentence(chapter: Int, number: Int) = "Предложение $number главы $chapter".padEnd(99, 'о') + "."
+
+/** A book of three chapters, each half an hour long when it is read aloud. */
+private fun threeChapters() = File(context.cacheDir, "chapters.fb2").apply {
+    val sections = (1..3).joinToString("") { chapter ->
+        val said = (1..271).joinToString("") { "<p>${sentence(chapter, it)}</p>" }
+        "<section><title><p>Глава $chapter</p></title>$said</section>"
+    }
+    writeText("<FictionBook><body>$sections</body></FictionBook>")
 }
 
 /** A phone with one voice for each language. It says everything as silence. */
@@ -96,14 +109,7 @@ object DrawnSpeech : Speech {
 
     override suspend fun say(text: String, voice: PhoneVoice, to: File) {
         said += text
-        val rate = 8_000
-        val data = rate * 2
-        to.writeBytes(
-            ByteBuffer.allocate(44 + data).order(ByteOrder.LITTLE_ENDIAN)
-                .put("RIFF".toByteArray()).putInt(36 + data).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1)
-                .putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray())
-                .putInt(data).array()
-        )
+        to.writeBytes(silence())
     }
 }
 
@@ -115,7 +121,10 @@ val DrawnVoices = World.Part {
     sources[HomeServer.Id] = DrawnServer(this)
 }
 
-private fun nothingMade() = File(context.filesDir, "narration").deleteRecursively()
+private fun nothingMade() = File(context.filesDir, "voices").deleteRecursively()
+
+/** The server's text of [title] is on the phone, as it is some time after a chapter was asked for. */
+fun textOnPhone(title: String) = World.Part { saveOnPhone(title, threeChapters().path) }
 
 /** The same for books in English. */
 val EnglishVoices = World.Part {

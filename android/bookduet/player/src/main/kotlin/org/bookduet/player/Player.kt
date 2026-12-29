@@ -191,8 +191,7 @@ class Player internal constructor(
         if (!isForNow) settings.set(ListenChoices.voiceOf(book.work.id), voice)
         val chosen = settings.of(ListenChoices.voiceOf(book.work.id)).first()
         lastBook.work = book.work.id
-        val read = (from as? From.Text)?.copy ?: places.of(book.work.id).first().find(::isMyReading)?.copy
-        val reel = reels.open(book, voice, read)
+        val reel = reels.open(book, voice, read = (from as? From.Text)?.copy)
         val at = if (from == From.LastPlace) reel.lastPlace(book.work.id) else reel.timeOf(from)
         this.reel = reel
         deck.load(reel, at)
@@ -214,7 +213,6 @@ class Player internal constructor(
                     publish()
                 }
             }
-            launch { reel.made.collect { publish() } }
             launch { reel.changes.collect { deck.renew() } }
             launch {
                 places.of(work).collect { all ->
@@ -520,7 +518,7 @@ class Player internal constructor(
                     ?: Sleep.EndOfChapter
             },
             reel?.sentence(deck.piece)?.let { it.range ?: it.at },
-            problem ?: making(),
+            problem,
             voice,
             finished,
             reel?.textOf
@@ -533,9 +531,6 @@ class Player internal constructor(
         return before?.takeIf { it.size == line.chapters.size }
             ?: line.chapters.mapIndexed { index, one -> Playing.Chapter(titleOf(line, index), one.at) }
     }
-
-    private fun making(): String? = reel?.made?.value?.takeIf { !deck.player.isPlaying && wanted }
-        ?.let { context.getString(R.string.chapter_being_made, (it * Percent).toInt()) }
 
     private inner class Heard : Deck.Listener {
         override fun changed() {
@@ -600,6 +595,5 @@ class Player internal constructor(
         const val OnePage = 0.01
         const val MillisPerSecond = 1_000L
         const val MillisPerMinute = 60_000.0
-        const val Percent = 100
     }
 }

@@ -101,8 +101,12 @@ class MachineVoices internal constructor(
         )
     }
 
-    /** The [voices] that the servers have named so far. [away] says that one of them didn't answer. */
-    private class Named(val voices: List<ReadingVoice.OnServer>, val all: Boolean, val away: Boolean = false)
+    /** The [voices] that the servers have named so far, but for those that are [away]. */
+    private class Named(
+        val voices: List<ReadingVoice.OnServer>,
+        val all: Boolean,
+        val away: Set<String> = emptySet()
+    )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun serverVoices(language: String): Flow<Named> =
@@ -110,7 +114,7 @@ class MachineVoices internal constructor(
             flow {
                 val lists = all.mapValues { (source, _) -> rememberedVoices(source, language) }.toMutableMap()
                 emit(Named(lists.voices(), all.isEmpty()))
-                var away = false
+                val away = mutableSetOf<String>()
                 all.forEach { (source, narration) ->
                     try {
                         lists[source] = narration.voices(language)
@@ -122,7 +126,7 @@ class MachineVoices internal constructor(
                             }
                     } catch (_: SourceProblem) {
                         // What is remembered will do until the server answers.
-                        away = true
+                        away += source
                     }
                 }
                 emit(Named(lists.voices(), all = true, away))

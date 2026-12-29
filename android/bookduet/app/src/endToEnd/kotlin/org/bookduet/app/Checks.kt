@@ -88,7 +88,7 @@ abstract class Checks {
                 code,
                 it
             )
-        }.filterNotNull().filterNot { app.sees(code, it) }.forEach { missing("\"$it\"") }
+        }.filterNotNull().filterNot { app.later { app.sees(code, it) } }.forEach { missing("\"$it\"") }
         covers.filterNot { app.sees(code, it) }.forEach { missing("the cover of $it") }
         fields.filterNot { app.sees(code, it) }.forEach { missing("the field $it") }
         (switches + choices).forEach { drawn ->

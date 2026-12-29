@@ -136,35 +136,36 @@ internal class Narrators(
         voices.fromServer.flatMapLatest { isServer ->
             if (!isServer) return@flatMapLatest flowOf(NarratorsLook.AiVoice.No(NarratorsLook.Why.NoServer))
             combine(
-                narrations.of(work).map { NarratedOrNot(it) }
-                    .catch { emit(NarratedOrNot(null, it as? SourceProblem ?: throw it)) },
                 voices.of(language),
-                ::aiVoice
-            ).onStart { emit(NarratorsLook.AiVoice.Unknown) }
+                settings.of(ListenChoices.voiceOf(work)),
+                aloud.silence(work).onStart { emit(null) },
+                ::Triple
+            ).flatMapLatest { (known, last, silence) ->
+                // Why the book is silent is said of all voices at once.
+                if (silence == null) aiVoice(work, known, last) else flowOf(NarratorsLook.AiVoice.Unknown)
+            }.onStart { emit(NarratorsLook.AiVoice.Unknown) }
         }.distinctUntilChanged()
 
-    private class NarratedOrNot(val narrated: Narrated?, val problem: SourceProblem? = null)
-
-    private fun aiVoice(it: NarratedOrNot, voices: VoicesFor): NarratorsLook.AiVoice {
-        if (it.narrated != null) return it.narrated.asVoice()
-        val away = it.problem != null && it.problem !is SourceProblem.NotFound
+    private fun aiVoice(work: Long, known: VoicesFor, last: Voice?): Flow<NarratorsLook.AiVoice> {
+        val own = known.onServerAfter(last)
+        val away = NarratorsLook.AiVoice.No(NarratorsLook.Why.Away)
         return when {
-            away || voices.onServer.isEmpty() && voices.away -> NarratorsLook.AiVoice.No(NarratorsLook.Why.Away)
-            voices.onServer.isNotEmpty() -> NarratorsLook.AiVoice.No(NarratorsLook.Why.NoText)
-            voices.all -> NarratorsLook.AiVoice.No(NarratorsLook.Why.NoVoice)
-            else -> NarratorsLook.AiVoice.Unknown
+            own != null && own.source in known.away ->
+                narrations.of(work).map { it?.whatIsSaved() ?: away }
+                    .catch { if (it is SourceProblem) emit(away) else throw it }
+            !known.all -> flowOf(NarratorsLook.AiVoice.Unknown)
+            own != null -> flowOf(NarratorsLook.AiVoice.Ready(own.asVoice(), own.name))
+            known.away.isNotEmpty() -> flowOf(away)
+            else -> flowOf(NarratorsLook.AiVoice.No(NarratorsLook.Why.NoVoice))
         }
     }
 
-    /** What isn't on the phone can only be heard while the server answers. */
-    private fun Narrated.asVoice(): NarratorsLook.AiVoice = when {
-        server == Narrated.Server.There || allSaved -> {
-            val name = voices.find { it.source == source && it.voice == voice }?.name
-            NarratorsLook.AiVoice.Ready(Voice.Server(source, voice), name ?: voice)
-        }
-        server == Narrated.Server.Asked -> NarratorsLook.AiVoice.Unknown
-        else -> NarratorsLook.AiVoice.No(
-            if (server == Narrated.Server.Gone) NarratorsLook.Why.NoText else NarratorsLook.Why.Away,
+    /** What can be heard while the server is away. */
+    private fun Narrated.whatIsSaved(): NarratorsLook.AiVoice {
+        val name = voices.find { it.source == source && it.voice == voice }?.name ?: voice
+        return if (allSaved) NarratorsLook.AiVoice.Ready(Voice.Server(source, voice), name)
+        else NarratorsLook.AiVoice.No(
+            NarratorsLook.Why.Away,
             saved = chapters.count { it.state == Narrated.State.Saved }
         )
     }

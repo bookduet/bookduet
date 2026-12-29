@@ -310,34 +310,6 @@ internal data class ServerVoice(
 )
 
 @Serializable
-internal data class Contents(val spine: List<Part>, val toc: Entry? = null) {
-    @Serializable
-    data class Part(val href: String)
-
-    @Serializable
-    data class Entry(val label: String = "", val href: String? = null, val children: List<Entry> = emptyList()) {
-        fun all(): List<Entry> = listOf(this) + children.flatMap { it.all() }
-    }
-
-    /** Which files of the book each chapter is in. One that isn't in the table of contents goes on with the last. */
-    fun chapters(): List<Pair<IntRange, String>> {
-        val titles = toc?.children.orEmpty().flatMap { it.all() }.reversed()
-            .associate { it.href?.substringBefore('#') to it.label }
-        val starts = spine.indices.filter { spine[it].href in titles }
-        if (starts.isEmpty()) return spine.indices.map { it..it to "" }
-        return starts.mapIndexed { number, start ->
-            start until (starts.getOrNull(number + 1) ?: spine.size) to titles.getValue(spine[start].href)
-        }
-    }
-}
-
-@Serializable
-internal data class ChapterText(val sentences: List<Sentence>) {
-    @Serializable
-    data class Sentence(val text: String)
-}
-
-@Serializable
 internal data class Speech(
     val text: String,
     val voiceId: String,
