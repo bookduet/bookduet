@@ -74,13 +74,15 @@ Nothing is deleted or written over. The library must keep a folder for each book
 
 ### Give the server voices
 
-BookDuet's own server has two Russian and three English voices. Start it together with `docker-compose.voices.yml`:
+BookDuet's own server has two Russian and nine English voices. Start it together with `docker-compose.voices.yml`:
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.voices.yml up -d
 ```
 
 The first start downloads 500 MB. The voices need 1.5 GB of memory and no graphics card, and no text leaves your server. The app sends it one sentence after another, so the voices also read books that are only on your phone.
+
+On the server's website, Settings, AI voices, you can hear them, choose which ones the app offers, add more English ones, leave whole books to the night and say how much sound is kept.
 
 A chapter is made while you listen. To have all of a book made ahead, open "AI voice" from "Listen with" and choose "Make the whole book". It goes on without your phone, and can come to it on Wi-Fi. "Only at night" means 1:00 to 7:00 by the server's clock: set `TZ` in `.env`.
 

@@ -508,6 +508,17 @@ export const routes: RouteRecordRaw[] = [
             meta: { maxWidth: 'max-w-4xl', title: () => t('titles.admin.tts') },
           },
           {
+            path: 'admin/voices',
+            name: 'bookduet-voices',
+            component: () => import('@/bookduet/voices/VoicesSettings.vue'),
+            meta: {
+              maxWidth: 'max-w-4xl',
+              requiredPermission: Permission.ManageAppSettings,
+              permissionFallback: 'settings-account-profile',
+              title: () => t('bookduet.voices.title'),
+            },
+          },
+          {
             path: 'admin/ai',
             name: 'settings-admin-ai',
             component: () => import('@/features/ai/AiAdminSettings.vue'),

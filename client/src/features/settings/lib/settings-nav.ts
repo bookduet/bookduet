@@ -558,6 +558,15 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         isVisible: anyPermission('manage_app_settings'),
       },
       {
+        id: 'bookduet-voices',
+        routeName: 'bookduet-voices',
+        labelKey: 'bookduet.voices.title',
+        descriptionKey: 'bookduet.voices.description',
+        icon: AudioLines,
+        keywords: 'ai voice voices listen audiobook narrator read aloud night space',
+        isVisible: anyPermission(Permission.ManageAppSettings),
+      },
+      {
         id: 'admin-ai',
         routeName: 'settings-admin-ai',
         labelKey: 'settings.admin.tabs.ai',

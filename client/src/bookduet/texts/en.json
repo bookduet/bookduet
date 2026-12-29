@@ -47,5 +47,30 @@
       "busy": "The library is busy. Try again in a few minutes.",
       "merging": "The two are still being put together. The question goes away when that is done."
     }
+  },
+  "voices": {
+    "title": "AI voices",
+    "description": "Which voices read books aloud, when whole books are made and how much sound is kept.",
+    "on": "Voices are made on this server",
+    "onHint": "The text of your books never leaves it.",
+    "add": "Add a voice",
+    "addShort": "Add",
+    "addOne": "Add {name}",
+    "offer": "Offer {name}",
+    "first": "{about}. Used at first",
+    "listen": "Listen to {name}",
+    "stop": "Stop",
+    "night": "Whole books only at night",
+    "nightHint": "From 1:00 to 7:00 by the server's clock. What somebody listens to now is always made at once.",
+    "space": "Space for made books",
+    "spaceHint": "{used} of {all} used. When it is full, what nobody listened to for longest goes first.",
+    "none": "No voices run beside this server yet",
+    "noneHint": "They read any book aloud, on the phone too, and need no graphics card.",
+    "how": "How to add them",
+    "errors": {
+      "load": "The voices could not be loaded.",
+      "save": "The server didn't take that. Try again.",
+      "sample": "{name} can't be heard just now."
+    }
   }
 }

@@ -36,6 +36,7 @@ The server stays at the root so upstream updates merge without moving files. Kee
 - `server/test/e2e/app-harness.ts`: a line, so that a route's own limit for what it is sent counts in tests as in the real server.
 - `packages/types/src/index.ts`: a line for our types. `server/.env.example`: two for `BOOKDUET_DROP_PATH`.
 - The page of the drop folder: its address in `client/src/router/index.ts`, its row in the sidebar in `client/src/composables/useSidebarNav.ts` and that file's test, and our texts in `client/src/i18n/index.ts`. `client/scripts/validate-locales.mjs` checks them with the others.
+- The page of the voices: its address in `client/src/router/index.ts` and its row in `client/src/features/settings/lib/settings-nav.ts`.
 - Our name and logo, since 2026-12-29:
   - `client/src/i18n/index.ts` has `texts.ts` put our name in the texts of every language as they load, except those about BookOrbit itself. The files in `client/src/locales/` stay BookOrbit's. `server/src/common/filters/http-exception.filter.ts` does the same for errors as they are sent; errors that are stored say it themselves.
   - `client/src/components/legal/`: the notices that ADDITIONAL_TERMS.md asks of a modified version, and the link to the source of the version that runs.
