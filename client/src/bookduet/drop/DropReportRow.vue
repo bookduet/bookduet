@@ -12,7 +12,10 @@ const { t } = useI18n()
 const ICONS = { joined: BookCheck, own: BookPlus, asked: CircleHelp, there: Copy, locked: Lock, broken: CircleAlert, failed: CircleAlert }
 const icon = computed(() => ICONS[props.report.how])
 const isWrong = computed(() => ['locked', 'broken', 'failed'].includes(props.report.how))
-const says = computed(() => t(`bookduet.drop.how.${props.report.how}`, { why: props.report.why ?? '' }))
+const says = computed(() => {
+  const { how, why } = props.report
+  return [t(`bookduet.drop.how.${how}`), why && t(`bookduet.drop.why.${why}`)].filter(Boolean).join(' ')
+})
 const when = computed(() => formatRelativeTimeFromNow(props.report.at, { smallestUnit: 'minute' }))
 </script>
 

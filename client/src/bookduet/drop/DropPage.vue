@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { FolderInput } from '@lucide/vue'
@@ -13,23 +13,44 @@ const { t } = useI18n()
 const { drops, failed, choose, answer } = useDrops()
 
 const isBusy = ref(false)
+const status = ref('')
+const questions = useTemplateRef('questions')
+const recent = useTemplateRef('recent')
 const library = computed(() => drops.value?.library?.name ?? '')
-const problem = computed(() => (drops.value?.problem ? t(`bookduet.drop.problems.${drops.value.problem}`, { library: library.value }) : ''))
-const canChoose = computed(() => (drops.value?.libraries.length ?? 0) > 1 || drops.value?.problem === 'library')
+const libraries = computed(() => drops.value?.libraries ?? [])
+const problem = computed(() => {
+  const what = drops.value?.problem
+  if (!what) return ''
+  return t(`bookduet.drop.problems.${what === 'library' && libraries.value.length === 0 ? 'none' : what}`, { library: library.value })
+})
+const canChoose = computed(() => libraries.value.length > (drops.value?.problem === 'library' ? 0 : 1))
+const chosen = ref<string | number>(0)
+const showChosen = () => (chosen.value = drops.value?.library?.id ?? 0)
+watch(() => drops.value?.library?.id, showChosen, { immediate: true })
 
-async function doing(act: () => ReturnType<typeof answer>) {
+async function doing(act: () => ReturnType<typeof answer>): Promise<boolean> {
   isBusy.value = true
   const how = await act()
   isBusy.value = false
-  if (how !== 'done') toast.error(t(how === 'busy' ? 'bookduet.drop.errors.busy' : 'bookduet.drop.errors.save'))
+  if (how !== 'done') toast.error(t(`bookduet.drop.errors.${how === 'failed' ? 'save' : how}`))
+  return how === 'done'
 }
 
-function handleChoose(id: string | number) {
-  if (Number(id)) void doing(() => choose(Number(id)))
+async function handleChoose(id: string | number) {
+  if (Number(id)) await doing(() => choose(Number(id)))
+  showChosen()
 }
 
-function handleAnswer(id: number, same: boolean) {
-  void doing(() => answer(id, same))
+async function handleAnswer(id: number, same: boolean) {
+  const title = drops.value?.questions.find((question) => question.id === id)?.dropped.title ?? ''
+  const button = document.activeElement
+  status.value = same ? t('bookduet.drop.merging', { title }) : ''
+  const isDone = await doing(() => answer(id, same))
+  status.value = isDone ? t(same ? 'bookduet.drop.merged' : 'bookduet.drop.kept', { title }) : ''
+  await nextTick()
+  // The button went away with its question, and whoever uses the keyboard goes on from here.
+  const next = button instanceof HTMLElement && button.isConnected ? button : (questions.value ?? recent.value)
+  next?.focus()
 }
 </script>
 
@@ -37,7 +58,7 @@ function handleAnswer(id: number, same: boolean) {
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 pt-2 pb-8">
     <PageTitleRow :title="t('bookduet.drop.title')" :icon="FolderInput" />
 
-    <p v-if="!drops && failed" role="alert" class="text-destructive">{{ t('bookduet.drop.errors.load') }}</p>
+    <p v-if="failed" role="alert" class="text-destructive">{{ t('bookduet.drop.errors.load') }}</p>
 
     <template v-if="drops">
       <p v-if="problem" role="alert" class="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-foreground">{{ problem }}</p>
@@ -51,16 +72,18 @@ function handleAnswer(id: number, same: boolean) {
         <p class="text-sm text-muted-foreground">{{ t('bookduet.drop.waits') }}</p>
         <label v-if="canChoose" class="flex max-w-sm flex-col gap-1 text-sm text-muted-foreground">
           {{ t('bookduet.drop.library') }}
-          <Select :model-value="drops.library?.id ?? 0" :disabled="isBusy" @update:model-value="handleChoose">
+          <Select v-model="chosen" :disabled="isBusy" @update:model-value="handleChoose">
             <option :value="0" disabled>{{ t('bookduet.drop.choose') }}</option>
-            <option v-for="each in drops.libraries" :key="each.id" :value="each.id">{{ each.name }}</option>
+            <option v-for="each in libraries" :key="each.id" :value="each.id">{{ each.name }}</option>
           </Select>
         </label>
       </section>
 
+      <p role="status" class="text-sm text-foreground empty:hidden">{{ status }}</p>
+
       <section v-if="drops.questions.length > 0" aria-labelledby="drop-questions">
-        <h2 id="drop-questions" class="text-lg font-semibold text-foreground">
-          {{ t('bookduet.drop.questions', { count: drops.questions.length }) }}
+        <h2 id="drop-questions" ref="questions" tabindex="-1" class="outline-none text-lg font-semibold text-foreground">
+          {{ t('bookduet.drop.questions', { count: drops.waiting }) }}
         </h2>
         <p class="mb-3 text-sm text-muted-foreground">{{ t('bookduet.drop.questionsHint') }}</p>
         <ul class="flex flex-col gap-3">
@@ -68,8 +91,17 @@ function handleAnswer(id: number, same: boolean) {
         </ul>
       </section>
 
+      <section v-if="drops.problems.length > 0" aria-labelledby="drop-problems">
+        <h2 id="drop-problems" class="text-lg font-semibold text-foreground">{{ t('bookduet.drop.left') }}</h2>
+        <ul class="divide-y divide-border">
+          <DropReportRow v-for="report in drops.problems" :key="report.id" :report="report" />
+        </ul>
+      </section>
+
       <section aria-labelledby="drop-recent">
-        <h2 id="drop-recent" class="text-lg font-semibold text-foreground">{{ t('bookduet.drop.recent') }}</h2>
+        <h2 id="drop-recent" ref="recent" tabindex="-1" class="outline-none text-lg font-semibold text-foreground">
+          {{ t('bookduet.drop.recent') }}
+        </h2>
         <p v-if="drops.recent.length === 0" class="text-muted-foreground">{{ t('bookduet.drop.nothing') }}</p>
         <ul v-else class="divide-y divide-border">
           <DropReportRow v-for="report in drops.recent" :key="report.id" :report="report" />
