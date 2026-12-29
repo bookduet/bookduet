@@ -1,3 +1,5 @@
+import './tools';
+
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { eq } from 'drizzle-orm';

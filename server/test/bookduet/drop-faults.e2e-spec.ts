@@ -1,3 +1,5 @@
+import { FFMPEG } from './tools';
+
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chmod, copyFile, mkdir, readFile, rename, rm, truncate, writeFile } from 'node:fs/promises';
@@ -10,7 +12,7 @@ import { bookDockFiles } from '../../src/db/schema';
 import { BookDockIngestService } from '../../src/modules/book-dock/book-dock-ingest.service';
 import { BookDockFinalizeService } from '../../src/modules/book-dock/book-dock-finalize.service';
 import { triggerAndWaitForLibraryScan } from '../e2e/app-harness';
-import { createDropWorld, FFMPEG, SAMPLES, type DropWorld } from './drop-world';
+import { createDropWorld, SAMPLES, type DropWorld } from './drop-world';
 
 describe('The drop folder, when something is wrong', () => {
   let world: DropWorld;

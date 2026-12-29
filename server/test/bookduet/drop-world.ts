@@ -1,7 +1,8 @@
+import { FFMPEG } from './tools';
+
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -12,9 +13,6 @@ import { drops } from '../../src/bookduet/db/schema';
 import { authors, bookAuthors, bookDockFiles, bookFiles, bookMetadata, books, libraries } from '../../src/db/schema';
 import { seedLibrary } from '../e2e/app-harness';
 
-const installed = createRequire(__filename);
-export const FFMPEG = (installed('@ffmpeg-installer/ffmpeg') as { path: string }).path;
-const FFPROBE = (installed('@ffprobe-installer/ffprobe') as { path: string }).path;
 export const SAMPLES = join(__dirname, '../../../android/bookduet/test-resources/samples');
 /** As if a copy had ended a while ago. */
 const LATER = 120_000;
@@ -35,9 +33,7 @@ export async function createDropWorld() {
   await mkdir(drop);
   await mkdir(join(root, 'library'));
   vi.stubEnv('BOOKDUET_DROP_PATH', drop);
-  vi.stubEnv('FFMPEG_PATH', FFMPEG);
-  vi.stubEnv('FFPROBE_PATH', FFPROBE);
-  // Loaded only now: they read where ffmpeg is as they load.
+  // Loaded only now, as they read where the folder is as they load.
   const { createWorld } = await import('./world');
   const { DropService: Service } = await import('../../src/bookduet/drop/drop.service');
   const world = await createWorld({ realMetadata: true });
