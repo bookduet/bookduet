@@ -121,8 +121,11 @@ describe('Audio files of one folder, told apart as books', () => {
     const [one, two] = ['Overlord, Vol. 1', 'Overlord, Vol. 2'];
     for (const loose of [true, false]) {
       expect(paths([file(`${one}.m4b`, one, 560, one), file(`${two}.m4b`, two, 610, two)], loose)).toHaveLength(2);
+      expect(paths([file(`${one}.m4b`, null, 560), file(`${two}.m4b`, null, 610)], loose)).toHaveLength(2);
+      expect(paths([file(`${one}.m4b`, 'Overlord', 560, one), file(`${two}.m4b`, 'Overlord', 610, two)], loose)).toHaveLength(2);
       expect(paths([file('Overlord 1.mp3', one, 560), file('Overlord 2.mp3', two, 610)], loose)).toHaveLength(2);
     }
+    expect(paths([file(`${one}.mp3`, null, 560), file(`${two}.mp3`, null, 610)], true)).toHaveLength(2);
     const chapters = [1, 2].flatMap((volume) => [1, 2].map((n) => file(`Overlord v${volume} - 0${n}.mp3`, volume === 1 ? one : two, 30)));
     expect(paths(chapters, true).map((book) => book.length)).toEqual([2, 2]);
   });

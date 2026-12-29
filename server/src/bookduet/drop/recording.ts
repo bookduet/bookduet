@@ -1,5 +1,5 @@
 import { titlesAlike, type Name } from '../works/names';
-import { isOfAChapter, uncounted } from './parts';
+import { isLaterPart, isOfAChapter, uncounted } from './parts';
 
 /** What there is to know a recording by. */
 interface Given {
@@ -67,8 +67,7 @@ function areSame(album: string, title: string, author: string): boolean {
   if (titlesAlike(one, other) === 'sure') return true;
   const [short, long] = one.length < other.length ? [one, other] : [other, one];
   const more = long.slice(short.length);
-  // "Foundation, Vol. 2" is another book.
-  return long.toLowerCase().startsWith(short.toLowerCase()) && /^\s*[-\u2013\u2014([,]/.test(more) && !/\d/.test(more);
+  return long.toLowerCase().startsWith(short.toLowerCase()) && /^\s*[-\u2013\u2014([,]/.test(more) && !isLaterPart(more);
 }
 
 /** "Frank Herbert - Dune", "Dune by Frank Herbert" */

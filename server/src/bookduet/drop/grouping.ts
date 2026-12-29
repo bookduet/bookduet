@@ -1,5 +1,5 @@
 import { naturalCompare } from '../../common/utils/natural-sort.utils';
-import { ofAllParts, withoutParts, withoutVolumes } from './parts';
+import { ofAllParts, volumeIn, withoutParts, withoutVolumes } from './parts';
 
 /** An audio file and what its tags say. */
 export interface AudioFile {
@@ -29,6 +29,8 @@ const NUMBERED = new RegExp(NUMBER.source);
 const unnumbered = (text: string) => plain(withoutParts(text).replace(NUMBER, ' '));
 /** Lengths of the same recording from two shops differ by a moment. */
 const A_MOMENT = 2;
+/** A whole volume is mostly a book of its own. */
+const volumeOf = (file: AudioFile) => (isLong(file) ? plain(volumeIn(file.title ?? '') || volumeIn(stem(file))) : '');
 /** What the files of one book have in common in their names. */
 export const nameOfAll = (path: string) => unnumbered(stem({ path }));
 const isLong = (file: AudioFile) => file.seconds >= A_BOOK;
@@ -39,7 +41,9 @@ export function booksOf(files: readonly AudioFile[], loose = false): AudioFile[]
   return [...grouped(sorted, (file) => file.format).values()].flatMap((alike) => {
     if (WHOLE.has(alike[0].format)) return wholeBooks(alike, loose);
     // Nobody put these together, so only their names can.
-    return loose ? [...grouped(alike, (file) => album(file) || unnumbered(stem(file))).values()].flatMap(chapters) : chapters(alike);
+    return loose
+      ? [...grouped(alike, (file) => album(file) || `${unnumbered(stem(file))} ${volumeOf(file)}`).values()].flatMap(chapters)
+      : chapters(alike);
   });
 }
 
@@ -71,6 +75,7 @@ function wholeBooks(files: AudioFile[], loose: boolean): AudioFile[][] {
 
 function areParts(files: AudioFile[], loose: boolean): boolean {
   if (files.length === 1) return true;
+  if (new Set(files.map(volumeOf)).size > 1) return false;
   const lengths = files.map((file) => file.seconds);
   if (Math.max(...lengths) - Math.min(...lengths) <= A_MOMENT) return false;
   if (files.every(isLong) && new Set(files.map((file) => unnumbered(ofAllParts(file.title ?? ''))).filter(Boolean)).size > 1) return false;

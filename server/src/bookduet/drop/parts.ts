@@ -15,6 +15,18 @@ const VOLUME = new RegExp(`(?<!\\p{L})(?:vol|volume|том)\\.?[\\s_-]*${COUNT}`
 
 export const withoutVolumes = (text: string) => text.replace(VOLUME, ' ');
 
+/** "Overlord, Vol. 2", but nothing for "02 Volume Two", which doesn't say of what. */
+export const volumeIn = (text: string) => (/\p{L}/u.test(withoutVolumes(text)) ? (text.match(VOLUME)?.join(' ') ?? '') : '');
+
+const ONE = '(?:0*1|i|one|first|первая|первый)(?![\\p{L}\\d])';
+const LATER = new RegExp(
+  `(?:${WORD}|(?<!\\p{L})(?:vol|volume|том|book|книга))\\.?[\\s_-]*(?!${ONE})${COUNT}|^[^\\p{L}\\d]*(?!0*1(?!\\d))\\d{1,2}[^\\p{L}\\d]*$`,
+  'iu',
+);
+
+/** Behind the name of a book: ", Vol. 2" and " - Part Two" make it another one, " - Chapter 1", " - 1965" and ", Part 1 of 2" don't. */
+export const isLaterPart = (more: string) => LATER.test(more);
+
 export const withoutParts = (text: string) => text.replace(PART, ' ');
 
 /** What the titles of the parts of one book have in common. */

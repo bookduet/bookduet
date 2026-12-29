@@ -266,15 +266,31 @@ describe('What a recording is called', () => {
     },
   );
 
-  it.each(['01 Dune', 'Dune 01', 'Dune Part 1', 'Dune: Part 1', 'Frank Herbert - Dune', 'Dune by Frank Herbert'])(
-    'knows %s for the title of its album',
-    (title) => {
-      expect(called({ album: 'Dune', title, author: 'Frank Herbert' })).toMatchObject({ title: 'Dune', hints: [] });
-    },
-  );
+  it.each([
+    '01 Dune',
+    'Dune 01',
+    'Dune Part 1',
+    'Dune: Part 1',
+    'Dune - Chapter 1',
+    'Dune, Part 1 of 2',
+    'Dune - 1965',
+    'Dune - 64 kbps',
+    'Frank Herbert - Dune',
+    'Dune by Frank Herbert',
+  ])('knows %s for the title of its album', (title) => {
+    expect(called({ album: 'Dune', title, author: 'Frank Herbert' })).toMatchObject({ title: 'Dune', hints: [] });
+  });
 
   it('knows another number for another book', () => {
-    for (const title of ['Foundation 2', 'Foundation 02', 'Foundation, Vol. 2'])
+    for (const title of [
+      'Foundation 2',
+      'Foundation 02',
+      'Foundation, Vol. 2',
+      'Foundation, Vol. II',
+      'Foundation (Volume Two)',
+      'Foundation - Part II',
+      'Foundation, Book Two',
+    ])
       expect(called({ album: 'Foundation', title, author: 'Isaac Asimov' }).title).toBe(title);
   });
 });
