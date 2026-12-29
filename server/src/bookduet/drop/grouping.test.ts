@@ -101,4 +101,23 @@ describe('Audio files of one folder, told apart as books', () => {
     ];
     expect(paths(loose, true).map((book) => book.length)).toEqual([2, 2, 1]);
   });
+
+  it.each([
+    ['Dune, Part One', 'Dune, Part Two'],
+    ['Dune I', 'Dune II'],
+    ['Дюна. Часть первая', 'Дюна. Часть вторая'],
+    ['Dune', null],
+  ])('joins the parts of an M4B that are called %s and %s', (one, other) => {
+    expect(paths([file('Dune - Part 1.m4b', 'Dune', 500, one), file('Dune - Part 2.m4b', 'Dune', 520, other)])).toHaveLength(1);
+  });
+
+  it('keeps long parts of an MP3 together when some lack their tags', () => {
+    expect(paths([file('Emma 1.mp3', 'Emma', 300), file('Emma 2.mp3', 'Emma', 310), file('Emma 3.mp3', null, 305)])).toHaveLength(1);
+    expect(paths([file('01 Volume One.mp3', null, 300), file('02 Volume Two.mp3', null, 310)])).toHaveLength(1);
+    expect(paths([file('01 Emma.mp3', null, 300), file('02 Persuasion.mp3', null, 310)])).toHaveLength(2);
+  });
+
+  it('does not join loose M4Bs over a number in their names', () => {
+    expect(paths([file('12 Angry Men.m4b', null, 118), file('3 Little Pigs.m4b', null, 10)], true)).toHaveLength(2);
+  });
 });

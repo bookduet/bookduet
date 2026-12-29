@@ -1,4 +1,5 @@
 import { titlesAlike, type Name } from '../works/names';
+import { isOfAChapter, uncounted } from './parts';
 
 /** What there is to know a recording by. */
 interface Given {
@@ -34,8 +35,6 @@ const IN_BRACKETS = /\s*[([][^)\]]*[)\]]/g;
 const UNABRIDGED = /\s*[([]\s*(?:un)?abridged\s*[)\]]\s*$/i;
 /** "Emma CD1", "Emma - Disc 1 of 9" */
 const ON_DISC = /[\s,:-]*[([]?(?<!\p{L})(?:dis[ck]|cd|диск)\.?\s*\d+(?:\s*(?:of|из|\/)\s*\d+)?[)\]]?\s*$/iu;
-const OF_A_CHAPTER =
-  /^(?:(?:track|chapter|part|глава|часть|трек|дорожка|intro|introduction|prologue|opening|пролог|введение|вступление|предисловие)(?!\p{L}).*|[\P{L}]*)$/iu;
 /** "All These Worlds: Bobiverse, Book 3", "The Spook's Curse: Book 2" */
 const IN_SERIES = /^(.+):\s*(?:([^:]+?),?\s+)?(?:book|книга)\s+(\d+(?:\.\d+)?)$/iu;
 /** "Harry Potter and the Philosopher's Stone, Book 1" */
@@ -51,8 +50,8 @@ export function shopName(title: string): Shop | null {
 export function recordingOf(given: Given): Recording {
   const [album, tagged, author] = [given.album, given.title, given.author].map((text) => bare(readable(text ?? '').trim()));
   const place = fromPath(given.folder ?? given.file.replace(/\.[^.]+$/, ''));
-  const own = given.alone && !OF_A_CHAPTER.test(tagged) ? tagged : '';
-  const [titles, series] = own && album && !areSame(album, own) ? [[own], [album]] : [[album, own].filter(Boolean), []];
+  const own = given.alone && !isOfAChapter(tagged) ? tagged : '';
+  const [titles, series] = own && album && !areSame(album, own, author) ? [[own], [album]] : [[album, own].filter(Boolean), []];
   if (titles.length === 0) titles.push(place.title);
   const by = author || place.author;
   const named = (all: string[]) => [...new Set(all)].map((title) => ({ title, author: by }));
@@ -63,11 +62,20 @@ export function recordingOf(given: Given): Recording {
 const bare = (title: string) => title.replace(UNABRIDGED, '').replace(ON_DISC, '').replace(UNABRIDGED, '').trim() || title;
 
 /** Whether an album and a title name the same book, or one of them only says more about it. */
-function areSame(album: string, title: string): boolean {
-  const [one, other] = [album, title].map((name) => shopName(name)?.name ?? name);
+function areSame(album: string, title: string, author: string): boolean {
+  const [one, other] = [album, title].map((name) => uncounted(withoutAuthor(shopName(name)?.name ?? name, author)));
   if (titlesAlike(one, other) === 'sure') return true;
   const [short, long] = one.length < other.length ? [one, other] : [other, one];
   return long.toLowerCase().startsWith(short.toLowerCase()) && /^\s*[-\u2013\u2014([,]/.test(long.slice(short.length));
+}
+
+/** "Frank Herbert - Dune", "Dune by Frank Herbert" */
+function withoutAuthor(title: string, author: string): string {
+  const [name, by] = [title.toLowerCase(), author.toLowerCase()];
+  if (!by) return title;
+  if (name.startsWith(by) && /^\s*[-\u2013\u2014:]/.test(title.slice(by.length)))
+    return title.slice(by.length).replace(/^[\s:\u2013\u2014-]+/, '') || title;
+  return name.endsWith(` by ${by}`) ? title.slice(0, -by.length - 4) : title;
 }
 
 /** "Roger Zelazny - Amber Book 05 - The Courts of Chaos (Unabridged)": who wrote it comes first, and its name last. */

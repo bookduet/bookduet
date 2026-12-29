@@ -251,4 +251,29 @@ describe('What a recording is called', () => {
   it('leaves the marks of a disc out', () => {
     expect(called({ album: 'Emma (CD 1)' }).title).toBe('Emma');
   });
+
+  it.each(['1984', '11/22/63', 'Introduction to Algorithms', 'Part of Your World', 'Opening Night'])(
+    'takes %s for a title and not for a chapter',
+    (title) => {
+      expect(called({ title, file: 'x.m4b' }).title).toBe(title);
+    },
+  );
+
+  it.each(['01', 'Track 3', 'Chapter One', 'Глава первая', 'Prologue', 'Introduction: 1801', '1. Chapter 1', 'Opening Credits'])(
+    'takes %s for a chapter',
+    (title) => {
+      expect(called({ title, file: 'Jane Austen - Emma.m4b' }).title).toBe('Emma');
+    },
+  );
+
+  it.each(['01 Dune', 'Dune 01', 'Dune Part 1', 'Dune: Part 1', 'Frank Herbert - Dune', 'Dune by Frank Herbert'])(
+    'knows %s for the title of its album',
+    (title) => {
+      expect(called({ album: 'Dune', title, author: 'Frank Herbert' })).toMatchObject({ title: 'Dune', hints: [] });
+    },
+  );
+
+  it('knows another number for another book', () => {
+    expect(called({ album: 'Foundation', title: 'Foundation 2', author: 'Isaac Asimov' }).title).toBe('Foundation 2');
+  });
 });
