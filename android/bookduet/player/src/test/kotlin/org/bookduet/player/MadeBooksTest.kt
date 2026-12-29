@@ -182,7 +182,7 @@ class MadeBooksTest {
         made(Ahead.State.Ready, 1.0, 1.0, 1.0)
         listener.server.slow = "Sentence 2-3."
         val job = listener.scope.launch { listener.made.bring(narrating) }
-        soon("the second") { states()[1] is State.Coming }
+        soon("the second") { states()[1] is State.Coming && waitFor { wishes.onceMade() }.size == 2 }
         job.cancel()
         soon("the end") { waitFor { job.join(); true } }
         listener.server.slow = null

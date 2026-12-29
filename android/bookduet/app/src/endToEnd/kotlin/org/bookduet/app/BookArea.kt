@@ -85,7 +85,8 @@ object BookArea : Area('D') {
         }
         at("D16", DrawnLibrary, EnglishVoices, DraculaToHear) {
             open(To.Narrators(runBlocking { world.work("Dracula") }))
-            val _ = sees("D16", "4 shops")
+            // The readings come between the voices and the shops, whichever answers first.
+            see("D16", "4 shops", "LibriVox, another")
         }
         at("D17", DrawnLibrary, NoVoicesYet, HyperionToRead) {
             open(To.Narrators(runBlocking { world.work("Hyperion") }))

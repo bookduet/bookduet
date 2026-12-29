@@ -2,6 +2,7 @@ package org.bookduet.screen.connect
 
 import android.content.Context
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -11,12 +12,15 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -59,6 +63,7 @@ class AccountModelTest {
     private val clock = Clock.systemUTC()
     private val settings = Settings(database.settings())
     private var page = ViewModelStore()
+    private val pages = mutableListOf<Job>()
 
     // The test itself keeps the main thread busy.
     @Before
@@ -68,6 +73,8 @@ class AccountModelTest {
     fun close() {
         page.clear()
         scope.cancel()
+        // One that still ends would use the main thread while it is put back.
+        runBlocking { pages.joinAll() }
         database.close()
         Dispatchers.resetMain()
     }
@@ -142,7 +149,10 @@ class AccountModelTest {
         sites,
         SendsRatings(formats, login, settings, database.books(), database.readings(), scope),
         scope
-    ).also { page.put("a", it) }
+    ).also {
+        page.put("a", it)
+        pages += it.viewModelScope.coroutineContext.job
+    }
 
     private suspend fun signedIn(toRate: Boolean) = login.keep(Service, Tokens("key", "renew", WeekSeconds), toRate)
 

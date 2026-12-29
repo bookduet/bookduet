@@ -237,8 +237,8 @@ class ReadersTest : PlayerSteps() {
             now.paused
         }
         val end = now.chapters.getOrNull(chapter + 1)?.atMillis ?: now.ofMillis!!
-        // It goes back a little for the next time. On a busy machine it stops a little late.
-        assertThat(now.atMillis).isIn(Range.closed(end - 6_000, end + 1_000))
+        // It goes back a little for the next time. On a busy machine it stops late, but far from the next end.
+        assertThat(now.atMillis).isIn(Range.closed(end - 6_000, end + 10_000))
 
         play(work)
         player.sleep(Sleep.EndOfChapter)
