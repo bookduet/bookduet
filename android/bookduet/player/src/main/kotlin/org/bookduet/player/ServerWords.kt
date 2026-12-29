@@ -60,7 +60,7 @@ class ServerWords internal constructor(
     /** Once the server knows it, the phone has to know it too, also when the reader has gone on meanwhile. */
     override suspend fun change(work: Long, voice: Voice.Server, word: String, said: String, inAll: Boolean) {
         val changing = scope.async {
-            correctionsOf(voice).correct(word, said, if (inAll) null else sentences.nameOf(work))
+            correctionsOf(voice).correct(word, said, if (inAll) null else sentences.bookOf(work))
             anew.bring(work, voice.source, word)
             sentences.tellChange()
             if (inAll) scope.launch { (sentences.works() - work).forEach { anew.bring(it, voice.source, word) } }

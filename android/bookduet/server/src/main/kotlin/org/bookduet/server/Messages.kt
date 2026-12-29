@@ -371,9 +371,9 @@ data class Say(val text: String, val book: String? = null, val tried: Said? = nu
     data class Said(val word: String, val said: String)
 }
 
-/** PUT voices/corrections: from now on [word] is [said] otherwise in this [book], or in all. */
+/** PUT voices/corrections: from now on [word] is [said] otherwise in this [book] with its [title], or in all. */
 @Serializable
-data class Correction(val word: String, val said: String, val book: String? = null)
+data class Correction(val word: String, val said: String, val book: String? = null, val title: String? = null)
 
 /** POST voices/{id}/readings asks how [word] is said in the text named [book]. */
 @Serializable

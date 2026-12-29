@@ -1,0 +1,1 @@
+ALTER TABLE "bookduet_own"."corrections" ADD COLUMN "title" text;

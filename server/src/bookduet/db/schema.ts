@@ -360,6 +360,7 @@ export const corrections = bookduet.table(
     userId: integer('user_id').notNull(),
     /** Empty for all books of the reader. */
     book: text('book').notNull(),
+    title: text('title'),
     word: text('word').notNull(),
     said: text('said').notNull(),
   },

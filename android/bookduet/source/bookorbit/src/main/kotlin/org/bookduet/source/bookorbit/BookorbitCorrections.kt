@@ -17,6 +17,6 @@ internal class BookorbitCorrections(private val web: Web, private val voice: Str
     override suspend fun hear(text: String, word: String, said: String, book: String): ByteArray =
         web.bytes("bookduet/voices/$voice/say", Web.Json.encodeToString(Say(text, book, Say.Said(word, said))))
 
-    override suspend fun correct(word: String, said: String, book: String?) =
-        web.send("PUT", "bookduet/voices/corrections", Correction(word, said, book))
+    override suspend fun correct(word: String, said: String, book: Corrections.Book?) =
+        web.send("PUT", "bookduet/voices/corrections", Correction(word, said, book?.name, book?.title))
 }

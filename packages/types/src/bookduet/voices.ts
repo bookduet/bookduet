@@ -51,4 +51,6 @@ export interface WordCorrection {
   said: string;
   /** The app's name for the one book that it is for. None when it is for all. */
   book?: string;
+  /** The title of that book. */
+  title?: string;
 }

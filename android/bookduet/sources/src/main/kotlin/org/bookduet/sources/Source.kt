@@ -168,13 +168,16 @@ interface Corrections {
     /** How a word is said [now], and the [others] to choose from. */
     data class Readings(val now: String, val others: List<String>)
 
+    /** [name] is the app's own. The [title] is for a list of what was corrected. */
+    data class Book(val name: String, val title: String)
+
     suspend fun readings(word: String, book: String): Readings
 
     /** The sound of [text] with [word] as it is [said], just this once. */
     suspend fun hear(text: String, word: String, said: String, book: String): ByteArray
 
     /** Without a [book] it is for all of them. */
-    suspend fun correct(word: String, said: String, book: String?)
+    suspend fun correct(word: String, said: String, book: Book?)
 }
 
 /**

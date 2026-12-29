@@ -83,11 +83,13 @@ class ServerWordsTest {
         val work = listener.book(listener.chapters())
         listener.server.slow = "Sentence 1-4."
         waitFor { listener.narrations.save(work, listOf(0)) }
-        val first = listOf("Chapter 1", "Sentence 1-2.", "Sentence 1-3.")
-        soon("the first sentences") { listener.server.said.map { it.second } == first }
+        soon("the first sentences") { listener.server.isStuck }
+        assertThat(listener.server.said.map { it.second })
+            .containsExactly("Chapter 1", "Sentence 1-2.", "Sentence 1-3.").inOrder()
         listener.server.said.clear()
+        // The one that is stuck stays so, and the one that comes after it doesn't get stuck.
+        teacher.onCorrect = { listener.server.slow = null }
         waitFor { listener.words.change(work, anna, "1-3", "one three", inAll = false) }
-        listener.server.slow = null
         soon("the chapter") { states(work).first() == State.Saved }
         assertThat(listener.server.said.map { it.second })
             .containsExactly("Sentence 1-3.", "Sentence 1-4.", "Sentence 1-5.").inOrder()

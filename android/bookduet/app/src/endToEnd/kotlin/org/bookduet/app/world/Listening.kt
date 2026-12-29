@@ -130,7 +130,7 @@ class DrawnTeacher(private val answer: () -> Unit) : Corrections {
         return silence()
     }
 
-    override suspend fun correct(word: String, said: String, book: String?) {
+    override suspend fun correct(word: String, said: String, book: Corrections.Book?) {
         answer()
         corrected += "$word $said ${if (book == null) "everywhere" else "in one book"}"
     }

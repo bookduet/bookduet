@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.encodeUtf8
 import org.bookduet.library.Shelf
+import org.bookduet.sources.Corrections
 import org.bookduet.sources.Narration
 import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Sources
@@ -64,9 +65,11 @@ internal class SavedSentences(
      * How servers are told which book it is. Not by its text: another copy, or a new way to divide it into sentences,
      * is still the book whose words the reader has corrected.
      */
-    suspend fun nameOf(work: Long): String {
+    suspend fun nameOf(work: Long): String = bookOf(work).name
+
+    suspend fun bookOf(work: Long): Corrections.Book {
         val book = shelf.book(work).first()?.work ?: throw SourceProblem.NotFound()
-        return nameOf("${book.title}\n${book.author}".lowercase())
+        return Corrections.Book(nameOf("${book.title}\n${book.author}".lowercase()), book.title)
     }
 
     /** The books of which anything is on the phone. */

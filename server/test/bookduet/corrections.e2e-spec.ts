@@ -109,6 +109,17 @@ describe('Words that a reader corrects', () => {
     expect(await list()).toEqual([]);
   });
 
+  it('keep the title of their book, and get one that they had not', async () => {
+    const send = (said: string, title?: string) =>
+      world.ask('PUT', 'voices/corrections', { word: 'замок', said, book: 'k1', ...(title ? { title } : {}) });
+    await send('замо\u0301к');
+    expect((await list())[0]).not.toHaveProperty('title');
+    await send('за\u0301мок', 'Дама с собачкой');
+    await send('замо\u0301к');
+    expect(await list()).toEqual([expect.objectContaining({ said: 'замо\u0301к', title: 'Дама с собачкой' })]);
+    await world.ask('DELETE', `voices/corrections/${(await list())[0]!.id}`);
+  });
+
   it('can be heard before one chooses', async () => {
     const { body } = await world.ask('POST', 'voices/anna/readings', { word: 'Белеве' });
     expect(wrongIn(body, 'Readings')).toEqual([]);

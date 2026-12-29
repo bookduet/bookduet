@@ -27,7 +27,9 @@ export class CorrectionsService {
 
   async list(userId: number): Promise<{ corrections: WordCorrection[] }> {
     const rows = await this.db.select().from(corrections).where(eq(corrections.userId, userId)).orderBy(asc(corrections.word), asc(corrections.id));
-    return { corrections: rows.map(({ id, word, said, book }) => ({ id, word, said, ...(book ? { book } : {}) })) };
+    return {
+      corrections: rows.map(({ id, word, said, book, title }) => ({ id, word, said, ...(book ? { book } : {}), ...(title ? { title } : {}) })),
+    };
   }
 
   /** What a voice is to do with the text of [book]. What is being tried goes before what was kept for the same word. */
@@ -41,12 +43,13 @@ export class CorrectionsService {
   }
 
   /** Without a book it is for all of them, also for those that had one of their own. */
-  async set(userId: number, { word, said, book }: Correction & { book?: string }): Promise<void> {
+  async set(userId: number, { word, said, book, title }: Correction & { book?: string; title?: string }): Promise<void> {
+    const named = book && title ? { title } : {};
     await withoutItsValues(
       this.db
         .insert(corrections)
-        .values({ userId, book: book ?? '', word: wordOf(word), said })
-        .onConflictDoUpdate({ target: [corrections.userId, corrections.book, corrections.word], set: { said } }),
+        .values({ userId, book: book ?? '', word: wordOf(word), said, ...named })
+        .onConflictDoUpdate({ target: [corrections.userId, corrections.book, corrections.word], set: { said, ...named } }),
     );
     const own = and(eq(corrections.userId, userId), eq(corrections.word, wordOf(word)), ne(corrections.book, ''));
     if (!book) await this.db.delete(corrections).where(own);

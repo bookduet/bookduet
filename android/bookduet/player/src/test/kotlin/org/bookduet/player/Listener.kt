@@ -245,6 +245,9 @@ internal class TestServer : Source {
     /** What it never finishes. */
     var slow: String? = null
 
+    /** Whether it was asked for that. */
+    @Volatile var isStuck = false
+
     override fun books(): Flow<List<FoundBook>> = flowOf(emptyList())
 
     override suspend fun open(copy: Copy) = opened(copy)
@@ -258,6 +261,7 @@ internal class TestServer : Source {
 
         override suspend fun say(text: String, voice: String, book: String): ByteArray {
             if (offline) throw SourceProblem.Unreachable("home", null)
+            if (text == slow) isStuck = true
             if (silent || text == slow) awaitCancellation()
             if (isLocked) throw SourceProblem.WrongLogin()
             if (voice !in voices) throw SourceProblem.NotFound()
@@ -294,8 +298,8 @@ internal class TestTeacher : Corrections {
         return silence(millis = 1_000)
     }
 
-    override suspend fun correct(word: String, said: String, book: String?) {
-        kept += listOf(word, said, book)
+    override suspend fun correct(word: String, said: String, book: Corrections.Book?) {
+        kept += listOf(word, said, book?.name)
         onCorrect()
     }
 }

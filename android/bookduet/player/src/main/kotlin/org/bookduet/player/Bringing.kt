@@ -80,8 +80,9 @@ internal class Bringing(
             all.update { it + (task to State.Waiting) }
             fileOf(task)
             saved.wishes.remove(task.chapter)
+            val isLast = saved.wishes.all().none { it.copy == task.chapter.copy }
             over(task) { it - task }
-            if (saved.wishes.all().none { it.copy == task.chapter.copy }) ready.voice(task.narrating.work)
+            if (isLast) ready.voice(task.narrating.work)
         } catch (_: IOException) {
             over(task) { it + (task to State.Failed) }
         } catch (_: SourceProblem) {

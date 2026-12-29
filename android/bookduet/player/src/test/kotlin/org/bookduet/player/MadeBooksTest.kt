@@ -161,7 +161,7 @@ class MadeBooksTest {
         make()
         made(Ahead.State.Ready, 1.0, 1.0, 1.0)
         val looking = listener.scope.launch { narrations.of(work).collect {} }
-        soon("the second") { states()[1] is State.Coming }
+        soon("the second") { states()[0] == State.Saved && states()[1] is State.Coming }
         waitFor { narrations.stopMaking(work) }
         assertThat(states()[1]).isEqualTo(State.OnServer(1.0))
         looking.cancel()

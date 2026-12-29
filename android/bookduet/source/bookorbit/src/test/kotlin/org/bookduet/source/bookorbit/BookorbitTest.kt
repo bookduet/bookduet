@@ -388,10 +388,10 @@ class BookorbitTest : KindTest() {
             .isEqualTo("""{"text":"В Белеве.","book":"lady","tried":{"word":"Белеве","said":"Белёве"}}""")
 
         server.answer("PUT /books/api/v1/bookduet/voices/corrections", "", 204)
-        words.correct("Белеве", "Белёве", "lady")
+        words.correct("Белеве", "Белёве", Corrections.Book("lady", "Дама с собачкой"))
         words.correct("Белеве", "Белёве", null)
         assertThat(server.sentTo("voices/corrections")).containsExactly(
-            """{"word":"Белеве","said":"Белёве","book":"lady"}""",
+            """{"word":"Белеве","said":"Белёве","book":"lady","title":"Дама с собачкой"}""",
             """{"word":"Белеве","said":"Белёве"}"""
         ).inOrder()
     }

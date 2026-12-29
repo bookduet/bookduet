@@ -31,6 +31,13 @@ export class CorrectionDto extends SaidDto {
   @IsString()
   @Matches(NAME)
   book?: string;
+
+  /** The title of that book, for the list. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  @Matches(/^[^\0]*$/)
+  title?: string;
 }
 
 /** Which one to take back. */

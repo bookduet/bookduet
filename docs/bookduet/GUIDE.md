@@ -86,7 +86,7 @@ On the server's website, Settings, AI voices, you can hear them, choose which on
 
 A chapter is made while you listen. To have all of a book made ahead, open "AI voice" from "Listen with" and choose "Make the whole book". It goes on without your phone, and can come to it on Wi-Fi. On the server's website, "Made with a voice" shows how far each book is, and lets you stop it or take its sound away. "Only at night" means 1:00 to 7:00 by the server's clock: set `TZ` in `.env`.
 
-When the voice says a word wrong, hold a finger on it on the page and choose "Said wrong". Choose another reading, or write the word as it sounds. The voice says it so from then on, in this book or in all of yours, also in what was made ahead.
+When the voice says a word wrong, hold a finger on it on the page and choose "Said wrong". Choose another reading, or write the word as it sounds. The voice says it so from then on, in this book or in all of yours, also in what was made ahead. The website lists your corrections under "Made with a voice", where you can take them away again.
 
 A server of either kind can also use any speech service that speaks OpenAI's audio API, such as [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI). On the server's website open Settings, Admin, Text-to-Speech:
 

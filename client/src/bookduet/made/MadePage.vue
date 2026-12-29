@@ -6,6 +6,7 @@ import { AudioLines } from '@lucide/vue'
 import type { MadeBook } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import CorrectedWords from './CorrectedWords.vue'
 import MadeRow from './MadeRow.vue'
 import { useMadeBooks } from './useMadeBooks'
 
@@ -67,6 +68,8 @@ async function handleClosed(event: Event) {
         />
       </ul>
     </template>
+
+    <CorrectedWords />
 
     <ConfirmDialog
       :open="leaving !== null"

@@ -99,7 +99,17 @@
     },
     "errors": {
       "load": "The books could not be loaded.",
+      "words": "Your corrections could not be loaded.",
       "save": "That didn't work. Try again."
+    },
+    "words": {
+      "title": "Your corrections",
+      "intro": "Words that the voices say as you chose. You correct one in the app: hold it while it is read, and choose \"Said wrong\".",
+      "as": "is said",
+      "oneBook": "One book",
+      "allBooks": "All your books",
+      "takeOne": "Take away the correction of {word}: {where}",
+      "done": "The correction of {word} is gone."
     }
   }
 }

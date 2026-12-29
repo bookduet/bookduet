@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MadeBook } from '@bookorbit/types'
+import type { MadeBook, WordCorrection } from '@bookorbit/types'
 import { activateI18nLocale, loadLocaleMessages } from '@/i18n'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { api } from '@/lib/api'
@@ -25,6 +25,7 @@ const book = (title: string, state: MadeBook['state'], made: number[], more: Par
 
 describe('Books that are made with a voice', () => {
   let books: MadeBook[]
+  let words: WordCorrection[]
   let isBroken: boolean
   let sent: string[]
   const { user } = useAuth()
@@ -32,13 +33,14 @@ describe('Books that are made with a voice', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     isBroken = false
+    words = []
     sent = []
     failure.mockClear()
     user.value = { id: 1 } as typeof user.value
     vi.mocked(api).mockImplementation(async (path, init) => {
       if (isBroken) return new Response(null, { status: 500 })
       if (String(path).endsWith('/voices')) return Response.json({ voices: [{ id: 'anna', name: 'Анна', language: 'ru', about: 'Calm' }] })
-      if (!init?.method) return Response.json({ books })
+      if (!init?.method) return Response.json(String(path).endsWith('/corrections') ? { corrections: words } : { books })
       sent.push(`${init.method} ${String(path).split('/bookduet/')[1]}`)
       return new Response(null, { status: 204 })
     })
@@ -197,13 +199,82 @@ describe('Books that are made with a voice', () => {
     expect(has.value).toBe(false)
   })
 
+  it('is there too for those who only corrected a word', async () => {
+    books = []
+    words = [{ id: 1, word: 'замок', said: 'за\u0301мок' }]
+    user.value = { id: 3 } as typeof user.value
+    let has!: ReturnType<typeof useHasMadeBooks>
+    mount({ setup: () => ((has = useHasMadeBooks()), () => null) })
+    await flushPromises()
+    expect(has.value).toBe(true)
+  })
+
+  it('lists the words that the reader corrected, and takes one away', async () => {
+    books = []
+    words = [
+      { id: 1, word: 'белеве', said: 'Белёве', book: 'k1', title: 'Дама с собачкой' },
+      { id: 2, word: 'hermione', said: 'her my oh nee' },
+      { id: 3, word: 'замок', said: 'за\u0301мок', book: 'k2' },
+    ]
+    const page = await open()
+    expect(page.findAll('li').map((row) => row.findAll('p').map((one) => one.text()))).toEqual([
+      ['белеве →is said Белёве', 'Дама с собачкой'],
+      ['hermione →is said her my oh nee', 'All your books'],
+      ['замок →is said за\u0301мок', 'One book'],
+    ])
+    words = words.slice(1)
+    await press('Take away the correction of белеве: Дама с собачкой')
+    expect(sent).toEqual(['DELETE voices/corrections/1'])
+    expect(page.findAll('li')).toHaveLength(2)
+    expect(document.activeElement?.textContent).toBe('The correction of белеве is gone.')
+    isBroken = true
+    await press('Take away the correction of замок: One book')
+    expect(failure).toHaveBeenCalledWith("That didn't work. Try again.")
+    expect(page.findAll('li')).toHaveLength(2)
+  })
+
+  it('keeps the focus when the last corrected word goes', async () => {
+    books = []
+    words = [{ id: 2, word: 'hermione', said: 'her my oh nee' }]
+    const page = await open()
+    words = []
+    await press('Take away the correction of hermione: All your books')
+    expect(page.findAll('li')).toEqual([])
+    expect(document.activeElement?.textContent).toBe('The correction of hermione is gone.')
+  })
+
+  it('says when the corrections could not be loaded, and asks again', async () => {
+    books = [book('Hyperion', 'Ready', [10])]
+    words = [{ id: 2, word: 'hermione', said: 'her my oh nee' }]
+    // Whom nothing has been loaded for yet.
+    user.value = { id: 4 } as typeof user.value
+    const usual = vi.mocked(api).getMockImplementation()!
+    let isLost = true
+    vi.mocked(api).mockImplementation(async (path, init) =>
+      isLost && !init?.method && String(path).endsWith('/corrections') ? new Response(null, { status: 500 }) : usual(path, init),
+    )
+    const page = await open()
+    expect(page.findAll('[role=alert]').map((one) => one.text())).toEqual(['Your corrections could not be loaded.'])
+    isLost = false
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(page.findAll('[role=alert]')).toEqual([])
+    expect(page.text()).toContain('her my oh nee')
+    isLost = true
+    await press('Take away the correction of hermione: All your books')
+    expect(sent).toEqual(['DELETE voices/corrections/2'])
+    expect(page.get('[role=alert]').text()).toBe('Your corrections could not be loaded.')
+  })
+
   it('speaks Russian', async () => {
     await loadLocaleMessages('ru')
     activateI18nLocale('ru')
     books = [book('Гиперион', 'Making', [10, 5]), book('Олимп', 'Stopped', [5])]
+    words = [{ id: 3, word: 'замок', said: 'за\u0301мок' }]
     const page = await open()
-    expect(says(page)).toEqual(['Глава 2 из 2', expect.stringMatching(/^Остановлена на 50\s%$/)])
-    expect(page.text()).not.toContain('bookduet.')
+    expect(says(page)).toEqual(['Глава 2 из 2', expect.stringMatching(/^Остановлена на 50\s%$/), 'Все ваши книги'])
+    await press('Убрать исправление слова замок: Все ваши книги')
+    expect(document.activeElement?.textContent).toBe('Исправление слова замок убрано.')
+    expect(page.html()).not.toContain('bookduet.')
     activateI18nLocale('en')
   })
 })
