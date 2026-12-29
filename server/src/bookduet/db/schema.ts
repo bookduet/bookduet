@@ -288,3 +288,32 @@ export const switches = bookduet.table('switches', {
   name: text('name').primaryKey(),
   on: boolean('on').notNull(),
 });
+
+/** What became of each book put into the drop folder. No reference to BookOrbit's books: its tables aren't ours to migrate. */
+export const drops = bookduet.table(
+  'drops',
+  {
+    id: serial('id').primaryKey(),
+    at: at('at').notNull().defaultNow(),
+    /** Its first file with the size and the time, so that nothing is told twice. */
+    mark: text('mark').notNull().unique(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    how: text('how').$type<'joined' | 'there' | 'asked' | 'own' | 'locked' | 'broken' | 'failed'>().notNull(),
+    /** Where it is now. */
+    bookId: integer('book_id'),
+    /** The book it may be the same as. */
+    otherId: integer('other_id'),
+    /** What the owner said to that. */
+    same: boolean('same'),
+    /** Why it couldn't be filed. */
+    why: text('why'),
+  },
+  (t) => [index('drops_how_idx').on(t.how, t.id)],
+);
+
+/** The one library that dropped books go to. */
+export const dropLibrary = bookduet.table('drop_library', {
+  id: integer('id').primaryKey(),
+  libraryId: integer('library_id').notNull(),
+});

@@ -1,0 +1,146 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+
+import { DB } from '../../db/db.module';
+import { bookDockFiles, bookDockUnitFiles, libraryFolders, type BookDockFileRow } from '../../db/schema';
+import type { Db } from '../db/db';
+import { dropLibrary, drops } from '../db/schema';
+import { bareTitle, type Name } from '../works/names';
+import type { InLibrary } from './matching';
+
+export type Drop = typeof drops.$inferSelect;
+export type NewDrop = typeof drops.$inferInsert;
+
+export interface Target {
+  id: number;
+  name: string;
+  readOnly: boolean;
+  folderId: number;
+}
+
+/** "Neil Gaiman, Terry Pratchett" are two, and "Taylor, Dennis" is one. */
+export function people(authors: string): string[] {
+  const parts = authors.split(/\s*[,;&/]\s*/).filter(Boolean);
+  return parts.some((part) => !/\S\s+\S/.test(part)) ? authors.split(/\s*[;&/]\s*/).filter(Boolean) : parts;
+}
+
+/** Titles that only look like it, best first. The author's own books come on top of these. */
+const MOST_ALIKE = 200;
+const MOST_BY_AUTHOR = 2_000;
+
+@Injectable()
+export class DropRepository {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  /** The libraries that can have a text and a recording in one book. */
+  async libraries(): Promise<Target[]> {
+    const { rows } = await this.db.execute<Record<string, unknown> & Target>(sql`
+      select l.id, l.name, l.read_only as "readOnly", (select min(f.id) from public.library_folders f where f.library_id = l.id) as "folderId"
+      from public.libraries l where l.organization_mode = 'book_per_folder' order by l.id`);
+    return rows.filter((row) => row.folderId !== null);
+  }
+
+  /** Every folder of every library. */
+  async folders(): Promise<string[]> {
+    return (await this.db.select({ path: libraryFolders.path }).from(libraryFolders)).map((folder) => folder.path);
+  }
+
+  async chosen(): Promise<number | null> {
+    const [row] = await this.db.select().from(dropLibrary);
+    return row?.libraryId ?? null;
+  }
+
+  async choose(libraryId: number): Promise<void> {
+    await this.db.insert(dropLibrary).values({ id: 1, libraryId }).onConflictDoUpdate({ target: dropLibrary.id, set: { libraryId } });
+  }
+
+  /** Books that may be this one: all by the author, and those with a title like it, whoever wrote them. */
+  async candidates(libraryId: number, names: readonly Name[], isbns: readonly string[]): Promise<InLibrary[]> {
+    const plain = (text: unknown) => sql`public.bookorbit_unaccent(${text})`;
+    const like = (word: string) => `%${word.replace(/[\\%_]/g, '\\$&')}%`;
+    const found = [
+      ...[...new Set(names.map((name) => bareTitle(name.title)))].map(
+        (title) => sql`(select m.book_id from public.book_metadata m join public.books b on b.id = m.book_id
+          where b.library_id = ${libraryId} and ${plain(sql`m.title`)} %> ${plain(title)}
+          order by similarity(${plain(sql`m.title`)}, ${plain(title)}) desc limit ${MOST_ALIKE})`,
+      ),
+      ...[...new Set(names.flatMap((name) => people(name.author)))]
+        .map((person) => person.split(/[^\p{L}]+/u).filter((word) => word.length > 2))
+        .filter((words) => words.length > 0)
+        .map(
+          (words) => sql`(select ba.book_id from public.book_authors ba join public.authors a on a.id = ba.author_id
+          where ${sql.join(
+            words.map((word) => sql`${plain(sql`a.name`)} ilike ${plain(like(word))}`),
+            sql` and `,
+          )} limit ${MOST_BY_AUTHOR})`,
+        ),
+      ...(isbns.length > 0 ? [sql`(select book_id from public.book_metadata where isbn13 in ${[...isbns]} or isbn10 in ${[...isbns]})`] : []),
+    ];
+    if (found.length === 0) return [];
+    const { rows } = await this.db.execute<Record<string, unknown> & InLibrary>(sql`
+      select b.id, coalesce(m.title, '') as title, m.language, m.series_name as series, nullif(m.series_index, '') as number,
+        array_remove(array[m.isbn13, m.isbn10]::text[], null) as isbns,
+        array(select a.name from public.book_authors ba join public.authors a on a.id = ba.author_id where ba.book_id = b.id order by ba.display_order) as authors,
+        array(select distinct lower(f.format) from public.book_files f where f.book_id = b.id and f.role = 'content' and f.format is not null) as formats
+      from public.books b join public.book_metadata m on m.book_id = b.id
+      where b.library_id = ${libraryId} and b.status = 'present' and b.id in (${sql.join(found, sql` union `)})`);
+    return rows.map((row) => ({ ...row, number: row.number === null ? null : Number(row.number) }));
+  }
+
+  /** What was taken from the drop folder and isn't filed yet. */
+  taken(root: string): Promise<BookDockFileRow[]> {
+    return this.db
+      .select()
+      .from(bookDockFiles)
+      .where(and(sql`starts_with(${bookDockFiles.absolutePath}, ${`${root}/`})`, eq(bookDockFiles.autoFinalizeSuppressed, true)))
+      .orderBy(bookDockFiles.id);
+  }
+
+  /** Leaves a cover that came with a recording where it is: the book has its own, and BookOrbit would delete this one. */
+  async withoutSidecars(dockFileId: number): Promise<void> {
+    await this.db.delete(bookDockUnitFiles).where(and(eq(bookDockUnitFiles.dockFileId, dockFileId), sql`${bookDockUnitFiles.role} <> 'content'`));
+  }
+
+  async told(marks: readonly string[]): Promise<Set<string>> {
+    if (marks.length === 0) return new Set();
+    const rows = await this.db
+      .select({ mark: drops.mark })
+      .from(drops)
+      .where(inArray(drops.mark, [...marks]));
+    return new Set(rows.map((row) => row.mark));
+  }
+
+  async tell(drop: NewDrop): Promise<void> {
+    await this.db
+      .insert(drops)
+      .values(drop)
+      .onConflictDoUpdate({ target: drops.mark, set: { ...drop, at: new Date() } });
+  }
+
+  recent(most: number): Promise<Drop[]> {
+    return this.db.select().from(drops).orderBy(desc(drops.id)).limit(most);
+  }
+
+  /** Those still waiting for an answer, as long as both books are there. */
+  questions(most: number): Promise<Drop[]> {
+    const isThere = (id: unknown) => sql`exists (select from public.books b where b.id = ${id} and b.status = 'present')`;
+    return this.db
+      .select()
+      .from(drops)
+      .where(and(eq(drops.how, 'asked'), isNull(drops.same), isThere(drops.bookId), isThere(drops.otherId)))
+      .orderBy(drops.id)
+      .limit(most);
+  }
+
+  async question(id: number): Promise<Drop | null> {
+    const [row] = await this.db
+      .select()
+      .from(drops)
+      .where(and(eq(drops.id, id), eq(drops.how, 'asked'), isNull(drops.same)));
+    return row ?? null;
+  }
+
+  async answer(id: number, same: boolean): Promise<void> {
+    await this.db.update(drops).set({ same }).where(eq(drops.id, id));
+  }
+}

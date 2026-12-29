@@ -20,9 +20,9 @@ export interface World extends E2EContext {
 }
 
 /** The whole server with an empty BookDuet part, and made-up sites that answer at once. */
-export async function createWorld(): Promise<World> {
+export async function createWorld(options: { realMetadata?: boolean } = {}): Promise<World> {
   process.env.BOOK_REQUEST_ENCRYPTION_KEY = randomBytes(32).toString('hex');
-  const context = await createE2EContext({ isolateAppData: true });
+  const context = await createE2EContext({ isolateAppData: true, ...options });
   const { app, db, adminToken } = context;
   await empty(db);
   const { web, asked, sites } = fakeSites();
