@@ -22,7 +22,7 @@ function handleDifferent() {
 </script>
 
 <template>
-  <li class="rounded-lg border border-border bg-card p-4" data-testid="drop-question">
+  <li tabindex="-1" class="rounded-lg outline-none focus-visible:border-ring border border-border bg-card p-4" data-testid="drop-question">
     <div class="flex flex-col gap-4 sm:flex-row">
       <DropBookCard :label="t('bookduet.drop.recording')" :book="question.dropped" />
       <DropBookCard :label="t('bookduet.drop.book')" :book="question.other" />

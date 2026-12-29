@@ -42,15 +42,17 @@ async function handleChoose(id: string | number) {
 }
 
 async function handleAnswer(id: number, same: boolean) {
-  const title = drops.value?.questions.find((question) => question.id === id)?.dropped.title ?? ''
-  const button = document.activeElement
+  const at = drops.value?.questions.findIndex((question) => question.id === id) ?? -1
+  const title = drops.value?.questions[at]?.dropped.title ?? ''
   status.value = same ? t('bookduet.drop.merging', { title }) : ''
   const isDone = await doing(() => answer(id, same))
   status.value = isDone ? t(same ? 'bookduet.drop.merged' : 'bookduet.drop.kept', { title }) : ''
   await nextTick()
-  // The button went away with its question, and whoever uses the keyboard goes on from here.
-  const next = button instanceof HTMLElement && button.isConnected ? button : (questions.value ?? recent.value)
-  next?.focus()
+  // The button went away with its question. Whoever uses the keyboard goes on at the next one, unless they are elsewhere by now.
+  if (document.activeElement !== document.body) return
+  const cards = questions.value?.children ?? []
+  const next = cards[Math.min(at, cards.length - 1)] ?? recent.value
+  if (next instanceof HTMLElement) next.focus({ preventScroll: true })
 }
 </script>
 
@@ -82,11 +84,11 @@ async function handleAnswer(id: number, same: boolean) {
       <p role="status" class="text-sm text-foreground empty:hidden">{{ status }}</p>
 
       <section v-if="drops.questions.length > 0" aria-labelledby="drop-questions">
-        <h2 id="drop-questions" ref="questions" tabindex="-1" class="outline-none text-lg font-semibold text-foreground">
+        <h2 id="drop-questions" class="text-lg font-semibold text-foreground">
           {{ t('bookduet.drop.questions', { count: drops.waiting }) }}
         </h2>
         <p class="mb-3 text-sm text-muted-foreground">{{ t('bookduet.drop.questionsHint') }}</p>
-        <ul class="flex flex-col gap-3">
+        <ul ref="questions" class="flex flex-col gap-3">
           <DropQuestionCard v-for="question in drops.questions" :key="question.id" :question="question" :is-busy="isBusy" @answer="handleAnswer" />
         </ul>
       </section>

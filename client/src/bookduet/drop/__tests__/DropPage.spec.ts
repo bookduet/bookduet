@@ -75,7 +75,7 @@ describe('The page of the drop folder', () => {
     expect(page.text()).toContain('finds its place in Family')
     const rows = page.findAll('[data-testid="drop-report"]').map((row) => row.text())
     expect(rows[0]).toContain('Encrypted by the shop')
-    expect(rows[1]).toContain("tried again. The server isn't allowed to read it.")
+    expect(rows[1]).toContain("tried again. The server isn't allowed to read or move it.")
     expect(rows[2]).toContain('Added to its book')
     expect(page.findAllComponents(RouterLinkStub).map((link) => link.props('to'))).toEqual([{ name: 'book-detail', params: { bookId: 1 } }])
     expect(page.find('select').exists()).toBe(false)
@@ -128,7 +128,17 @@ describe('The page of the drop folder', () => {
     await flushPromises()
     expect(sent).toEqual([{ path: '/api/v1/bookduet/drops/questions/7', body: { same: false } }])
     expect(page.get('[role="status"]').text()).toBe('Emma stays a book of its own.')
-    expect(document.activeElement?.id).toBe('drop-questions')
+    expect(document.activeElement).toBe(page.get('[data-testid="drop-question"]').element)
+
+    // Whoever is elsewhere by the time it is done stays there.
+    const link = document.createElement('button')
+    document.body.append(link)
+    answers = state()
+    void page.findAll('[data-testid="drop-question"] button')[0].trigger('click')
+    link.focus()
+    await flushPromises()
+    expect(document.activeElement).toBe(link)
+    link.remove()
     page.unmount()
   })
 

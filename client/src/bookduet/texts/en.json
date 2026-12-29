@@ -9,7 +9,8 @@
       "none": "No library here can take dropped books. It must keep a folder for each book, and the server must be allowed to write to it.",
       "reading": "{library} is being read just now. What you drop is filed after that.",
       "locked": "{library} can't be written to, so nothing is taken from the folder.",
-      "inside": "This folder overlaps with a library or the Book Dock, so nothing is taken from it. Choose another one with BOOKDUET_DROP_PATH."
+      "inside": "This folder overlaps with a library or the Library Dock, so nothing is taken from it. Choose another one with BOOKDUET_DROP_PATH.",
+      "paused": "The dock is paused, so nothing is taken from the folder. Go on with it under Library Dock."
     },
     "library": "Books go to",
     "choose": "Choose a library",
@@ -36,8 +37,9 @@
     },
     "why": {
       "beside": "An M4B with the same name is beside it.",
-      "unreadable": "The server isn't allowed to read it.",
-      "taken": "Its book has another file with this name."
+      "unreadable": "The server isn't allowed to read or move it.",
+      "taken": "Its book has another file with this name.",
+      "format": "This library takes no such files."
     },
     "errors": {
       "load": "What was dropped couldn't be loaded.",
