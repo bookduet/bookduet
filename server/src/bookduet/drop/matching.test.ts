@@ -46,6 +46,60 @@ describe('Finding the book of a recording', () => {
     expect(decide(heard(title, author), [inLibrary(there, by)])).toEqual({ how: 'joined', bookId: 1 });
   });
 
+  it.each([
+    ['Red Rising 2 - Golden Son', 'Red Rising', 'asked'],
+    ['Foundation and Empire', 'Foundation', 'asked'],
+    ['Дозор 2. Дневной дозор', 'Дозор', 'asked'],
+    ['Emma: BBC Radio Full-Cast Drama', 'Emma', 'own'],
+    ['Dune: The Graphic Novel', 'Dune', 'asked'],
+    ['Foundation Trilogy', 'Foundation', 'joined'],
+    ['Dune Chronicles', 'Dune', 'joined'],
+  ])('does with album %s and title %s what is safe: %s', (album, title, how) => {
+    const called = recordingOf({ album, title, author: 'Some Author', file: 'x.m4b', folder: null, alone: true });
+    expect(decide({ ...called, formats: ['m4b'] }, [inLibrary(title, 'Some Author')]).how).toBe(how);
+  });
+
+  it('finds the right one of a series by its album', () => {
+    const called = recordingOf({
+      album: 'Foundation and Empire',
+      title: 'Foundation',
+      author: 'Isaac Asimov',
+      file: 'x.m4b',
+      folder: null,
+      alone: true,
+    });
+    const books = ['Foundation', 'Foundation and Empire'].map((title) => inLibrary(title, 'Isaac Asimov'));
+    expect(decide({ ...called, formats: ['m4b'] }, books)).toEqual({ how: 'joined', bookId: 2 });
+  });
+
+  it('minds no volume of the series in the name of a file', () => {
+    const called = recordingOf({
+      album: 'Red Rising',
+      title: 'Golden Son',
+      author: 'Pierce Brown',
+      file: 'Red Rising Vol 2 - Golden Son.m4b',
+      folder: null,
+      alone: true,
+    });
+    expect(decide({ ...called, formats: ['m4b'] }, [inLibrary('Golden Son', 'Pierce Brown')]).how).toBe('joined');
+  });
+
+  it('tells volumes apart by the names of their files when their tags do not', () => {
+    const books = [1, 2, 3].map((n) => inLibrary(`Overlord, Vol. ${n}`, 'Kugane Maruyama'));
+    const found = [1, 2, 3].map((n) => {
+      const called = recordingOf({
+        album: 'Overlord',
+        title: null,
+        author: 'Kugane Maruyama',
+        file: `Overlord, Vol. ${n}.m4b`,
+        folder: null,
+        alone: true,
+      });
+      return decide({ ...called, formats: ['m4b'] }, books);
+    });
+    expect(found).toEqual([1, 2, 3].map((bookId) => ({ how: 'joined', bookId })));
+  });
+
   it('is sure when the series of the book is only in its details', () => {
     const lion = inLibrary('The Lion, the Witch and the Wardrobe', 'C. S. Lewis', { series: 'The Chronicles of Narnia', number: 2 });
     expect(decide(heard('The Lion, the Witch and the Wardrobe: The Chronicles of Narnia, Book 2', 'C. S. Lewis'), [lion]).how).toBe('joined');

@@ -8,7 +8,6 @@ import { BookMergeService } from '../../modules/book-merge/book-merge.service';
 import { dropConfig } from './drop.config';
 import { DropRepository } from './drop.repository';
 import { DropService, theOne } from './drop.service';
-import { pathOf } from './marks';
 import { isThere } from './moving';
 
 const MOST = 50;
@@ -52,7 +51,7 @@ export class OwnerService {
       questions,
       waiting,
       problems,
-      recent: recent.map(shown),
+      recent,
     };
   }
 
@@ -61,14 +60,16 @@ export class OwnerService {
    * without it, a second copy would be filed as a book.
    */
   private async problems(): Promise<DropReport[]> {
-    const there: DropReport[] = [];
-    for (let from = 0; there.length < MOST_PROBLEMS; from += AT_ONCE) {
-      const some = await this.repository.problems(AT_ONCE, from);
-      const are = await Promise.all(some.map((each) => isThere(pathOf(each.mark), null).catch(() => true)));
-      there.push(...some.filter((_, at) => are[at]).map(shown));
-      if (some.length < AT_ONCE) break;
+    const all = await this.repository.problems();
+    const there: number[] = [];
+    for (let at = 0; at < all.length && there.length < MOST_PROBLEMS; at += AT_ONCE) {
+      const some = all.slice(at, at + AT_ONCE);
+      const are = await Promise.all(some.map(({ path }) => isThere(path, null).catch(() => true)));
+      there.push(...some.filter((_, n) => are[n]).map(({ id }) => id));
     }
-    return there.slice(0, MOST_PROBLEMS);
+    const shown = there.slice(0, MOST_PROBLEMS);
+    const reports = new Map((await this.repository.reportsOf(shown)).map((report) => [report.id, report]));
+    return shown.flatMap((id) => reports.get(id) ?? []);
   }
 
   async choose(user: RequestUser, libraryId: number): Promise<void> {
@@ -112,9 +113,6 @@ export class OwnerService {
 }
 
 const inProgress = () => new ConflictException({ message: 'The two books are still being put together', errorCode: 'MERGE_IN_PROGRESS' });
-
-type Marked = DropReport & { mark: string };
-const shown = ({ id, at, title, author, how, bookId, why }: Marked): DropReport => ({ id, at, title, author, how, bookId, why });
 
 function mustOwn(user: RequestUser): void {
   if (!user.isSuperuser) throw new ForbiddenException('Only the owner of the server can sort dropped books');

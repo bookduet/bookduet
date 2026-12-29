@@ -1,5 +1,5 @@
 import { titlesAlike, type Name } from '../works/names';
-import { isALaterOne, isLater, isOfAChapter, saysNothingNew, uncounted } from './parts';
+import { isALaterOne, isOfAChapter, isOfASeries, saysNothingNew, uncounted, volumeIn, withoutVolumes } from './parts';
 
 /** What there is to know a recording by. */
 interface Given {
@@ -51,14 +51,22 @@ export function recordingOf(given: Given): Recording {
   const [album, tagged, author] = [given.album, given.title, given.author].map((text) => bare(readable(text ?? '').trim()));
   const place = fromPath(given.folder ?? given.file.replace(/\.[^.]+$/, ''));
   const own = given.alone && !isOfAChapter(tagged) ? tagged : '';
-  // An album is mostly named after the series then, as "Dune Chronicles", but "Foundation, Vol. 2" says more than "Foundation".
-  const apart = album.toLowerCase().startsWith(own.toLowerCase()) && isLater(album.slice(own.length)) ? [[album], [own]] : [[own], [album]];
+  // An album that says more than the title is believed, as the short one may only be the series: "Red Rising 2 - Golden Son".
+  const apart = album.toLowerCase().startsWith(own.toLowerCase()) && !isOfASeries(album.slice(own.length)) ? [[album], [own]] : [[own], [album]];
   const [titles, series] = own && album && !areSame(album, own, author) ? apart : [[album, own].filter(Boolean), []];
   if (titles.length === 0) titles.push(place.title);
+  // "Overlord, Vol. 2.m4b" may be tagged as "Overlord".
+  const named = given.file.replace(/\.[^.]+$/, '');
+  const isSaid = titles.some((title) => volumeIn(title) || shopName(title) || titlesAlike(withoutVolumes(named), title) !== 'sure');
+  const volume = given.alone && !isSaid ? volumeIn(named) : '';
+  if (volume) {
+    series.push(...titles);
+    titles.splice(0, titles.length, ...titles.map((title) => `${title}, ${volume}`));
+  }
   const by = author || place.author;
-  const named = (all: string[]) => [...new Set(all)].map((title) => ({ title, author: by }));
+  const byThem = (all: string[]) => [...new Set(all)].map((title) => ({ title, author: by }));
   const shop = titles.map(shopName).find(Boolean) ?? null;
-  return { title: shop?.name ?? titles[0], author: by, names: named(titles), hints: named(series), shop };
+  return { title: shop?.name ?? titles[0], author: by, names: byThem(titles), hints: byThem(series), shop };
 }
 
 const bare = (title: string) => title.replace(UNABRIDGED, '').replace(ON_DISC, '').replace(UNABRIDGED, '').trim() || title;

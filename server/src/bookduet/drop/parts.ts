@@ -40,8 +40,8 @@ export function saysNothingNew(more: string): boolean {
 /** " (2 of 3)" */
 export const isALaterOne = (more: string) => /^\s*[([]?\s*(?!0*1(?!\d))\d+\s*(?:of|из|\/)\s*\d+\s*[)\]]?\s*$/iu.test(more);
 
-/** Whether it says that this is a later volume or part: ", Vol. 2", " - Part Two", " 2" */
-export const isLater = (more: string) => LATER.test(more) || isALaterOne(more);
+/** "Dune Chronicles": what an album may say behind the name of its first book without being another one. */
+export const isOfASeries = (more: string) => /^\P{L}*(?:trilogy|saga|chronicles|series|cycle|трилогия|сага|хроники|серия|цикл)\P{L}*$/iu.test(more);
 
 export const withoutParts = (text: string) => text.replace(PART, ' ');
 

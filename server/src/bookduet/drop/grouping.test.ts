@@ -184,6 +184,11 @@ describe('Audio files of one folder, told apart as books', () => {
     for (const loose of [true, false]) expect(mayBelong(other, [file(one, album, 300)], loose)).toBe(true);
   });
 
+  it('waits for the other part when the album names one', () => {
+    const one = file('Long Story Part One - Beginning.mp3', 'Long Story, Part One', 300);
+    expect(mayBelong('Long Story Part Two - End.mp3', [one], true)).toBe(true);
+  });
+
   it('waits for no book that only has the letters of its name', () => {
     expect(mayBelong('Items.mp3', [file('It.mp3', 'It', 300)], true)).toBe(false);
   });

@@ -49,7 +49,7 @@ export function mayBelong(path: string, book: readonly AudioFile[], loose: boole
 
 /** Whether these words, but for those in brackets, are in a name. */
 function isIn(name: string, words: string): boolean {
-  const wanted = plain(words.replace(/[([][^)\]]*[)\]]/g, ' '));
+  const wanted = plain(withoutParts(words.replace(/[([][^)\]]*[)\]]/g, ' ')));
   return wanted !== '' && ` ${plain(name)} `.includes(` ${wanted} `);
 }
 

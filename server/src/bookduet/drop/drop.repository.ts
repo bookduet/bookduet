@@ -207,29 +207,34 @@ export class DropRepository {
     await this.db.delete(drops).where(eq(drops.mark, mark));
   }
 
-  /** The last of these. The link of a book that was put together with another leads there. */
-  async reports(hows: readonly DropHow[], most: number): Promise<(DropReport & { mark: string })[]> {
-    const { rows } = await this.db.execute<Record<string, unknown> & DropReport & { mark: string }>(sql`
-      select d.id, d.at, d.title, d.author, d.why, d.mark, b.id as "bookId", case when d.how = 'asked' and m.source_book_id is not null then 'joined' else d.how end as how
+  /** The last of these. */
+  async reports(hows: readonly DropHow[], most: number): Promise<DropReport[]> {
+    return this.reportsWhere(sql`d.how in ${[...hows]}`, most);
+  }
+
+  async reportsOf(ids: readonly number[]): Promise<DropReport[]> {
+    return ids.length > 0 ? this.reportsWhere(sql`d.id in ${[...ids]}`, ids.length) : [];
+  }
+
+  /** The link of a book that was put together with another leads there. */
+  private async reportsWhere(some: SQL, most: number): Promise<DropReport[]> {
+    const { rows } = await this.db.execute<Record<string, unknown> & DropReport>(sql`
+      select d.id, d.at, d.title, d.author, d.why, b.id as "bookId", case when d.how = 'asked' and m.source_book_id is not null then 'joined' else d.how end as how
       from ${drops} d
         left join ${bookMerges} m on m.source_book_id = d.book_id
         left join ${books} b on b.id = coalesce(m.target_book_id, d.book_id) and b.status = 'present'
-      where d.how in ${[...hows]} order by d.at desc, d.id desc limit ${most}`);
+      where ${some} order by d.at desc, d.id desc limit ${most}`);
     return rows.map((row) => ({ ...row, at: new Date(row.at).toISOString() }));
   }
 
   /** What wasn't filed, faults before second copies: the last that was said of each file. */
-  async problems(most: number, from: number): Promise<(DropReport & { mark: string })[]> {
-    const { rows } = await this.db.execute<Record<string, unknown> & DropReport & { mark: string }>(sql`
-      select d.id, d.at, d.title, d.author, d.how, d.why, d.mark, b.id as "bookId"
-      from (
-        select distinct on (${PATH}) * from ${drops}
+  async problems(): Promise<{ id: number; path: string }[]> {
+    const { rows } = await this.db.execute<{ id: number; path: string }>(sql`
+      select id, path from (
+        select distinct on (${PATH}) id, at, how, ${PATH} as path from ${drops}
         where how in ('failed', 'broken', 'locked', 'there') order by ${PATH}, id desc
-      ) d
-        left join ${bookMerges} m on m.source_book_id = d.book_id
-        left join ${books} b on b.id = coalesce(m.target_book_id, d.book_id) and b.status = 'present'
-      order by d.how = 'there', d.at desc, d.id desc limit ${most} offset ${from}`);
-    return rows.map((row) => ({ ...row, at: new Date(row.at).toISOString() }));
+      ) d order by how = 'there', at desc, id desc`);
+    return rows;
   }
 
   /** Those still waiting for an answer, as long as both books are there and the other hasn't got a recording since. */

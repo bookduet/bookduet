@@ -7,5 +7,3 @@ export const markOf = ({ path, size, changed }: Pick<Found, 'path' | 'size' | 'c
 
 /** A file that is tried again, whatever changes about it meanwhile. */
 export const whileFailing = (path: string) => `failed ${path}`;
-
-export const pathOf = (mark: string) => /^(?:\d+ \d+|failed) (.+)$/s.exec(mark)?.[1] ?? '';
