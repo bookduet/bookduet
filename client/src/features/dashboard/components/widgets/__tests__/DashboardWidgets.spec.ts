@@ -197,22 +197,13 @@ describe('GetStartedWidget', () => {
     expect(wrapper.findAll('li')[0]!.text()).toContain('Done')
     expect(wrapper.findAll('li')[0]!.find('a, button').exists()).toBe(false)
     expect(links(wrapper)).toEqual([{ name: 'settings-koreader' }])
-    expect(button(wrapper, 'Get the mobile app').attributes('aria-haspopup')).toBe('menu')
   })
 
-  it('lets readers choose either store from the keyboard', async () => {
+  it('leads to our Android app', async () => {
     const wrapper = await show(GetStartedWidget, { steps })
-    try {
-      await button(wrapper, 'Get the mobile app').trigger('keydown', { key: 'Enter' })
-      await flushPromises()
 
-      expect(Array.from(document.body.querySelectorAll('[role="menuitem"]'), (item) => item.getAttribute('href'))).toEqual([
-        'https://apps.apple.com/app/id6811807346',
-        'https://play.google.com/store/apps/details?id=app.bookorbit.reader',
-      ])
-    } finally {
-      wrapper.unmount()
-    }
+    expect(wrapper.get('a[target="_blank"]').attributes('href')).toBe('https://github.com/bookduet/bookduet/releases/latest')
+    expect(wrapper.get('a[target="_blank"]').text()).toBe('Get the mobile app')
   })
 
   it('leads to the only library, or to all of them', async () => {

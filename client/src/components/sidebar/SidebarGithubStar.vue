@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { ExternalLink, Star, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { REPOSITORY_URL } from '@/bookduet/brand/brand'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -10,7 +11,6 @@ defineProps<{ isRail: boolean }>()
 
 const { t } = useI18n()
 const githubStarPopoverOpen = ref(false)
-const GITHUB_REPOSITORY_URL = 'https://github.com/bookorbit/bookorbit'
 
 function handlePopoverOpenChange(open: boolean) {
   githubStarPopoverOpen.value = open
@@ -62,7 +62,7 @@ function closePopover() {
           {{ t('components.appHeader.githubStar.body') }}
         </p>
         <Button as-child class="w-full">
-          <a :href="GITHUB_REPOSITORY_URL" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5">
+          <a :href="REPOSITORY_URL" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5">
             <span>{{ t('components.appHeader.githubStar.cta') }}</span>
             <ExternalLink :size="14" />
           </a>

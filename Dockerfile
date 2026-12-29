@@ -25,7 +25,8 @@ COPY packages/ ./packages/
 RUN pnpm --config.verify-deps-before-run=false --filter @bookorbit/types run build
 
 COPY client/ ./client/
-RUN pnpm --config.verify-deps-before-run=false --filter client run build-only
+ARG APP_VERSION=dev
+RUN VITE_APP_VERSION=${APP_VERSION} pnpm --config.verify-deps-before-run=false --filter client run build-only
 
 # Stage 2: Build server + create deploy bundle
 FROM base AS server-builder
@@ -100,10 +101,10 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 ENTRYPOINT ["/sbin/tini", "-s", "--"]
 CMD ["sh", "/app/entrypoint.sh"]
 
-LABEL org.opencontainers.image.title="BookOrbit" \
-      org.opencontainers.image.description="Self-hosted library management and reading platform for ebooks, PDFs, audiobooks, and comics" \
-      org.opencontainers.image.url="https://bookorbit.app" \
-      org.opencontainers.image.documentation="https://github.com/bookorbit/bookorbit#quick-start-docker" \
-      org.opencontainers.image.source="https://github.com/bookorbit/bookorbit" \
+LABEL org.opencontainers.image.title="BookDuet" \
+      org.opencontainers.image.description="Self-hosted library for ebooks and audiobooks with a website and an Android app, based on BookOrbit" \
+      org.opencontainers.image.url="https://github.com/bookduet/bookduet" \
+      org.opencontainers.image.documentation="https://github.com/bookduet/bookduet/blob/main/docs/bookduet/GUIDE.md" \
+      org.opencontainers.image.source="https://github.com/bookduet/bookduet" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.version="${APP_VERSION}"

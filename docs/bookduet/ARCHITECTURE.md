@@ -8,6 +8,7 @@ BookDuet is one app and one optional server. Phone books, free books and a Calib
 | ------------------------------------- | -------------------------------------------------------------------------------- |
 | `android/bookduet/`                   | `android/core/`, `android/source/`, `android/feature/`, `android/app/` (Lirelle) |
 | `bookduet/` in `server/src/`          | the rest of `server/` (BookOrbit)                                                |
+| `bookduet/` in `client/src/`          | the rest of `client/` (BookOrbit), which may use only our name and logo in `brand/` |
 | `docs/bookduet/`, `scripts/bookduet/` | the rest of `docs/` and `scripts/`                                               |
 
 Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's own app, `android/app/`, keeps building because its tests show when an update breaks something. It is never shipped.

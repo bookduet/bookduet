@@ -55,7 +55,7 @@ Amazon sends its file days after you ask for it. The app takes you to the right 
 It needs Docker. From a copy of this repository:
 
 ```bash
-docker build -t bookduet .
+docker build --build-arg APP_VERSION=$(git describe --tags --exact-match 2>/dev/null || git rev-parse HEAD) -t bookduet .
 ```
 
 Then follow [BookOrbit's steps](../../README.md#quick-start-docker) with `bookduet` as the image. Set `BOOK_REQUEST_ENCRYPTION_KEY` too: without it the server can't keep the key of a site such as Hardcover.

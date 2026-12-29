@@ -95,6 +95,7 @@ describe('SystemMailService', () => {
     expect(transporter.sendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         text: expect.stringContaining('http://localhost:3000/reset-password?token=raw-token'),
+        html: expect.stringContaining('>BookDuet</p>'),
       }),
     );
   });

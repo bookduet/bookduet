@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { BadgeQuestionMark, ExternalLink, Info, KeyRound, LogOut, Settings, Sparkles, User } from '@lucide/vue'
 import { Permission } from '@bookorbit/types'
+import { GUIDE_URL } from '@/bookduet/brand/brand'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -28,8 +29,6 @@ import { useThemeStore } from '@/stores/theme'
 const props = defineProps<{ isRail: boolean; isMobile: boolean }>()
 
 const emit = defineEmits<{ navigate: [] }>()
-
-const DOCUMENTATION_URL = 'https://bookorbit.app/what-is-bookorbit'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -169,7 +168,7 @@ function handleNotificationNavigate() {
             </TooltipTrigger>
             <DropdownMenuContent :side="menuSide" align="end" :side-offset="12" :reference="menuReference" class="w-48">
               <DropdownMenuItem as-child>
-                <a :href="DOCUMENTATION_URL" target="_blank" rel="noopener noreferrer">
+                <a :href="GUIDE_URL" target="_blank" rel="noopener noreferrer">
                   <BadgeQuestionMark :size="14" class="mr-2 text-muted-foreground" />
                   {{ t('components.appHeader.documentation') }}
                   <ExternalLink :size="12" class="ml-auto text-muted-foreground" />

@@ -1,5 +1,6 @@
 package org.bookduet.screen.start
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,12 +50,7 @@ fun StartScreen(go: (To) -> Unit) {
                 Arrangement.spacedBy(6.dp),
                 Alignment.CenterHorizontally
             ) {
-                Icon(
-                    painterResource(UiR.drawable.ic_book),
-                    null,
-                    Modifier.size(40.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+                Image(painterResource(UiR.drawable.logo), null, Modifier.size(80.dp))
                 Text(
                     stringResource(UiR.string.app_name),
                     Modifier.semantics { heading() },

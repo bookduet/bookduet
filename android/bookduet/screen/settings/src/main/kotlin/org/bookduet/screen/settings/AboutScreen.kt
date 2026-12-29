@@ -1,13 +1,13 @@
 package org.bookduet.screen.settings
 
 import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,12 +66,7 @@ private fun AppName(version: String) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
-            painterResource(UiR.drawable.ic_book),
-            null,
-            Modifier.size(40.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
+        Image(painterResource(UiR.drawable.logo), null, Modifier.size(80.dp))
         Text(stringResource(UiR.string.app_name), style = MaterialTheme.typography.headlineSmall)
         SoftText(stringResource(R.string.about_version, version))
     }

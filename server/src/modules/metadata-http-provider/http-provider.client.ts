@@ -127,7 +127,7 @@ export class HttpProviderClient {
   ): Promise<Response> {
     const timeout = AbortSignal.timeout(target.timeoutMs);
     const combined = signal ? AbortSignal.any([timeout, signal]) : timeout;
-    const headers: Record<string, string> = { Accept: accept, 'User-Agent': 'BookOrbit' };
+    const headers: Record<string, string> = { Accept: accept, 'User-Agent': 'BookDuet' };
     // The credential is for the provider; an icon hosted elsewhere never sees it.
     if (target.authorization && start.origin === new URL(target.baseUrl).origin) headers.Authorization = target.authorization;
 

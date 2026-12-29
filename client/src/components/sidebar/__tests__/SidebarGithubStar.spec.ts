@@ -38,8 +38,8 @@ describe('SidebarGithubStar', () => {
 
     await vi.waitFor(() => {
       const popover = document.body.querySelector('[role="dialog"]')?.textContent
-      expect(popover).toContain('Enjoying BookOrbit?')
-      expect(popover).toContain('Star BookOrbit on GitHub')
+      expect(popover).toContain('Enjoying BookDuet?')
+      expect(popover).toContain('Star BookDuet on GitHub')
     })
   })
 

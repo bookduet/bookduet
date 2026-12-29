@@ -48,7 +48,7 @@ describe('readSseEvents', () => {
 
   it('refuses a stream larger than the total limit', async () => {
     const { stream } = body(Array.from({ length: 20 }, () => `data: ${'y'.repeat(500)}\n\n`));
-    await expect(collect(stream)).rejects.toThrow(/more than BookOrbit reads/);
+    await expect(collect(stream)).rejects.toThrow(/more than BookDuet reads/);
   });
 
   it('times out a provider that goes quiet, and cancels the body', async () => {

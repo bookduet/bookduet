@@ -35,7 +35,7 @@ export class HardcoverClientService {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
-          'User-Agent': 'BookOrbit Hardcover Sync (https://bookorbit.app)',
+          'User-Agent': 'BookDuet Hardcover Sync (https://github.com/bookduet/bookduet)',
         },
         body: JSON.stringify({ query, variables }),
       });

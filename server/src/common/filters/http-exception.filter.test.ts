@@ -43,6 +43,17 @@ describe('GlobalExceptionFilter', () => {
     );
   });
 
+  it('says our name for the app, also when BookOrbit code wrote the message', () => {
+    const filter = new GlobalExceptionFilter();
+    const { host, send } = makeHost();
+
+    filter.catch(new BadRequestException('BookOrbit cannot read the folder'), host);
+    filter.catch(new BadRequestException({ message: ['name should not be empty'] }), host);
+
+    expect(send).toHaveBeenNthCalledWith(1, expect.objectContaining({ message: 'BookDuet cannot read the folder' }));
+    expect(send).toHaveBeenNthCalledWith(2, expect.objectContaining({ message: ['name should not be empty'] }));
+  });
+
   it('preserves stable application error codes', () => {
     const filter = new GlobalExceptionFilter();
     const { host, send } = makeHost();

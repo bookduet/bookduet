@@ -5,8 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 import type { Library } from '@bookorbit/types'
 import { formatCompactNumber } from '@/i18n/formatters'
 import { Sidebar, SidebarContent, SidebarHeader, SidebarRail, SidebarSeparator, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
-import BrandMark from '@/components/BrandMark.vue'
-import BrandWordmark from '@/components/BrandWordmark.vue'
+import BrandMark from '@/bookduet/brand/BrandMark.vue'
+import BrandWordmark from '@/bookduet/brand/BrandWordmark.vue'
 import SidebarZone from '@/components/sidebar/SidebarZone.vue'
 import SidebarNavItem from '@/components/sidebar/SidebarNavItem.vue'
 import SidebarBadge from '@/components/sidebar/SidebarBadge.vue'
@@ -189,12 +189,12 @@ async function onLibrarySaved(library: Library) {
       <div class="flex min-w-0 items-center gap-1.5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1.5">
         <RouterLink
           to="/"
-          class="flex h-9 min-w-0 flex-1 items-center gap-3 rounded-(--shell-radius) outline-hidden group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          class="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-(--shell-radius) outline-hidden group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           :aria-label="t('components.sidebar.dashboard')"
           @click="handleNavigate"
         >
-          <BrandWordmark :height="16.5" class="shrink-0 text-sidebar-foreground group-data-[collapsible=icon]:hidden" />
-          <BrandMark :size="28" class="hidden shrink-0 text-sidebar-foreground group-data-[collapsible=icon]:block" />
+          <BrandMark :size="28" class="shrink-0" />
+          <BrandWordmark :height="17" class="shrink-0 text-sidebar-foreground group-data-[collapsible=icon]:hidden" />
         </RouterLink>
         <SidebarTrigger
           v-if="!isMobile"

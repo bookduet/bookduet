@@ -51,7 +51,7 @@ export class ReadwiseClientService {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Token ${token}`,
-          'User-Agent': 'BookOrbit Readwise Sync',
+          'User-Agent': 'BookDuet Readwise Sync',
         },
         body: JSON.stringify({ highlights }),
         signal: AbortSignal.timeout(READWISE_REQUEST_TIMEOUT_MS),

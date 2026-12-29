@@ -6,7 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import GlowTexturePicker from '../GlowTexturePicker.vue'
 
 const themeStore = reactive({
-  glowTexture: 'galaxy' as GlowTexture,
+  glowTexture: 'milky-way' as GlowTexture,
   setGlowTexture: vi.fn<(texture: GlowTexture) => void>((texture: GlowTexture) => {
     themeStore.glowTexture = texture
   }),
@@ -18,7 +18,7 @@ vi.mock('@/stores/theme', () => ({
 
 describe('GlowTexturePicker', () => {
   beforeEach(() => {
-    themeStore.glowTexture = 'galaxy'
+    themeStore.glowTexture = 'milky-way'
     themeStore.setGlowTexture.mockClear()
   })
 
@@ -28,7 +28,6 @@ describe('GlowTexturePicker', () => {
 
     expect(options.map((option) => option.get('.glow-texture-tile').attributes('data-glow-texture'))).toEqual([...GLOW_TEXTURE_IDS])
     expect(options.map((option) => option.attributes('aria-label'))).toEqual([
-      'Galaxy',
       'Warp',
       'Starfield',
       'Constellations',
@@ -37,7 +36,7 @@ describe('GlowTexturePicker', () => {
       'Squares',
       'None',
     ])
-    expect(options.filter((option) => option.attributes('aria-pressed') === 'true').map((option) => option.text())).toEqual(['Galaxy'])
+    expect(options.filter((option) => option.attributes('aria-pressed') === 'true').map((option) => option.text())).toEqual(['Milky Way'])
   })
 
   it('selects a texture', async () => {
@@ -47,7 +46,7 @@ describe('GlowTexturePicker', () => {
 
     expect(themeStore.setGlowTexture).toHaveBeenCalledWith('warp')
     expect(wrapper.get('button[aria-label="Warp"]').attributes('aria-pressed')).toBe('true')
-    expect(wrapper.get('button[aria-label="Galaxy"]').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.get('button[aria-label="Milky Way"]').attributes('aria-pressed')).toBe('false')
   })
 
   it('drops the visible names in compact menus but keeps every option labelled and selectable', async () => {

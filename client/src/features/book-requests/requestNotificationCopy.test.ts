@@ -44,7 +44,7 @@ describe('requestNotificationCopy', () => {
     })
     expect(
       copy(NotificationType.BookRequestFailed, { bookTitle: 'Dune', code: 'DOWNLOAD_UNREADABLE', codeMeta: { path: '/downloads/Dune' } })?.message,
-    ).toBe('"Dune": The download finished, but BookOrbit could not read it at /downloads/Dune')
+    ).toBe('"Dune": The download finished, but BookDuet could not read it at /downloads/Dune')
     expect(copy(NotificationType.BookRequestFailed, { bookTitle: 'Dune' })).toEqual({
       title: 'Book request download failed',
       message: 'server message',

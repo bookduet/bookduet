@@ -4,6 +4,13 @@ import 'vue-router'
 import type { Permission } from '@bookorbit/types'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
+declare global {
+  interface ImportMetaEnv {
+    /** The version this website is built as, for the link to its source. */
+    readonly VITE_APP_VERSION?: string
+  }
+}
+
 declare module 'vue-router' {
   interface RouteMeta {
     public?: boolean

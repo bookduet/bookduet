@@ -89,7 +89,7 @@ const HTML_CONTENT_TYPE = /^text\/html\b/i;
  * `node`, `curl` and `python-requests`. So what is being refused is a known automation token rather
  * than anything a real client sends, and saying who we actually are is enough to be served.
  */
-const USER_AGENT = 'BookOrbit';
+const USER_AGENT = 'BookDuet';
 
 /**
  * A release URL comes from an indexer, which is the one thing on this path that is never trusted,
@@ -563,7 +563,7 @@ function validateDownloadResponse(
 
   const range = parseContentRange(response.headers.get('content-range'));
   if (range.start !== offset || range.end < range.start) {
-    throw new Error('That source resumed from a different byte than BookOrbit requested');
+    throw new Error('That source resumed from a different byte than BookDuet requested');
   }
   if (expectedBytes !== null && range.total !== expectedBytes) {
     throw new Error('That source changed size since this download started');

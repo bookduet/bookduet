@@ -154,9 +154,9 @@ describe('theme-init', () => {
     runThemeInit(false)
     expect(document.documentElement.getAttribute('data-glow-texture')).toBe(DEFAULT_GLOW_TEXTURE)
 
-    localStorage.setItem('glowTexture', JSON.stringify('galaxy'))
+    localStorage.setItem('glowTexture', JSON.stringify('milky-way'))
     runThemeInit(false)
-    expect(document.documentElement.getAttribute('data-glow-texture')).toBe('galaxy')
+    expect(document.documentElement.getAttribute('data-glow-texture')).toBe('milky-way')
   })
 
   it('ignores stored values that are not strings', () => {

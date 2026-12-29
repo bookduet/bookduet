@@ -42,7 +42,7 @@ export async function* readSseEvents(body: ReadableStream<Uint8Array>, limits: A
       const { done, value } = await readWithin(reader, limits.idleMs);
       if (done) break;
       total += value.byteLength;
-      if (total > limits.maxTotalBytes) throw new AiNetworkError('provider-error', 'The provider streamed more than BookOrbit reads');
+      if (total > limits.maxTotalBytes) throw new AiNetworkError('provider-error', 'The provider streamed more than BookDuet reads');
       buffer += decoder.decode(value, { stream: true });
 
       let newline = buffer.search(/\r\n|\r|\n/);
@@ -65,14 +65,13 @@ export async function* readSseEvents(body: ReadableStream<Uint8Array>, limits: A
         if (field === 'data') {
           eventBytes += content.length;
           if (eventBytes > limits.maxEventBytes)
-            throw new AiNetworkError('provider-error', 'The provider streamed an event larger than BookOrbit reads');
+            throw new AiNetworkError('provider-error', 'The provider streamed an event larger than BookDuet reads');
           data.push(content);
         } else if (field === 'event') {
           name = content;
         }
       }
-      if (buffer.length > limits.maxEventBytes)
-        throw new AiNetworkError('provider-error', 'The provider streamed a line larger than BookOrbit reads');
+      if (buffer.length > limits.maxEventBytes) throw new AiNetworkError('provider-error', 'The provider streamed a line larger than BookDuet reads');
     }
     buffer += decoder.decode();
     if (buffer.length > 0 && buffer.startsWith('data:')) data.push(buffer.slice(5).trimStart());

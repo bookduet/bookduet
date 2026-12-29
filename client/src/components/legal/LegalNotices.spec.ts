@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
@@ -20,6 +20,10 @@ describe('LegalNotices', () => {
     useLegalNotices().closeLegalNotices()
   })
 
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('keeps the legal notice available without authentication or elevated permission', async () => {
     const wrapper = mount(LegalNotices)
 
@@ -32,7 +36,8 @@ describe('LegalNotices', () => {
     expect(wrapper.get('.legal-dialog').text()).toContain('provided without warranty')
   })
 
-  it('links attribution, source, license, and additional terms to the project', async () => {
+  it('links attribution to BookOrbit, and source, license and terms to the version that runs', async () => {
+    vi.stubEnv('VITE_APP_VERSION', 'v0.1.7')
     const wrapper = mount(LegalNotices)
     useLegalNotices().openLegalNotices()
     await nextTick()
@@ -40,10 +45,22 @@ describe('LegalNotices', () => {
     const links = wrapper.findAll('a')
     expect(links.map((link) => link.attributes('href'))).toEqual([
       'https://github.com/bookorbit/bookorbit',
-      'https://github.com/bookorbit/bookorbit',
-      'https://github.com/bookorbit/bookorbit/blob/main/LICENSE',
-      'https://github.com/bookorbit/bookorbit/blob/main/ADDITIONAL_TERMS.md',
+      'https://github.com/bookduet/bookduet/tree/v0.1.7',
+      'https://github.com/bookduet/bookduet/blob/main/LICENSE',
+      'https://github.com/bookduet/bookduet/blob/main/ADDITIONAL_TERMS.md',
+      'https://ko-fi.com/neonbookorbit',
     ])
+  })
+
+  it('says that this is not BookOrbit, and since when', async () => {
+    const wrapper = mount(LegalNotices)
+    useLegalNotices().openLegalNotices()
+    await nextTick()
+
+    expect(wrapper.get('h2').text()).toBe('About BookDuet')
+    expect(wrapper.get('.legal-dialog').text()).toContain(
+      'This is a modified version of BookOrbit and is not an official BookOrbit release. First modified 2026-12-23.',
+    )
   })
 
   it('uses an inline linked attribution on public pages', async () => {

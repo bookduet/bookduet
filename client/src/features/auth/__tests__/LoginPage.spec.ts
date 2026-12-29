@@ -62,10 +62,6 @@ vi.mock('../components/AuthAppearanceToolbar.vue', () => ({
   default: { name: 'AuthAppearanceToolbar', template: '<div data-testid="auth-appearance-toolbar" />' },
 }))
 
-vi.mock('../components/AuthGalaxy.vue', () => ({
-  default: { name: 'AuthGalaxy', template: '<div />' },
-}))
-
 vi.mock('@/components/ui/tooltip', () => ({
   Tooltip: { template: '<div><slot /></div>' },
   TooltipContent: { template: '<div><slot /></div>' },

@@ -48,3 +48,6 @@ koreader-plugin/bookorbit.koplugin/l10n/*.mo
 !/android/**/src/**/data/
 !/android/**/src/**/data/**
 !/android/reader-tests/package-lock.json
+
+# Python
+__pycache__/

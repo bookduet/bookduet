@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import SignInPicture from '@/bookduet/brand/SignInPicture.vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { computed } from 'vue'
-import AuthGalaxy from '../AuthGalaxy.vue'
 import AuthShell from '../AuthShell.vue'
 
 const viewport = vi.hoisted(() => ({ split: true }))
@@ -29,23 +29,16 @@ describe('AuthShell', () => {
     const section = wrapper.get('section')
 
     expect(wrapper.get(`#${section.attributes('aria-labelledby')}`).text()).toBe('Sign in to your account')
-    expect(section.get('.sr-only').text()).toBe('BookOrbit')
+    expect(section.get('.sr-only').text()).toBe('BookDuet')
     expect(section.find('form').exists()).toBe(true)
   })
 
-  it('hides the galaxy from assistive technology and lets clicks through it', () => {
-    const galaxy = mountShell().getComponent(AuthGalaxy)
-
-    expect(galaxy.attributes('aria-hidden')).toBe('true')
-    expect(galaxy.classes()).toContain('pointer-events-none')
-  })
-
-  it('puts the galaxy above the form when the window is not wide enough for both', () => {
-    expect(mountShell().find('.auth-galaxy-band').exists()).toBe(false)
+  it('puts the picture above the form when the window is not wide enough for both', () => {
+    expect(mountShell().getComponent(SignInPicture).props('split')).toBe(true)
 
     viewport.split = false
 
-    expect(mountShell().find('.auth-galaxy-band').exists()).toBe(true)
+    expect(mountShell().getComponent(SignInPicture).props('split')).toBe(false)
     expect(mountShell(true).classes()).toContain('is-tall')
   })
 })

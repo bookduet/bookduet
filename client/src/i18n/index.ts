@@ -2,6 +2,7 @@ import type { WritableComputedRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { DEFAULT_LOCALE, LOCALE_DIRECTIONS, type Locale } from '@bookorbit/types'
 import en from '@/locales/en.json'
+import { withOurName } from '@/bookduet/brand/brand'
 import { compileIcuCatalog } from './icu'
 
 export type MessageSchema = typeof en
@@ -15,7 +16,7 @@ export const i18n = createI18n({
   fallbackLocale: DEFAULT_LOCALE,
   missingWarn: false,
   fallbackWarn: false,
-  messages: { en: compileIcuCatalog(en, DEFAULT_LOCALE) },
+  messages: { en: compileIcuCatalog(withOurName(en), DEFAULT_LOCALE) },
 })
 
 const loaded = new Set<Locale>([DEFAULT_LOCALE])
@@ -23,7 +24,7 @@ const loaded = new Set<Locale>([DEFAULT_LOCALE])
 export async function loadLocaleMessages(locale: Locale): Promise<void> {
   if (loaded.has(locale)) return
   const messages = (await import(`../locales/${locale}.json`)) as { default: LocaleMessageTree }
-  const compiled = compileIcuCatalog(messages.default, locale)
+  const compiled = compileIcuCatalog(withOurName(messages.default), locale)
   i18n.global.setLocaleMessage(locale, compiled as MessageSchema)
   loaded.add(locale)
 }

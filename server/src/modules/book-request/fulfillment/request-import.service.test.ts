@@ -265,7 +265,7 @@ describe('RequestImportService.importDownload', () => {
     expect(await readFile(join(harness.bookDockPath, 'request-7-dune.epub'), 'utf8')).toBe('book');
   });
 
-  it('imports a staged cloud download from BookOrbit client staging', async () => {
+  it('imports a staged cloud download from BookDuet client staging', async () => {
     const harness = await makeHarness({ stagesLocally: true });
     const stagedPath = join(harness.appDataPath, 'client-downloads', 'torbox', 'key');
     const source = await makeFile(stagedPath, 'dune.epub');
@@ -277,7 +277,7 @@ describe('RequestImportService.importDownload', () => {
     expect(await readFile(join(harness.bookDockPath, 'request-7-dune.epub'), 'utf8')).toBe('book');
   });
 
-  it('refuses a staged cloud path outside BookOrbit client staging', async () => {
+  it('refuses a staged cloud path outside BookDuet client staging', async () => {
     const harness = await makeHarness({ stagesLocally: true });
     const outside = '/etc/dune.epub';
     const staged = download(outside);
@@ -479,7 +479,7 @@ describe('RequestImportService.importDownload', () => {
     });
   });
 
-  /** SABnzbd names a finished folder, and often the book in it, after the job BookOrbit named. */
+  /** SABnzbd names a finished folder, and often the book in it, after the job BookDuet named. */
   describe('the SABnzbd job prefix', () => {
     const KEY = 'a'.repeat(64);
     const JOB = `bookorbit-2-${KEY}-Author-Title.2025.EPUB`;
@@ -647,7 +647,7 @@ describe('RequestImportService.importDownload', () => {
     expect(harness.fulfillment.holdForReview).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ id: 7 }),
-      expect.stringContaining('deeper or larger than BookOrbit reads'),
+      expect.stringContaining('deeper or larger than BookDuet reads'),
       { notice: { reviewCode: 'release_too_large' } },
     );
   });
@@ -664,7 +664,7 @@ describe('RequestImportService.importDownload', () => {
     expect(harness.fulfillment.holdForReview).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ id: 7 }),
-      expect.stringContaining('deeper or larger than BookOrbit reads'),
+      expect.stringContaining('deeper or larger than BookDuet reads'),
       { notice: { reviewCode: 'release_too_large' } },
     );
   });
@@ -870,7 +870,7 @@ describe('RequestImportService.importDownload', () => {
     await expect(harness.service.importDownload(download(folder))).resolves.toBe(false);
     expect(harness.fulfillment.failDownload).toHaveBeenCalledWith(
       expect.anything(),
-      'The download is an archive nested deeper than BookOrbit will unwrap',
+      'The download is an archive nested deeper than BookDuet will unwrap',
     );
   });
 

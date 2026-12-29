@@ -49,7 +49,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     reply.status(status).send({
       statusCode: status,
-      message,
+      message: typeof message === 'string' ? message.replaceAll('BookOrbit', 'BookDuet') : message,
       path: redactUrlCredentials(request.url),
       timestamp: new Date().toISOString(),
       requestId: request.id,

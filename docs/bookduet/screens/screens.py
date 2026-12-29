@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from kit import CH, D, cov, fig, head, ic, li, nav, page, radio, rate, sec, tcov, tick, tog, under  # noqa: E402
+from kit import CH, D, cov, fig, head, ic, li, logo, nav, page, radio, rate, sec, tcov, tick, tog, under  # noqa: E402
 
 P = '<div class="pad">'
 E = "</div>"
@@ -43,7 +43,7 @@ def addr(server, port, path):
 
 
 # A. First start -----------------------------------------------------------------
-a1 = f'''{P}<div class="hero" style="margin-top:36px">{ic("bo")}<div class="t">BookDuet</div><div class="s" style="margin-top:4px">Read and listen in one place.</div></div>
+a1 = f'''{P}<div class="hero" style="margin-top:36px">{logo()}<div class="t">BookDuet</div><div class="s" style="margin-top:4px">Read and listen in one place.</div></div>
 <div style="height:22px"></div>{li("ph","Books on this phone","Pick a folder",CH)}{li("li","My server","BookDuet, Calibre and others",CH)}{li("co","Free books","LibriVox, Gutenberg",CH,True)}</div>
 <div class="ab">{btn("Look around first",True)}<div class="s ce">No account needed.</div></div>'''
 a2 = f'''{P}{head("Books on this phone")}{h("Folders")}{li("fo","Books","",'<span class="lk">Remove</span>')}{li("fo","Download","",'<span class="lk">Remove</span>')}{li("pp","Add a folder","","",True)}

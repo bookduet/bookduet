@@ -17,7 +17,7 @@ function createThemeStore() {
     style: 'bookorbit' as NonNullable<ThemePreferences['style']>,
     surfacePalette: 'ash' as NonNullable<ThemePreferences['surfacePalette']>,
     glowReach: 100,
-    glowTexture: 'galaxy' as NonNullable<ThemePreferences['glowTexture']>,
+    glowTexture: 'milky-way' as NonNullable<ThemePreferences['glowTexture']>,
     setTheme(nextTheme: ThemePreferences['theme']) {
       this.theme = nextTheme
     },
@@ -300,7 +300,7 @@ describe('useThemeSync', () => {
             style: 'bookorbit',
             surfacePalette: 'ash',
             glowReach: 100,
-            glowTexture: 'galaxy',
+            glowTexture: 'milky-way',
           },
         }),
       }),

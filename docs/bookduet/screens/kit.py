@@ -1,4 +1,5 @@
 """Shared pieces of the BookDuet wireframes: icons, colours, helpers."""
+from base64 import b64encode
 from pathlib import Path
 
 D = Path(__file__).parent
@@ -9,6 +10,12 @@ COVERS = {"guard": ("Белая гвардия", "#7a2f2a"), "pi": ("Жизнь 
 
 def ic(name, cls=""):
     return f'<svg class="{cls}"><use href="#{name}"/></svg>'
+
+
+
+def logo():
+    data = b64encode((D / "../../../client/public/pwa-64x64.png").read_bytes()).decode()
+    return f'<img width="44" height="44" alt="" src="data:image/png;base64,{data}">'
 
 
 def cov(name, w=62, h=94, badge=""):

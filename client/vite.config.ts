@@ -31,7 +31,6 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: [
         'favicon.ico',
-        'favicon.svg',
         'apple-touch-icon-180x180.png',
         'pwa-64x64.png',
         'pwa-192x192.png',
@@ -39,8 +38,8 @@ export default defineConfig({
         'maskable-icon-512x512.png',
       ],
       manifest: {
-        name: 'BookOrbit',
-        short_name: 'BookOrbit',
+        name: 'BookDuet',
+        short_name: 'BookDuet',
         description: 'Your personal book library and reading space',
         theme_color: '#1e1e18',
         background_color: '#fafaf8',
@@ -92,7 +91,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2}'],
         // Lucide icon files and non-English catalogs are fetched on demand and cached at runtime
         // below; precaching them would download every icon and every language on install.
         globIgnores: ['**/assets/foliate/**', '**/assets/lucide/**', '**/assets/locale-catalog-*.js'],

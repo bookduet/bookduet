@@ -677,7 +677,7 @@ function mapFsError(error: unknown, errorMeta?: Record<string, unknown>): unknow
     return dockError(
       ConflictException,
       'LIBRARY_DOCK_FOLDER_UNWRITABLE',
-      'The server cannot change the library docks folder. Check that the user BookOrbit runs as can write to the Library Dock folder.',
+      'The server cannot change the library docks folder. Check that the user BookDuet runs as can write to the Library Dock folder.',
       errorMeta,
     );
   }

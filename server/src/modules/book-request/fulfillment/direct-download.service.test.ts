@@ -407,7 +407,7 @@ describe('DirectDownloadService', () => {
     await settle();
 
     const [, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
-    expect((init.headers as Record<string, string>)['User-Agent']).toBe('BookOrbit');
+    expect((init.headers as Record<string, string>)['User-Agent']).toBe('BookDuet');
   });
 
   it('fails a file that declares itself past the size cap', async () => {

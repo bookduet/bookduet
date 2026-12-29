@@ -210,7 +210,7 @@ describe('NewznabAdapter', () => {
   });
 
   it.each(['/download/final.nzb', 'https://tracker.example.com/getnzb/1'])(
-    'identifies BookOrbit on both hops of an NZB redirect to %s',
+    'identifies BookDuet on both hops of an NZB redirect to %s',
     async (location) => {
       const downloadUrl = 'https://indexer.example.com/get/1';
       fetchMock.mockResolvedValueOnce(new Response(null, { status: 301, headers: { location } })).mockResolvedValueOnce(new Response(NZB));
@@ -230,8 +230,8 @@ describe('NewznabAdapter', () => {
         ),
       ).resolves.toEqual(NZB);
       expect(fetchMock.mock.calls.map(([url, init]) => [url, new Headers(init.headers).get('user-agent')])).toEqual([
-        [downloadUrl, 'BookOrbit'],
-        [new URL(location, downloadUrl).href, 'BookOrbit'],
+        [downloadUrl, 'BookDuet'],
+        [new URL(location, downloadUrl).href, 'BookDuet'],
       ]);
     },
   );

@@ -117,7 +117,7 @@ export class TorboxApiClient {
     }
 
     if (listingTruncated && found.size < hashes.size) {
-      throw new ServiceUnavailableException('TorBox has more torrents than BookOrbit can search in one bounded lookup');
+      throw new ServiceUnavailableException('TorBox has more torrents than BookDuet can search in one bounded lookup');
     }
 
     return found;

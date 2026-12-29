@@ -2,14 +2,19 @@
 import { ExternalLink, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import {
+  ADDITIONAL_TERMS_URL,
+  LICENSE_URL,
+  MODIFIED,
+  ORIGINAL_PROJECT_URL,
+  POWERED_BY,
+  SUPPORT_URL,
+  runningSourceUrl,
+} from '@/bookduet/brand/notices'
 import { useLegalNotices } from './useLegalNotices'
 
 const { t } = useI18n()
 const { open, closeLegalNotices, handleOpenChange } = useLegalNotices()
-
-const PROJECT_URL = 'https://github.com/bookorbit/bookorbit'
-const LICENSE_URL = `${PROJECT_URL}/blob/main/LICENSE`
-const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
 </script>
 
 <template>
@@ -41,14 +46,16 @@ const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
 
         <div class="mt-6 space-y-4 text-sm">
           <a
-            :href="PROJECT_URL"
+            :href="ORIGINAL_PROJECT_URL"
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 font-semibold text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {{ t('components.legalNotices.poweredBy') }}
+            {{ POWERED_BY }}
             <ExternalLink :size="14" aria-hidden="true" />
           </a>
+
+          <p class="text-foreground">{{ MODIFIED }}</p>
 
           <div class="space-y-1 text-foreground">
             <p>{{ t('components.legalNotices.originalDevelopment') }}</p>
@@ -60,7 +67,7 @@ const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
 
           <div class="grid gap-2 sm:grid-cols-3">
             <a
-              :href="PROJECT_URL"
+              :href="runningSourceUrl()"
               target="_blank"
               rel="noopener noreferrer"
               class="inline-flex items-center justify-center gap-1.5 rounded-md border border-border px-3 py-2 font-medium text-foreground outline-hidden hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
@@ -87,6 +94,16 @@ const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
               <ExternalLink :size="14" aria-hidden="true" />
             </a>
           </div>
+
+          <a
+            :href="SUPPORT_URL"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 text-muted-foreground underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {{ t('components.sidebar.supportAria') }}
+            <ExternalLink :size="14" aria-hidden="true" />
+          </a>
         </div>
       </DialogContent>
     </DialogPortal>

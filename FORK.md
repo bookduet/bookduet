@@ -23,7 +23,7 @@ The server stays at the root so upstream updates merge without moving files. Kee
 
 ## Changes from upstream
 
-- `.gitignore`, `.dockerignore`: make room for `android/`.
+- `.gitignore`, `.dockerignore`: make room for `android/`, and leave out what Python compiles.
 - `.github/`: BookOrbit's workflows, issue forms, code owners, funding link and dependency updates are removed. Ours are the `bookduet-` files there.
 - `AGENTS.md`, `CLAUDE.md`: a BookDuet section at the top.
 - `android/settings.gradle.kts`, `android/build.gradle.kts`: a line for the modules and three for the plugins of `android/bookduet/`.
@@ -33,6 +33,15 @@ The server stays at the root so upstream updates merge without moving files. Kee
 - `server/src/common/utils/log-url.utils.ts` and its test: what a reader asks `/api/v1/bookduet/` stays out of the log.
 - `server/test/authorization-matrix.e2e-spec.ts`: leaves out our addresses, which our own tests cover.
 - `server/test/e2e/app-harness.ts`: a line, so that a route's own limit for what it is sent counts in tests as in the real server.
+- Our name and logo, since 2026-12-29:
+  - `client/src/i18n/index.ts` puts our name in the texts of every language as they load, except those about BookOrbit itself. The files in `client/src/locales/` stay BookOrbit's. `server/src/common/filters/http-exception.filter.ts` does the same for errors as they are sent; errors that are stored say it themselves.
+  - `client/src/components/legal/`: the notices that ADDITIONAL_TERMS.md asks of a modified version, and the link to the source of the version that runs.
+  - `Dockerfile`: the version for that link, and our labels.
+  - The logo in the sidebar and on the sign-in page (`AppSidebar.vue`, `AuthShell.vue`), the icons in `client/public/`, the name on the shared picture (`share-poster.ts`). `scripts/bookduet/make_icons.mjs` makes every icon, the app's too, from `docs/bookduet/logo.png`.
+  - Removed: BookOrbit's logo, the galaxy of its sign-in page, and the galaxy behind Nostalgia's glow, which is plain now.
+  - Links to our guide, source, releases and Android app in the sidebar and the "Get Started" card. The link to support BookOrbit's developer moved to "About BookDuet".
+  - The name in texts that BookOrbit's code holds, in user agents, mails, OPDS and the API's pages. The search `git grep "BookDuet" -- client server packages` finds them.
+  - Still BookOrbit's: the KOReader plugin, the texts about it and about BookOrbit's own apps, and every name that a file, a device or another program reads.
 - `.github/README.md`: BookDuet's front page. GitHub shows it instead of the root `README.md`, which stays BookOrbit's so updates merge cleanly.
 
 Add every change here, with its date once released.
@@ -77,7 +86,3 @@ The app is then in `build/outputs/apk/debug/` of `android/bookduet/app/`.
 3. Run `scripts/bookduet/release.sh <that file>`. It builds, signs and publishes, or says what is in the way.
 
 The key is in `~/.config/bookduet`, on the maintainer's machine and in their backup only. Without it no update installs over an app that is out.
-
-## Before publishing the server
-
-- The website still says BookOrbit. Replace the name and add the notices required by ADDITIONAL_TERMS.md.
