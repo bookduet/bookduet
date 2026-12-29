@@ -11,6 +11,8 @@ export interface Dropped {
   isbns?: string[];
   language?: string | null;
   shop: Shop | null;
+  /** Its name may be only that of its series. */
+  isDoubtful?: boolean;
   formats: string[];
 }
 
@@ -66,7 +68,7 @@ function judge(dropped: Dropped, book: InLibrary): Likeness {
   if (dropped.formats.some(isAudioFormat) && isPlay(dropped.names) !== isPlay(namesOf(book))) return 'no';
   const how = byName(dropped, book);
   const hinted = how === 'no' && sameBook({ names: dropped.hints ?? [] }, { names: namesOf(book) }) === 'sure';
-  if (hinted) return 'maybe';
+  if (hinted || (how === 'sure' && dropped.isDoubtful)) return 'maybe';
   // Names are compared by their sound, so a translation can look like the book itself.
   if (how === 'sure' && !dropped.names.some(({ title }) => isCyrillic(title) === isCyrillic(book.title))) return 'maybe';
   const [spoken, written] = [languageOf(dropped.language), languageOf(book.language)];

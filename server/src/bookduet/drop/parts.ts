@@ -44,26 +44,60 @@ export const isALaterOne = (more: string) => /^\s*[([]?\s*(?!0*1(?!\d))\d+\s*(?:
 export const isOfASeries = (more: string) => OF_A_SERIES.test(more);
 const OF_A_SERIES = /^[^\p{L}\d]*(?:trilogy|saga|chronicles|series|cycle|трилогия|сага|хроники|серия|цикл)[^\p{L}\d]*$/iu;
 
-/** Whether the volume in the name of a file is one of this title: "Author - Overlord Vol 2", but not "Overlord Vol 2 - The Dark Warrior" for the latter. */
-export function isVolumeOf(title: string, file: string, author: string): boolean {
-  const words = (text: string) =>
-    ` ${
-      text
-        .toLowerCase()
-        .match(/[\p{L}\d]+/gu)
-        ?.join(' ') ?? ''
-    } `;
-  const before = words(file.slice(0, Math.max(0, file.search(VOLUME))));
-  const by = `${words(`by ${author}`)}`;
-  const wanted = words(
-    title
-      .split(/\s+/)
-      .filter((word, at) => at === 0 || !isOfASeries(word))
-      .join(' '),
-  );
-  return (
-    wanted.trim() !== '' && (before.endsWith(wanted) || (author !== '' && before.endsWith(by) && before.slice(0, 1 - by.length).endsWith(wanted)))
-  );
+const END = '(?![\\p{L}\\d])';
+/** "Vol. 2", "Book Two", "Том 2", "кн.2", "2 том" */
+const CALLED = `(?:vol|volume|v|book|bk|том|т|книга|кн)\\.?[\\s_-]*(?!${ONE})${COUNT}|(?!0*1\\D)\\d{1,2}(?:-?[йя])?[\\s_]+(?:том|книга)${END}`;
+/** Not "64 kbps", "10 hours", "50th", "1 of 2", "01-16" or "Copy 2". */
+const BARE =
+  '(?<!\\d\\s*[-.,\\u2013]\\s*|(?:of|из|copy|копия)[\\s_]*)(?:(?!0*1(?!\\d))\\d{1,2}(?![.,]\\d)(?![\\s_]*(?:k|kb|kbps|kbit|кбит|h|hours?|hrs?|min|ч|час(?:а|ов)?|мин|cds?|dis[ck]s?|of|из)(?!\\p{L}))' +
+  `|[ivx]{2,}|[vx])${END}`;
+/** "01-16" */
+const RANGE = /(?<!\d)\d{1,3}\s*[-\u2013]\s*\d{1,3}(?!\d)/g;
+const LATER_ONES = new RegExp(`(?<![\\p{L}\\d])(?:(${CALLED})|${BARE})`, 'giu');
+
+export interface Volume {
+  /** "Vol. 2", "2" */
+  number: string;
+  /** Whether it stands right behind the title, so that it surely is one of this title. */
+  isNext: boolean;
+}
+
+/**
+ * The number of a later volume in the name of a file, when it may be one of this title: "Overlord 2 - The Dark Warrior" is one of Overlord.
+ * "Red Rising 2 - Golden Son", "Red Rising 2" and "Golden Son (Red Rising, Book 2)" are all of Golden Son.
+ */
+export function volumeOf(title: string, file: string, author: string): Volume | null {
+  const name = withoutParts(file.replace(RANGE, ' '));
+  const [known, by] = [wordsOf(title), new Set(wordsOf(author))];
+  const wanted = wordsOf(title.replace(/\s+\S+/g, (word) => (isOfASeries(word) ? '' : word)));
+  for (const found of name.matchAll(LATER_ONES)) {
+    const number = found[0].trim();
+    if (known.includes(wordsOf(number).at(-1)!)) continue;
+    const before = name.slice(0, found.index);
+    const after = name.slice(found.index + found[0].length);
+    const bracket = /[([][^)\]]*$/.exec(before);
+    // A second copy.
+    if (/^[1-9]$/.test(number) && bracket?.[0] === '(' && /^\)\s*$/.test(after)) continue;
+    const ofAnother = bracket && wordsOf(bracket[0]).length > 0 && !has(bracket[0], wanted);
+    if (has(before, wanted)) {
+      if (ofAnother) continue;
+      const behind = wordsOf(before).slice(lastOf(before, wanted) + wanted.length);
+      // "Golden Son, Book 2" mostly is Golden Son, the second of its series.
+      return { number, isNext: !/^(?:b|кн)/i.test(number) && behind.every((word) => by.has(word) || word === 'by') };
+    }
+    // "02 - Golden Son" is in a list, but "Vol. 2" with only the author before it must be of what its tags say.
+    const isFirst = !wordsOf(before).some((word) => !by.has(word));
+    if (isFirst && (found[1] || (/\d/.test(number) && !has(after, wanted)))) return { number, isNext: false };
+  }
+  return null;
+}
+
+const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\d]+/gu) ?? [];
+const has = (text: string, wanted: readonly string[]) => lastOf(text, wanted) >= 0;
+
+function lastOf(text: string, wanted: readonly string[]): number {
+  const words = wordsOf(text);
+  return wanted.length === 0 ? -1 : words.findLastIndex((_, at) => wanted.every((word, n) => words[at + n] === word));
 }
 
 export const withoutParts = (text: string) => text.replace(PART, ' ');

@@ -1,5 +1,5 @@
 import { titlesAlike, type Name } from '../works/names';
-import { isALaterOne, isOfAChapter, isOfASeries, isVolumeOf, saysNothingNew, uncounted, volumeIn, withoutVolumes } from './parts';
+import { isALaterOne, isOfAChapter, isOfASeries, saysNothingNew, uncounted, volumeIn, volumeOf, withoutVolumes } from './parts';
 
 /** What there is to know a recording by. */
 interface Given {
@@ -29,6 +29,8 @@ export interface Recording {
   /** Names that may be of its series: enough to ask, and not to be sure. */
   hints: Name[];
   shop: Shop | null;
+  /** Its file may be of a later volume that its tags don't name, so it is never sure what book it is of. */
+  isDoubtful: boolean;
 }
 
 const IN_BRACKETS = /\s*[([][^)\]]*[)\]]/g;
@@ -57,9 +59,12 @@ export function recordingOf(given: Given): Recording {
   if (titles.length === 0) titles.push(place.title);
   // "Overlord, Vol. 2.m4b" may be tagged as "Overlord".
   const named = given.file.replace(/\.[^.]+$/, '');
-  const isOfIt = (title: string) => isVolumeOf(title, named, author) || titlesAlike(withoutVolumes(named), title) === 'sure';
-  const isSaid = titles.some((title) => volumeIn(title) || shopName(title) || !isOfIt(title));
-  const volume = given.alone && !isSaid ? volumeIn(named) : '';
+  const isKnown = !given.alone || titles.some((title) => volumeIn(title) || shopName(title));
+  const later = isKnown ? [] : titles.flatMap((title) => volumeOf(title, named, author) ?? []);
+  const next = later.find(({ isNext }) => isNext);
+  const isOfIt = next || titles.some((title) => titlesAlike(withoutVolumes(named), title) === 'sure');
+  const volume = isKnown || !isOfIt ? '' : volumeIn(named) || (next ?? later[0])?.number;
+  const isDoubtful = !volume && later.length > 0;
   if (volume) {
     series.push(...titles);
     titles.splice(0, titles.length, ...titles.map((title) => `${title}, ${volume}`));
@@ -67,7 +72,7 @@ export function recordingOf(given: Given): Recording {
   const by = author || place.author;
   const byThem = (all: string[]) => [...new Set(all)].map((title) => ({ title, author: by }));
   const shop = titles.map(shopName).find(Boolean) ?? null;
-  return { title: shop?.name ?? titles[0], author: by, names: byThem(titles), hints: byThem(series), shop };
+  return { title: shop?.name ?? titles[0], author: by, names: byThem(titles), hints: byThem(series), shop, isDoubtful };
 }
 
 const bare = (title: string) => title.replace(UNABRIDGED, '').replace(ON_DISC, '').replace(UNABRIDGED, '').trim() || title;

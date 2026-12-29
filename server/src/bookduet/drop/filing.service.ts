@@ -279,7 +279,7 @@ export class FilingService {
       const { title, authors } = row.embeddedMetadata ?? {};
       const named = title ? { title, author: authors?.join('; ') ?? '' } : null;
       return named
-        ? { shop: null, names: [named], hints: [], ...named }
+        ? { shop: null, names: [named], hints: [], isDoubtful: false, ...named }
         : recordingOf({ album: null, title: null, author: null, file, folder: null, alone: true });
     }
     const tags = await tagsOf(row.absolutePath, this.tools.ffprobePath);

@@ -92,11 +92,101 @@ describe('Finding the book of a recording', () => {
     ['Overlord', null, '02 - Overlord Vol 2.m4b', 'asked'],
     ['Overlord', 'Overlord', 'Some Author. Overlord. Том 2.m4b', 'asked'],
     ['Overlord', null, 'Overlord by Some Author Vol 2.m4b', 'asked'],
+    ['Overlord (Light Novel)', 'Overlord', 'Overlord Vol 2.m4b', 'asked'],
     ['Overlord Series', null, 'Overlord, Vol. 2.m4b', 'own'],
     ['Overlord Series', 'Overlord', 'Overlord Vol 2 - The Dark Warrior.m4b', 'asked'],
   ])('does not take album %s and title %s for the first volume when the file is %s: %s', (album, title, file, how) => {
     const called = recordingOf({ album, title, author: 'Some Author', file, folder: null, alone: true });
     expect(decide({ ...called, formats: ['m4b'] }, [inLibrary('Overlord', 'Some Author')]).how).toBe(how);
+  });
+
+  it.each([
+    'Overlord Light Novel Vol 2',
+    'Overlord Series Vol 2',
+    'Overlord - Some Author - Vol 2',
+    'Overlord by S. Author Vol 2',
+    'Some Author - Overlord (2015) Vol 2',
+    'Vol. 2 - The Dark Warrior',
+    'Some Author - Vol 2 - Overlord',
+    'Overlord Book 2',
+    'Overlord, Book Two (Unabridged)',
+    'Overlord 2',
+    'Overlord 02 - The Dark Warrior',
+    'Overlord #2',
+    'Overlord (Vol. 2)',
+    'Overlord II',
+    'Overlord_2',
+    'Overlord ii',
+    'Overlord (02) - The Dark Warrior',
+    'Overlord [02]',
+    'Overlord v2',
+    'Overlord 2. The Dark Warrior',
+    'Overlord 2, The Dark Warrior',
+    'Overlord 2 The Dark Warrior',
+    'Overlord_2_The_Dark_Warrior',
+    'Overlord 2 Unabridged',
+    'Overlord 2 64kbps',
+    '02 - The Dark Warrior',
+    'The Dark Warrior (Overlord, Book 2)',
+    'Some Author - [Overlord 2] - The Dark Warrior',
+    'Author Some - Том 2 - Overlord',
+    'Overlord т.2',
+    'Overlord Кн.2',
+    'Overlord. 2 том',
+  ])('asks whether %s is Overlord when its tags name no volume', (name) => {
+    const called = recordingOf({ album: 'Overlord', title: null, author: 'Some Author', file: `${name}.m4b`, folder: null, alone: true });
+    expect(decide({ ...called, formats: ['m4b'] }, [inLibrary('Overlord', 'Some Author')]).how).toBe('asked');
+  });
+
+  it.each([
+    ['Golden Son', 'Red Rising Vol 2 - Golden Son'],
+    ['Golden Son', 'Red Rising 2 - Golden Son'],
+    ['Golden Son', '02 - Golden Son'],
+    ['Golden Son', 'Golden Son (Red Rising, Book 2)'],
+    ['Golden Son', 'Golden Son 64 kbps'],
+    ['Golden Son', 'Golden Son 2015'],
+    ['Golden Son', 'Golden Son (2)'],
+    ['Golden Son', 'Golden Son - Copy 2'],
+    ['Golden Son', 'Golden Son 1 of 2'],
+    ['Golden Son', 'Golden Son 01-16'],
+    ['Golden Son', 'Golden Son Disc 1-16'],
+    ['Golden Son', 'Golden Son [CD 1-16]'],
+    ['Golden Son', 'Golden Son 16 CDs'],
+    ['Golden Son', 'Golden Son 15 ч'],
+    ['Golden Son', 'Golden Son 64 kbit'],
+    ['Golden Son', 'Golden Son 2015-03-12'],
+    ['Golden Son', 'Golden Son (Red Rising 2)'],
+    ['Golden Son', 'Golden Son 10 hours'],
+    ['Golden Son', 'Red Rising II'],
+    ['Season of Storms', 'SeasonofStorms_Book6_ep7'],
+    ['Golden Son', 'Golden Son Book 1'],
+    ['Catch 22', 'Catch 22'],
+    ['Malcolm X', 'Some Author - Malcolm X'],
+    ['Overlord 2', 'Overlord, Vol 2'],
+  ])('is sure of %s when its file is %s', (title, name) => {
+    const called = recordingOf({ album: title, title: null, author: 'Some Author', file: `${name}.m4b`, folder: null, alone: true });
+    expect(called.title).toBe(title);
+    expect(decide({ ...called, formats: ['m4b'] }, [inLibrary(title, 'Some Author')]).how).toBe('joined');
+  });
+
+  it.each([
+    ['Golden Son - Red Rising 2', 'Golden Son'],
+    ['Golden Son, Book Two', 'Golden Son'],
+    ['Golden Son_ Book II of the Red Rising Trilogy', 'Golden Son'],
+    ['Golden Son. Книга вторая', 'Golden Son'],
+    ['Golden Son 2 - Red Rising', 'Golden Son, 2'],
+    ['Golden Son, Vol. 2', 'Golden Son, Vol. 2'],
+  ])('files %s as %s, whatever is asked', (name, title) => {
+    const called = recordingOf({ album: 'Golden Son', title: null, author: 'Some Author', file: `${name}.m4b`, folder: null, alone: true });
+    expect(called.title).toBe(title);
+    expect(decide({ ...called, formats: ['m4b'] }, [inLibrary('Golden Son', 'Some Author')]).how).toBe('asked');
+  });
+
+  it('reads a very long name in no time', () => {
+    const file = `${'Overlord 2 ([v x '.repeat(400)}.m4b`;
+    const start = performance.now();
+    recordingOf({ album: 'Overlord', title: 'Overlord', author: 'Some Author', file, folder: null, alone: true });
+    expect(performance.now() - start).toBeLessThan(1_000);
   });
 
   it('tells volumes apart by the names of their files when their tags do not', () => {
@@ -113,6 +203,12 @@ describe('Finding the book of a recording', () => {
       return decide({ ...called, formats: ['m4b'] }, books);
     });
     expect(found).toEqual([1, 2, 3].map((bookId) => ({ how: 'joined', bookId })));
+  });
+
+  it.each(['Overlord 2', 'Overlord II', 'Overlord #2'])('finds the second volume in the library by %s alone', (name) => {
+    const called = recordingOf({ album: 'Overlord', title: null, author: 'Some Author', file: `${name}.m4b`, folder: null, alone: true });
+    const books = ['Overlord', name.replace('#', ''), 'Overlord 3'].map((title) => inLibrary(title, 'Some Author'));
+    expect(decide({ ...called, formats: ['m4b'] }, books)).toEqual({ how: 'joined', bookId: books[1].id });
   });
 
   it('is sure when the series of the book is only in its details', () => {
