@@ -19,8 +19,8 @@ import { causeOf, DropFault, EVENT, reasonOf } from './fault';
 import { FilingService } from './filing.service';
 import { markOf, whileFailing } from './marks';
 import { overlap, settledFolders, type Folder, type Found } from './folders';
-import { booksOf, nameOfAll, type AudioFile } from './grouping';
-import { moveTo, mustBeMovable } from './moving';
+import { booksOf, mayBelong, type AudioFile } from './grouping';
+import { isThere, moveTo, mustBeMovable } from './moving';
 import { Patience } from './patience';
 import { tagsOf, type Tags } from './tags';
 import { whyUseless } from './texts';
@@ -53,8 +53,8 @@ export class DropService {
   async target(): Promise<Target | DropProblem> {
     const [all, chosen, folders] = await Promise.all([this.repository.libraries(), this.repository.chosen(), this.repository.folders()]);
     const target = theOne(all, chosen);
-    if (!target) return 'library';
     if ([this.storage.bookDockPath, ...folders].some((path) => overlap(this.config.path, path))) return 'inside';
+    if (!target) return 'library';
     const isWritable = await access(target.path, constants.W_OK).then(
       () => true,
       () => false,
@@ -75,8 +75,10 @@ export class DropService {
         if (target !== 'inside') await mkdir(this.config.path, { recursive: true });
         if (typeof target === 'string') return;
         let taken = 0;
-        for (const folder of await settledFolders(this.config.path, now)) {
-          if (taken < AT_ONCE) await this.trying(`${folder.path}/`, now, async () => void (taken += await this.take(folder, target, now)));
+        const folders = await settledFolders(this.config.path, now);
+        const isNew = await this.newOnes(folders);
+        for (const folder of folders) {
+          if (taken < AT_ONCE) await this.trying(`${folder.path}/`, now, async () => void (taken += await this.take(folder, isNew, target, now)));
         }
         await this.filing.fileAll(target, now);
       });
@@ -96,12 +98,20 @@ export class DropService {
     }
   }
 
-  /** Claims the books of a folder, and has BookOrbit read them. How many there were. */
-  private async take(folder: Folder, target: Target, now: number): Promise<number> {
-    const all = [...folder.texts, ...folder.audio, ...folder.wrapped];
+  private async newOnes(folders: readonly Folder[]): Promise<(file: Found) => boolean> {
+    const all = folders.flatMap(({ texts, audio, wrapped }) => [...texts, ...audio, ...wrapped]);
     const [claimed, told] = await Promise.all([this.dock.findClaimedPaths(all.map((file) => file.path)), this.repository.told(all.map(markOf))]);
-    const isNew = (file: Found) => !claimed.has(file.path) && !told.has(markOf(file));
-    for (const file of folder.wrapped.filter(isNew)) await this.opening(file, now, () => this.unwrap(file));
+    return (file) => !claimed.has(file.path) && !told.has(markOf(file));
+  }
+
+  /** Claims the books of a folder, and has BookOrbit read them. How many there were. */
+  private async take(folder: Folder, isNew: (file: Found) => boolean, target: Target, now: number): Promise<number> {
+    // Not known yet, as they can't be opened or were unwrapped just now.
+    const unread: string[] = [];
+    for (const file of folder.wrapped.filter(isNew)) {
+      const how = await this.opening(file, now, () => this.unwrap(file));
+      if (how === 'unwrapped' || (!how && !(await isThere(unwrapped(file), null)))) unread.push(file.path);
+    }
     let taken = 0;
     for (const file of folder.texts.filter(isNew)) {
       const why = await this.opening(file, now, () => mustBeMovable(file.path).then(() => whyUseless(file.path, file.format)));
@@ -110,7 +120,6 @@ export class DropService {
       if (why !== undefined) taken++;
     }
     const audio: (AudioFile & Found)[] = [];
-    const unread: string[] = [];
     for (const file of folder.audio.filter(isNew)) {
       const tags = this.known.get(markOf(file)) ?? (await this.opening(file, now, () => tagsOf(file.path, this.tools.ffprobePath)));
       if (typeof tags === 'string') await this.tellUseless(file, tags);
@@ -121,9 +130,7 @@ export class DropService {
     }
     const loose = folder.path === this.config.path;
     const books = booksOf(audio, loose) as (AudioFile & Found)[][];
-    // Any book it may be a part of waits for a file that can't be opened: without tags nobody knows which.
-    const waits = (book: Found[]) => unread.some((path) => !loose || book.some((file) => nameOfAll(file.path) === nameOfAll(path)));
-    for (const book of books.filter((files) => !waits(files))) {
+    for (const book of books.filter((files) => !unread.some((path) => mayBelong(path, files, loose)))) {
       await this.claim(book, books.length === 1 && !loose ? folder.beside : [], target);
       for (const file of book) this.known.delete(markOf(file));
       taken++;
@@ -177,11 +184,15 @@ export class DropService {
   }
 
   /** An MP4 with nothing but sound is an M4B by another name. */
-  private async unwrap(file: Found): Promise<void> {
+  private async unwrap(file: Found): Promise<'unwrapped' | 'useless'> {
     const tags = await tagsOf(file.path, this.tools.ffprobePath);
-    if (typeof tags === 'string') return this.tellUseless(file, tags);
+    if (typeof tags === 'string') {
+      await this.tellUseless(file, tags);
+      return 'useless';
+    }
     try {
-      await moveTo(this.mover, file.path, `${file.path.slice(0, -extname(file.path).length)}.m4b`);
+      await moveTo(this.mover, file.path, unwrapped(file));
+      return 'unwrapped';
     } catch (error) {
       if (error instanceof UploadDestinationExistsError) throw new DropFault('beside', 'An M4B with this name is beside it');
       throw error;
@@ -200,4 +211,5 @@ export function theOne(libraries: readonly Target[], chosen: number | null): Tar
   return writable.find(({ id }) => id === chosen) ?? (chosen === null && writable.length === 1 ? writable[0] : null);
 }
 
+const unwrapped = (file: Found) => `${file.path.slice(0, -extname(file.path).length)}.m4b`;
 const unnamed = (file: Found) => ({ mark: markOf(file), title: basename(file.path), author: '' });

@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { vi } from 'vitest';
 import type { Drops } from '@bookorbit/types';
 
+import { drops } from '../../src/bookduet/db/schema';
 import { bookDockFiles, libraries } from '../../src/db/schema';
 import { AppSettingsService } from '../../src/modules/app-settings/app-settings.service';
 import { BookDockFinalizeService } from '../../src/modules/book-dock/book-dock-finalize.service';
@@ -47,6 +48,23 @@ describe('The drop folder, and what the owner can put right', () => {
     expect((await state()).recent).toMatchObject([{ title: 'Copied', how: 'joined' }]);
     await rm(world.inDrop('two.m4b'));
     expect((await state()).problems).toEqual([]);
+  }, 60_000);
+
+  it('lists a locked file before any number of second copies, and once when another takes its place', async () => {
+    const report = (n: number, how: 'locked' | 'there', name: string) => ({ mark: `${n} 1 ${world.inDrop(name)}`, title: name, author: '', how });
+    await writeFile(world.inDrop('Copy.m4b.x'), '');
+    await writeFile(world.inDrop('Bought.x'), '');
+    const copies = Array.from({ length: 250 }, (_, n) => `Copies/${n}.x`);
+    await mkdir(world.inDrop('Copies'));
+    for (const name of copies) await writeFile(world.inDrop(name), '');
+    await world.db.insert(drops).values([report(1, 'locked', 'Copy.m4b.x'), report(2, 'locked', 'Bought.x'), report(3, 'locked', 'Gone.x')]);
+    await world.db.insert(drops).values([report(4, 'there', 'Copy.m4b.x'), ...copies.map((name, n) => report(n, 'there', name))]);
+    const { problems } = await state();
+    expect(problems).toHaveLength(200);
+    expect(problems[0]).toMatchObject({ title: 'Bought.x', how: 'locked' });
+    expect(problems.filter(({ how }) => how === 'locked')).toHaveLength(1);
+    expect(await world.told('Gone.x')).toEqual([]);
+    for (const name of ['Copies', 'Copy.m4b.x', 'Bought.x']) await rm(world.inDrop(name), { recursive: true });
   }, 60_000);
 
   it('takes nothing it could only copy, and says so', async () => {

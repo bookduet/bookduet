@@ -42,6 +42,7 @@ export function people(authors: string): string[] {
 /** Titles that only look like it, best first. The author's own books come on top of these. */
 const MOST_ALIKE = 200;
 const MOST_BY_AUTHOR = 2_000;
+const AT_ONCE = 1_000;
 
 @Injectable()
 export class DropRepository {
@@ -185,12 +186,12 @@ export class DropRepository {
 
   /** Those that nothing more is done about. */
   async told(marks: readonly string[]): Promise<Set<string>> {
-    if (marks.length === 0) return new Set();
-    const rows = await this.db
-      .select({ mark: drops.mark })
-      .from(drops)
-      .where(and(inArray(drops.mark, [...marks]), ne(drops.how, 'failed')));
-    return new Set(rows.map((row) => row.mark));
+    const told = new Set<string>();
+    for (let from = 0; from < marks.length; from += AT_ONCE) {
+      const some = and(inArray(drops.mark, marks.slice(from, from + AT_ONCE)), ne(drops.how, 'failed'));
+      for (const { mark } of await this.db.select({ mark: drops.mark }).from(drops).where(some)) told.add(mark);
+    }
+    return told;
   }
 
   async tell(drop: NewDrop): Promise<void> {
@@ -198,6 +199,10 @@ export class DropRepository {
       .insert(drops)
       .values(drop)
       .onConflictDoUpdate({ target: drops.mark, set: { ...drop, at: new Date() } });
+  }
+
+  async forget(ids: readonly number[]): Promise<void> {
+    if (ids.length > 0) await this.db.delete(drops).where(inArray(drops.id, [...ids]));
   }
 
   async untell(mark: string): Promise<void> {

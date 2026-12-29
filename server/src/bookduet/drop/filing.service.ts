@@ -176,9 +176,10 @@ export class FilingService {
     const drop: NewDrop = { ...named, how, bookId: join?.bookId, otherId: how === 'asked' && 'bookId' in decision ? decision.bookId : null };
     try {
       const { allowedFormats } = target;
-      if (allowedFormats.length > 0 && !allowedFormats.includes(row.format ?? '')) throw new DropFault('format', 'The library takes no such files');
+      if (allowedFormats.length > 0 && !allowedFormats.some((format) => format.trim().toLowerCase() === row.format))
+        throw new DropFault('format', 'The library takes no such files');
       const moves = join ? await this.pathsInBook(row, target, files, join) : await this.pathsOfItsOwn(row, target, files, move);
-      await this.repository.moving({ dockFileId: id, files: moves, drop, isBack: false });
+      await this.repository.moving({ dockFileId: id, files: moves, drop, isBack: move?.isBack ?? false });
       if (join) await this.repository.withoutSidecars(id);
       const folderId = join?.libraryFolderId ?? target.folderId;
       const done = await this.finalize.finalizeManagedFile(id, { libraryId: target.id, folderId, ...(join && { joinBook: join }) });

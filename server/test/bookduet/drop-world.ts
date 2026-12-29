@@ -41,9 +41,12 @@ export async function createDropWorld() {
   const { createWorld } = await import('./world');
   const { DropService: Service } = await import('../../src/bookduet/drop/drop.service');
   const world = await createWorld({ realMetadata: true });
-  // Other tests may have used the same database.
-  await world.db.delete(bookDockFiles);
-  await world.db.delete(libraries);
+  // Other tests use the same database.
+  const empty = async () => {
+    await world.db.delete(bookDockFiles);
+    await world.db.delete(libraries);
+  };
+  await empty();
   const service = world.app.get(Service, { strict: false });
   const { MetadataFetchPipeline } = await import('../../src/modules/metadata-fetch/metadata-fetch-pipeline');
   const online = { sources: {}, providerIds: {}, diagnostics: {}, cache: {} };
@@ -119,6 +122,7 @@ export async function createDropWorld() {
     );
   };
   const close = async () => {
+    await empty();
     await world.close();
     vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true });

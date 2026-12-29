@@ -32,8 +32,18 @@ const A_MOMENT = 2;
 /** A whole volume is mostly a book of its own. */
 const volumeOf = (file: AudioFile) => (isLong(file) ? plain(volumeIn(file.title ?? '') || volumeIn(stem(file))) : '');
 /** What the files of one book have in common in their names. */
-export const nameOfAll = (path: string) => unnumbered(stem({ path }));
+const nameOfAll = (path: string) => unnumbered(stem({ path }));
 const isLong = (file: AudioFile) => file.seconds >= A_BOOK;
+
+/**
+ * Whether a file that can't be opened yet may be a part of this book: without its tags only the names can tell.
+ * Files that lie in a folder together and aren't long are chapters, whatever they are called.
+ */
+export function mayBelong(path: string, book: readonly AudioFile[], loose: boolean): boolean {
+  const isNumbered = (name: string) => /^\d{1,3}(?!\d)/.test(stem({ path: name }));
+  const isLikeIt = (file: AudioFile) => nameOfAll(file.path) === nameOfAll(path) || (isNumbered(file.path) && isNumbered(path));
+  return book.some(isLikeIt) || (!loose && !book.every(isLong));
+}
 
 /** The files of one folder as books, each with its files in order. BookOrbit takes all audio in a folder for one book. */
 export function booksOf(files: readonly AudioFile[], loose = false): AudioFile[][] {

@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
 import { chmod, copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { eq } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
 import { vi } from 'vitest';
 import type { Drops } from '@bookorbit/types';
 
 import { dropMoves, drops } from '../../src/bookduet/db/schema';
 import { DropRepository, type Move } from '../../src/bookduet/drop/drop.repository';
-import { bookMetadata, books, scanJobs } from '../../src/db/schema';
+import { bookDockFiles, bookMetadata, books, scanJobs } from '../../src/db/schema';
 import { BookDockFinalizeService } from '../../src/modules/book-dock/book-dock-finalize.service';
 import { triggerAndWaitForLibraryScan } from '../e2e/app-harness';
 import { createDropWorld, SAMPLES, type DropWorld } from './drop-world';
@@ -104,6 +104,8 @@ describe('The drop folder, when it has to try again', () => {
         await moving(move);
         for (const { from, to } of move.files.slice(0, 2)) await rename(to, from);
         spy.mockRestore();
+        // And once it is up again, something else is in the way for a while.
+        vi.spyOn(finalizer(), 'finalizeManagedFile').mockResolvedValueOnce({ success: false } as never);
         throw new Error('stopped again');
       }) as never);
     };
@@ -137,6 +139,12 @@ describe('The drop folder, when it has to try again', () => {
       foretold = (await world.db.select().from(dropMoves))[0].files.map((file) => file.to);
       return finalize(...given);
     }) as never);
+    await world.sweep();
+    // The clock of these tests runs ahead, so nothing but this waits for the sites.
+    await vi.waitFor(async () => {
+      const [row] = await world.db.select().from(bookDockFiles).where(like(bookDockFiles.absolutePath, '%Ninth Wave%'));
+      expect(row).toMatchObject({ status: 'ready', fetchedMetadata: { seriesName: 'Waves' } });
+    }, 10_000);
     await until(async () => expect(await world.told('Ninth Wave')).toMatchObject([{ how: 'own' }]));
     spy.mockRestore();
     expect(await world.filesOf((await world.told('Ninth Wave'))[0].bookId!)).toEqual(foretold);
@@ -166,6 +174,14 @@ describe('The drop folder, when it has to try again', () => {
     await chmod(world.inDrop('Whole Only/02.mp3'), 0o644);
     await until(async () => expect(await world.told('Whole Only')).toMatchObject([{ how: 'own' }]));
     expect(await world.filesOf((await world.told('Whole Only'))[0].bookId!)).toHaveLength(3);
+  }, 60_000);
+
+  it('waits for the other part when that is an MP4', async () => {
+    const [one, two] = ['m4b', 'mp4'].map((format, n) => world.inDrop(`Mixed/Mixed - Part ${n + 1}.${format}`));
+    await world.record(one, { album: 'Mixed', artist: 'Some Author' }, 300, 4);
+    await world.record(two, { album: 'Mixed', artist: 'Some Author' }, 400, 8);
+    await until(async () => expect(await world.told('Mixed')).toMatchObject([{ how: 'own' }]));
+    expect(await world.filesOf((await world.told('Mixed'))[0].bookId!)).toHaveLength(2);
   }, 60_000);
 
   it.each(['Long Story/', ''])(
@@ -220,11 +236,12 @@ describe('The drop folder, when it has to try again', () => {
     await world.shelve('Two Answers At Once', 'Dennis Taylor');
     await world.record(world.inDrop('two.m4b'), { album: 'Two Answers At Once', artist: 'Ray Porter' }, 800);
     await until(async () => expect((await state()).waiting).toBe(1));
-    const [{ id, other }] = (await state()).questions;
+    const [{ id, dropped, other }] = (await state()).questions;
     const answers = await Promise.all([true, false].map((same) => world.ask('POST', `drops/questions/${id}`, { same })));
-    expect(answers.map(({ status }) => status)).toEqual([204, 409]);
+    expect(answers.map(({ status }) => status).sort()).toEqual([204, 409]);
+    const isSame = answers[0].status === 204;
     const [row] = await world.db.select().from(drops).where(eq(drops.id, id));
-    expect(row).toMatchObject({ how: 'joined' });
-    expect((await state()).recent.find((each) => each.id === id)).toMatchObject({ how: 'joined', bookId: other.id });
+    expect(row).toMatchObject({ how: isSame ? 'joined' : 'own' });
+    expect((await state()).recent.find((each) => each.id === id)).toMatchObject({ how: row.how, bookId: isSame ? other.id : dropped.id });
   }, 60_000);
 });

@@ -13,7 +13,6 @@ import { isThere } from './moving';
 
 const MOST = 50;
 const MOST_PROBLEMS = 200;
-/** Some of these are gone from the folder by now. */
 const MOST_LOOKED_AT = 2_000;
 /** On the same disk it takes a moment. A longer one goes on by itself, and the question goes away with it. */
 const LONGEST = 20_000;
@@ -34,13 +33,14 @@ export class OwnerService {
 
   async get(user: RequestUser): Promise<Drops> {
     mustOwn(user);
-    const [target, all, chosen, { questions, waiting }, recent, problems] = await Promise.all([
+    const [target, all, chosen, { questions, waiting }, recent, faults, copies] = await Promise.all([
       this.drops.target(),
       this.repository.libraries(),
       this.repository.chosen(),
       this.repository.questions(MOST),
       this.repository.reports(['joined', 'own', 'asked'], MOST),
-      this.repository.reports(['there', 'failed', 'broken', 'locked'], MOST_LOOKED_AT),
+      this.repository.reports(['failed', 'broken', 'locked'], MOST_LOOKED_AT),
+      this.repository.reports(['there'], MOST_LOOKED_AT),
     ]);
     const libraries = all.filter((library) => !library.readOnly).map(({ id, name }) => ({ id, name }));
     const one = theOne(all, chosen);
@@ -52,9 +52,21 @@ export class OwnerService {
       libraries,
       questions,
       waiting,
-      problems: (await stillThere(problems)).slice(0, MOST_PROBLEMS),
+      problems: (await this.stillThere([...faults, ...copies])).slice(0, MOST_PROBLEMS),
       recent: recent.map(shown),
     };
+  }
+
+  /** Whoever took a file out of the folder, or put another in its place, knows about the old one. */
+  private async stillThere(problems: readonly Marked[]): Promise<DropReport[]> {
+    const newest = new Map<string, Marked>();
+    for (const each of problems) if (each.id > (newest.get(pathOf(each.mark))?.id ?? 0)) newest.set(pathOf(each.mark), each);
+    const are = await Promise.all(
+      problems.map(async (each) => newest.get(pathOf(each.mark)) === each && (await isThere(pathOf(each.mark), null).catch(() => true))),
+    );
+    // Otherwise, a great many of them would hide those that are there.
+    await this.repository.forget(problems.filter((_, at) => !are[at]).map(({ id }) => id));
+    return problems.filter((_, at) => are[at]).map(shown);
   }
 
   async choose(user: RequestUser, libraryId: number): Promise<void> {
@@ -101,12 +113,6 @@ const inProgress = () => new ConflictException({ message: 'The two books are sti
 
 type Marked = DropReport & { mark: string };
 const shown = ({ id, at, title, author, how, bookId, why }: Marked): DropReport => ({ id, at, title, author, how, bookId, why });
-
-/** Whoever took a file out of the folder knows about it. */
-async function stillThere(problems: readonly Marked[]): Promise<DropReport[]> {
-  const are = await Promise.all(problems.map(({ mark }) => isThere(pathOf(mark), null).catch(() => true)));
-  return problems.filter((_, at) => are[at]).map(shown);
-}
 
 function mustOwn(user: RequestUser): void {
   if (!user.isSuperuser) throw new ForbiddenException('Only the owner of the server can sort dropped books');

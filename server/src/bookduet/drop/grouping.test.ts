@@ -1,4 +1,4 @@
-import { booksOf, type AudioFile } from './grouping';
+import { booksOf, mayBelong, type AudioFile } from './grouping';
 
 const file = (path: string, album: string | null = null, minutes = 60, title: string | null = null): AudioFile => ({
   path,
@@ -132,5 +132,14 @@ describe('Audio files of one folder, told apart as books', () => {
 
   it('does not join loose M4Bs over a number in their names', () => {
     expect(paths([file('12 Angry Men.m4b', null, 118), file('3 Little Pigs.m4b', null, 10)], true)).toHaveLength(2);
+  });
+
+  it('has a book wait only for a file that may be its own', () => {
+    const waits = (path: string, book: string, minutes: number, loose: boolean) => mayBelong(path, [file(book, 'Any', minutes)], loose);
+    expect(waits('Dune - Part 2.mp4', 'Dune - Part 1.m4b', 500, true)).toBe(true);
+    expect(waits('02 - Storm.mp3', '01 - Intro.mp3', 20, true)).toBe(true);
+    expect(waits('x/Storm.mp3', 'x/Intro.mp3', 20, false)).toBe(true);
+    expect(waits('x/Maple.m4b', 'x/Birch.m4b', 500, false)).toBe(false);
+    expect(waits('Maple.mp3', 'Birch.mp3', 20, true)).toBe(false);
   });
 });
