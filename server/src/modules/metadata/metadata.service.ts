@@ -56,6 +56,7 @@ import { probeAudioChapters, probeAudioFile, type AudioChapterProbe, type AudioF
 import type { FormatExtractOptions, ParsedBookData } from './extractors/format-extractor.interface';
 import { METADATA_AUDIO_FORMATS, MetadataExtractionService } from './metadata-extraction.service';
 import { openCoverImage, withoutPngText } from './lib/cover';
+import { isbnThatFits } from './lib/isbn-detect';
 import { MetadataEventsService, METADATA_AUTHORS_REPLACED } from './metadata-events.service';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import type { BookCoverOrigin } from '../book-cover-store/book-cover-store.repository';
@@ -1425,8 +1426,8 @@ export class MetadataService {
       title: data.title,
       subtitle: data.subtitle,
       description: data.description,
-      isbn10: data.isbn10 ? data.isbn10.replace(/[^0-9Xx]/g, '') : data.isbn10,
-      isbn13: data.isbn13 ? data.isbn13.replace(/[^0-9]/g, '') : data.isbn13,
+      isbn10: data.isbn10 ? isbnThatFits(data.isbn10.replace(/[^0-9Xx]/g, ''), data.isbn10, 10) : data.isbn10,
+      isbn13: data.isbn13 ? isbnThatFits(data.isbn13.replace(/[^0-9]/g, ''), data.isbn13, 13) : data.isbn13,
       publisher: normalizeMetadataText(data.publisher),
       publishedDate: data.publishedDate,
       publishedYear: data.publishedYear,

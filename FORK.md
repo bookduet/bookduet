@@ -31,6 +31,7 @@ The server stays at the root so upstream updates merge without moving files. Kee
 - `server/src/app.module.ts`: an import and a line for `BookduetModule`.
 - `server/nest-cli.json`, `server/nest-cli.dev.json`: a line that copies our migrations into the build.
 - `server/src/common/utils/log-url.utils.ts` and its test: what a reader asks `/api/v1/bookduet/` stays out of the log.
+- `server/src/modules/metadata/metadata.service.ts` and its test, `lib/isbn-detect.ts`: a file that lists several ISBNs keeps its title, author and other details.
 - `server/test/authorization-matrix.e2e-spec.ts`: leaves out our addresses, which our own tests cover.
 - `server/test/e2e/app-harness.ts`: a line, so that a route's own limit for what it is sent counts in tests as in the real server.
 - `packages/types/src/index.ts`: a line for our types. `server/.env.example`: two for `BOOKDUET_DROP_PATH`.

@@ -1640,6 +1640,19 @@ describe('MetadataService', () => {
     expect(embedder.embedBook).toHaveBeenCalledWith(22);
   });
 
+  it.each([
+    ['ISBN 978-5-17-074044-4, 978-5-271-36348-1', '9785170740444'],
+    ['5-04-004894-7, 5-04-003956-6', null],
+    ['5-04-004894-7', '5040048947'],
+  ])('a file whose ISBN field reads "%s" keeps its other details', async (field, isbn13) => {
+    const { db, updateSet } = makeDb();
+    mockParsePdfFile.mockResolvedValue({ title: 'Title', isbn13: field, authors: [], narrators: [], genres: [], tags: [] } as never);
+
+    await makeService(db).extractAndSave(22, '/tmp/book.pdf', 'pdf');
+
+    expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({ title: 'Title', isbn13 }));
+  });
+
   describe('name lists from a file read', () => {
     function stubPdfWithRelations() {
       mockParsePdfFile.mockResolvedValue({

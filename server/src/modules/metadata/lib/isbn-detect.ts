@@ -222,6 +222,12 @@ export function pickSingleIsbn(hits: IsbnHit[]): IsbnResult {
   };
 }
 
+/** A file's ISBN field may list several, and all of them together don't fit the column: the first then stands for the book. */
+export function isbnThatFits(digits: string, field: string, kind: 10 | 13): string | null {
+  if (digits.length <= kind) return digits;
+  return findIsbnInText(field).find((hit) => hit.kind === kind)?.value ?? null;
+}
+
 /** Labeled hits as choices for a person, one per ISBN in the order the book prints them. */
 export function toIsbnCandidates(hits: IsbnHit[]): BookIsbnCandidate[] {
   const byIsbn = new Map<string, BookIsbnCandidate>();
