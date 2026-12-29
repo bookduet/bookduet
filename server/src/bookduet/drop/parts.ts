@@ -24,8 +24,21 @@ const LATER = new RegExp(
   'iu',
 );
 
-/** Behind the name of a book: ", Vol. 2" and " - Part Two" make it another one, " - Chapter 1", " - 1965" and ", Part 1 of 2" don't. */
-export const isLaterPart = (more: string) => LATER.test(more);
+/** "1965", "64 kbps", "50th Anniversary Edition", "Book 1", "Part 1 of 2" */
+const NOTHING_NEW = new RegExp(
+  `^(?:\\d{4}|\\d+\\s*kb\\p{L}*(?:/s)?|(?:.*\\P{L})?(?:edition|издание)|(?:un)?abridged|audiobook|аудиокнига|` +
+    `(?:\\p{L}+\\.?)\\s*${ONE}${OF_ALL})$`,
+  'iu',
+);
+
+/** Whether what stands behind the name of a book says nothing of another one, as "Dune - Dune Messiah" and "Foundation, Vol. 2" do. */
+export function saysNothingNew(more: string): boolean {
+  const said = more.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, '');
+  return said === '' || NOTHING_NEW.test(said) || (isOfAChapter(said) && !LATER.test(more));
+}
+
+/** " (2 of 3)" */
+export const isALaterOne = (more: string) => /^\s*[([]?\s*(?!0*1(?!\d))\d+\s*(?:of|из|\/)\s*\d+\s*[)\]]?\s*$/iu.test(more);
 
 export const withoutParts = (text: string) => text.replace(PART, ' ');
 

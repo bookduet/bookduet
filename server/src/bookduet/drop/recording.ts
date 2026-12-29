@@ -1,5 +1,5 @@
 import { titlesAlike, type Name } from '../works/names';
-import { isLaterPart, isOfAChapter, uncounted } from './parts';
+import { isALaterOne, isOfAChapter, saysNothingNew, uncounted } from './parts';
 
 /** What there is to know a recording by. */
 interface Given {
@@ -51,7 +51,9 @@ export function recordingOf(given: Given): Recording {
   const [album, tagged, author] = [given.album, given.title, given.author].map((text) => bare(readable(text ?? '').trim()));
   const place = fromPath(given.folder ?? given.file.replace(/\.[^.]+$/, ''));
   const own = given.alone && !isOfAChapter(tagged) ? tagged : '';
-  const [titles, series] = own && album && !areSame(album, own, author) ? [[own], [album]] : [[album, own].filter(Boolean), []];
+  // Of an album and a title that aren't the same, the longer one says which book it is when it begins with the other.
+  const apart = album.toLowerCase().startsWith(own.toLowerCase()) ? [[album], [own]] : [[own], [album]];
+  const [titles, series] = own && album && !areSame(album, own, author) ? apart : [[album, own].filter(Boolean), []];
   if (titles.length === 0) titles.push(place.title);
   const by = author || place.author;
   const named = (all: string[]) => [...new Set(all)].map((title) => ({ title, author: by }));
@@ -64,10 +66,11 @@ const bare = (title: string) => title.replace(UNABRIDGED, '').replace(ON_DISC, '
 /** Whether an album and a title name the same book, or one of them only says more about it. */
 function areSame(album: string, title: string, author: string): boolean {
   const [one, other] = [album, title].map((name) => uncounted(withoutAuthor(shopName(name)?.name ?? name, author)));
-  if (titlesAlike(one, other) === 'sure') return true;
   const [short, long] = one.length < other.length ? [one, other] : [other, one];
-  const more = long.slice(short.length);
-  return long.toLowerCase().startsWith(short.toLowerCase()) && /^\s*[-\u2013\u2014([,]/.test(more) && !isLaterPart(more);
+  const more = long.toLowerCase().startsWith(short.toLowerCase()) ? long.slice(short.length) : null;
+  if (more !== null && isALaterOne(more)) return false;
+  if (titlesAlike(one, other) === 'sure') return true;
+  return more !== null && /^\s*[-\u2013\u2014([,]/.test(more) && saysNothingNew(more);
 }
 
 /** "Frank Herbert - Dune", "Dune by Frank Herbert" */
@@ -76,7 +79,7 @@ function withoutAuthor(title: string, author: string): string {
   if (!by) return title;
   if (name.startsWith(by) && /^\s*[-\u2013\u2014:]/.test(title.slice(by.length)))
     return title.slice(by.length).replace(/^[\s:\u2013\u2014-]+/, '') || title;
-  return name.endsWith(` by ${by}`) ? title.slice(0, -by.length - 4) : title;
+  return name.endsWith(by) ? title.slice(0, -by.length).replace(/(?:\s+by\s+|\s*[-\u2013\u2014([,]\s*)$/i, '') || title : title;
 }
 
 /** "Roger Zelazny - Amber Book 05 - The Courts of Chaos (Unabridged)": who wrote it comes first, and its name last. */

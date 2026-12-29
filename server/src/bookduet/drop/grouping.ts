@@ -29,8 +29,7 @@ const NUMBERED = new RegExp(NUMBER.source);
 const unnumbered = (text: string) => plain(withoutParts(text).replace(NUMBER, ' '));
 /** Lengths of the same recording from two shops differ by a moment. */
 const A_MOMENT = 2;
-/** A whole volume is mostly a book of its own. */
-const volumeOf = (file: AudioFile) => (isLong(file) ? plain(volumeIn(file.title ?? '') || volumeIn(stem(file))) : '');
+const volumeOf = (file: AudioFile) => plain(volumeIn(file.title ?? '') || volumeIn(stem(file)));
 /** What the files of one book have in common in their names. */
 const nameOfAll = (path: string) => unnumbered(stem({ path }));
 const isLong = (file: AudioFile) => file.seconds >= A_BOOK;
@@ -40,10 +39,15 @@ const isLong = (file: AudioFile) => file.seconds >= A_BOOK;
  * Files that lie in a folder together and aren't long are chapters, whatever they are called.
  */
 export function mayBelong(path: string, book: readonly AudioFile[], loose: boolean): boolean {
-  const isNumbered = (name: string) => /^\d{1,3}(?!\d)/.test(stem({ path: name }));
-  const isLikeIt = (file: AudioFile) => nameOfAll(file.path) === nameOfAll(path) || (isNumbered(file.path) && isNumbered(path));
+  const name = stem({ path });
+  const isLikeIt = (file: AudioFile) =>
+    nameOfAll(file.path) === nameOfAll(path) ||
+    (/\d/.test(name) && /\d/.test(stem(file)) && beforeNumber(stem(file)) === beforeNumber(name)) ||
+    (album(file) !== '' && plain(name).startsWith(album(file)));
   return book.some(isLikeIt) || (!loose && !book.every(isLong));
 }
+
+const beforeNumber = (name: string) => plain(name.split(/\d/)[0]);
 
 /** The files of one folder as books, each with its files in order. BookOrbit takes all audio in a folder for one book. */
 export function booksOf(files: readonly AudioFile[], loose = false): AudioFile[][] {
@@ -52,7 +56,9 @@ export function booksOf(files: readonly AudioFile[], loose = false): AudioFile[]
     if (WHOLE.has(alike[0].format)) return wholeBooks(alike, loose);
     // Nobody put these together, so only their names can.
     return loose
-      ? [...grouped(alike, (file) => album(file) || `${unnumbered(stem(file))} ${volumeOf(file)}`).values()].flatMap(chapters)
+      ? [...grouped(alike, (file) => album(file) || unnumbered(stem(file))).values()]
+          .flatMap((group) => (album(group[0]) ? [group] : byVolume(group)))
+          .flatMap(chapters)
       : chapters(alike);
   });
 }
@@ -80,16 +86,25 @@ function placeOf(file: AudioFile): string {
 }
 
 function wholeBooks(files: AudioFile[], loose: boolean): AudioFile[][] {
-  return [...grouped(files, album).values()].flatMap((same) => (areParts(same, loose) ? [same] : same.map((file) => [file])));
+  return [...grouped(files, album).values()].flatMap(byVolume).flatMap((same) => (areParts(same, loose) ? [same] : same.map((file) => [file])));
+}
+
+/** A file with a whole volume is mostly a book of its own. */
+function byVolume(files: AudioFile[]): AudioFile[][] {
+  const volumes = grouped(files, volumeOf);
+  return files.every(isLong) && [...volumes.keys()].filter(Boolean).length > 1 ? [...volumes.values()] : [files];
 }
 
 function areParts(files: AudioFile[], loose: boolean): boolean {
   if (files.length === 1) return true;
-  if (new Set(files.map(volumeOf)).size > 1) return false;
   const lengths = files.map((file) => file.seconds);
   if (Math.max(...lengths) - Math.min(...lengths) <= A_MOMENT) return false;
   if (files.every(isLong) && new Set(files.map((file) => unnumbered(ofAllParts(file.title ?? ''))).filter(Boolean)).size > 1) return false;
-  if (files.every((file) => NUMBERED.test(stem(file))) && new Set(files.map((file) => unnumbered(stem(file)))).size === 1) return true;
+  if (
+    files.every((file) => NUMBERED.test(stem(file)) || withoutParts(stem(file)) !== stem(file)) &&
+    new Set(files.map((file) => unnumbered(stem(file)))).size === 1
+  )
+    return true;
   if (files.filter(isLong).length * 2 >= files.length) return false;
   return album(files[0]) !== '' || (!loose && files.every((file) => /^\d{1,3}(?!\d)/.test(stem(file))));
 }

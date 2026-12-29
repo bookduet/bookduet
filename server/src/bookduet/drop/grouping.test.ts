@@ -142,4 +142,23 @@ describe('Audio files of one folder, told apart as books', () => {
     expect(waits('x/Maple.m4b', 'x/Birch.m4b', 500, false)).toBe(false);
     expect(waits('Maple.mp3', 'Birch.mp3', 20, true)).toBe(false);
   });
+
+  it.each([true, false])('joins the files of one volume, whatever their length, loose: %s', (loose) => {
+    const [name, album] = ['Война и мир. Том 1', 'Война и мир'];
+    const files = (format: string, of: string | null) => [90, 125, 80].map((minutes, n) => file(`${name} - 0${n + 1}.${format}`, of, minutes));
+    for (const of of [name, null]) expect(paths(files('m4b', of), loose)).toHaveLength(1);
+    expect(paths(files('mp3', null), loose)).toHaveLength(1);
+    expect(paths([file('Война и мир 1.m4b', album, 500, name), file('Война и мир 2.m4b', album, 520)], loose)).toHaveLength(1);
+    expect(paths([file('Dune - Part One.m4b', 'Dune', 500), file('Dune - Part Two.m4b', 'Dune', 520)], loose)).toHaveLength(1);
+  });
+
+  it.each([
+    ['Emma - 01 - Hartfield.mp3', 'Emma - 02 - Highbury.mp3'],
+    ['Emma - Volume One.mp3', 'Emma - Volume Two.mp3'],
+    ['Emma Chapter One.mp3', 'Emma Chapter Two.mp3'],
+    ['Emma 1001.mp3', 'Emma 1002.mp3'],
+    ['Emma - A.m4b', 'Emma - B.m4b'],
+  ])('has %s wait for %s', (one, other) => {
+    expect(mayBelong(other, [file(one, 'Emma', 300)], true)).toBe(true);
+  });
 });
