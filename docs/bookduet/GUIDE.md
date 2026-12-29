@@ -74,7 +74,17 @@ Nothing is deleted or written over. The library must keep a folder for each book
 
 ### Give the server voices
 
-The server makes AI voices with any speech service that speaks OpenAI's audio API, such as [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI). On the server's website open Settings, Admin, Text-to-Speech:
+BookDuet's own server has two Russian and three English voices. Start it together with `docker-compose.voices.yml`:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.voices.yml up -d
+```
+
+The first start downloads 500 MB. The voices need 1.5 GB of memory and no graphics card, and no text leaves your server. The app sends it one sentence after another, so the voices also read books that are only on your phone.
+
+A chapter is made while you listen. To have all of a book made ahead, open "AI voice" from "Listen with" and choose "Make the whole book". It goes on without your phone, and can come to it on Wi-Fi. "Only at night" means 1:00 to 7:00 by the server's clock: set `TZ` in `.env`.
+
+A server of either kind can also use any speech service that speaks OpenAI's audio API, such as [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI). On the server's website open Settings, Admin, Text-to-Speech:
 
 1. Choose "Add provider" and give the address of the service, for example `http://kokoro:8880/v1`.
 2. Choose "Manage voices" and add each voice with its language. The app offers a voice only for books in that language.

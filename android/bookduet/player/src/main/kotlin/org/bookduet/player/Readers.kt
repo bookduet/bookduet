@@ -1,12 +1,16 @@
 package org.bookduet.player
 
 import dev.zacsweers.metro.Inject
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import org.bookduet.library.ListenChoices
 import org.bookduet.library.ReadingVoice
 import org.bookduet.library.Settings
 import org.bookduet.library.ShelfBook
 import org.bookduet.library.Voice
+import org.bookduet.library.shortLanguage
 import org.bookduet.player.text.localeOf
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.isAudio
@@ -18,7 +22,7 @@ internal class Choice(val voice: Voice, val isForNow: Boolean = false)
 @Inject
 internal class Readers(
     private val voices: MachineVoices,
-    private val narrations: ServerNarrations,
+    private val sentences: SavedSentences,
     private val settings: Settings
 ) {
     /** The voice the reader asked for, else the one of the last time, else a narrator, else a machine. */
@@ -27,10 +31,9 @@ internal class Readers(
         ?: book.copies.filter { it.isAudio }.minByOrNull { it.saved == null }?.let { Choice(Voice.Narrator(it.id)) }
         ?: machineFor(book)
 
-    /** A server may read some formats only, and says so when it is asked for the chapters. */
     private suspend fun stillReads(voice: Voice, book: ShelfBook): Boolean = voice.reads(book) && when (voice) {
         is Voice.Narrator -> true
-        is Voice.Server -> problemWith(book, voice) !is SourceProblem.NotFound
+        is Voice.Server -> problemWith(voice, book) !is SourceProblem.NotFound
         Voice.Phone -> phoneSpeaks(book)
     }
 
@@ -38,7 +41,7 @@ internal class Readers(
         val chosen = voices.of(book.language()).first { it.chosen != null || it.all }.chosen
         val server = (chosen as? ReadingVoice.OnServer)?.asVoice()?.takeIf { it.reads(book) }
             ?: return Choice(Voice.Phone)
-        val problem = problemWith(book, server) ?: return Choice(server)
+        val problem = problemWith(server, book) ?: return Choice(server)
         return when {
             problem is SourceProblem.NotFound -> Choice(Voice.Phone)
             phoneSpeaks(book) -> Choice(Voice.Phone, isForNow = true)
@@ -54,16 +57,27 @@ internal class Readers(
         false
     }
 
-    private suspend fun problemWith(book: ShelfBook, voice: Voice): SourceProblem? = try {
-        if (voice is Voice.Server) narrations.chaptersOf(book, voice)
-        null
-    } catch (problem: SourceProblem) {
-        problem
+    /** Why the server can't be asked to read with [voice]. What is saved of the book is heard while it is away. */
+    private suspend fun problemWith(voice: Voice.Server, book: ShelfBook): SourceProblem? {
+        val isSaved = sentences.of(Narrating(voice.source, book.work.id, voice.voice)).hasAny()
+        return try {
+            val patience = if (isSaved) Moment else Duration.INFINITE
+            val all = withTimeoutOrNull(patience) {
+                sentences.narration(voice.source).voices(shortLanguage(book.language()))
+            }
+            if (all == null || all.any { it.id == voice.voice }) null else SourceProblem.NotFound()
+        } catch (problem: SourceProblem) {
+            problem.takeUnless { isSaved && it is SourceProblem.Unreachable }
+        }
     }
 
     private fun Voice.reads(book: ShelfBook) = when (this) {
         is Voice.Narrator -> book.copies.any { it.id == copy }
-        is Voice.Server -> book.keyIn(source) != null
-        Voice.Phone -> book.hasText
+        is Voice.Server, Voice.Phone -> book.hasText
+    }
+
+    private companion object {
+        /** How long who has something to hear waits for a server that may be away. */
+        val Moment = 2.seconds
     }
 }

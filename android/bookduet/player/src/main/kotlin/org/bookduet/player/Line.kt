@@ -9,7 +9,7 @@ internal data class Spot(val piece: Int, val millis: Long)
 
 /**
  * The pieces of a book, one after the other, as one line of time with chapters on it. A piece is a file of an
- * audiobook, a chapter a server made or a sentence the phone says. A length may be a guess: see [at].
+ * audiobook or a sentence that a machine says. A length may be a guess: see [at].
  */
 internal class Line(private val lengths: List<Long>, chapters: List<Chapter>) {
 

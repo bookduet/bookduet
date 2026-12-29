@@ -10,7 +10,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.launch
-import org.bookduet.library.Hearing
 import org.bookduet.nav.Go
 import org.bookduet.nav.LocalOutside
 import org.bookduet.nav.Screens
@@ -39,7 +38,6 @@ class HomeScreens(private val parts: HomeParts) : Screens {
         val checking by model.checking.collectAsStateWithLifecycle()
         val shown = state ?: return
         if (shown.noBooks) return NoBooksYet(go::to)
-        val last = shown.pieces.firstNotNullOfOrNull { it as? Piece.GoOn }
         HomeScreen(
             shown,
             checking,
@@ -50,11 +48,7 @@ class HomeScreens(private val parts: HomeParts) : Screens {
                 onWhy = { row, one, yours ->
                     scope.launch { go.to(To.WhyThis(row.id, parts.hand.open(one), yours)) }
                 },
-                onListen = {
-                    val book = it.work.id
-                    val isSent = book == last?.book?.work?.id && last.hearing == Hearing.OnServer
-                    if (isSent) go.to(To.AiVoice(book)) else go.listen(book, it.hasText)
-                },
+                onListen = { go.listen(it.work.id, it.hasText) },
                 onSeen = model::seen,
                 go = go::to
             )

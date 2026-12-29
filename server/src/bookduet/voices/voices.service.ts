@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 
 import { audioToolsConfig } from '../../config/config';
@@ -29,8 +29,14 @@ export class VoicesService {
   /** None when the server has no engine. One that is silent is a problem to tell the reader about. */
   async list(): Promise<{ voices: Voice[] }> {
     if (!this.engine.isSetUp) return { voices: [] };
-    await this.engine.answers();
+    await this.answers();
     return { voices: SPEAKERS.map(({ id, name, language, about }) => ({ id, name, language, about })) };
+  }
+
+  /** Throws when nothing can be said now. */
+  async answers(): Promise<void> {
+    if (!this.engine.isSetUp) throw new ServiceUnavailableException('This server has no engine for voices');
+    await this.engine.answers();
   }
 
   sample(id: string): Promise<Buffer> {
@@ -42,18 +48,29 @@ export class VoicesService {
     return this.soundOf(this.speaker(id), text);
   }
 
+  has(id: string): boolean {
+    return !!this.find(id);
+  }
+
+  /** Throws the sound of [texts] away. */
+  async forget(id: string, texts: string[]): Promise<void> {
+    const speaker = SPEAKERS.find((one) => one.id === id);
+    if (speaker) for (const text of texts) await this.said.forget(nameOf(speaker, speaker.pieces(text)));
+  }
+
+  private find(id: string): Speaker | undefined {
+    return this.engine.isSetUp ? SPEAKERS.find((one) => one.id === id) : undefined;
+  }
+
   private speaker(id: string): Speaker {
-    const speaker = this.engine.isSetUp ? SPEAKERS.find((one) => one.id === id) : undefined;
+    const speaker = this.find(id);
     if (!speaker) throw new NotFoundException('This server has no such voice');
     return speaker;
   }
 
   private async soundOf(speaker: Speaker, text: string): Promise<Buffer> {
     const pieces = speaker.pieces(text);
-    // Named by what is said and how: when a rule changes, what it changes is made again, and nothing else.
-    const name = createHash('sha256')
-      .update(JSON.stringify([SOUNDS_LIKE, speaker.request, pieces]))
-      .digest('hex');
+    const name = nameOf(speaker, pieces);
     const kept = await this.said.find(name);
     if (kept) return kept;
     const making = this.making.get(name) ?? this.make(speaker, pieces, name).finally(() => this.making.delete(name));
@@ -70,3 +87,9 @@ export class VoicesService {
     return sound;
   }
 }
+
+/** By what is said and how: when a rule changes, what it changes is made again, and nothing else. */
+const nameOf = ({ request }: Speaker, pieces: Piece[]) =>
+  createHash('sha256')
+    .update(JSON.stringify([SOUNDS_LIKE, request, pieces]))
+    .digest('hex');

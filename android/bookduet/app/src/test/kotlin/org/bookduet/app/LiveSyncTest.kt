@@ -2,7 +2,6 @@
 
 package org.bookduet.app
 
-import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -70,12 +69,7 @@ class LiveSyncTest {
             it.proceed(request)
         }.build()
         private val secrets = MemorySecrets()
-        private val kind = BookorbitKind(
-            http,
-            database.connections(),
-            secrets,
-            ApplicationProvider.getApplicationContext<Context>()
-        )
+        private val kind = BookorbitKind(http, database.connections(), secrets)
         private lateinit var server: Source
         val progress =
             Progress(database.books(), database.readings(), database.places(), database.sittings(), Clock.systemUTC())

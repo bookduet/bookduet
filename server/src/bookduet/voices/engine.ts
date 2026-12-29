@@ -9,6 +9,9 @@ import { voicesConfig } from './voices.config';
 const SAY_MS = 120_000;
 const HEALTH_MS = 3_000;
 
+/** The engine is there and fine, and doesn't manage this text. */
+export class CannotSay extends Error {}
+
 /** audio.cpp, a program that runs next to the server and holds the models. */
 @Injectable()
 export class Engine {
@@ -30,7 +33,11 @@ export class Engine {
       body: JSON.stringify({ ...request, input: text, seed, response_format: 'wav' }),
       signal: AbortSignal.timeout(SAY_MS),
     });
-    return samplesOf(wav);
+    try {
+      return samplesOf(wav);
+    } catch (cause) {
+      throw new ServiceUnavailableException('The voices of the server answer with something else than sound', { cause });
+    }
   }
 
   private async ask(path: string, init: RequestInit): Promise<Buffer> {
@@ -42,7 +49,7 @@ export class Engine {
     } catch (cause) {
       throw new ServiceUnavailableException('The voices of the server do not answer', { cause });
     }
-    if (!answer.ok) throw new Error(`The engine of the voices answered ${answer.status}: ${body.toString().slice(0, 500)}`);
+    if (!answer.ok) throw new CannotSay(`The engine of the voices answered ${answer.status}: ${body.toString().slice(0, 500)}`);
     return body;
   }
 }

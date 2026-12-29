@@ -64,12 +64,13 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `backup`                               | The last copy of what each app holds, and an older one                    |
 | `drop`                                 | Files what people put into the drop folder, recordings to their books     |
 | `voices`                               | Says a sentence with an AI voice, and keeps the sound                     |
+| `made`                                 | Has `voices` say every sentence of a book ahead, in the background        |
 
 What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else.
 
 The drop folder is looked at every 20 seconds. `folders` finds what is copied to the end, and `grouping` says which files are one book. BookOrbit's Book Dock reads it. Then `recording` says what it is called and `matching` which book of the library it belongs to, and the Book Dock files it there, so a dropped book ends up exactly as one that BookOrbit filed. Nothing is ever deleted or written over: what can't be filed stays in the folder. Only a sure match joins. An unsure one is filed alone, and the owner is asked on the page in `client/src/bookduet/drop/`.
 
-The app takes a book of any format apart and asks `voices` for one sentence after another, a few ahead. The models run in a program of their own, audio.cpp, started by `docker-compose.voices.yml`. How a language is to be read, where to pause and what to cut, is in a file of rules for each language. A sentence's file is named by its pieces and its voice, so a changed rule makes again only what it changes.
+The app takes a book of any format apart and asks `voices` for one sentence after another, a few ahead. The models run in a program of their own, audio.cpp, started by `docker-compose.voices.yml`. How a language is to be read, where to pause and what to cut, is in a file of rules for each language. A sentence's file is named by its pieces and its voice, so a changed rule makes again only what it changes. For a whole book the app sends `made` all its sentences at once, under a name that it makes from the text and the voice.
 
 Our tables have their own database schema, migration folder and journal in `db`, and are brought up to date at start. BookOrbit's migration tool skips every migration older than the last one applied, so mixing ours in could make it skip theirs without an error.
 

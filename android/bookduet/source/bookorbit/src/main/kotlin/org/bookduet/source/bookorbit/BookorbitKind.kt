@@ -1,6 +1,5 @@
 package org.bookduet.source.bookorbit
 
-import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
@@ -29,8 +28,7 @@ import org.bookduet.store.Connections
 class BookorbitKind(
     private val http: OkHttpClient,
     private val connections: Connections,
-    private val secrets: Secrets,
-    private val context: Context
+    private val secrets: Secrets
 ) : SourceKind {
     override val id = "bookorbit"
     override val shown = SourceKind.Shown(
@@ -89,10 +87,7 @@ class BookorbitKind(
             { this.secrets.add(connected.id, it.asSecrets()) }
         )
         val patient = http.newBuilder().readTimeout(SpeakingTakes).build()
-        val narration = BookorbitNarration(
-            Web(patient, address.at(Api), login),
-            context.cacheDir.resolve("aloud/${connected.id}")
-        )
+        val narration = BookorbitNarration(Web(patient, address.at(Api), login))
         return Bookorbit(web(address, login), connected, connections, narration)
     }
 
@@ -106,7 +101,7 @@ class BookorbitKind(
     private companion object {
         const val Api = "api/v1"
 
-        /** A computer without a graphics card reads a page aloud in about a minute. */
-        val SpeakingTakes = 5.minutes
+        /** A server that has rested loads its voice first. */
+        val SpeakingTakes = 1.minutes
     }
 }

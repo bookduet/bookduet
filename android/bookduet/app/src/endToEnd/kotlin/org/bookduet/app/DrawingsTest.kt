@@ -80,6 +80,7 @@ class BookDrawingsTest : Checks() {
     @Test fun D15() = drawing("D15")
     @Test fun D16() = drawing("D16")
     @Test fun D17() = drawing("D17")
+    @Test fun D18() = drawing("D18")
 }
 
 /** E */

@@ -57,6 +57,13 @@
       "when": 1798563627449,
       "tag": "0007_drop",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798568562884,
+      "tag": "0008_made",
+      "breakpoints": true
     }
   ]
 }

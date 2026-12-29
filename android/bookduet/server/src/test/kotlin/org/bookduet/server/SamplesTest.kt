@@ -29,6 +29,7 @@ class SamplesTest {
         "offers.request" to serializer<OffersAsked>(),
         "places" to serializer<DevicePlaces>(),
         "places.request" to serializer<PlacesAsked>(),
+        "made.request" to serializer<Make>(),
         "say.request" to serializer<Say>(),
         "score" to serializer<ScoreDetails>(),
         "score.request" to serializer<BookName>(),
@@ -43,6 +44,7 @@ class SamplesTest {
         "sources" to serializer<InfoSources>(),
         "suggestions" to serializer<Suggestions>(),
         "suggestions.request" to serializer<SuggestionsAsked>(),
+        "made" to serializer<Made>(),
         "voices" to serializer<Voices>()
     )
 

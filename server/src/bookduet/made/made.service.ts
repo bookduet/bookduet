@@ -1,0 +1,153 @@
+import { Injectable, Logger, NotFoundException, type OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
+
+import { SystemCron } from '../../common/decorators/system-cron.decorator';
+import { CannotSay } from '../voices/engine';
+import { VoicesService } from '../voices/voices.service';
+import type { MakeDto } from './made.dto';
+import { MadeRepository, type Row } from './made.repository';
+
+export interface MadeBook extends Pick<Row, 'key' | 'title' | 'author' | 'voice' | 'atNight'> {
+  state: Row['state'] | 'Making';
+  chapters: { title?: string; sentences: number; made: number }[];
+}
+
+/** By the clock of the server, from one hour to the other. */
+const NIGHT = [1, 7];
+
+/** So often may the engine be gone after the same sentence, before that sentence is to blame. */
+const MOST_FAILURES = 3;
+
+/** Reads whole books aloud ahead, one after the other, so that nobody waits for a sentence later. */
+@Injectable()
+export class MadeService implements OnModuleDestroy {
+  private readonly logger = new Logger(MadeService.name);
+  private making: number | null = null;
+  private busy = false;
+  private closed = false;
+  private failing = { sentence: '', times: 0 };
+
+  /** Sound is made or thrown away, one at a time: else what was counted could be gone. */
+  private turn: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly repository: MadeRepository,
+    private readonly voices: VoicesService,
+  ) {}
+
+  onModuleDestroy() {
+    this.closed = true;
+  }
+
+  async list(userId: number): Promise<{ books: MadeBook[] }> {
+    const rows = await this.repository.of(userId);
+    return {
+      books: rows.map(({ id, key, title, author, voice, atNight, state, chapters }) => ({
+        key,
+        title,
+        author,
+        voice,
+        atNight,
+        state: state === 'Waiting' && id === this.making ? 'Making' : state,
+        chapters: chapters.map(({ title, ...rest }) => ({ ...(title === null ? {} : { title }), ...rest })),
+      })),
+    };
+  }
+
+  async ask(userId: number, key: string, { title, author, voice, atNight, chapters }: MakeDto): Promise<void> {
+    if (!this.voices.has(voice)) throw new NotFoundException('This server has no such voice');
+    await this.repository.ask({
+      ...{ userId, key, title: clean(title), author: clean(author), voice, atNight },
+      chapters: chapters.map(({ title, sentences }) => ({ title: title ? clean(title) : null, sentences: sentences.length, made: 0 })),
+      texts: chapters.map(({ sentences }) => sentences.map(clean)),
+    });
+    void this.everyMinute();
+  }
+
+  stop(userId: number, key: string): Promise<void> {
+    return this.repository.stop(userId, key);
+  }
+
+  /** Its sound goes too. What is listened to again is made again. */
+  async remove(userId: number, key: string): Promise<void> {
+    const gone = await this.repository.remove(userId, key);
+    if (gone) await this.alone(() => this.voices.forget(gone.voice, gone.texts.flat()));
+  }
+
+  /** Goes on with what waits: after a restart, at night, and when the engine is back. */
+  @SystemCron('* * * * *')
+  async everyMinute(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      for (let book = await this.next(); book; book = await this.next()) {
+        await this.voices.answers();
+        await this.make(book);
+      }
+    } catch (error) {
+      // Not its message: it may have a sentence of the book in it.
+      if (!this.closed)
+        this.logger.warn(`[bookduet.made] [fail] errorClass=${error instanceof Error ? error.name : 'UnknownError'} - goes on in a minute`);
+    } finally {
+      this.making = null;
+      this.busy = false;
+    }
+  }
+
+  @SystemCron('0 4 * * *')
+  async everyDay(): Promise<void> {
+    for (const { userId, key } of await this.repository.ofNobody()) await this.remove(userId, key);
+  }
+
+  isNight(now = new Date()): boolean {
+    return now.getHours() >= NIGHT[0] && now.getHours() < NIGHT[1];
+  }
+
+  private async next(): Promise<Row | undefined> {
+    return this.closed ? undefined : this.repository.next(this.isNight());
+  }
+
+  private async make(book: Row): Promise<void> {
+    this.making = book.id;
+    for (const [at, { sentences, made }] of book.chapters.entries()) {
+      if (made >= sentences) continue;
+      const text = await this.repository.textOf(book.id, at);
+      for (let done = made; done < text.length; done++) {
+        if (this.closed) return;
+        const now = await this.alone(async () => ((await this.say(book, text[done])) ? this.repository.made(book.id, at, done + 1) : null));
+        if (!now || (now.atNight && !this.isNight())) return;
+      }
+    }
+    await this.repository.end(book.id, 'Ready');
+  }
+
+  /** False when there is no such voice any more. */
+  private async say(book: Row, sentence: string): Promise<boolean> {
+    try {
+      await this.voices.say(book.voice, sentence);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        await this.repository.end(book.id, 'Stopped');
+        return false;
+      }
+      if (!(error instanceof CannotSay || (error instanceof ServiceUnavailableException && this.isToBlame(sentence)))) throw error;
+      // One sentence that the engine can't say mustn't keep the book, and all after it, waiting.
+      this.logger.warn(`[bookduet.made] [skip] book=${book.id} - a sentence can't be said`);
+    }
+    return true;
+  }
+
+  /** The engine was there a moment ago. Has it gone after this [sentence] again and again? */
+  private isToBlame(sentence: string): boolean {
+    this.failing = { sentence, times: this.failing.sentence === sentence ? this.failing.times + 1 : 1 };
+    return this.failing.times >= MOST_FAILURES;
+  }
+
+  private alone<T>(what: () => Promise<T>): Promise<T> {
+    const done = this.turn.then(what);
+    this.turn = done.catch(() => undefined);
+    return done;
+  }
+}
+
+/** Postgres keeps no text with this character in it. */
+const clean = (text: string) => text.replaceAll('\0', ' ');

@@ -16,6 +16,7 @@ import org.bookduet.app.world.OtherReaders
 import org.bookduet.app.world.PiHeard
 import org.bookduet.app.world.ReadLately
 import org.bookduet.app.world.UnratedAcademy
+import org.bookduet.app.world.textOnPhone
 import org.bookduet.app.world.work
 import org.bookduet.nav.To
 import org.bookduet.store.isAudio
@@ -54,11 +55,11 @@ object BookArea : Area('D') {
             val _ = sees("D4", "Buy")
         }
 
-        at("D8", DrawnLibrary, DrawnVoices) {
+        at("D8", DrawnLibrary, DrawnVoices, textOnPhone("Белая гвардия")) {
             open(To.AiVoice(runBlocking { world.work("Белая гвардия") }))
             // The first chapter is made at once, the second one takes its time.
             tap("D8", "Save")
-            sees("D8", "Saved")
+            sees("D8", "On this phone, 31 min")
             tap("D8", "Save")
             sees("D8", "Being made, 40%")
         }
@@ -67,17 +68,28 @@ object BookArea : Area('D') {
         }
         tapping("D8", "Stop", "end the making") { !exists("Being made, 40%") }
         tapping("D8", "Save", "ask for the chapter") { sees("D8", "Waiting for its turn") }
-        tapping("D8", "Save the whole book", "ask for the rest") { sees("D8", "Waiting for its turn") }
+        tapping("D8", "Remove from this phone", "take the sound from it") {
+            !sees("D8", "Remove from this phone")
+        }
+        from("D8", "D18", "Make the whole book")
+        over("D18", under = "D8")
+        tapping("D18", "Make it", "have the server begin") { "D18" !in shown() && sees("D8", "Stop making the book") }
     }
 
     private fun audiobooks() {
         walkFrom("B2", "D14", OtherReaders, EnglishVoices, HyperionToRead) { tap("B2", "Hyperion") }
-        from("D14", "D15", "Listen")
+        // The shops answer last, and what they have moves the rest down.
+        walkFrom("D14", "D15") {
+            tap("D14", "Listen")
+            val _ = sees("D15", "2 more shops")
+        }
         at("D16", DrawnLibrary, EnglishVoices, DraculaToHear) {
             open(To.Narrators(runBlocking { world.work("Dracula") }))
+            val _ = sees("D16", "4 shops")
         }
         at("D17", DrawnLibrary, NoVoicesYet, HyperionToRead) {
             open(To.Narrators(runBlocking { world.work("Hyperion") }))
+            val _ = sees("D17", "2 more shops")
         }
         listOf("D15", "D17").forEach { code ->
             tapping(code, "2 more shops", "show them") { sees(code, "Kobo") && !exists("2 more shops") }

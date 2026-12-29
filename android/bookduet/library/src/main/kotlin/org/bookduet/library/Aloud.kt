@@ -31,18 +31,15 @@ enum class WhySilent(@StringRes val text: Int) {
 
 /** Whether a book can be listened to. */
 sealed interface Hearing {
-    /** There is a narrator, or the phone's voice can read it. */
+    /** There is a narrator, or a voice can read it. */
     data object Yes : Hearing
-
-    /** Only a voice of the reader's server can. */
-    data object OnServer : Hearing
 
     data class No(val why: WhySilent) : Hearing
 }
 
 /** Knows which books can be listened to, so that nobody is offered one that can't. */
 interface Aloud {
-    /** Why the phone can't read the book aloud, whatever its voices. Null when it can, as far as is known. */
+    /** Why no voice can read the book aloud, whichever there are. Null when it can, as far as is known. */
     fun silence(work: Long): Flow<WhySilent?>
 
     /**

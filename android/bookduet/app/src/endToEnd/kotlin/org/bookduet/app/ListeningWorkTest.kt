@@ -87,7 +87,7 @@ class ListeningWorkTest : Checks() {
     @Test
     fun `the first voice that is made asks once whether the app may tell of it`() = walk("D8") {
         assertThat(soon { world.phone.permissions.isNotEmpty() }).isTrue()
-        tap("D8", "Save the whole book")
+        tap("D8", "Save")
         assertThat(world.phone.permissions).containsExactly(Manifest.permission.POST_NOTIFICATIONS)
     }
 

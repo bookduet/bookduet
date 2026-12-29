@@ -10,16 +10,15 @@ import org.bookduet.player.text.Sentence
 import org.bookduet.sources.Opened
 
 /**
- * A book the phone says, sentence by sentence. Each is said a little before it is heard and forgotten soon after, in
- * [folder], which is this book's alone.
+ * A book that a machine says, sentence by sentence. Each is said a little before it is heard and forgotten soon after,
+ * in [folder], which is this book's alone.
  */
 internal class Spoken(
     book: BookText,
     override val textOf: Long,
-    private val speech: AllowedSpeech,
-    voice: PhoneVoice,
+    voice: Sayer,
     /** Those the reader chooses while the book is heard. */
-    others: Flow<PhoneVoice>,
+    others: Flow<Sayer>,
     private val folder: File
 ) : Reel {
     private val sentences = book.chapters.flatMap { it.sentences }
@@ -28,7 +27,7 @@ internal class Spoken(
     override val guessed = true
 
     /** Who says the next sentence. What the one before has said beyond that is of no use: [turn] tells them apart. */
-    private class Speaker(val voice: PhoneVoice, val turn: Int)
+    private class Speaker(val voice: Sayer, val turn: Int)
 
     @Volatile private var speaker = Speaker(voice, 0)
 
@@ -37,7 +36,6 @@ internal class Spoken(
 
     init {
         folder.deleteRecursively()
-        folder.mkdirs()
     }
 
     override suspend fun open(piece: Int): Opened {
@@ -45,13 +43,14 @@ internal class Spoken(
         folder.listFiles().orEmpty()
             .filter { it.turn() < now.turn || it.piece() < piece - Behind || it.piece() > piece + 2 * ahead }
             .forEach { it.delete() }
-        val file = folder.resolve("$piece-${now.turn}.wav")
-        if (!file.exists()) {
-            val half = folder.resolve("$piece-${now.turn}.half")
-            speech.say(sentences[piece].text, now.voice, half)
-            half.renameTo(file)
-        }
-        return Opened.Here(file.path)
+        val file = folder.resolve("$piece-${now.turn}.sound")
+        if (file.exists()) return Opened.Here(file.path)
+        val half = folder.resolve("$piece-${now.turn}.half")
+        // The one that was open before may have taken the folder with it.
+        folder.mkdirs()
+        val said = now.voice.say(sentences[piece].text, half)
+        if (said == half) half.renameTo(file)
+        return Opened.Here(if (said == half) file.path else said.path)
     }
 
     private fun File.piece() = nameWithoutExtension.substringBefore('-').toInt()

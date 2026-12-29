@@ -19,6 +19,8 @@ sealed interface ReadingVoice {
         override val hasSample: Boolean
     ) : ReadingVoice {
         override val id get() = "server $source $voice"
+
+        fun asVoice() = Voice.Server(source, voice)
     }
 
     /**
@@ -40,9 +42,13 @@ data class VoicesFor(
     val onPhone: List<ReadingVoice.OnPhone>,
     val chosen: ReadingVoice?,
     val all: Boolean,
-    /** Whether a server didn't say now which voices it has. */
-    val away: Boolean = false
+    /** The servers that didn't say now which voices they have. */
+    val away: Set<String> = emptySet()
 ) {
+    /** The voice of a server that reads a book whose reader chose [last] for it. */
+    fun onServerAfter(last: Voice?): ReadingVoice.OnServer? = onServer.find { it.asVoice() == last }
+        ?: onServer.find { it == chosen } ?: onServer.firstOrNull()
+
     /** Why the phone can't read this language. Null when it can, and as long as that isn't known. */
     val phoneSilence: WhySilent? get() = when {
         !all || onPhone.any { it.allowed } -> null
@@ -73,25 +79,31 @@ interface Voices {
     suspend fun hear(language: String, voice: ReadingVoice)
 }
 
-/** What a server's voice has read of a book, chapter by chapter, and what of it is on the phone. */
+/** A book as a server's voice reads it, chapter by chapter, and what of it is on the phone. */
 data class Narrated(
     val source: String,
     val voices: List<ReadingVoice.OnServer>,
     val voice: String,
     val chapters: List<Chapter>,
-    val server: Server = Server.There
+    val server: Server = Server.There,
+    val ahead: Ahead = Ahead.Unknown,
+    /** Whether anything of it is on the phone, and be it a part of a chapter. */
+    val hasSaved: Boolean = false
 ) {
-    /** Whether the server says so now, or the phone remembers it. It is [Gone] when it can't read the book any more. */
-    enum class Server { Asked, There, Away, Gone }
+    enum class Server { Asked, There, Away }
+
+    /** Whether the server reads the whole book ahead: [Unknown] until it says, [Never] when it doesn't know how to. */
+    enum class Ahead { Unknown, Never, No, AtNight, Waiting, Making, Ready }
 
     /** Nothing else can be heard than what is on the phone. */
-    val onlySaved: Boolean get() = server == Server.Away || server == Server.Gone
+    val onlySaved: Boolean get() = server == Server.Away
 
-    /** [atMillis] is where it starts when this voice plays the book. */
-    data class Chapter(val number: Int, val title: String, val minutes: Int?, val atMillis: Long, val state: State)
+    /** [number] counts from 0. [atMillis] is where it starts when this voice plays the book. */
+    data class Chapter(val number: Int, val title: String?, val minutes: Int?, val atMillis: Long, val state: State)
 
     sealed interface State {
-        data object OnServer : State
+        /** [made] says how much of it is ready there, from 0 to 1. */
+        data class OnServer(val made: Double = 0.0) : State
         data object Waiting : State
 
         /** [made] from 0 to 1. */
@@ -107,8 +119,8 @@ data class Narrated(
 
 interface Narrations {
     /**
-     * Null when no server of the reader's has the text of [work] and a voice for its language. It ends with a
-     * [org.bookduet.sources.SourceProblem] when the server can't be reached and nothing is known from before.
+     * Null when no server of the reader's has a voice for the language of [work], or it has no text. It ends with a
+     * [org.bookduet.sources.SourceProblem] when the text can't be fetched.
      */
     fun of(work: Long): Flow<Narrated?>
 
@@ -119,6 +131,16 @@ interface Narrations {
     suspend fun save(work: Long, chapters: List<Int>)
 
     suspend fun stop(work: Long, chapter: Int)
+
+    /**
+     * Has the server read all of [work] ahead, only [atNight] if so wished. It goes on without the phone, and can
+     * [bring] the chapters there as they are made. Throws a [org.bookduet.sources.SourceProblem] when the server can't
+     * be asked.
+     */
+    suspend fun make(work: Long, atNight: Boolean, bring: Boolean)
+
+    /** What is made stays there. Throws as [make] does. */
+    suspend fun stopMaking(work: Long)
 
     /** Takes what was saved of [work] from the phone. */
     suspend fun remove(work: Long)

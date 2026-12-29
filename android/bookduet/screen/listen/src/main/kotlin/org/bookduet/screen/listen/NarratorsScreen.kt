@@ -87,9 +87,6 @@ data class NarratorsLook(
 
         /** Not for the language of the book. */
         NoVoice(R.string.ai_no_voice),
-
-        /** The server doesn't have the text, or can't read it. */
-        NoText(R.string.ai_no_text),
         Away(R.string.ai_server_away)
     }
 
@@ -121,7 +118,7 @@ fun NarratorsScreen(look: NarratorsLook, taps: NarratorsTaps) {
     val code = when {
         look.yours.isNotEmpty() -> "D4"
         look.free.isNotEmpty() -> "D16"
-        look.ai is NarratorsLook.AiVoice.No -> "D17"
+        look.ai is NarratorsLook.AiVoice.No || look.mute != null -> "D17"
         else -> "D15"
     }
     val listen = stringResource(R.string.listen_now)

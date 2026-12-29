@@ -116,7 +116,7 @@ private fun Sound(model: ReaderModel, now: BookNow, work: Long, go: Go) {
                 role = Role.Button,
                 onLongClickLabel = stringResource(R.string.choose_narrator),
                 onLongClick = { go.to(To.Narrators(work)) }
-            ) { if (hearing == Hearing.OnServer) go.to(To.AiVoice(work)) else model.listen() },
+            ) { model.listen() },
             Arrangement.spacedBy(12.dp),
             Alignment.CenterVertically
         ) {

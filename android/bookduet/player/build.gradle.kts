@@ -18,6 +18,8 @@ dependencies {
     implementation(libs.media3.session)
     implementation(duet.coroutines.guava)
     implementation(duet.media3.inspector)
+    implementation(duet.work.runtime)
     testImplementation(project(":bookduet:testing"))
+    testImplementation(duet.work.testing)
     testImplementation(libs.okhttp.mockwebserver)
 }

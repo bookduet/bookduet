@@ -137,7 +137,7 @@ data class Finish(val at: Long?, val saidAt: Long)
 
 data class RemoteMark(val id: String, val mark: Mark, val changedAt: Long)
 
-/** A server that can read a book aloud. */
+/** A server that can read aloud. The app gives it the text, so that every book can be read, wherever it is from. */
 interface Narration {
     /** [sample] lets one hear it before choosing. */
     data class Voice(
@@ -148,16 +148,36 @@ interface Narration {
         val sample: Opened.There? = null
     )
 
-    data class Chapter(val number: Int, val title: String, val minutes: Int?, val made: Double)
-
     suspend fun voices(language: String): List<Voice>
 
-    suspend fun chapters(key: String, voice: String): List<Chapter>
+    /** The sound of [text], a sentence, as a sound file. */
+    suspend fun say(text: String, voice: String): ByteArray
 
-    /** Asks for [chapter], and says how far it is until it is made. */
-    fun make(key: String, voice: String, chapter: Int): Flow<Double>
+    /** How [voice] reads whole books ahead. Null when it says only what it is asked for. */
+    fun ahead(voice: String): Ahead? = null
+}
 
-    suspend fun open(key: String, voice: String, chapter: Int): Opened
+/**
+ * Has a server read a whole book, so that nobody waits for a sentence later. The app names the book by a [key][make]
+ * of its own. A server that is too old for it has nothing at all: [SourceProblem.NotFound].
+ */
+interface Ahead {
+    class Book(val title: String, val author: String, val chapters: List<Chapter>)
+
+    class Chapter(val title: String?, val sentences: List<String>)
+
+    /** [made] says of each chapter how much of it is there, from 0 to 1. */
+    data class Progress(val state: State, val made: List<Double>, val atNight: Boolean = false)
+
+    enum class State { Waiting, Making, Stopped, Ready }
+
+    /** Null when nobody asked for it. */
+    suspend fun of(key: String): Progress?
+
+    /** Begins, or goes on with one that was stopped. */
+    suspend fun make(key: String, book: Book, atNight: Boolean)
+
+    suspend fun stop(key: String)
 }
 
 /** A source too large to list, such as a free library: it is searched, and a book is added when it is wanted. */

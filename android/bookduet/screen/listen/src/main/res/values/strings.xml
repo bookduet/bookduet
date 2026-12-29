@@ -93,7 +93,6 @@
     <string name="ai_needs_server">Needs a server of your own</string>
     <!-- "Your server has no English voice yet" -->
     <string name="ai_no_voice">Your server has no %1$s voice yet</string>
-    <string name="ai_no_text">Your server can\'t read this book</string>
     <string name="ai_server_away">Your server doesn\'t answer now</string>
     <plurals name="ai_saved">
         <item quantity="one">Your server doesn\'t answer now. %1$d chapter is on this phone.</item>
@@ -128,9 +127,12 @@
     <string name="open_failed">No app here can open %1$s</string>
 
     <!-- D8, AI voice -->
+    <string name="chapter_number">Chapter %1$d</string>
     <string name="voice">Voice</string>
-    <string name="save_offline">Save for offline</string>
-    <string name="saved">Saved</string>
+    <!-- "On this phone, 31 min" -->
+    <string name="on_phone_length">On this phone, %1$s</string>
+    <string name="ready_on_server">Ready on your server</string>
+    <string name="waiting_night">Waits for the night</string>
     <string name="waiting">Waiting for its turn</string>
     <string name="being_made">Being made, %1$d%%</string>
     <string name="not_saved">Couldn\'t be saved. Try again.</string>
@@ -138,8 +140,22 @@
     <string name="stop">Stop</string>
     <string name="listen_now">Listen now</string>
     <string name="save_whole">Save the whole book</string>
+    <string name="make_whole">Make the whole book</string>
+    <string name="stop_making">Stop making the book</string>
     <string name="remove_saved">Remove from this phone</string>
+    <string name="stays_on_server">It stays on your server</string>
     <string name="playing">Playing</string>
-    <string name="no_server_voice">None of your servers has the text of this book and a voice for its language.</string>
+    <string name="no_server_voice">None of your servers has a voice for this book.</string>
     <string name="server_away">Your server can\'t be reached. Check the connection and open this again.</string>
+
+    <!-- D18, the whole book -->
+    <string name="make_about">Your server reads %1$s with %2$s\'s voice. You can listen to what is ready, and close the app.</string>
+    <string name="bring_here">Bring it to this phone too</string>
+    <string name="about_size">About %1$s</string>
+    <string name="about_size_wifi">About %1$s, on Wi-Fi</string>
+    <string name="only_at_night">Only at night</string>
+    <string name="night_hours">From 1:00 to 7:00</string>
+    <string name="make_it">Make it</string>
+    <string name="server_didnt_take">Your server couldn\'t do that. Look at it under Sources.</string>
+    <string name="server_didnt_answer">Your server didn\'t answer. Check the connection and try again.</string>
 </resources>

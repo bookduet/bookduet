@@ -28,19 +28,37 @@ class ReadersTest : PlayerSteps() {
     private fun copiesOf(work: Long) = waitFor { listener.database.books().copies(work) }
 
     @Test
-    fun `the phone reads what the server can't, unless the server was asked for`() {
+    fun `a voice the server no longer has gives way to another, unless it was asked for`() {
         waitFor { listener.settings.set(ListenChoices.Aloud, ListenChoices.Reader.Server) }
-        listener.server.reads = false
         val work = listener.book(text(words(40)))
-        play(work)
-        assertThat(now.voice).isEqualTo(Voice.Phone)
-
-        player.play(work, Voice.Server("home", "anna"))
-        soon("a problem") { now.problem != null }
-        // It was the last one, but it still can't.
+        player.play(work, Voice.Server("home", "gone"))
+        soon("a problem") {
+            listener.hear(20)
+            listener.now?.problem != null
+        }
+        assertThat(now.problem).contains("server's voice can't read this")
         player.stop()
         play(work)
-        assertThat(now.voice).isEqualTo(Voice.Phone)
+        assertThat(now.voice).isEqualTo(Voice.Server("home", "anna"))
+    }
+
+    @Test
+    fun `a voice that is gone gives way to another, though some of it is saved`() {
+        val work = listener.book(text(words(40)), source = "phone")
+        val anna = Voice.Server("home", "anna")
+        waitFor {
+            listener.settings.set(ListenChoices.voiceOf(work), anna)
+            listener.sentences.of(Narrating("home", work, "anna")).save("Word 0.")
+        }
+        // Whether the server takes long to answer, or can't: what is saved is heard.
+        listener.server.silent = true
+        assertThat(waitFor { listener.readers.of(listener.onShelf(work), asked = null) }.voice).isEqualTo(anna)
+        listener.server.silent = false
+        listener.server.offline = true
+        assertThat(waitFor { listener.readers.of(listener.onShelf(work), asked = null) }.voice).isEqualTo(anna)
+        listener.server.offline = false
+        listener.server.voices = mapOf("dmitry" to "Дмитрий")
+        assertThat(waitFor { listener.readers.of(listener.onShelf(work), asked = null) }.voice).isNotEqualTo(anna)
     }
 
     @Test
@@ -191,7 +209,10 @@ class ReadersTest : PlayerSteps() {
         player.sleep(Sleep.EndOfChapter)
         listener.server.offline = true
         player.play(work, Voice.Server("home", "anna"))
-        soon("a problem") { now.problem != null }
+        soon("a problem") {
+            listener.hear(20)
+            now.problem != null
+        }
         assertThat(now.sleep).isEqualTo(Sleep.EndOfChapter)
         player.sleep(null)
         assertThat(now.sleep).isNull()

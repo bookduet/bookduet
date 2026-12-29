@@ -1,97 +1,49 @@
 package org.bookduet.source.bookorbit
 
-import java.io.File
-import java.security.MessageDigest
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.withContext
+import org.bookduet.server.Say
+import org.bookduet.server.Voices
+import org.bookduet.sources.Ahead
 import org.bookduet.sources.Narration
-import org.bookduet.sources.Narration.Chapter
 import org.bookduet.sources.Narration.Voice
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Web
 
 /**
- * The server reads a piece of text with a voice; the app asks for a chapter piece by piece and keeps what is made in
- * [folder]. A chapter's number is that of its first file in the EPUB.
+ * Our server's own voices, and those of the speech services that its owner has added, which a server that isn't ours
+ * can have too.
  */
-class BookorbitNarration internal constructor(private val web: Web, private val folder: File) : Narration {
+class BookorbitNarration internal constructor(private val web: Web) : Narration {
 
-    override suspend fun voices(language: String): List<Voice> =
+    /** When one of the two doesn't answer, neither counts: a voice that is only silent now would seem to be gone. */
+    override suspend fun voices(language: String): List<Voice> = own(language) + added(language)
+
+    private suspend fun own(language: String): List<Voice> = try {
+        web.get<Voices>("bookduet/voices").voices.filter { it.language == language }.map {
+            Voice(it.id, it.name, it.language, it.about, Opened.There(web.address("bookduet/voices/${it.id}/sample")))
+        }
+    } catch (_: SourceProblem.NotFound) {
+        emptyList()
+    }
+
+    private suspend fun added(language: String): List<Voice> = try {
         web.get<List<ServerVoice>>("tts/voices").filter { it.language.ifEmpty { it.locale }.startsWith(language) }
-            .map { Voice("${it.providerId}:${it.id}", it.name, it.language, it.providerName.ifEmpty { null }) }
-
-    override suspend fun chapters(key: String, voice: String): List<Chapter> {
-        val chapters = contents(key, epub(key)).chapters()
-        return withContext(Dispatchers.IO) {
-            chapters.map { (files, title) ->
-                val made = file(key, voice, files.first).exists()
-                Chapter(files.first, title, minutes = null, made = if (made) 1.0 else 0.0)
-            }
-        }
+            .map { Voice("${it.providerId}$Of${it.id}", it.name, it.language, it.providerName.ifEmpty { null }) }
+    } catch (_: SourceProblem.Broken) {
+        // The owner lets only some readers use them.
+        emptyList()
     }
 
-    override fun make(key: String, voice: String, chapter: Int): Flow<Double> = flow {
-        val file = file(key, voice, chapter)
-        if (!file.exists()) {
-            val book = epub(key)
-            val files = contents(key, book).chapters().find { it.first.first == chapter }?.first ?: chapter..chapter
-            val pieces = pieces(
-                files.flatMap { web.get<ChapterText>("tts/text/$book/$it").sentences }.map { it.text }
-            )
-            if (pieces.isEmpty()) throw SourceProblem.NotFound()
-            val part = File(file.path + ".part")
-            part.parentFile?.mkdirs()
-            part.delete()
-            pieces.forEachIndexed { number, piece ->
-                emit(number.toDouble() / pieces.size)
-                part.appendBytes(speak(piece, voice))
-            }
-            part.renameTo(file)
-        }
-        emit(1.0)
-    }.flowOn(Dispatchers.IO)
-
-    override suspend fun open(key: String, voice: String, chapter: Int): Opened {
-        val file = file(key, voice, chapter)
-        if (!withContext(Dispatchers.IO) { file.exists() }) throw SourceProblem.NotFound()
-        return Opened.Here(file.path)
+    override suspend fun say(text: String, voice: String): ByteArray {
+        if (Of !in voice) return web.bytes("bookduet/voices/$voice/say", Web.Json.encodeToString(Say(text)))
+        val (service, id) = voice.split(Of, limit = 2)
+        return web.bytes("tts/synthesize", Web.Json.encodeToString(Speech(text, id, service)))
     }
 
-    private suspend fun epub(key: String): Int =
-        web.get<Detail>("books/$key").files.find { it.format == "epub" }?.id ?: throw SourceProblem.NotFound()
+    override fun ahead(voice: String): Ahead? = if (Of in voice) null else BookorbitAhead(web, voice)
 
-    private suspend fun contents(key: String, book: Int): Contents = web.get("epub/$key/info", "fileId" to book)
-
-    private suspend fun speak(text: String, voice: String): ByteArray {
-        val (provider, id) = voice.split(':', limit = 2)
-        return web.bytes("tts/synthesize", Web.Json.encodeToString(Speech(text, id, provider)))
-    }
-
-    private fun file(key: String, voice: String, chapter: Int): File {
-        // The name of a voice is the server's, and may be anything.
-        val hash = MessageDigest.getInstance("SHA-256").digest(voice.toByteArray()).toHexString().take(HashLength)
-        return folder.resolve("${key.toInt()}/$hash/$chapter.mp3")
-    }
-
-    internal companion object {
-        /** The server takes 5,000 letters at a time. Less shows sooner how far it is. */
-        private const val Longest = 2000
-        private const val HashLength = 16
-
-        /** [sentences] put together, none cut unless it is too long by itself. */
-        fun pieces(sentences: List<String>, longest: Int = Longest): List<String> =
-            sentences.map { it.trim() }.filter { it.isNotEmpty() }.flatMap { it.chunked(longest) }
-                .fold(mutableListOf<String>()) { pieces, sentence ->
-                    val last = pieces.lastOrNull()
-                    if (last != null &&
-                        last.length + sentence.length < longest
-                    ) pieces[pieces.lastIndex] = "$last $sentence"
-                    else pieces += sentence
-                    pieces
-                }
+    private companion object {
+        /** Between the service and what it calls the voice. Our own have no service. */
+        const val Of = ':'
     }
 }
