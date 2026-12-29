@@ -7,7 +7,7 @@ const file = (path: string, album: string | null = null, minutes = 60, title: st
   title,
   seconds: minutes * 60,
 });
-const paths = (files: AudioFile[]) => booksOf(files).map((book) => book.map((each) => each.path));
+const paths = (files: AudioFile[], loose = false) => booksOf(files, loose).map((book) => book.map((each) => each.path));
 
 describe('Audio files of one folder, told apart as books', () => {
   it('makes a book of each M4B in a folder of unrelated ones', () => {
@@ -55,5 +55,50 @@ describe('Audio files of one folder, told apart as books', () => {
       ['01.mp3', '02.mp3'],
       ['Emma.m4b'],
     ]);
+  });
+
+  it('keeps MP3s of several books apart that are numbered alike', () => {
+    const three = (name: string) => [1, 2, 3].map((n) => file(`${name} ${n}.mp3`, name, 30));
+    expect(paths([...three('Emma'), ...three('Persuasion')])).toHaveLength(2);
+    const disc = (n: number, album: string) => [1, 2].map((track) => file(`CD ${n}/0${track}.mp3`, album, 30));
+    expect(paths([...disc(1, 'Jazz'), ...disc(2, 'How to Listen')])).toHaveLength(1);
+  });
+
+  it('takes no MP3 of many hours for a chapter, unless it says so', () => {
+    expect(paths([file('a.mp3', 'Emma', 900), file('b.mp3', 'Persuasion', 480), file('c.mp3', null, 660)])).toHaveLength(3);
+    expect(paths([file('Jane Austen - Emma.mp3', null, 900), file('Jane Austen - Persuasion.mp3', null, 480)])).toHaveLength(2);
+    expect(paths([file('Emma 1.mp3', null, 300), file('Emma 2.mp3', null, 310)])).toHaveLength(1);
+    expect(paths([file('01 Start.mp3', 'Emma', 300), file('02 End.mp3', 'Emma', 310)])).toHaveLength(1);
+  });
+
+  it('goes by the titles of M4Bs that are only numbered', () => {
+    const potter = [file('Harry Potter 1.m4b', null, 500, "Philosopher's Stone"), file('Harry Potter 2.m4b', null, 560, 'Chamber of Secrets')];
+    expect(paths(potter)).toHaveLength(2);
+    expect(paths([file('1984.m4b', null, 600), file('2001.m4b', null, 500)])).toHaveLength(2);
+    expect(paths([1, 2, 3].map((n) => file(`Bobiverse ${n}.m4b`, 'Bobiverse', 500 + n * 9, ['Legion', 'For We', 'All These'][n - 1])))).toHaveLength(
+      3,
+    );
+    expect(paths([1, 2].map((n) => file(`Dune ${n}.m4b`, 'Dune', 500 + n * 9, `Dune, Part ${n}`)))).toHaveLength(1);
+  });
+
+  it('knows the same recording by its length, but for a moment', () => {
+    const twice = [file('Path_ep5.m4b', 'The Simple Path', 396), { ...file('Path_ep6.m4b', 'The Simple Path'), seconds: 396 * 60 + 1 }];
+    expect(paths(twice)).toHaveLength(2);
+  });
+
+  it('joins short M4A chapters without an album, and a long one among them', () => {
+    expect(paths([file('01 Intro.m4a', null, 20), file('02 The Scar.m4a', null, 22), file('03 The Portkey.m4a', null, 21)])).toHaveLength(1);
+    expect(paths([file('01 A.m4b', 'Goblet', 40), file('02 B.m4b', 'Goblet', 125), file('03 C.m4b', 'Goblet', 30)])).toHaveLength(1);
+  });
+
+  it('does not take files that lie loose for one book', () => {
+    const loose = [
+      file('Alpha 1.mp3', 'Alpha'),
+      file('Alpha 2.mp3', 'Alpha'),
+      file('Koshkin dom - 1.mp3'),
+      file('Koshkin dom - 2.mp3'),
+      file('Lisa.mp3'),
+    ];
+    expect(paths(loose, true).map((book) => book.length)).toEqual([2, 2, 1]);
   });
 });

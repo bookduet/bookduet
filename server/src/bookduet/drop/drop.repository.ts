@@ -2,20 +2,22 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { DB } from '../../db/db.module';
-import { bookDockFiles, bookDockUnitFiles, libraryFolders, type BookDockFileRow } from '../../db/schema';
+import { bookDockFiles, bookDockUnitFiles, bookFiles, books, libraryFolders, type BookDockFileRow } from '../../db/schema';
 import type { Db } from '../db/db';
-import { dropLibrary, drops } from '../db/schema';
+import { dropLibrary, dropMoves, drops } from '../db/schema';
 import { bareTitle, type Name } from '../works/names';
 import type { InLibrary } from './matching';
 
 export type Drop = typeof drops.$inferSelect;
 export type NewDrop = typeof drops.$inferInsert;
+export type Move = typeof dropMoves.$inferSelect;
 
 export interface Target {
   id: number;
   name: string;
   readOnly: boolean;
   folderId: number;
+  path: string;
 }
 
 /** "Neil Gaiman, Terry Pratchett" are two, and "Taylor, Dennis" is one. */
@@ -35,9 +37,10 @@ export class DropRepository {
   /** The libraries that can have a text and a recording in one book. */
   async libraries(): Promise<Target[]> {
     const { rows } = await this.db.execute<Record<string, unknown> & Target>(sql`
-      select l.id, l.name, l.read_only as "readOnly", (select min(f.id) from public.library_folders f where f.library_id = l.id) as "folderId"
-      from public.libraries l where l.organization_mode = 'book_per_folder' order by l.id`);
-    return rows.filter((row) => row.folderId !== null);
+      select distinct on (l.id) l.id, l.name, l.read_only as "readOnly", f.id as "folderId", f.path
+      from public.libraries l join public.library_folders f on f.library_id = l.id
+      where l.organization_mode = 'book_per_folder' order by l.id, f.id`);
+    return rows;
   }
 
   /** Every folder of every library. */
@@ -87,13 +90,47 @@ export class DropRepository {
     return rows.map((row) => ({ ...row, number: row.number === null ? null : Number(row.number) }));
   }
 
-  /** What was taken from the drop folder and isn't filed yet. */
+  /** All that was taken from the drop folder and isn't in the library. A file with a reason to hold it waits for a person. */
   taken(root: string): Promise<BookDockFileRow[]> {
     return this.db
       .select()
       .from(bookDockFiles)
       .where(and(sql`starts_with(${bookDockFiles.absolutePath}, ${`${root}/`})`, eq(bookDockFiles.autoFinalizeSuppressed, true)))
       .orderBy(bookDockFiles.id);
+  }
+
+  /** The book that has this folder. */
+  async bookIn(libraryId: number, folder: string): Promise<number | null> {
+    const [book] = await this.db
+      .select({ id: books.id })
+      .from(books)
+      .where(and(eq(books.libraryId, libraryId), eq(books.folderPath, folder)));
+    return book?.id ?? null;
+  }
+
+  /** Which book each of these files is of, as far as the library knows them. */
+  async ownersOf(paths: readonly string[]): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({ path: bookFiles.absolutePath, bookId: bookFiles.bookId })
+      .from(bookFiles)
+      .where(inArray(bookFiles.absolutePath, [...paths]));
+    return new Map(rows.map(({ path, bookId }) => [path, bookId]));
+  }
+
+  async moveOf(dockFileId: number): Promise<Move | null> {
+    const [move] = await this.db.select().from(dropMoves).where(eq(dropMoves.dockFileId, dockFileId));
+    return move ?? null;
+  }
+
+  async moving(move: Move): Promise<void> {
+    await this.db
+      .insert(dropMoves)
+      .values(move)
+      .onConflictDoUpdate({ target: dropMoves.dockFileId, set: { files: move.files, drop: move.drop, isBack: move.isBack } });
+  }
+
+  async moved(dockFileId: number): Promise<void> {
+    await this.db.delete(dropMoves).where(eq(dropMoves.dockFileId, dockFileId));
   }
 
   /** Leaves a cover that came with a recording where it is: the book has its own, and BookOrbit would delete this one. */

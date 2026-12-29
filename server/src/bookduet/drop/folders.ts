@@ -27,7 +27,7 @@ export interface Folder {
 /** Nothing was written for so long: a copy that goes on writes all the time. */
 export const QUIET = 60_000;
 const DEEPEST = 8;
-const MOST_FILES = 50_000;
+const MOST_FILES = 500_000;
 const WRAPPED = new Set(['mp4', 'aax', 'aaxc', 'aa']);
 
 /** Every folder in the drop folder that has books, once all that came with it is there. Files that lie loose count as one folder. */
@@ -59,7 +59,8 @@ async function walk(folder: string, depth = 0, all: Inside = { files: [], change
   const info = await stat(folder).catch(() => null);
   if (!info) return all;
   all.changed = Math.max(all.changed, info.ctimeMs);
-  for (const entry of await readdir(folder, { withFileTypes: true })) {
+  // One that can't be read must not keep the others from being filed.
+  for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
     if (all.files.length >= MOST_FILES) return all;
     const path = join(folder, entry.name);
     if (entry.isFile()) all.files.push(...(await found(path)));

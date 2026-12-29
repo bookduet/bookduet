@@ -14,7 +14,7 @@ const inLibrary = (title: string, author: string, more: Partial<InLibrary> = {})
   ...more,
 });
 const heard = (album: string, author: string | null, folder: string | null = null) => ({
-  ...recordingOf({ album, title: null, author, file: 'x.m4b', folder }),
+  ...recordingOf({ album, title: null, author, file: 'x.m4b', folder, alone: true }),
   formats: ['m4b'],
 });
 
@@ -132,11 +132,65 @@ describe('Finding the book of a recording', () => {
     const heavens = inLibrary("Heaven's River", 'Dennis E. Taylor', { formats: ['azw3', 'm4b'] });
     expect(decide(heard("Heaven's River: Bobiverse, Book 4", 'Dennis E. Taylor'), [heavens]).how).toBe('own');
   });
+
+  it('goes by the title of a file when its album is the series', () => {
+    const [dune, messiah] = [inLibrary('Dune', 'Frank Herbert'), inLibrary('Dune Messiah', 'Frank Herbert')];
+    const tagged = (album: string, title: string, author: string) => ({
+      ...recordingOf({ album, title, author, file: 'x.m4b', folder: null, alone: true }),
+      formats: ['m4b'],
+    });
+    expect(decide(tagged('Dune', 'Dune Messiah', 'Frank Herbert'), [dune, messiah])).toEqual({ how: 'joined', bookId: messiah.id });
+    expect(decide(tagged('Dune', 'Dune Messiah', 'Frank Herbert'), [dune])).toEqual({ how: 'asked', bookId: dune.id });
+    const [first, ninth] = [inLibrary('The Survivors (The Survivors Book One)', 'Nathan Hystad'), inLibrary('New Horizon', 'Nathan Hystad')];
+    expect(decide(tagged('The Survivors', 'New Horizon', 'Nathan Hystad'), [first, ninth])).toEqual({ how: 'joined', bookId: ninth.id });
+    expect(decide(tagged('Dune', 'Chapter 1', 'Frank Herbert'), [dune])).toEqual({ how: 'joined', bookId: dune.id });
+  });
+
+  it('is sure only of a text in the same letters', () => {
+    const english = inLibrary('Lolita', 'Vladimir Nabokov', { language: 'en' });
+    const russian = inLibrary('Лолита', 'Владимир Набоков', { language: 'ru' });
+    expect(decide(heard('Лолита', 'Владимир Набоков'), [english, russian])).toEqual({ how: 'joined', bookId: russian.id });
+    expect(decide(heard('Лолита', 'Владимир Набоков'), [english])).toEqual({ how: 'asked', bookId: english.id });
+  });
+
+  it('asks when the book says it has another number, or is of another series', () => {
+    const starship = (series: string) => inLibrary('The Starship in the Stone', 'M.R. Forbes', { series, number: 1 });
+    expect(decide(heard('The Starship in the Stone: Dark Wizard, Book 7', 'M.R. Forbes'), [starship('Dark Wizard')]).how).toBe('asked');
+    expect(decide(heard('The Starship in the Stone: Lords of Dark, Book 1', 'M.R. Forbes'), [starship('Wizards of Light')]).how).toBe('asked');
+  });
+
+  it('pays no attention to the number of a book without a series', () => {
+    const worlds = inLibrary('All These Worlds (Bobiverse Book 3)', 'Dennis Taylor', { number: 1 });
+    expect(decide(heard('All These Worlds: Bobiverse, Book 3', 'Dennis E. Taylor'), [worlds]).how).toBe('joined');
+  });
+
+  it('is not misled by the marks of a disc or of a whole reading', () => {
+    const emma = inLibrary('Emma', 'Jane Austen');
+    for (const album of ['Emma CD1', 'Emma - Disc 1', 'Emma (CD 1)', 'Emma (Disc 1 of 9) (Unabridged)'])
+      expect(decide(heard(album, 'Jane Austen'), [emma]).how).toBe('joined');
+    const worlds = inLibrary('All These Worlds (Bobiverse Book 3)', 'Dennis Taylor');
+    expect(decide(heard('All These Worlds: Bobiverse, Book 3 (Unabridged)', 'Dennis E. Taylor'), [worlds]).how).toBe('joined');
+  });
+
+  it('knows a play that is there already, and a text about plays', () => {
+    const play = inLibrary('The Hobbit (BBC Radio Dramatisation)', 'J.R.R. Tolkien', { formats: ['m4b'] });
+    expect(decide(heard('The Hobbit (BBC Radio Dramatisation)', 'J.R.R. Tolkien'), [play]).how).toBe('there');
+    expect(decide(heard('The Hobbit', 'J.R.R. Tolkien'), [play]).how).toBe('own');
+    const text = inLibrary('Последний спектакль', 'Сергей Иванов', { formats: ['epub'] });
+    const epub = { names: [{ title: 'Последний спектакль', author: 'Сергей Иванов' }], shop: null, formats: ['epub'] };
+    expect(decide(epub, [text]).how).toBe('there');
+    expect(decide(heard('Последний спектакль', 'Сергей Иванов'), [text]).how).toBe('joined');
+  });
+
+  it('does not ask about a short title when the author of either is unknown', () => {
+    expect(decide(heard('1', 'Jan Kowalski'), [inLibrary('1', '')]).how).toBe('own');
+    expect(decide(heard('It', 'Stephen King'), [inLibrary('It', '')]).how).toBe('own');
+  });
 });
 
 describe('What a recording is called', () => {
   const called = (given: Partial<Parameters<typeof recordingOf>[0]>) =>
-    recordingOf({ album: null, title: null, author: null, file: '01.mp3', folder: null, ...given });
+    recordingOf({ album: null, title: null, author: null, file: '01.mp3', folder: null, alone: true, ...given });
 
   it('takes the series and its number out of the name', () => {
     expect(called({ album: "Brother Wulf: Wulf's War: The Spook's Apprentice, Book 3", author: 'Joseph Delaney' })).toMatchObject({
@@ -179,5 +233,22 @@ describe('What a recording is called', () => {
       author: 'Л. Майорова',
     });
     expect(called({ album: 'Les Misérables', author: 'Abi Daré' })).toMatchObject({ title: 'Les Misérables', author: 'Abi Daré' });
+  });
+
+  it('does not take a chapter for the book', () => {
+    const chapter = { title: 'Chapter 1', folder: 'Jane Austen - Emma', alone: false };
+    expect(called(chapter)).toMatchObject({ title: 'Emma', author: 'Jane Austen' });
+    expect(called({ title: 'Глава 1', file: 'Jane Austen - Emma.m4b' })).toMatchObject({ title: 'Emma', author: 'Jane Austen' });
+    expect(called({ title: 'Emma', file: 'x.m4b' }).title).toBe('Emma');
+  });
+
+  it('reads names with long dashes, and with a number before them', () => {
+    expect(called({ file: 'Лев Толстой \u2014 Воскресение.m4b' })).toMatchObject({ title: 'Воскресение', author: 'Лев Толстой' });
+    expect(called({ file: 'Jane Austen \u2013 Emma.m4b' })).toMatchObject({ title: 'Emma', author: 'Jane Austen' });
+    expect(called({ file: '01 - Emma.m4b' })).toMatchObject({ title: 'Emma', author: '' });
+  });
+
+  it('leaves the marks of a disc out', () => {
+    expect(called({ album: 'Emma (CD 1)' }).title).toBe('Emma');
   });
 });

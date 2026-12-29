@@ -3,6 +3,13 @@ CREATE TABLE "bookduet_own"."drop_library" (
 	"library_id" integer NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "bookduet_own"."drop_moves" (
+	"dock_file_id" integer PRIMARY KEY NOT NULL,
+	"files" jsonb NOT NULL,
+	"drop" jsonb NOT NULL,
+	"is_back" boolean NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "bookduet_own"."drops" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"at" timestamp with time zone DEFAULT now() NOT NULL,

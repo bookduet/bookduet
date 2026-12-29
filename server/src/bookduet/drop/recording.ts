@@ -1,4 +1,4 @@
-import type { Name } from '../works/names';
+import { titlesAlike, type Name } from '../works/names';
 
 /** What there is to know a recording by. */
 interface Given {
@@ -9,6 +9,8 @@ interface Given {
   file: string;
   /** The folder it came in, unless that holds other books too. */
   folder: string | null;
+  /** Whether it is one file, so that its title is that of the book and not of a chapter. */
+  alone: boolean;
 }
 
 /** A series and a number behind the name, as shops of audiobooks write them. */
@@ -23,11 +25,17 @@ export interface Recording {
   author: string;
   /** Every name it may go by. */
   names: Name[];
+  /** Names that may be of its series: enough to ask, and not to be sure. */
+  hints: Name[];
   shop: Shop | null;
 }
 
 const IN_BRACKETS = /\s*[([][^)\]]*[)\]]/g;
 const UNABRIDGED = /\s*[([]\s*(?:un)?abridged\s*[)\]]\s*$/i;
+/** "Emma CD1", "Emma - Disc 1 of 9" */
+const ON_DISC = /[\s,:-]*[([]?(?<!\p{L})(?:dis[ck]|cd|диск)\.?\s*\d+(?:\s*(?:of|из|\/)\s*\d+)?[)\]]?\s*$/iu;
+const OF_A_CHAPTER =
+  /^(?:(?:track|chapter|part|глава|часть|трек|дорожка|intro|introduction|prologue|opening|пролог|введение|вступление|предисловие)(?!\p{L}).*|[\P{L}]*)$/iu;
 /** "All These Worlds: Bobiverse, Book 3", "The Spook's Curse: Book 2" */
 const IN_SERIES = /^(.+):\s*(?:([^:]+?),?\s+)?(?:book|книга)\s+(\d+(?:\.\d+)?)$/iu;
 /** "Harry Potter and the Philosopher's Stone, Book 1" */
@@ -41,26 +49,34 @@ export function shopName(title: string): Shop | null {
 }
 
 export function recordingOf(given: Given): Recording {
-  const [album, tagged, author] = [given.album, given.title, given.author].map((text) => readable(text ?? '').trim());
-  // Of chapters the title is that of the chapter, so it only helps when there is nothing better, or when it says more.
-  const titles = [album, tagged.toLowerCase().startsWith(bare(album).toLowerCase()) ? tagged : ''].filter(Boolean);
+  const [album, tagged, author] = [given.album, given.title, given.author].map((text) => bare(readable(text ?? '').trim()));
   const place = fromPath(given.folder ?? given.file.replace(/\.[^.]+$/, ''));
+  const own = given.alone && !OF_A_CHAPTER.test(tagged) ? tagged : '';
+  const [titles, series] = own && album && !areSame(album, own) ? [[own], [album]] : [[album, own].filter(Boolean), []];
   if (titles.length === 0) titles.push(place.title);
   const by = author || place.author;
-  const names = [...new Set(titles)].map((title) => ({ title, author: by }));
+  const named = (all: string[]) => [...new Set(all)].map((title) => ({ title, author: by }));
   const shop = titles.map(shopName).find(Boolean) ?? null;
-  return { title: shop && !album.includes('(') ? shop.name : bare(titles[0]), author: by, names, shop };
+  return { title: shop?.name ?? titles[0], author: by, names: named(titles), hints: named(series), shop };
 }
 
-const bare = (title: string) => title.replace(UNABRIDGED, '').trim();
+const bare = (title: string) => title.replace(UNABRIDGED, '').replace(ON_DISC, '').replace(UNABRIDGED, '').trim() || title;
+
+/** Whether an album and a title name the same book, or one of them only says more about it. */
+function areSame(album: string, title: string): boolean {
+  const [one, other] = [album, title].map((name) => shopName(name)?.name ?? name);
+  if (titlesAlike(one, other) === 'sure') return true;
+  const [short, long] = one.length < other.length ? [one, other] : [other, one];
+  return long.toLowerCase().startsWith(short.toLowerCase()) && /^\s*[-\u2013\u2014([,]/.test(long.slice(short.length));
+}
 
 /** "Roger Zelazny - Amber Book 05 - The Courts of Chaos (Unabridged)": who wrote it comes first, and its name last. */
 function fromPath(name: string): { title: string; author: string } {
   const spaced = name.replaceAll('_', ' ').replace(/\s+/g, ' ');
   const parts = (spaced.replace(IN_BRACKETS, ' ').trim() || spaced)
-    .split(/\s+-\s*|(?<=\d)-\s+/)
+    .split(/\s+[-\u2013\u2014]\s*|(?<=\d)-\s+/)
     .map((part) => part.trim())
-    .filter(Boolean);
+    .filter((part, at, all) => part && (all.length === 1 || !/^\d{1,3}$/.test(part)));
   return { title: parts.at(-1) ?? name, author: parts.length > 1 ? parts[0] : '' };
 }
 

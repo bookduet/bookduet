@@ -317,3 +317,13 @@ export const dropLibrary = bookduet.table('drop_library', {
   id: integer('id').primaryKey(),
   libraryId: integer('library_id').notNull(),
 });
+
+/** Where the files of a book go while they are moved. Whatever is here at a start was interrupted. */
+export const dropMoves = bookduet.table('drop_moves', {
+  dockFileId: integer('dock_file_id').primaryKey(),
+  files: jsonb('files').$type<{ from: string; to: string; size: number | null }[]>().notNull(),
+  /** What is told of it in the end. */
+  drop: jsonb('drop').$type<typeof drops.$inferInsert>().notNull(),
+  /** It was interrupted, and its files are where they came from again. */
+  isBack: boolean('is_back').notNull(),
+});
