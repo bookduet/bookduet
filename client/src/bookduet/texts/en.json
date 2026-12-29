@@ -1,0 +1,37 @@
+{
+  "drop": {
+    "title": "Drop folder",
+    "intro": "Put books and audiobooks into this folder, in any order. Each finds its place in {library} by itself, and a recording goes to its book.",
+    "folder": "The folder",
+    "waits": "What you copy is looked at a minute after the last file arrived.",
+    "problems": {
+      "library": "Choose the library that dropped books go to.",
+      "locked": "{library} can't be written to, so nothing is taken from the folder.",
+      "inside": "This folder overlaps with a library or the Book Dock, so nothing is taken from it. Choose another one with BOOKDUET_DROP_PATH."
+    },
+    "library": "Books go to",
+    "choose": "Choose a library",
+    "questions": "{count, plural, one {Is this the same book?} other {Are these the same books?}}",
+    "questionsHint": "The recording plays already, as a book of its own. If it is the same, the two become one book.",
+    "recording": "Dropped",
+    "book": "In the library",
+    "same": "Same book",
+    "different": "Different books",
+    "recent": "Last dropped",
+    "nothing": "Nothing was dropped yet.",
+    "how": {
+      "joined": "Added to its book",
+      "asked": "Filed as a book of its own",
+      "own": "New book",
+      "there": "In the library already. This copy is still in the folder.",
+      "locked": "Encrypted by the shop it was bought from. Nothing here can play or open it, so it is still in the folder.",
+      "broken": "Can't be opened, perhaps because the copy broke off. It is still in the folder.",
+      "failed": "Couldn't be filed yet, and is tried again: {why}"
+    },
+    "errors": {
+      "load": "What was dropped couldn't be loaded.",
+      "save": "That didn't work. Try again in a moment.",
+      "busy": "The library is busy. Try again in a few minutes."
+    }
+  }
+}

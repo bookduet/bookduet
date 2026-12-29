@@ -5,6 +5,7 @@ import {
   Activity,
   BarChart3,
   BookPlus,
+  FolderInput,
   Highlighter,
   History,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import { JOBS_VIEW_PERMISSIONS, Permission, type BrowseCounts, type SidebarSecti
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookDockSummary } from '@/features/book-dock/composables/useBookDockSummary'
+import { useDropQuestions } from '@/bookduet/drop/useDrops'
 import { useBrowseCounts } from '@/composables/useBrowseCounts'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
@@ -35,6 +37,8 @@ interface NavContext {
   showBookRequests?: boolean
   achievementsEnabled?: boolean
   bookDockTotal: number
+  /** Questions about dropped books, for the owner of the server alone. */
+  dropQuestions?: number | null
   outstandingRequestTotal: number
   outstandingRequestLabel: string
   browseCounts: BrowseCounts | null
@@ -192,6 +196,17 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     tourId: 'book-dock-btn',
   },
   {
+    id: 'bookduet-drop',
+    labelKey: 'bookduet.drop.title',
+    icon: FolderInput,
+    zone: 'primary',
+    to: { name: 'bookduet-drop' },
+    isActive: (route) => route.name === 'bookduet-drop',
+    visible: (context) => typeof context.dropQuestions === 'number',
+    badge: (context) => (context.dropQuestions ? { value: context.dropQuestions, tone: 'accent' } : null),
+    returnsWithWork: true,
+  },
+  {
     id: 'book-requests',
     labelKey: 'bookRequests.title',
     icon: BookPlus,
@@ -310,6 +325,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
   const { hasPermission } = usePermissions()
   const { user } = useAuth()
   const { summary: bookDockSummary } = useBookDockSummary()
+  const dropQuestions = useDropQuestions()
   const { counts: browseCounts, hasMagazines } = useBrowseCounts()
   const { showBookRequests } = useBookRequestVisibility()
   const { storyGuides } = useAppInfo()
@@ -351,6 +367,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
       showBookRequests: showBookRequests.value,
       achievementsEnabled: user.value?.settings?.achievementPreferences?.enabled !== false,
       bookDockTotal: bookDockSummary.value.total,
+      dropQuestions: dropQuestions.value,
       outstandingRequestTotal,
       outstandingRequestLabel: t(outstandingRequestLabelKey, { count: outstandingRequestTotal }),
       browseCounts: browseCounts.value,

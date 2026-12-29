@@ -4,35 +4,36 @@ BookDuet is one app and one optional server. Phone books, free books and a Calib
 
 ## Ours and theirs
 
-| Ours                                  | Upstream: use it, edit it only when unavoidable                                  |
-| ------------------------------------- | -------------------------------------------------------------------------------- |
-| `android/bookduet/`                   | `android/core/`, `android/source/`, `android/feature/`, `android/app/` (Lirelle) |
-| `bookduet/` in `server/src/`          | the rest of `server/` (BookOrbit)                                                |
-| `bookduet/` in `client/src/`          | the rest of `client/` (BookOrbit), which may use only our name and logo in `brand/` |
-| `docs/bookduet/`, `scripts/bookduet/` | the rest of `docs/` and `scripts/`                                               |
+| Ours                                  | Upstream: use it, edit it only when unavoidable                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `android/bookduet/`                   | `android/core/`, `android/source/`, `android/feature/`, `android/app/` (Lirelle)                                 |
+| `bookduet/` in `server/src/`          | the rest of `server/` (BookOrbit)                                                                                |
+| `bookduet/` in `client/src/`          | the rest of `client/` (BookOrbit), which may use our name and logo in `brand/`, our `texts/`, and list our pages |
+| `bookduet/` in `packages/types/src/`  | the rest of `packages/` (BookOrbit)                                                                              |
+| `docs/bookduet/`, `scripts/bookduet/` | the rest of `docs/` and `scripts/`                                                                               |
 
 Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's own app, `android/app/`, keeps building because its tests show when an update breaks something. It is never shipped.
 
 ## App modules
 
-| Module in `android/bookduet/` | Does                                                             | May use of ours                     |
-| ----------------------------- | ---------------------------------------------------------------- | ----------------------------------- |
-| `app`                         | Starts the app and joins the modules                             | everything                          |
-| `ui`                          | Theme, icons and shared parts                                    | nothing                             |
-| `nav`                         | Every place one can go to (`To`), and what screens ask of Android | nothing                             |
-| `store`                       | The phone's database: books, copies, places, notes               | nothing                             |
-| `sources`                     | The list of sources and their contracts                          | `store`                             |
-| `library`                     | One book from many copies: matching, search, sorting. Reading histories: contract and import | `store`, `sources`                  |
-| `server`                      | Asks our server for scores, shops and suggestions                | `store`, `sources`                  |
-| `ratings`                     | Keeps what readers think of the books, looked up ahead for the lists. Asks a few sites itself when there is no server | `library`, `server`, `sources`, `store` |
-| `suggestions`                 | What to read next, from the phone and our server, and how a row of it looks. Home and Discover show the same | `ui`, `nav`, `library`, `ratings`, `server`, `sources`, `store` |
-| `file`                        | Opens the file of a book, whatever its format, for the page and the voice | nothing                    |
-| `player`                      | Plays audiobooks, reads any book with a text aloud, also in the background | `file`, `library`, `sources`, `store` |
-| `source/<name>`               | One place that has books                                         | `sources`, `server` (only our own)  |
-| `rating/<name>`               | One site with ratings that a phone may ask itself                 | `ratings`, `server`, `sources`      |
-| `history/<name>`              | One reading history format                                       | `library`, `ratings`, `server`, `sources`, `store` |
-| `screen/<name>`               | One area of screens                                              | `ui`, `nav`, `file`, `library`, `ratings`, `server`, `sources`, `store`, `suggestions` |
-| `testing`                     | Test support, never shipped                                      | `ui`, `library`, `ratings`, `server`, `sources`, `store`, `suggestions` |
+| Module in `android/bookduet/` | Does                                                                                                                  | May use of ours                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `app`                         | Starts the app and joins the modules                                                                                  | everything                                                                             |
+| `ui`                          | Theme, icons and shared parts                                                                                         | nothing                                                                                |
+| `nav`                         | Every place one can go to (`To`), and what screens ask of Android                                                     | nothing                                                                                |
+| `store`                       | The phone's database: books, copies, places, notes                                                                    | nothing                                                                                |
+| `sources`                     | The list of sources and their contracts                                                                               | `store`                                                                                |
+| `library`                     | One book from many copies: matching, search, sorting. Reading histories: contract and import                          | `store`, `sources`                                                                     |
+| `server`                      | Asks our server for scores, shops and suggestions                                                                     | `store`, `sources`                                                                     |
+| `ratings`                     | Keeps what readers think of the books, looked up ahead for the lists. Asks a few sites itself when there is no server | `library`, `server`, `sources`, `store`                                                |
+| `suggestions`                 | What to read next, from the phone and our server, and how a row of it looks. Home and Discover show the same          | `ui`, `nav`, `library`, `ratings`, `server`, `sources`, `store`                        |
+| `file`                        | Opens the file of a book, whatever its format, for the page and the voice                                             | nothing                                                                                |
+| `player`                      | Plays audiobooks, reads any book with a text aloud, also in the background                                            | `file`, `library`, `sources`, `store`                                                  |
+| `source/<name>`               | One place that has books                                                                                              | `sources`, `server` (only our own)                                                     |
+| `rating/<name>`               | One site with ratings that a phone may ask itself                                                                     | `ratings`, `server`, `sources`                                                         |
+| `history/<name>`              | One reading history format                                                                                            | `library`, `ratings`, `server`, `sources`, `store`                                     |
+| `screen/<name>`               | One area of screens                                                                                                   | `ui`, `nav`, `file`, `library`, `ratings`, `server`, `sources`, `store`, `suggestions` |
+| `testing`                     | Test support, never shipped                                                                                           | `ui`, `library`, `ratings`, `server`, `sources`, `store`, `suggestions`                |
 
 A source, a site with ratings, a history format and an area of screens join the app by being there: `settings.gradle.kts` finds the first three, and each adds itself to the app's sets with `@ContributesIntoSet`. An area's build file is one line, `plugins { id("bookduet.screens") }`.
 
@@ -60,8 +61,11 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `taste`                                | History, likes, suggestions                                               |
 | `places`                               | One place per device in each book, and whether the book is finished       |
 | `backup`                               | The last copy of what each app holds, and an older one                    |
+| `drop`                                 | Files what people put into the drop folder, recordings to their books     |
 
 What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else.
+
+The drop folder is looked at every 20 seconds. `folders` finds what is copied to the end, `grouping` says which files are one book, `recording` what it is called, and `matching` which book of the library it belongs to: pure functions but the first. BookOrbit's Book Dock then reads and files it, so a dropped book ends up exactly as one that BookOrbit filed. Nothing is ever deleted or written over: what can't be filed stays in the folder. Only a sure match joins. An unsure one is filed alone, and the owner is asked on the page in `client/src/bookduet/drop/`.
 
 Our tables have their own database schema, migration folder and journal in `db`, and are brought up to date at start. BookOrbit's migration tool skips every migration older than the last one applied, so mixing ours in could make it skip theirs without an error.
 
@@ -72,7 +76,7 @@ Our tables have their own database schema, migration folder and journal in `db`,
 1. A screen never uses a source or another screen area. `app` joins them.
 2. Sources never use each other, and only `app` uses them.
 3. No code names a source outside its own folder. Nothing says "if Calibre".
-4. Upstream code never uses ours. The one exception is `server/src/app.module.ts`, which registers our server modules.
+4. Upstream code never uses ours. The exceptions are `server/src/app.module.ts`, which registers our server modules, and on the website the list of pages, the sidebar and the loading of texts.
 5. The server's `info` returns the sites' own numbers, and so does a `RatingSite` in the app. Only `score` and `OneScore.kt` make scores.
 6. Text on screen comes from `strings.xml`, and every request goes through the shared HTTP client. A string's name has the same text in every module, because the app keeps one of each.
 7. A source that can open a book is in the app. One that only tells something about a book is on the server, because rating files are large, keys don't belong in a public app, and slow lookups should be shared. A site with ratings can be in the app as well when it lets programs in, needs no key of ours and answers in a few kilobytes: the phone asks it only when there is no server.

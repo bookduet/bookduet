@@ -100,7 +100,15 @@ describe('sidebar nav registry', () => {
   it('places Dashboard, Book Dock, Requests, Tools and Jobs in the primary zone, above the entity sections', () => {
     const primary = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'primary').map((candidate) => candidate.id)
 
-    expect(primary).toEqual(['dashboard', 'book-dock', 'book-requests', 'tools', 'jobs'])
+    expect(primary).toEqual(['dashboard', 'book-dock', 'bookduet-drop', 'book-requests', 'tools', 'jobs'])
+  })
+
+  it('shows the drop folder, with its questions, to the owner of the server alone', () => {
+    const drop = entry('bookduet-drop')
+    expect(isNavEntryAllowed(drop, { ...makeContext(), dropQuestions: null })).toBe(false)
+    expect(isNavEntryAllowed(drop, { ...makeContext(), dropQuestions: 0 })).toBe(true)
+    expect(drop.badge?.({ ...makeContext(), dropQuestions: 0 })).toBeNull()
+    expect(drop.badge?.({ ...makeContext(), dropQuestions: 2 })).toEqual({ value: 2, tone: 'accent' })
   })
 
   it('shows Jobs to anyone holding a permission that sees jobs, whatever the story-guide switches', () => {
@@ -245,6 +253,7 @@ describe('sidebar nav registry', () => {
   it('marks only the rows that count work waiting on the user as returning when hidden', () => {
     expect(SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.returnsWithWork).map((candidate) => candidate.id)).toEqual([
       'book-dock',
+      'bookduet-drop',
       'book-requests',
       'jobs',
     ])
