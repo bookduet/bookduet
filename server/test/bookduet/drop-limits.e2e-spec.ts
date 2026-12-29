@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { eq } from 'drizzle-orm';
 import { vi } from 'vitest';
 import type { Drops } from '@bookorbit/types';
 
 import { drops } from '../../src/bookduet/db/schema';
-import { bookDockFiles, libraries } from '../../src/db/schema';
+import { bookDockFiles, bookMetadata, libraries } from '../../src/db/schema';
 import { AppSettingsService } from '../../src/modules/app-settings/app-settings.service';
 import { BookDockFinalizeService } from '../../src/modules/book-dock/book-dock-finalize.service';
 import { createDropWorld, type DropWorld } from './drop-world';
@@ -58,12 +58,14 @@ describe('The drop folder, and what the owner can put right', () => {
     await mkdir(world.inDrop('Copies'));
     for (const name of copies) await writeFile(world.inDrop(name), '');
     await world.db.insert(drops).values([report(1, 'locked', 'Copy.m4b.x'), report(2, 'locked', 'Bought.x'), report(3, 'locked', 'Gone.x')]);
+    await world.db.insert(drops).values({ ...report(5, 'locked', 'Long gone.x'), at: new Date(Date.now() - 40 * 86_400_000) });
     await world.db.insert(drops).values([report(4, 'there', 'Copy.m4b.x'), ...copies.map((name, n) => report(n, 'there', name))]);
     const { problems } = await state();
     expect(problems).toHaveLength(200);
     expect(problems[0]).toMatchObject({ title: 'Bought.x', how: 'locked' });
     expect(problems.filter(({ how }) => how === 'locked')).toHaveLength(1);
-    expect(await world.told('Gone.x')).toEqual([]);
+    expect(await world.told('Gone.x')).toHaveLength(1);
+    expect(await world.told('Long gone.x')).toEqual([]);
     for (const name of ['Copies', 'Copy.m4b.x', 'Bought.x']) await rm(world.inDrop(name), { recursive: true });
   }, 60_000);
 
@@ -119,6 +121,32 @@ describe('The drop folder, and what the owner can put right', () => {
     await writeFile(world.inDrop('Coverless/cover.jpg'), 'another');
     await until(async () => expect(await world.told('Coverless')).toMatchObject([{ how: 'own' }]));
     expect(existsSync(world.inDrop('Coverless/cover.jpg'))).toBe(true);
+  }, 60_000);
+
+  it('still knows its second copies when the folder was away for a while', async () => {
+    await world.record(world.inDrop('one.m4b'), { album: 'Kept in Mind', artist: 'Some Author' });
+    await until(async () => expect(await world.told('Kept in Mind')).toHaveLength(1));
+    await world.record(world.inDrop('two.m4b'), { album: 'Kept in Mind', artist: 'Some Author' });
+    await until(async () => expect((await state()).problems).toMatchObject([{ title: 'Kept in Mind', how: 'there' }]));
+    const [{ bookId }] = await world.told('Kept in Mind');
+    await world.db.update(bookMetadata).set({ title: 'Put Right' }).where(eq(bookMetadata.bookId, bookId!));
+
+    const [folder, away] = [world.drop, `${world.drop}-away`];
+    await rename(folder, away);
+    expect((await state()).problems).toEqual([]);
+    for (let n = 0; n < 2; n++) {
+      world.wait();
+      await world.sweep();
+    }
+    await rm(folder, { recursive: true, force: true });
+    await rename(away, folder);
+    for (let n = 0; n < 2; n++) {
+      world.wait();
+      await world.sweep();
+    }
+    expect((await world.told('Kept in Mind')).map(({ how }) => how).sort()).toEqual(['own', 'there']);
+    expect((await state()).problems).toHaveLength(1);
+    await rm(world.inDrop('two.m4b'));
   }, 60_000);
 
   it('forgets what somebody threw away on the page of BookOrbit', async () => {

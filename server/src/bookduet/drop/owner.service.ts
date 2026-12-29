@@ -14,6 +14,7 @@ import { isThere } from './moving';
 const MOST = 50;
 const MOST_PROBLEMS = 200;
 const MOST_LOOKED_AT = 2_000;
+const LONG_AGO = 30 * 86_400_000;
 /** On the same disk it takes a moment. A longer one goes on by itself, and the question goes away with it. */
 const LONGEST = 20_000;
 const BETWEEN = 200;
@@ -64,8 +65,10 @@ export class OwnerService {
     const are = await Promise.all(
       problems.map(async (each) => newest.get(pathOf(each.mark)) === each && (await isThere(pathOf(each.mark), null).catch(() => true))),
     );
-    // Otherwise, a great many of them would hide those that are there.
-    await this.repository.forget(problems.filter((_, at) => !are[at]).map(({ id }) => id));
+    // Otherwise, a great many of them would hide those that are there. But without its report a file is filed once more,
+    // and the disk with the folder may only be away for a while.
+    const isOld = ({ at }: Marked) => Date.now() - Date.parse(at) > LONG_AGO;
+    if (are.includes(true)) await this.repository.forget(problems.filter((each, at) => !are[at] && isOld(each)).map(({ id }) => id));
     return problems.filter((_, at) => are[at]).map(shown);
   }
 
