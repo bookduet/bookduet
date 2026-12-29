@@ -43,6 +43,8 @@ export function people(authors: string): string[] {
 const MOST_ALIKE = 200;
 const MOST_BY_AUTHOR = 2_000;
 const AT_ONCE = 1_000;
+/** The file a report is about, as marks.ts writes it. */
+const PATH = sql`regexp_replace(${drops.mark}, '^([0-9]+ [0-9]+|failed) ', '')`;
 
 @Injectable()
 export class DropRepository {
@@ -201,10 +203,6 @@ export class DropRepository {
       .onConflictDoUpdate({ target: drops.mark, set: { ...drop, at: new Date() } });
   }
 
-  async forget(ids: readonly number[]): Promise<void> {
-    if (ids.length > 0) await this.db.delete(drops).where(inArray(drops.id, [...ids]));
-  }
-
   async untell(mark: string): Promise<void> {
     await this.db.delete(drops).where(eq(drops.mark, mark));
   }
@@ -217,6 +215,20 @@ export class DropRepository {
         left join ${bookMerges} m on m.source_book_id = d.book_id
         left join ${books} b on b.id = coalesce(m.target_book_id, d.book_id) and b.status = 'present'
       where d.how in ${[...hows]} order by d.at desc, d.id desc limit ${most}`);
+    return rows.map((row) => ({ ...row, at: new Date(row.at).toISOString() }));
+  }
+
+  /** What wasn't filed, faults before second copies: the last that was said of each file. */
+  async problems(most: number, from: number): Promise<(DropReport & { mark: string })[]> {
+    const { rows } = await this.db.execute<Record<string, unknown> & DropReport & { mark: string }>(sql`
+      select d.id, d.at, d.title, d.author, d.how, d.why, d.mark, b.id as "bookId"
+      from (
+        select distinct on (${PATH}) * from ${drops}
+        where how in ('failed', 'broken', 'locked', 'there') order by ${PATH}, id desc
+      ) d
+        left join ${bookMerges} m on m.source_book_id = d.book_id
+        left join ${books} b on b.id = coalesce(m.target_book_id, d.book_id) and b.status = 'present'
+      order by d.how = 'there', d.at desc, d.id desc limit ${most} offset ${from}`);
     return rows.map((row) => ({ ...row, at: new Date(row.at).toISOString() }));
   }
 

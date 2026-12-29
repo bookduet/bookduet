@@ -13,8 +13,7 @@ import { isThere } from './moving';
 
 const MOST = 50;
 const MOST_PROBLEMS = 200;
-const MOST_LOOKED_AT = 2_000;
-const LONG_AGO = 30 * 86_400_000;
+const AT_ONCE = 1_000;
 /** On the same disk it takes a moment. A longer one goes on by itself, and the question goes away with it. */
 const LONGEST = 20_000;
 const BETWEEN = 200;
@@ -34,14 +33,13 @@ export class OwnerService {
 
   async get(user: RequestUser): Promise<Drops> {
     mustOwn(user);
-    const [target, all, chosen, { questions, waiting }, recent, faults, copies] = await Promise.all([
+    const [target, all, chosen, { questions, waiting }, recent, problems] = await Promise.all([
       this.drops.target(),
       this.repository.libraries(),
       this.repository.chosen(),
       this.repository.questions(MOST),
       this.repository.reports(['joined', 'own', 'asked'], MOST),
-      this.repository.reports(['failed', 'broken', 'locked'], MOST_LOOKED_AT),
-      this.repository.reports(['there'], MOST_LOOKED_AT),
+      this.problems(),
     ]);
     const libraries = all.filter((library) => !library.readOnly).map(({ id, name }) => ({ id, name }));
     const one = theOne(all, chosen);
@@ -53,23 +51,24 @@ export class OwnerService {
       libraries,
       questions,
       waiting,
-      problems: (await this.stillThere([...faults, ...copies])).slice(0, MOST_PROBLEMS),
+      problems,
       recent: recent.map(shown),
     };
   }
 
-  /** Whoever took a file out of the folder, or put another in its place, knows about the old one. */
-  private async stillThere(problems: readonly Marked[]): Promise<DropReport[]> {
-    const newest = new Map<string, Marked>();
-    for (const each of problems) if (each.id > (newest.get(pathOf(each.mark))?.id ?? 0)) newest.set(pathOf(each.mark), each);
-    const are = await Promise.all(
-      problems.map(async (each) => newest.get(pathOf(each.mark)) === each && (await isThere(pathOf(each.mark), null).catch(() => true))),
-    );
-    // Otherwise, a great many of them would hide those that are there. But without its report a file is filed once more,
-    // and the disk with the folder may only be away for a while.
-    const isOld = ({ at }: Marked) => Date.now() - Date.parse(at) > LONG_AGO;
-    if (are.includes(true)) await this.repository.forget(problems.filter((each, at) => !are[at] && isOld(each)).map(({ id }) => id));
-    return problems.filter((_, at) => are[at]).map(shown);
+  /**
+   * Whoever took a file out of the folder knows about it. But its report stays, as the disk with it may only be away:
+   * without it, a second copy would be filed as a book.
+   */
+  private async problems(): Promise<DropReport[]> {
+    const there: DropReport[] = [];
+    for (let from = 0; there.length < MOST_PROBLEMS; from += AT_ONCE) {
+      const some = await this.repository.problems(AT_ONCE, from);
+      const are = await Promise.all(some.map((each) => isThere(pathOf(each.mark), null).catch(() => true)));
+      there.push(...some.filter((_, at) => are[at]).map(shown));
+      if (some.length < AT_ONCE) break;
+    }
+    return there.slice(0, MOST_PROBLEMS);
   }
 
   async choose(user: RequestUser, libraryId: number): Promise<void> {

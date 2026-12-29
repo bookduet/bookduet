@@ -58,14 +58,17 @@ describe('The drop folder, and what the owner can put right', () => {
     await mkdir(world.inDrop('Copies'));
     for (const name of copies) await writeFile(world.inDrop(name), '');
     await world.db.insert(drops).values([report(1, 'locked', 'Copy.m4b.x'), report(2, 'locked', 'Bought.x'), report(3, 'locked', 'Gone.x')]);
-    await world.db.insert(drops).values({ ...report(5, 'locked', 'Long gone.x'), at: new Date(Date.now() - 40 * 86_400_000) });
+    // Whatever is gone hides nothing that is there, and is remembered: the disk it is on may only be away.
+    const gone = Array.from({ length: 4_200 }, (_, n) => report(n, n % 2 ? 'locked' : 'there', `Gone/${n}.x`));
+    await world.db.insert(drops).values(gone);
     await world.db.insert(drops).values([report(4, 'there', 'Copy.m4b.x'), ...copies.map((name, n) => report(n, 'there', name))]);
     const { problems } = await state();
     expect(problems).toHaveLength(200);
     expect(problems[0]).toMatchObject({ title: 'Bought.x', how: 'locked' });
     expect(problems.filter(({ how }) => how === 'locked')).toHaveLength(1);
+    expect(problems.filter(({ how }) => how === 'there')).toHaveLength(199);
     expect(await world.told('Gone.x')).toHaveLength(1);
-    expect(await world.told('Long gone.x')).toEqual([]);
+    expect(await world.told('Gone/7.x')).toHaveLength(1);
     for (const name of ['Copies', 'Copy.m4b.x', 'Bought.x']) await rm(world.inDrop(name), { recursive: true });
   }, 60_000);
 
