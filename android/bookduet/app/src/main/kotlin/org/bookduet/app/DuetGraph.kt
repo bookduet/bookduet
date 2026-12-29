@@ -16,6 +16,7 @@ import org.bookduet.library.Settings
 import org.bookduet.library.Shelf
 import org.bookduet.library.sync.Syncing
 import org.bookduet.nav.Screens
+import org.bookduet.player.MadeBooks
 import org.bookduet.player.PlayerParts
 import org.bookduet.screen.reader.page.Pages
 import org.bookduet.screen.settings.AboutApp
@@ -53,6 +54,7 @@ interface DuetGraph {
     val atStart: Set<AtStart>
     val shelf: Shelf
     val playing: PlayerParts
+    val madeBooks: MadeBooks
     val whenReady: WhenReady
     val brought: BroughtFiles
 

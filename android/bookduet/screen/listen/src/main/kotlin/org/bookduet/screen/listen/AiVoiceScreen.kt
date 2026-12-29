@@ -101,7 +101,7 @@ private fun ChapterRow(chapter: Narrated.Chapter, playing: Boolean, isOff: Boole
         when (state) {
             State.Saved -> Unit
             is State.Coming, State.Waiting -> LinkText(stringResource(R.string.stop), { taps.stop(chapter.number) })
-            State.OnServer, State.Failed -> if (!isOff) {
+            is State.OnServer, State.Failed -> if (!isOff) {
                 LinkText(stringResource(R.string.save), { taps.save(listOf(chapter.number)) })
             }
         }
@@ -110,7 +110,7 @@ private fun ChapterRow(chapter: Narrated.Chapter, playing: Boolean, isOff: Boole
 
 @Composable
 private fun stateText(chapter: Narrated.Chapter): String? = when (val state = chapter.state) {
-    State.OnServer -> chapter.minutes?.let { lengthText(it) }
+    is State.OnServer -> chapter.minutes?.let { lengthText(it) }
     State.Waiting -> stringResource(R.string.waiting)
     is State.Coming -> stringResource(R.string.being_made, (state.made * Percent).toInt())
     State.Saved -> stringResource(R.string.saved)
@@ -123,7 +123,7 @@ private fun Actions(narrated: Narrated, taps: AiVoiceTaps) {
     if (narrated.allSaved) {
         SoftButton(stringResource(R.string.remove_saved), taps::removeAll)
     } else {
-        val rest = narrated.chapters.filter { it.state == State.OnServer || it.state == State.Failed }
+        val rest = narrated.chapters.filter { it.state is State.OnServer || it.state == State.Failed }
         SoftButton(
             stringResource(R.string.save_whole),
             { taps.save(rest.map { it.number }) },

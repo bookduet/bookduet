@@ -2,12 +2,16 @@ package org.bookduet.player
 
 import com.google.common.truth.Truth.assertThat
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.bookduet.library.Choices
 import org.bookduet.library.ListenChoices.Reader
 import org.bookduet.library.Narrated
 import org.bookduet.library.Narrated.State
 import org.bookduet.library.ReadingVoice
+import org.bookduet.sources.Ahead
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.FoundFile
@@ -34,7 +38,7 @@ class ServerNarrationsTest {
         val work = listener.book(listener.chapters())
         assertThat(of(work)!!.voices.map { it.name }).containsExactly("Анна", "Дмитрий").inOrder()
         assertThat(of(work)!!.chapters.map { it.title }).containsExactly("Chapter 1", "Chapter 2", "Chapter 3")
-        assertThat(states(work)).containsExactly(State.OnServer, State.OnServer, State.OnServer)
+        assertThat(states(work)).containsExactly(State.OnServer(), State.OnServer(), State.OnServer())
 
         listener.server.slow = "Sentence 2-3."
         waitFor { narrations.save(work, listOf(0, 1, 2)) }
@@ -42,7 +46,7 @@ class ServerNarrationsTest {
         assertThat(listener.told).isEmpty()
 
         waitFor { narrations.stop(work, 1) }
-        soon("the third") { states(work) == listOf(State.Saved, State.OnServer, State.Saved) }
+        soon("the third") { states(work) == listOf(State.Saved, State.OnServer(), State.Saved) }
         assertThat(listener.awaited.get()).isEqualTo(1)
         soon("word of it") { listener.told == listOf(work) }
 
@@ -54,7 +58,7 @@ class ServerNarrationsTest {
         assertThat(listener.server.said).hasSize(15)
 
         waitFor { narrations.remove(work) }
-        assertThat(states(work)).containsExactly(State.OnServer, State.OnServer, State.OnServer)
+        assertThat(states(work)).containsExactly(State.OnServer(), State.OnServer(), State.OnServer())
     }
 
     @Test
@@ -66,7 +70,7 @@ class ServerNarrationsTest {
         // Another copy may have another chapter there.
         reading.wishes.add(ChapterOf(copy + 1, 0))
         // Whoever looks at the book next starts it.
-        soon("the second") { states(work) == listOf(State.OnServer, State.Saved, State.OnServer) }
+        soon("the second") { states(work) == listOf(State.OnServer(), State.Saved, State.OnServer()) }
         soon("word of it") { listener.told == listOf(work) }
         assertThat(reading.wishes.all()).containsExactly(ChapterOf(copy + 1, 0))
     }
@@ -117,7 +121,86 @@ class ServerNarrationsTest {
         soon("word of it") { listener.told == listOf(work) }
         // Without the book it isn't there any more.
         waitFor { listener.database.books().setSaved(copy.id, null) }
-        soon("the loss") { states(work).first() == State.OnServer }
+        soon("the loss") { states(work).first() == State.OnServer() }
+    }
+
+    @Test
+    fun `a whole book is made by the server, while the phone only looks on`() {
+        val work = listener.book(listener.chapters())
+        fun ahead(expected: Narrated.Ahead) = waitFor { narrations.of(work).first { it!!.ahead == expected } }!!
+        ahead(Narrated.Ahead.Never)
+        val reader = TestReader().also { listener.server.reader = it }
+        ahead(Narrated.Ahead.No)
+        waitFor { narrations.make(work, atNight = true, bring = false) }
+        ahead(Narrated.Ahead.AtNight)
+        val asked = reader.asked.single()
+        assertThat(asked.title).isEqualTo("Book")
+        assertThat(asked.chapters.map { it.title }).containsExactly("Chapter 1", "Chapter 2", "Chapter 3")
+        assertThat(asked.chapters[1].sentences).containsAtLeast("Chapter 2", "Sentence 2-2.").inOrder()
+
+        reader.now = Ahead.Progress(Ahead.State.Making, listOf(1.0, 0.5, 0.0))
+        assertThat(ahead(Narrated.Ahead.Making).chapters.map { it.state })
+            .containsExactly(State.OnServer(1.0), State.OnServer(0.5), State.OnServer()).inOrder()
+        assertThat(listener.server.said).isEmpty()
+        // What is on the phone, or on its way there, is said first.
+        waitFor { narrations.save(work, listOf(0)) }
+        soon("the chapter") { of(work)!!.hasSaved && states(work).first() == State.Saved }
+
+        waitFor { narrations.stopMaking(work) }
+        assertThat(reader.now.state).isEqualTo(Ahead.State.Stopped)
+        waitFor {
+            narrations.of(work).first { it!!.ahead == Narrated.Ahead.No && it.chapters[1].state == State.OnServer(0.5) }
+        }
+        // Another voice hasn't read anything of it.
+        val another = of(work)!!.voices[1]
+        waitFor { narrations.choose(work, another) }
+        assertThat(of(work)!!.hasSaved).isFalse()
+    }
+
+    @Test
+    fun `how far the server is comes by itself, also after it was away`() {
+        val work = listener.book(listener.chapters())
+        val reader = TestReader().also { listener.server.reader = it }
+        waitFor { narrations.make(work, atNight = false, bring = false) }
+        listener.scope.launch {
+            narrations.of(work).first { it!!.ahead == Narrated.Ahead.Waiting }
+            reader.problem = SourceProblem.Unreachable("home", null)
+            delay(4_000)
+            reader.now = Ahead.Progress(Ahead.State.Ready, listOf(1.0, 1.0, 1.0))
+            reader.problem = null
+        }
+        waitFor { narrations.of(work).first { it!!.ahead == Narrated.Ahead.Ready } }
+        // A server from before this existed.
+        reader.problem = SourceProblem.NotFound()
+        waitFor { narrations.of(work).first { it!!.ahead == Narrated.Ahead.Never } }
+    }
+
+    @Test
+    fun `a wish that the server didn't take is told, and what it took is seen`() {
+        val work = listener.book(listener.chapters())
+        val reader = TestReader().also { listener.server.reader = it }
+        val seen = CopyOnWriteArrayList<Narrated.Ahead>()
+        listener.scope.launch { narrations.of(work).collect { seen += it!!.ahead } }
+        soon("the page") { seen.lastOrNull() == Narrated.Ahead.No }
+        assertThat(seen.first()).isEqualTo(Narrated.Ahead.Unknown)
+        fun make() = waitFor { runCatching { narrations.make(work, atNight = false, bring = true) }.exceptionOrNull() }
+        reader.problem = SourceProblem.Unreachable("home", null)
+        assertThat(make()).isInstanceOf(SourceProblem.Unreachable::class.java)
+        assertThat(listener.planned).isEmpty()
+
+        reader.problem = null
+        reader.losesAnswers = true
+        assertThat(make()).isInstanceOf(SourceProblem.Unreachable::class.java)
+        soon("the making") { seen.last() == Narrated.Ahead.Waiting }
+        // Whoever looks again sees at once what was seen last.
+        assertThat(of(work)!!.ahead).isEqualTo(Narrated.Ahead.Waiting)
+
+        // Who has to sign in again isn't asked for again and again.
+        reader.problem = SourceProblem.WrongLogin()
+        val before = reader.questions.get()
+        soon("one more question") { reader.questions.get() > before }
+        Thread.sleep(3_500)
+        assertThat(reader.questions.get()).isEqualTo(before + 1)
     }
 
     @Test
@@ -151,7 +234,7 @@ class ServerNarrationsTest {
         val another = of(work)!!.voices[1]
         waitFor { narrations.choose(work, another) }
         assertThat(of(work)!!.voice).isEqualTo("dmitry")
-        assertThat(states(work).first()).isEqualTo(State.OnServer)
+        assertThat(states(work).first()).isEqualTo(State.OnServer())
     }
 
     @Test

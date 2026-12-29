@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import org.bookduet.sources.Facts
 import org.bookduet.sources.Finish
+import org.bookduet.sources.Ahead
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Source
 import org.bookduet.sources.SourceKind.Answers
@@ -287,6 +288,34 @@ class BookorbitTest : KindTest() {
         // Our voices are only silent, and not gone.
         server.answer("GET /books/api/v1/bookduet/voices", "{}", 503)
         assertThrows(SourceProblem.Unreachable::class.java) { runBlocking { open().narration!!.voices("ru") } }
+    }
+
+    @Test
+    fun `its own voices read whole books ahead`() = runBlocking<Unit> {
+        answers()
+        val narration = open().narration!!
+        assertThat(narration.ahead("2:ru-irina")).isNull()
+        val ahead = narration.ahead("dmitry")!!
+        assertThrows(SourceProblem.NotFound::class.java) { runBlocking { ahead.of("k1") } }
+
+        server.answer("PUT /books/api/v1/bookduet/made/k1", "", 204)
+        ahead.make("k1", Ahead.Book("Вечер", "Кто-то", listOf(Ahead.Chapter("Один", listOf("Раз.", "Два.")))), true)
+        assertThat(server.sentTo("made/k1").single()).isEqualTo(
+            """{"title":"Вечер","author":"Кто-то","voice":"dmitry","atNight":true,""" +
+                """"chapters":[{"sentences":["Раз.","Два."],"title":"Один"}]}"""
+        )
+        fun book(key: String, state: String, made: Int) =
+            """{"key":"$key","title":"","author":"","voice":"dmitry","atNight":true,"state":"$state",""" +
+                """"chapters":[{"sentences":2,"made":2},{"sentences":4,"made":$made}]}"""
+        server.answer(
+            "GET /books/api/v1/bookduet/made",
+            """{"books":[${book("k0", "Ready", 4)},${book("k1", "Making", 1)}]}"""
+        )
+        assertThat(ahead.of("k1")).isEqualTo(Ahead.Progress(Ahead.State.Making, listOf(1.0, 0.25), atNight = true))
+        assertThat(ahead.of("k2")).isNull()
+        server.answer("POST /books/api/v1/bookduet/made/k1/stop", "", 204)
+        ahead.stop("k1")
+        assertThat(server.sentTo("made/k1/stop")).hasSize(1)
     }
 
     override suspend fun liveSync(source: Source, books: List<FoundBook>) {

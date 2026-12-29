@@ -257,7 +257,7 @@ class ListenPicturesTest {
 
     @Test
     fun `ai voice of a server that is away`() = checkPictures("ai_voice_away") {
-        val chapters = listOf(State.Saved, State.OnServer).mapIndexed { index, state ->
+        val chapters = listOf(State.Saved, State.OnServer()).mapIndexed { index, state ->
             // What comes before the first heading has no name.
             Narrated.Chapter(index, "Глава $index".takeIf { index > 0 }, 31, index * 1_860_000L, state)
         }
@@ -267,7 +267,7 @@ class ListenPicturesTest {
 
     @Test
     fun `ai voice`() = checkPictures("ai_voice") {
-        val states = listOf(State.Saved, State.Coming(0.4), State.OnServer, State.Waiting, State.Failed)
+        val states = listOf(State.Saved, State.Coming(0.4), State.OnServer(), State.Waiting, State.Failed)
         val chapters = states.mapIndexed { index, state ->
             Narrated.Chapter(index + 1, "Глава ${index + 1}", 31, index * 1_860_000L, state)
         }

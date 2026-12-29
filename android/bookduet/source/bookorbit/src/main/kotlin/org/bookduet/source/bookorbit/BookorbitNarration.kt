@@ -2,6 +2,7 @@ package org.bookduet.source.bookorbit
 
 import org.bookduet.server.Say
 import org.bookduet.server.Voices
+import org.bookduet.sources.Ahead
 import org.bookduet.sources.Narration
 import org.bookduet.sources.Narration.Voice
 import org.bookduet.sources.Opened
@@ -38,6 +39,8 @@ class BookorbitNarration internal constructor(private val web: Web) : Narration 
         val (service, id) = voice.split(Of, limit = 2)
         return web.bytes("tts/synthesize", Web.Json.encodeToString(Speech(text, id, service)))
     }
+
+    override fun ahead(voice: String): Ahead? = if (Of in voice) null else BookorbitAhead(web, voice)
 
     private companion object {
         /** Between the service and what it calls the voice. Our own have no service. */

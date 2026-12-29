@@ -53,19 +53,25 @@ internal class Bringing(
     /** Of what isn't on the phone yet: the files tell the rest. */
     val states: StateFlow<Map<Task, State>> = all
 
-    fun bring(task: Task, chapter: TextChapter) {
-        val job = scope.launch(inOrder, CoroutineStart.LAZY) { bringNow(task, chapter) }
-        if (running.putIfAbsent(task, job) != null) return job.cancel()
+    /** False when it is on its way already. It goes on only as long as it [mayGoOn], and is left as it is then. */
+    fun bring(task: Task, chapter: TextChapter, mayGoOn: suspend () -> Boolean = { true }): Boolean {
+        val job = scope.launch(inOrder, CoroutineStart.LAZY) { bringNow(task, chapter, mayGoOn) }
+        if (running.putIfAbsent(task, job) != null) {
+            job.cancel()
+            return false
+        }
         all.update { it + (task to State.Waiting) }
         job.invokeOnCompletion { running.remove(task, job) }
         job.start()
+        return true
     }
 
-    private suspend fun bringNow(task: Task, chapter: TextChapter) {
+    private suspend fun bringNow(task: Task, chapter: TextChapter, mayGoOn: suspend () -> Boolean) {
         val saved = sentences.of(task.narrating)
         try {
             turn.withPermit {
                 chapter.sentences.forEachIndexed { index, sentence ->
+                    if (!mayGoOn()) return over(task) { it - task }
                     all.update { it + (task to State.Coming(index.toDouble() / chapter.sentences.size)) }
                     patiently { saved.save(sentence.text) }
                 }

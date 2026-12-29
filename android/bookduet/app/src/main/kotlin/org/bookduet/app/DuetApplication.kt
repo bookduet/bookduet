@@ -15,6 +15,7 @@ import okhttp3.OkHttpClient
 import org.bookduet.library.sync.HasSyncing
 import org.bookduet.nav.Outside
 import org.bookduet.nav.To
+import org.bookduet.player.HasMadeBooks
 import org.bookduet.player.HasPlayer
 import org.bookduet.screen.reader.page.Pages
 import org.bookduet.screen.reader.page.WebPages
@@ -31,7 +32,8 @@ open class DuetApplication :
     HasRounds,
     HasChores,
     HasSyncing,
-    HasPlayer {
+    HasPlayer,
+    HasMadeBooks {
     private val http by lazy { OkHttpClient() }
 
     open val graph: DuetGraph by lazy {
@@ -43,6 +45,7 @@ open class DuetApplication :
     override val chores get() = graph.chores
     override val syncing get() = graph.syncing
     override val playing get() = graph.playing
+    override val madeBooks get() = graph.madeBooks
 
     /** Places asked for from outside the app's own screens, as by a tap on a notification. */
     internal val asked = Channel<To>(Channel.CONFLATED)

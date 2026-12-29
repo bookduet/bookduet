@@ -98,23 +98,34 @@ internal class SavedReading(
     private fun file(text: String) = folder.resolve(SavedSentences.nameOf(text))
 }
 
-/** The chapters that the reader asked for and that aren't there yet, so that they still come after a restart. */
+/**
+ * The chapters that the reader asked for and that aren't there yet, so that they still come after a restart. Some come
+ * only [onceMade]: the server reads them ahead.
+ */
 internal class Wishes(private val folder: File) {
-    fun add(chapter: ChapterOf) {
+    fun add(chapter: ChapterOf, onceMade: Boolean = false) {
+        remove(chapter)
         folder.mkdirs()
-        file(chapter).createNewFile()
+        file(chapter, if (onceMade) OnceMade else Mark).createNewFile()
     }
 
-    fun remove(chapter: ChapterOf) {
-        file(chapter).delete()
-    }
+    fun remove(chapter: ChapterOf) = Marks.forEach { file(chapter, it).delete() }
 
-    fun all(): List<ChapterOf> = folder.list().orEmpty().filter { it.endsWith(Mark) }
+    fun all(): List<ChapterOf> = now() + onceMade()
+
+    fun now() = with(Mark)
+
+    fun onceMade() = with(OnceMade)
+
+    private fun with(mark: String) = folder.list().orEmpty().filter { it.endsWith(mark) }
         .map { name -> name.split('.').let { ChapterOf(it[0].toLong(), it[1].toInt()) } }.sortedBy { it.number }
 
-    private fun file(chapter: ChapterOf) = folder.resolve("${chapter.copy}.${chapter.number}$Mark")
+    private fun file(chapter: ChapterOf, mark: String) = 
+        folder.resolve("${chapter.copy}.${chapter.number}$mark")
 
     private companion object {
         const val Mark = ".wanted"
+        const val OnceMade = ".later"
+        val Marks = listOf(Mark, OnceMade)
     }
 }

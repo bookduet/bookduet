@@ -85,9 +85,15 @@ data class Narrated(
     val voices: List<ReadingVoice.OnServer>,
     val voice: String,
     val chapters: List<Chapter>,
-    val server: Server = Server.There
+    val server: Server = Server.There,
+    val ahead: Ahead = Ahead.Unknown,
+    /** Whether anything of it is on the phone, and be it a part of a chapter. */
+    val hasSaved: Boolean = false
 ) {
     enum class Server { Asked, There, Away }
+
+    /** Whether the server reads the whole book ahead: [Unknown] until it says, [Never] when it doesn't know how to. */
+    enum class Ahead { Unknown, Never, No, AtNight, Waiting, Making, Ready }
 
     /** Nothing else can be heard than what is on the phone. */
     val onlySaved: Boolean get() = server == Server.Away
@@ -96,7 +102,8 @@ data class Narrated(
     data class Chapter(val number: Int, val title: String?, val minutes: Int?, val atMillis: Long, val state: State)
 
     sealed interface State {
-        data object OnServer : State
+        /** [made] says how much of it is ready there, from 0 to 1. */
+        data class OnServer(val made: Double = 0.0) : State
         data object Waiting : State
 
         /** [made] from 0 to 1. */
@@ -124,6 +131,16 @@ interface Narrations {
     suspend fun save(work: Long, chapters: List<Int>)
 
     suspend fun stop(work: Long, chapter: Int)
+
+    /**
+     * Has the server read all of [work] ahead, only [atNight] if so wished. It goes on without the phone, and can
+     * [bring] the chapters there as they are made. Throws a [org.bookduet.sources.SourceProblem] when the server can't
+     * be asked.
+     */
+    suspend fun make(work: Long, atNight: Boolean, bring: Boolean)
+
+    /** What is made stays there. Throws as [make] does. */
+    suspend fun stopMaking(work: Long)
 
     /** Takes what was saved of [work] from the phone. */
     suspend fun remove(work: Long)
