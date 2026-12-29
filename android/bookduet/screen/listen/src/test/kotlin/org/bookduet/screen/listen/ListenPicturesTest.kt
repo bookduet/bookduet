@@ -55,6 +55,8 @@ class ListenPicturesTest {
         override fun save(chapters: List<Int>) = Unit
         override fun stop(chapter: Int) = Unit
         override fun removeAll() = Unit
+        override fun make() = Unit
+        override fun stopMaking() = Unit
         override fun listen() = Unit
         override fun choose(voice: Voice) = Unit
         override fun aiVoice() = Unit
@@ -261,16 +263,58 @@ class ListenPicturesTest {
             // What comes before the first heading has no name.
             Narrated.Chapter(index, "Глава $index".takeIf { index > 0 }, 31, index * 1_860_000L, state)
         }
-        val narrated = Narrated("home", listOf(anna, dmitry), "anna", chapters, Narrated.Server.Away)
+        val narrated = Narrated("home", listOf(anna, dmitry), "anna", chapters, Narrated.Server.Away, hasSaved = true)
         AiVoiceScreen(AiVoiceLook("Белая гвардия", narrated), NoTaps)
     }
 
-    @Test
-    fun `ai voice`() = checkPictures("ai_voice") {
-        val states = listOf(State.Saved, State.Coming(0.4), State.OnServer(), State.Waiting, State.Failed)
-        val chapters = states.mapIndexed { index, state ->
+    private fun narrated(ahead: Narrated.Ahead, vararg states: State) = Narrated(
+        "home",
+        listOf(anna, dmitry),
+        "anna",
+        states.mapIndexed { index, state ->
             Narrated.Chapter(index + 1, "Глава ${index + 1}", 31, index * 1_860_000L, state)
-        }
-        AiVoiceScreen(AiVoiceLook("Белая гвардия", Narrated("home", listOf(anna, dmitry), "anna", chapters)), NoTaps)
+        },
+        ahead = ahead,
+        hasSaved = State.Saved in states
+    )
+
+    private fun aiVoice(name: String, narrated: Narrated) =
+        checkPictures(name) { AiVoiceScreen(AiVoiceLook("Белая гвардия", narrated), NoTaps) }
+
+    @Test
+    fun `ai voice`() = aiVoice(
+        "ai_voice",
+        narrated(Narrated.Ahead.No, State.Saved, State.Coming(0.4), State.OnServer(), State.Waiting, State.Failed)
+    )
+
+    @Test
+    fun `ai voice that reads the whole book ahead`() = aiVoice(
+        "ai_voice_making",
+        narrated(Narrated.Ahead.Making, State.Saved, State.OnServer(1.0), State.OnServer(0.4), State.OnServer())
+    )
+
+    @Test
+    fun `ai voice that is still at a chapter the phone has asked for`() = aiVoice(
+        "ai_voice_both",
+        narrated(Narrated.Ahead.Making, State.Saved, State.Coming(0.4), State.OnServer())
+    )
+
+    @Test
+    fun `ai voice that is a chapter ahead of what comes to the phone`() = aiVoice(
+        "ai_voice_ahead",
+        narrated(Narrated.Ahead.Making, State.Coming(0.7), State.OnServer(0.4), State.OnServer())
+    )
+
+    @Test
+    fun `ai voice that waits for the night`() =
+        aiVoice("ai_voice_night", narrated(Narrated.Ahead.AtNight, State.OnServer(1.0), State.OnServer(0.4)))
+
+    @Test
+    fun `ai voice that has read all`() =
+        aiVoice("ai_voice_ready", narrated(Narrated.Ahead.Ready, State.OnServer(1.0), State.OnServer(1.0)))
+
+    @Test
+    fun `make the whole book`() = checkPictures("make_book") {
+        MakeBookSheet("Hyperion", narrated(Narrated.Ahead.No, State.OnServer()), wifiOnly = true) { _, _ -> }
     }
 }

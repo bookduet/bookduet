@@ -57,6 +57,7 @@ sealed interface To : NavKey {
     /** D6 */ @Serializable data class BookMenu(val work: Long) : Sheet
     /** D7 */ @Serializable data class AboutBook(val book: BookRef) : To
     /** D8 */ @Serializable data class AiVoice(val work: Long) : To
+    /** D18 */ @Serializable data class MakeBook(val work: Long) : Sheet
     /** D10 */ @Serializable data class BackFromShop(val book: BookRef, val shop: String) : To
     /** D11 */ @Serializable data class Editions(val work: Long) : To
 

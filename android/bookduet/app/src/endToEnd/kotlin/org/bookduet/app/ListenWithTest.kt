@@ -92,7 +92,7 @@ class ListenWithTest : Checks() {
         tap("D15", "Change")
         expect("D8")
         tap("D8", "Save")
-        assertThat(soon { exists("Saved") }).isTrue()
+        assertThat(soon { exists("On this phone, 31 min") }).isTrue()
         tap("D8", "Back")
         tap("D15", "Back")
         loseServer()

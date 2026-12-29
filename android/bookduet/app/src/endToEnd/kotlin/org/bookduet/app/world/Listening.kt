@@ -23,6 +23,7 @@ import org.bookduet.server.HasAdvice
 import org.bookduet.server.Offer
 import org.bookduet.server.Offers
 import org.bookduet.server.Rights
+import org.bookduet.sources.Ahead
 import org.bookduet.sources.Narration
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Source
@@ -58,10 +59,6 @@ class DrawnServer(
     override val narration = object : Narration {
         private val sample = Opened.There(world.server.url("/sample"))
 
-        private fun answer() {
-            if (isAway) throw SourceProblem.Unreachable("home.example", null)
-        }
-
         override suspend fun voices(language: String): List<Narration.Voice> {
             answer()
             return voices[language].orEmpty().mapIndexed { index, name ->
@@ -75,6 +72,34 @@ class DrawnServer(
             if (text == sentence(chapter = 2, number = 109)) awaitCancellation()
             return silence()
         }
+
+        override fun ahead(voice: String) = reader
+    }
+
+    val reader = DrawnReader(::answer)
+
+    private fun answer() {
+        if (isAway) throw SourceProblem.Unreachable("home.example", null)
+    }
+}
+
+/** It was once asked for the book, and stopped when only the third chapter was made. */
+class DrawnReader(private val answer: () -> Unit) : Ahead {
+    @Volatile var progress = Ahead.Progress(Ahead.State.Stopped, listOf(0.0, 0.0, 1.0))
+
+    override suspend fun of(key: String): Ahead.Progress {
+        answer()
+        return progress
+    }
+
+    override suspend fun make(key: String, book: Ahead.Book, atNight: Boolean) {
+        answer()
+        progress = progress.copy(state = Ahead.State.Waiting, atNight = atNight)
+    }
+
+    override suspend fun stop(key: String) {
+        answer()
+        progress = progress.copy(state = Ahead.State.Stopped)
     }
 }
 

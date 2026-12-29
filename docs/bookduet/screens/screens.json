@@ -3813,7 +3813,7 @@
  {
   "code": "D8",
   "title": "AI voice",
-  "about": "Listen at once, or save chapters.",
+  "about": "Listen at once, save chapters, or have it all made.",
   "way": null,
   "taps": [
    {
@@ -3842,6 +3842,11 @@
     "to": []
    },
    {
+    "label": "Remove from this phone",
+    "leads": "here",
+    "to": []
+   },
+   {
     "label": "Listen now",
     "leads": "screen",
     "to": [
@@ -3849,9 +3854,11 @@
     ]
    },
    {
-    "label": "Save the whole book",
-    "leads": "here",
-    "to": []
+    "label": "Make the whole book",
+    "leads": "screen",
+    "to": [
+     "D18"
+    ]
    }
   ],
   "texts": [
@@ -3859,18 +3866,22 @@
    "Белая гвардия",
    "Voice",
    "Анна",
+   "Calm",
    "Дмитрий",
-   "Save for offline",
+   "Deep",
+   "Chapters",
    "Глава 1",
-   "Saved",
+   "On this phone, 31 min",
    "Глава 2",
    "Being made, 40%",
    "Stop",
    "Глава 3",
-   "31 min",
+   "Ready on your server",
    "Save",
+   "Remove from this phone",
+   "It stays on your server",
    "Listen now",
-   "Save the whole book"
+   "Make the whole book"
   ],
   "switches": [],
   "choices": [
@@ -4589,6 +4600,45 @@
   "back": true,
   "page": false,
   "sheet": false
+ },
+ {
+  "code": "D18",
+  "title": "The whole book",
+  "about": "Made while you do something else.",
+  "way": null,
+  "taps": [
+   {
+    "label": "Make it",
+    "leads": "here",
+    "to": []
+   }
+  ],
+  "texts": [
+   "Make the whole book",
+   "Your server reads Белая гвардия with Анна's voice. You can listen to what is ready, and close the app.",
+   "Bring it to this phone too",
+   "About 15 MB, on Wi-Fi",
+   "Only at night",
+   "From 1:00 to 7:00",
+   "Make it"
+  ],
+  "switches": [
+   {
+    "label": "Bring it to this phone too",
+    "on": true
+   },
+   {
+    "label": "Only at night",
+    "on": false
+   }
+  ],
+  "choices": [],
+  "fields": [],
+  "covers": [],
+  "tab": null,
+  "back": false,
+  "page": false,
+  "sheet": true
  },
  {
   "code": "E1",

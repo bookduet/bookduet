@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.bookduet.library.DownloadChoices
 import org.bookduet.library.FreeBook
 import org.bookduet.library.ListenChoices
 import org.bookduet.library.ListenChoices.Reader
@@ -87,6 +88,7 @@ class ListenScreens internal constructor(
         entry<To.Voices> { VoicesPlace(go) }
         entry<To.Narrators> { NarratorsPlace(it.work, go) }
         entry<To.AiVoice> { AiVoicePlace(it.work, go) }
+        entry<To.MakeBook> { MakeBookPlace(it.work, go) }
     }
 
     @Composable
@@ -338,6 +340,7 @@ class ListenScreens internal constructor(
         val look by remember(work) { aiVoiceLook(work) }.collectAsStateWithLifecycle(null)
         val now by listening.now.collectAsStateWithLifecycle()
         val hear = rememberHear()
+        val asking = rememberAsking()
         val shown = look ?: return
         val narrated = shown.narrated
         val voice = narrated?.let { Voice.Server(it.source, it.voice) }
@@ -352,12 +355,45 @@ class ListenScreens internal constructor(
             override fun save(chapters: List<Int>) = keep { narrations.save(work, chapters) }
             override fun stop(chapter: Int) = keep { narrations.stop(work, chapter) }
             override fun removeAll() = keep { narrations.remove(work) }
+            override fun make() = go.to(To.MakeBook(work))
+            override fun stopMaking() = asking { narrations.stopMaking(work) }
             override fun listen() {
                 listening.play(work, voice)
                 go.to(To.Read(work, listen = true))
             }
         }
         AiVoiceScreen(shown.copy(playing = playing), taps)
+    }
+
+    @Composable
+    private fun MakeBookPlace(work: Long, go: Go) {
+        val look by remember(work) { aiVoiceLook(work) }.collectAsStateWithLifecycle(null)
+        val wifiOnly by remember { settings.of(DownloadChoices.wifiOnly) }.collectAsStateWithLifecycle(true)
+        val asking = rememberAsking()
+        val shown = look ?: return
+        MakeBookSheet(shown.title, shown.narrated, wifiOnly) { atNight, bring ->
+            asking { narrations.make(work, atNight, bring) }
+            go.back()
+        }
+    }
+
+    /** Asks the server something, and says so when it doesn't take it. */
+    @Composable
+    private fun rememberAsking(): (suspend () -> Unit) -> Unit {
+        val messages = LocalMessages.current
+        val noAnswer = stringResource(R.string.server_didnt_answer)
+        val notTaken = stringResource(R.string.server_didnt_take)
+        return { ask ->
+            keep {
+                try {
+                    ask()
+                } catch (_: SourceProblem.Unreachable) {
+                    messages.say(noAnswer)
+                } catch (_: SourceProblem) {
+                    messages.say(notTaken)
+                }
+            }
+        }
     }
 
     private fun aiVoiceLook(work: Long): Flow<AiVoiceLook> = combine(

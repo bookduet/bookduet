@@ -9,10 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import org.bookduet.library.Narrated
+import org.bookduet.library.Narrated.Ahead
 import org.bookduet.library.Narrated.State
 import org.bookduet.library.ReadingVoice
 import org.bookduet.ui.Heading
-import org.bookduet.ui.LinkText
 import org.bookduet.ui.MainButton
 import org.bookduet.ui.Note
 import org.bookduet.ui.Page
@@ -45,6 +45,8 @@ interface AiVoiceTaps {
     fun save(chapters: List<Int>)
     fun stop(chapter: Int)
     fun removeAll()
+    fun make()
+    fun stopMaking()
     fun listen()
 }
 
@@ -71,65 +73,46 @@ private fun LazyListScope.parts(narrated: Narrated, playing: Int?, taps: AiVoice
     items(narrated.voices.size) { index ->
         val voice = narrated.voices[index]
         val chosen = voice.source == narrated.source && voice.voice == narrated.voice
-        RadioRow(voice.name, chosen, { taps.voice(voice) }) { Hear(voice.hasSample) { taps.hear(voice) } }
+        RadioRow(voice.name, chosen, { taps.voice(voice) }, text = voice.about) {
+            Hear(voice.hasSample) { taps.hear(voice) }
+        }
     }
-    item { Heading(stringResource(R.string.save_offline)) }
+    item { Heading(stringResource(R.string.chapters)) }
     items(narrated.chapters.size, { narrated.chapters[it].number }) { index ->
         val chapter = narrated.chapters[index]
-        val isPlaying = chapter.number == playing
-        val isOff = narrated.onlySaved && chapter.state != State.Saved && !isPlaying
-        ChapterRow(chapter, isPlaying, isOff, taps)
+        ChapterRow(narrated, chapter, isPlaying = chapter.number == playing, taps)
     }
-}
-
-@Composable
-private fun ChapterRow(chapter: Narrated.Chapter, playing: Boolean, isOff: Boolean, taps: AiVoiceTaps) {
-    val state = chapter.state
-    PlainRow(
-        chapter.title ?: stringResource(R.string.chapter_number, chapter.number + 1),
-        Modifier.clickable(enabled = !isOff, role = Role.Button, onClick = { taps.chapter(chapter) }),
-        text = if (playing) stringResource(R.string.playing) else stateText(chapter),
-        icon = when {
-            playing -> UiR.drawable.ic_pause
-            state == State.Saved -> UiR.drawable.ic_check
-            state is State.Coming -> UiR.drawable.ic_voice
-            state == State.Waiting -> UiR.drawable.ic_clock
-            else -> UiR.drawable.ic_download
-        },
-        enabled = !isOff
-    ) {
-        when (state) {
-            State.Saved -> Unit
-            is State.Coming, State.Waiting -> LinkText(stringResource(R.string.stop), { taps.stop(chapter.number) })
-            is State.OnServer, State.Failed -> if (!isOff) {
-                LinkText(stringResource(R.string.save), { taps.save(listOf(chapter.number)) })
-            }
+    if (narrated.hasSaved) {
+        item {
+            PlainRow(
+                stringResource(R.string.remove_saved),
+                Modifier.clickable(role = Role.Button, onClick = taps::removeAll),
+                // The voices of other services keep nothing.
+                if (narrated.ahead == Ahead.Never) null else stringResource(R.string.stays_on_server),
+                UiR.drawable.ic_close
+            )
         }
     }
 }
 
 @Composable
-private fun stateText(chapter: Narrated.Chapter): String? = when (val state = chapter.state) {
-    is State.OnServer -> chapter.minutes?.let { lengthText(it) }
-    State.Waiting -> stringResource(R.string.waiting)
-    is State.Coming -> stringResource(R.string.being_made, (state.made * Percent).toInt())
-    State.Saved -> stringResource(R.string.saved)
-    State.Failed -> stringResource(R.string.not_saved)
-}
-
-@Composable
 private fun Actions(narrated: Narrated, taps: AiVoiceTaps) {
     MainButton(stringResource(R.string.listen_now), taps::listen, enabled = narrated.allSaved || !narrated.onlySaved)
-    if (narrated.allSaved) {
-        SoftButton(stringResource(R.string.remove_saved), taps::removeAll)
-    } else {
-        val rest = narrated.chapters.filter { it.state is State.OnServer || it.state == State.Failed }
-        SoftButton(
+    val isThere = !narrated.onlySaved
+    val rest = narrated.chapters.filter { it.state is State.OnServer || it.state == State.Failed }
+    when {
+        narrated.allSaved -> Unit
+        narrated.isBeingMade -> SoftButton(stringResource(R.string.stop_making), taps::stopMaking, enabled = isThere)
+        narrated.ahead == Ahead.Unknown || narrated.ahead == Ahead.No ->
+            SoftButton(
+                stringResource(R.string.make_whole),
+                taps::make,
+                enabled = isThere && narrated.ahead == Ahead.No
+            )
+        else -> SoftButton(
             stringResource(R.string.save_whole),
             { taps.save(rest.map { it.number }) },
-            enabled = rest.isNotEmpty() && !narrated.onlySaved
+            enabled = rest.isNotEmpty() && isThere
         )
     }
 }
-
-private const val Percent = 100
