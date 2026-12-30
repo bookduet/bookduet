@@ -35,6 +35,7 @@ import org.bookduet.library.sync.Syncing
 import org.bookduet.nav.To
 import org.bookduet.ratings.KeptScores
 import org.bookduet.server.BookList
+import org.bookduet.server.KnownBook
 import org.bookduet.server.Suggestions
 import org.bookduet.server.Suggestions.Kind
 import org.bookduet.sources.ServerClocks
@@ -260,6 +261,21 @@ class HomeViewModelTest {
         val row = row(HomePart.Bestsellers) { it.books.size == 3 }
         assertThat(row.titles()).containsExactly(avalon.title, few.title, new.title).inOrder()
         assertThat(row.all).isEqualTo(To.Bestsellers)
+    }
+
+    @Test
+    fun `an own book that a shop calls something else leaves the bestsellers once it is read`() = runBlocking<Unit> {
+        phone.own("Philosopher's Stone")
+        val stone = known("Sorcerer's Stone", "J. K. Rowling", 4.5, 9_000) {
+            copy(names = listOf(KnownBook.Name("Philosopher's Stone", "Philosopher's Stone's author")))
+        }
+        phone.server.shops = listOf(BookList("apple", "Apple Books", listOf(stone, courts)))
+        val home = home()
+        fun HomeState.sells() = pieces.filterIsInstance<Piece.Row>().find { it.part == HomePart.Bestsellers }?.titles()
+        val before = shows(home) { it.sells()?.size == 2 }
+        assertThat(before.sells()).contains(stone.title)
+        phone.finish("Philosopher's Stone")
+        assertThat(shows(home) { it.sells()?.size == 1 }.sells()).containsExactly(courts.title)
     }
 
     @Test

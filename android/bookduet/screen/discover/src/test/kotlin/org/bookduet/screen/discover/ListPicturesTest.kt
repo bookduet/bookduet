@@ -74,7 +74,7 @@ class ListPicturesTest {
         val lists = listOf("Amazon UK", "Audible UK", "A shop").map {
             ShopsBest(it, it, 1_798_099_200_000, books.withIndex().toList())
         }
-        BestsellersScreen(BestsellersState(ShopsNow(lists, busy = false)), today, {}, {}, {}, {}, {}, {})
+        BestsellersScreen(BestsellersState(ShopsNow(lists, busy = false)), today, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test

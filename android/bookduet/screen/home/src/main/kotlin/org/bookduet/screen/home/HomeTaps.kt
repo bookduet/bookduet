@@ -9,8 +9,8 @@ import org.bookduet.suggestions.SuggestionRow
 data class HomeTaps(
     val onCheck: () -> Unit,
     val onOpen: (Suggestion) -> Unit,
-    /** Asks why a book is in a row, which is of the reader's own books or not. */
-    val onWhy: (SuggestionRow, Suggestion, yours: Boolean) -> Unit,
+    /** What can be said of a book, and why it is in its row, if a row of Discover says so: of own books or not. */
+    val onWhy: (SuggestionRow?, Suggestion, yours: Boolean) -> Unit,
     val onListen: (ShelfBook) -> Unit,
     val onSeen: (List<Piece>) -> Unit,
     val go: (To) -> Unit

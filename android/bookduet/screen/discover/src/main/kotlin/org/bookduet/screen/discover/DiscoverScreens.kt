@@ -59,12 +59,14 @@ class DiscoverScreens(
             val model =
                 viewModel { BestsellersModel(best.bestsellers, parts.hand, best.filter, parts.clock) }
             val state by model.state.collectAsStateWithLifecycle()
+            val scope = rememberCoroutineScope()
             BestsellersScreen(
                 state,
                 model.today,
                 model::open,
                 model::sort,
                 opener(go),
+                { one -> scope.launch { go.to(To.WhyThis(null, parts.hand.open(one))) } },
                 go::to,
                 model::again,
                 go::back
@@ -138,18 +140,17 @@ class DiscoverScreens(
 
     @Composable
     private fun Why(place: To.WhyThis, go: Go) {
-        val model = viewModel { WhyModel(parts.discoveries, parts.says, others, place) }
+        val model = viewModel { WhyModel(parts, others, place) }
         val state by model.state.collectAsStateWithLifecycle()
         val does = doing()
         val refused = stringResource(R.string.book_hidden)
         val read = stringResource(R.string.book_read)
         val shown = state ?: return
+        val genre = shown.one.book.themes.firstOrNull()
+            ?: shown.one.yours?.work?.genres?.lines()?.firstOrNull { it.isNotBlank() }
         WhySheet(
             shown,
-            onMore = {
-                val genre = shown.one.yours?.work?.genres?.lines()?.firstOrNull { it.isNotBlank() }
-                go.to(To.BestOf(shown.one.book.themes.firstOrNull() ?: genre))
-            },
+            onMore = { go.to(To.BestOf(genre)) }.takeIf { genre != null || shown.inRow },
             onRead = {
                 does(read) { parts.says.read(place.book) }
                 when (val book = place.book) {

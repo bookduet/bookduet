@@ -141,14 +141,20 @@ internal fun WholeRow(row: SuggestionRow?, onOpen: (Suggestion) -> Unit, onBack:
 
 /** Without a [number] nobody has said yet how good it is. */
 @Composable
-internal fun BestRow(number: Int?, one: Suggestion, onOpen: (Suggestion) -> Unit) = NumberedRow(
+internal fun BestRow(
+    number: Int?,
+    one: Suggestion,
+    onOpen: (Suggestion) -> Unit,
+    onHold: ((Suggestion) -> Unit)? = null
+) = NumberedRow(
     number?.let { numberText(it) },
     one.book.title,
     { onOpen(one) },
     one.book.author,
     one.score,
     one.ratings,
-    { RowCover(one.book.title, one.cover) }
+    { RowCover(one.book.title, one.cover) },
+    onHold?.let { { it(one) } }
 ) {
     if (one.yours != null) {
         SoftText(stringResource(R.string.yours))

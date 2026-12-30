@@ -25,15 +25,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
 import org.bookduet.nav.BookRef
 import org.bookduet.nav.To
+import org.bookduet.server.toKnown
 import org.bookduet.store.Others
 import org.bookduet.suggestions.Discoveries
 import org.bookduet.suggestions.Rating
 import org.bookduet.suggestions.Suggestion
 import org.bookduet.suggestions.SuggestionRow
-import org.bookduet.suggestions.SuggestionSays
 import org.bookduet.suggestions.reasonFor
 import org.bookduet.suggestions.sameName
 import org.bookduet.suggestions.titleOf
+import org.bookduet.suggestions.toSuggestion
 import org.bookduet.ui.ActionRow
 import org.bookduet.ui.Cover
 import org.bookduet.ui.Heading
@@ -42,17 +43,25 @@ import org.bookduet.ui.SheetContent
 import org.bookduet.ui.Side
 import org.bookduet.ui.SoftText
 
-data class WhyState(val one: Suggestion, val likedBy: Map<String, Int>)
+/** [inRow]: a row of Discover has it, and can say why. */
+data class WhyState(val one: Suggestion, val likedBy: Map<String, Int>, val inRow: Boolean = true)
 
 /** Why a book is in its row. It stays what it was when the reader hides the book. */
-class WhyModel(discoveries: Discoveries, says: SuggestionSays, others: Others, place: To.WhyThis) :
-    ViewModel() {
+class WhyModel(parts: DiscoverParts, others: Others, place: To.WhyThis) : ViewModel() {
     val state: StateFlow<WhyState?> = flow {
         val book = place.book
+        val row = place.row
+        if (row == null) {
+            val one = when (book) {
+                is BookRef.Yours -> parts.shelf.book(book.work).first()?.toSuggestion()
+                is BookRef.Elsewhere -> others.of(book.id).first()?.let { Suggestion(it.toKnown()) }
+            }
+            return@flow emit(one?.let { WhyState(it, emptyMap(), inRow = false) })
+        }
         val same = (book as? BookRef.Elsewhere)?.let { others.of(it.id).first() }?.let { sameName(it.title, it.author) }
-        val likedBy = says.likedBy()
+        val likedBy = parts.says.likedBy()
         emitAll(
-            discoveries.row(place.row, place.yours).mapNotNull { found ->
+            parts.discoveries.row(row, place.yours).mapNotNull { found ->
                 found?.books?.find { if (book is BookRef.Yours) it.yours?.work?.id == book.work else it.same == same }
             }.take(1).map { WhyState(it, likedBy) }
         )
@@ -67,7 +76,7 @@ class RowModel(discoveries: Discoveries, id: String, yours: Boolean) : ViewModel
 
 /** C6 */
 @Composable
-internal fun WhySheet(state: WhyState, onMore: () -> Unit, onRead: () -> Unit, onRefuse: () -> Unit) {
+internal fun WhySheet(state: WhyState, onMore: (() -> Unit)?, onRead: () -> Unit, onRefuse: () -> Unit) {
     val one = state.one
     SheetContent("C6", title = null) {
         Row(
@@ -82,13 +91,15 @@ internal fun WhySheet(state: WhyState, onMore: () -> Unit, onRead: () -> Unit, o
                 Rating(one)
             }
         }
-        Heading(stringResource(R.string.why))
-        val why = listOfNotNull(reasonFor(one, state.likedBy), crowdOf(one))
-        SoftText(
-            if (why.isEmpty()) stringResource(R.string.why_unread) else why.joinToString(" "),
-            Modifier.padding(horizontal = Side, vertical = 4.dp)
-        )
-        ActionRow(stringResource(R.string.more_like_this), onMore, icon = UiR.drawable.ic_search)
+        if (state.inRow) {
+            Heading(stringResource(R.string.why))
+            val why = listOfNotNull(reasonFor(one, state.likedBy), crowdOf(one))
+            SoftText(
+                if (why.isEmpty()) stringResource(R.string.why_unread) else why.joinToString(" "),
+                Modifier.padding(horizontal = Side, vertical = 4.dp)
+            )
+        }
+        onMore?.let { ActionRow(stringResource(R.string.more_like_this), it, icon = UiR.drawable.ic_search) }
         ActionRow(
             stringResource(R.string.already_read),
             onRead,

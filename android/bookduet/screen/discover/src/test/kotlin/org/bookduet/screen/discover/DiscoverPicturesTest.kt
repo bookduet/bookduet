@@ -114,6 +114,12 @@ class DiscoverPicturesTest {
     @Test
     fun why() = checkPictures("why") { WhySheet(WhyState(anan.owned(), emptyMap()), {}, {}, {}) }
 
+    /** A bestseller: it is in no row that could say why. */
+    @Test
+    fun optionsOfBook() = checkPictures("book_options") {
+        WhySheet(WhyState(Suggestion(known("A new novel")), emptyMap(), inRow = false), null, {}, {})
+    }
+
     @Test
     fun rowOptions() = checkPictures("row_options") { RowSheet(loved, {}, {}, {}) }
 

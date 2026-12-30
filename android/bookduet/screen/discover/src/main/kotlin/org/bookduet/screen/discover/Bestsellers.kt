@@ -91,6 +91,7 @@ internal fun BestsellersScreen(
     onList: (String) -> Unit,
     onOrder: (BestsellerOrder) -> Unit,
     onOpen: (Suggestion) -> Unit,
+    onHold: (Suggestion) -> Unit,
     go: (To) -> Unit,
     onAgain: () -> Unit,
     onBack: () -> Unit
@@ -111,12 +112,12 @@ internal fun BestsellersScreen(
     }
     item(key = "country") { HowSorted(shown, state.order, today) { go(To.Country) } }
     itemsIndexed(shown?.books.orEmpty(), key = { index, _ -> "${shown?.id} $index" }) { _, (place, one) ->
-        BestRow(place + 1, one, onOpen)
+        BestRow(place + 1, one, onOpen, onHold)
     }
     if (shown != null && shown.unrated.isNotEmpty()) {
         item(key = "unrated") { Heading(stringResource(R.string.nobody_rated)) }
         itemsIndexed(shown.unrated, key = { index, _ -> "${shown.id} unrated $index" }) { _, one ->
-            BestRow(null, one, onOpen)
+            BestRow(null, one, onOpen, onHold)
         }
     }
     when {

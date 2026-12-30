@@ -12,3 +12,5 @@ fun KnownBook.toOther() = Other(
     language = language,
     cover = cover
 )
+
+fun Other.toKnown() = KnownBook(key, title, author, series, seriesNumber, language, cover = cover)

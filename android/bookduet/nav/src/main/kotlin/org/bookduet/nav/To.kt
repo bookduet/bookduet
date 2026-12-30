@@ -43,8 +43,8 @@ sealed interface To : NavKey {
     /** C4. [genre] is that of the list it is opened from. */
     @Serializable data class Filter(val genre: String? = null) : Sheet
     /** C5 and C13 */ @Serializable data class Search(val text: String = "") : InTab
-    /** C6. [yours] is as in [BestOf]. */
-    @Serializable data class WhyThis(val row: String, val book: BookRef, val yours: Boolean = false) : Sheet
+    /** C6. [yours] is as in [BestOf]. Without a [row] there is no reason to give. */
+    @Serializable data class WhyThis(val row: String?, val book: BookRef, val yours: Boolean = false) : Sheet
     /** C9 */ @Serializable data class RowOptions(val row: String, val yours: Boolean = false) : Sheet
     /** C10 */ @Serializable data object Bestsellers : InTab
     /** C11 */ @Serializable data object BestAuthors : InTab

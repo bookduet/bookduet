@@ -1,6 +1,6 @@
 package org.bookduet.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 /** A book in a list that counts: its number, its cover, and at the end what can be done with it. */
@@ -27,11 +28,16 @@ fun NumberedRow(
     stars: Double? = null,
     ratings: Int = 0,
     cover: (@Composable () -> Unit)? = null,
+    onHold: (() -> Unit)? = null,
     end: @Composable RowScope.() -> Unit = {}
 ) {
     Column {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp)
+            Modifier.fillMaxWidth().combinedClickable(
+                onLongClickLabel = onHold?.let { stringResource(R.string.more_options) },
+                onLongClick = onHold,
+                onClick = onClick
+            ).heightIn(min = 56.dp)
                 .padding(horizontal = Side, vertical = 8.dp),
             Arrangement.spacedBy(12.dp),
             Alignment.CenterVertically

@@ -114,7 +114,7 @@ fun CoverDoor(
     Column(
         modifier.combinedClickable(
             role = Role.Button,
-            onLongClickLabel = onWhy?.let { stringResource(R.string.why) },
+            onLongClickLabel = onWhy?.let { stringResource(R.string.more_options) },
             onLongClick = onWhy?.let { { it(one) } }
         ) { onOpen(one) }.padding(bottom = 4.dp),
         Arrangement.spacedBy(4.dp)

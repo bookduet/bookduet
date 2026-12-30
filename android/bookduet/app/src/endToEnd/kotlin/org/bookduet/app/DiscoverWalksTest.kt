@@ -24,6 +24,7 @@ import org.bookduet.app.world.FreeLibrariesSilent
 import org.bookduet.app.world.HomeServer
 import org.bookduet.app.world.LongBestList
 import org.bookduet.app.world.ManyFree
+import org.bookduet.app.world.OtherReaders
 import org.bookduet.app.world.Phone
 import org.bookduet.app.world.TwoOfOneName
 import org.bookduet.app.world.WantsCourts
@@ -116,6 +117,27 @@ class DiscoverWalksTest : Checks() {
         tap("D3", "Back")
         expect("C2")
         gone("The Courts of Chaos")
+    }
+
+    @Test
+    fun `a bestseller that was read leaves Home and the list of bestsellers`() = walk("B1", OtherReaders) {
+        see("B1", "Bestsellers", "Bestseller one")
+        hold("B1", "Bestseller one")
+        see("C6", "Bestseller one", "An author")
+        gone("Why this?")
+        tap("C6", "Already read")
+        expect("D3")
+        putAway("Marked as read")
+        tap("D3", "Back")
+        expect("B1")
+        gone("Bestseller one")
+        tap("B1", "See all, Bestsellers")
+        see("C10", "Bestseller two")
+        gone("Bestseller one")
+        hold("C10", "Bestseller two")
+        tap("C6", "Not for me")
+        expect("C10")
+        gone("Bestseller two")
     }
 
     @Test

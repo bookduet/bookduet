@@ -138,7 +138,7 @@ private fun RowOfCovers(piece: Piece.Row, taps: HomeTaps) {
     Covers(
         piece.books,
         taps.onOpen,
-        onWhy = row?.let { { one -> taps.onWhy(it, one, piece.part != HomePart.Audio) } }
+        onWhy = { one -> taps.onWhy(row, one, piece.part != HomePart.Audio) }
     ) { Rating(it) }
 }
 

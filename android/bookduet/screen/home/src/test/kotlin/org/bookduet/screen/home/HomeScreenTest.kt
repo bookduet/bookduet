@@ -39,7 +39,7 @@ class HomeScreenTest {
     private val taps = HomeTaps(
         onCheck = {},
         onOpen = { asked += "open ${it.book.title}" },
-        onWhy = { row, one, yours -> asked += "why ${row.id} ${one.book.title} $yours" },
+        onWhy = { row, one, yours -> asked += "why ${row?.id} ${one.book.title} $yours" },
         onListen = {},
         onSeen = {},
         go = { went += it }
@@ -75,6 +75,13 @@ class HomeScreenTest {
         screen.onNodeWithText("See all").performClick()
         assertThat(asked).containsExactly("open Book 1", "why BecauseOf Emma Book 2 true").inOrder()
         assertThat(went).containsExactly(To.BestOf(row = row.id, yours = true))
+    }
+
+    @Test
+    fun `a book in a row without reasons can be held too`() {
+        show(Piece.Row(HomePart.Bestsellers, books(1L..3L), all = To.Bestsellers))
+        cover("Book 2").performTouchInput { longClick() }
+        assertThat(asked).containsExactly("why null Book 2 true")
     }
 
     @Test

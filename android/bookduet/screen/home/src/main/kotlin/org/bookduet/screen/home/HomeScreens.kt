@@ -46,7 +46,7 @@ class HomeScreens(private val parts: HomeParts) : Screens {
                 // A book that isn't the reader's first gets a number.
                 onOpen = { one -> scope.launch { go.to(To.Book(parts.hand.open(one))) } },
                 onWhy = { row, one, yours ->
-                    scope.launch { go.to(To.WhyThis(row.id, parts.hand.open(one), yours)) }
+                    scope.launch { go.to(To.WhyThis(row?.id, parts.hand.open(one), yours)) }
                 },
                 onListen = { go.listen(it.work.id, it.hasText) },
                 onSeen = model::seen,

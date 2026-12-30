@@ -21,11 +21,10 @@ import org.bookduet.library.Shelf
 import org.bookduet.library.ShelfBook
 import org.bookduet.nav.LibraryPart
 import org.bookduet.nav.To
-import org.bookduet.server.KnownBook
+import org.bookduet.server.toKnown
 import org.bookduet.store.Mark
 import org.bookduet.store.MarkKind
 import org.bookduet.store.Marks
-import org.bookduet.store.Other
 import org.bookduet.suggestions.Suggestion
 import org.bookduet.suggestions.toSuggestion
 
@@ -96,9 +95,6 @@ class OwnPieces(
 
     private fun row(part: HomePart, books: List<ShelfBook>, all: To? = null) =
         listOf(Piece.Row(part, books.map { it.toSuggestion() }, all = all)).filter { books.isNotEmpty() }
-
-    private fun Other.toKnown() =
-        KnownBook(key, title, author, series, seriesNumber, language, cover = cover)
 
     private companion object {
         const val Days = 7
