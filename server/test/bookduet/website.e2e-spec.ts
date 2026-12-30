@@ -56,7 +56,7 @@ describe('What our pages of the website ask', () => {
   beforeAll(async () => {
     world = await createWorld();
     links = world.app.get(LinksService, { strict: false });
-    adminId = (await world.db.execute<{ id: number }>(sql`select id from users where is_superuser`)).rows[0].id;
+    adminId = (await world.db.execute<{ id: number }>(sql`select id from users where is_superuser order by id limit 1`)).rows[0].id;
     folder = await seedLibrary(world.db, { rootPath: `/tmp/${randomUUID()}`, mode: 'book_per_file' });
     await world.ask('GET', 'sources');
     await world.fileRead('openlibrary');
