@@ -271,7 +271,7 @@ class Histories(
         val known = books.all(copied).filter { it.match == Match.Found && it.work != null || it.match == Match.Refused }
             .associateBy { it.same }
         books.change(
-            books.all(into).filter { it.work == null && it.match != Match.Refused }.mapNotNull { one ->
+            books.all(into).filter { it.match == Match.None || it.match == Match.Unsure }.mapNotNull { one ->
                 known[one.same]?.let { one.copy(match = it.match, work = it.work, key = one.key ?: it.key) }
             }
         )

@@ -136,10 +136,14 @@ export class SaidService {
   }
 }
 
+/** The app has whole stars. */
+const isSame = (old: number | null | undefined, now: number | null) =>
+  old === now || (typeof old === 'number' && now !== null && Number.isInteger(now) && Math.round(old) === now);
+
 /** By the names of the books that were there before. */
 function changedStars(before: readonly Kept[], now: readonly Kept[]): Map<string, number | null> {
   const old = new Map(before.map(({ past }) => [past.same, past.stars]));
-  return new Map(now.flatMap(({ past: { same, stars } }) => (old.has(same) && old.get(same) !== stars ? [[same, stars] as const] : [])));
+  return new Map(now.flatMap(({ past: { same, stars } }) => (old.has(same) && !isSame(old.get(same), stars) ? [[same, stars] as const] : [])));
 }
 
 const NOTHING = { isbn: null, series: null, genres: [], startedOn: null, finishedOn: null, stars: null, minutes: null, forChildren: false };

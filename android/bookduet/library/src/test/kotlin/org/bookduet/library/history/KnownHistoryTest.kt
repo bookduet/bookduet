@@ -107,6 +107,7 @@ class KnownHistoryTest : WithHistories() {
         val import = taken(KnownPast(read), KnownPast(opened))
         val copied = taken(KnownPast(read), KnownPast(opened))
         books.change(listOf(row(copied, opened.title).copy(match = Match.Found, work = work("Renamed"))))
+        books.change(listOf(row(import, opened.title).copy(match = Match.Unsure, work = work("Чайка"))))
         books.addNotes(listOf(PastNote(copied, "n1", row(copied, opened.title).same, "words", null, 3)))
         val mark = Mark("past:$copied:n2", work("Чайка"), MarkKind.Highlight, false, "", 0.0, madeAt = 3, changedAt = 3)
         database.marks().put(mark)
@@ -116,6 +117,12 @@ class KnownHistoryTest : WithHistories() {
         assertThat(database.marks().of(work("Renamed")).first().map { it.text }).containsExactly("words")
         assertThat(database.marks().of(work("Чайка")).first()).containsExactly(mark)
         assertThat(reading("Чайка")!!.stars).isEqualTo(5)
+
+        // The same file, brought here, has the same highlights.
+        books.addNotes(listOf(PastNote(import, "n2", row(import, "Чайка").same, "words", null, 3)))
+        histories.use(import)
+        assertThat(database.marks().of(work("Чайка")).first()).containsExactly(mark)
+        assertThat(books.notes(import)).isEmpty()
     }
 
     @Test

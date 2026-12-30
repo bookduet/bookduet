@@ -477,7 +477,14 @@ describe('What the phone and the website share', () => {
       });
       expect(told.status).toBe(200);
       expect((await get<SharedHistory>('shared/said')).books).toMatchObject([{ stars: 5 }]);
-      expect((await opinionsOf()).books.find((each) => each.key === key)?.stars).toBe(5);
+      const starsNow = async () => (await opinionsOf()).books.find((each) => each.key === key)?.stars;
+      expect(await starsNow()).toBe(5);
+
+      // A phone has only whole ones, which says nothing against a half.
+      await keep({ key, isOut: false, stars: 4.5 });
+      const whole = { format: 'said', name: '', buys: false, based: (await now()).said, books: said.map((each) => ({ ...each, stars: 5 })) };
+      expect((await ask('PUT', 'shared/said', whole)).status).toBe(200);
+      expect(await starsNow()).toBe(4.5);
     });
 
     it('may be half a one, as a site has them', async () => {

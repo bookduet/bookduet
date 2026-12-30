@@ -435,11 +435,21 @@ abstract class PastBooks {
     @Delete
     protected abstract suspend fun deleteNotes(notes: List<PastNote>)
 
-    /** What was marked in the books that are known by now becomes the reader's. What is a mark already stays so. */
+    @Query(
+        "SELECT marks.id FROM marks JOIN past ON past.work = marks.work " +
+            "WHERE import = :import AND marks.id LIKE '$MarkOfPast%'"
+    )
+    protected abstract suspend fun marksIn(import: Long): List<String>
+
+    /**
+     * What was marked in the books that are known by now becomes the reader's. What is a mark already stays so, also
+     * one that another phone made of the same history, and one that the reader threw away.
+     */
     @Transaction
     open suspend fun moveNotes(import: Long) {
         val found = notesInWorks(import)
-        addMarks(found.map { (note, work) -> note.toMark(work) })
+        val there = if (found.isEmpty()) emptySet() else marksIn(import).map { it.substringAfterLast(':') }.toSet()
+        addMarks(found.filter { it.note.id !in there }.map { (note, work) -> note.toMark(work) })
         deleteNotes(found.map { it.note })
     }
 
