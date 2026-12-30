@@ -68,12 +68,14 @@ describe('The text of a book', () => {
   });
 
   it('is not read further than any honest book goes', async () => {
-    const page = `<html><!--${' '.repeat(9 * 1024 * 1024)}--><p>More.</p></html>`;
     const book = (times: number) =>
       `<package><manifest><item id="a" href="a.html" media-type="text/html"/></manifest><spine>${'<itemref idref="a"/>'.repeat(times)}</spine></package>`;
-    const files = (times: number) => ({ 'META-INF/container.xml': CONTAINER, 'OPS/book.opf': book(times), 'OPS/a.html': page });
-    expect(await why(zip(files(2)))).toMatchObject({ chapters: [{ sentences: ['More.', 'More.'] }] });
-    expect(await why(zip(files(20)))).toBe('damaged');
+    const read = async (times: number) => {
+      const files = { 'META-INF/container.xml': CONTAINER, 'OPS/book.opf': book(times), 'OPS/a.html': `<p>More.</p><!--${' '.repeat(5000)}-->` };
+      return readBook(await zip(files), null, 20_000);
+    };
+    expect(told(await read(2))).toEqual([[null, 'More.', 'More.']]);
+    await expect(read(5)).rejects.toMatchObject({ why: 'damaged', cause: { message: 'The file is too long' } });
   });
 
   it('is read in a thread that can be given up', async () => {

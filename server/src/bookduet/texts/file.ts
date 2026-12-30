@@ -21,10 +21,10 @@ const LOCKS = ['META-INF/rights.xml', 'META-INF/license.lcpl', 'META-INF/sinf.xm
 const HIDDEN_FONTS = ['http://www.idpf.org/2008/embedding', 'http://ns.adobe.com/pdf/enc#RC'];
 
 /** Reads the text of the EPUB or FB2 at [path], whatever it is called. Throws [NoWords]. */
-export async function readBook(path: string, language: string | null): Promise<BookText> {
+export async function readBook(path: string, language: string | null, longest = LONGEST_EPUB): Promise<BookText> {
   let text: BookText;
   try {
-    text = (await startsWith(path, ZIP)) ? await readZip(path, language) : readFb2(decodeFb2Document(await whole(path)).text, language);
+    text = (await startsWith(path, ZIP)) ? await readZip(path, language, longest) : readFb2(decodeFb2Document(await whole(path)).text, language);
   } catch (error) {
     throw error instanceof NoWords ? error : new NoWords('damaged', { cause: error });
   }
@@ -32,11 +32,11 @@ export async function readBook(path: string, language: string | null): Promise<B
   return text;
 }
 
-async function readZip(path: string, language: string | null): Promise<BookText> {
+async function readZip(path: string, language: string | null, longest: number): Promise<BookText> {
   const { files } = await unzipper.Open.file(path);
   const all = new Map(files.map((file) => [file.path, file]));
   // Of all that is read, for a book can name one document many times.
-  let left = LONGEST_EPUB;
+  let left = longest;
   const read: Files = async (name) => {
     const file = all.get(name);
     if (!file) return null;

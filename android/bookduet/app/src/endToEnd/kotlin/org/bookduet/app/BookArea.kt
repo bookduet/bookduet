@@ -100,8 +100,9 @@ object BookArea : Area('D') {
         listOf("LibriVox" to "15 h 28 min", "Get" to "15 h 28 min", "LibriVox, another" to "17 h 5 min")
             .forEach { (label, length) ->
                 tapping("D16", label, "get it, and choose it") {
+                    val isChosen = isOnSoon("D4", length, true) == true
                     val copies = runBlocking { world.database.books().copies(world.work("Dracula")) }
-                    copies.count { it.isAudio } == 1 && isOn("D4", length) == true
+                    isChosen && copies.count { it.isAudio } == 1
                 }
             }
     }
