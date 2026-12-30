@@ -126,6 +126,36 @@ class KnownHistoryTest : WithHistories() {
     }
 
     @Test
+    fun `a match made by hand passes on also when the server knows the book`() = runBlocking<Unit> {
+        own("Renamed" to "Nobody")
+        val import = taken(KnownPast(read, key = "w7"))
+        val copied = taken(KnownPast(read))
+        assertThat(row(import, "Чайка").work).isNull()
+        books.change(listOf(row(copied, "Чайка").copy(match = Match.Found, work = work("Renamed"))))
+        histories.use(copied)
+        histories.join(copied, into = import)
+        assertThat(row(import, "Чайка").work).isEqualTo(work("Renamed"))
+        assertThat(row(import, "Чайка").key).isEqualTo("w7")
+        assertThat(reading("Renamed")!!.stars).isEqualTo(5)
+    }
+
+    @Test
+    fun `a highlight of two histories is there once, until both are gone`() = runBlocking<Unit> {
+        own("Чайка" to "Антон Чехов")
+        val (one, two) = List(2) { taken(KnownPast(read)) }
+        listOf(one, two).forEach {
+            books.addNotes(listOf(PastNote(it, "n", row(it, "Чайка").same, "words", null, 3)))
+            histories.use(it)
+        }
+        suspend fun words() = database.marks().of(work("Чайка")).first().map { it.text }
+        assertThat(words()).containsExactly("words")
+        histories.remove(one)
+        assertThat(words()).containsExactly("words")
+        histories.remove(two)
+        assertThat(words()).isEmpty()
+    }
+
+    @Test
     fun `has the same days when the reader has gone to the other side of the world`() = runBlocking<Unit> {
         val import = taken(KnownPast(whole.copy(isbn = null)))
         val there = Clock.fixed(clock.instant(), ZoneId.of("America/Los_Angeles"))

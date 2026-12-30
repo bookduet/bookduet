@@ -271,13 +271,15 @@ class Histories(
         val known = books.all(copied).filter { it.match == Match.Found && it.work != null || it.match == Match.Refused }
             .associateBy { it.same }
         books.change(
-            books.all(into).filter { it.match == Match.None || it.match == Match.Unsure }.mapNotNull { one ->
+            books.all(into).filter { it.isOpen }.mapNotNull { one ->
                 known[one.same]?.let { one.copy(match = it.match, work = it.work, key = one.key ?: it.key) }
             }
         )
         delete(copied)
-        books.moveNotes(into)
     }
+
+    /** Which of the reader's own books it is isn't known for sure. Our server may know the book all the same. */
+    private val Past.isOpen get() = match == Match.Unsure || match != Match.Refused && work == null
 
     private suspend fun delete(import: Long) {
         val gave = books.gave(import)
@@ -286,6 +288,7 @@ class Histories(
         imports.delete(import)
         // Another history may know the same books, and gave nothing because this one had.
         inUse().forEach { gifts.renew(it.id, free) }
+        imports.all().first().forEach { books.moveNotes(it.id) }
         gifts.tidy(gave)
     }
 

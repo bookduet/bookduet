@@ -435,22 +435,25 @@ abstract class PastBooks {
     @Delete
     protected abstract suspend fun deleteNotes(notes: List<PastNote>)
 
+    /** The marks of histories in the books of [import]. */
     @Query(
-        "SELECT marks.id FROM marks JOIN past ON past.work = marks.work " +
-            "WHERE import = :import AND marks.id LIKE '$MarkOfPast%'"
+        "SELECT marks.id, NOT marks.deleted AND EXISTS (SELECT 1 FROM imports WHERE id != :import " +
+            "AND marks.id LIKE '$MarkOfPast' || imports.id || ':%') AS ofOther " +
+            "FROM marks JOIN past ON past.work = marks.work WHERE import = :import AND marks.id LIKE '$MarkOfPast%'"
     )
-    protected abstract suspend fun marksIn(import: Long): List<String>
+    protected abstract suspend fun marksIn(import: Long): List<MarkThere>
 
     /**
      * What was marked in the books that are known by now becomes the reader's. What is a mark already stays so, also
-     * one that another phone made of the same history, and one that the reader threw away.
+     * one that another phone made of the same history, and one that the reader threw away. What another history here
+     * has marked waits, as that one may be taken out.
      */
     @Transaction
     open suspend fun moveNotes(import: Long) {
         val found = notesInWorks(import)
-        val there = if (found.isEmpty()) emptySet() else marksIn(import).map { it.substringAfterLast(':') }.toSet()
+        val there = if (found.isEmpty()) emptyMap() else marksIn(import).groupBy { noteOf(it.id) }
         addMarks(found.filter { it.note.id !in there }.map { (note, work) -> note.toMark(work) })
-        deleteNotes(found.map { it.note })
+        deleteNotes(found.map { it.note }.filterNot { note -> there[note.id].orEmpty().any { it.ofOther } })
     }
 
     /** The marks [import] made, except those the reader changed: a note of their own, or another colour. */
@@ -623,9 +626,21 @@ data class SourceBook(
 private const val MarkOfPast = "past:"
 private const val MarkOfCopy = "${MarkOfPast}copy:"
 
-/** For a mark of another phone: an import of that number is another one here, and must not take the mark with it. */
-fun markOfCopy(id: String): String =
-    if (id.startsWith(MarkOfPast)) MarkOfCopy + id.removePrefix(MarkOfPast).removePrefix("copy:") else id
+/** A mark in a book of an [Import], and whether another one made it, which is still there. */
+data class MarkThere(val id: String, val ofOther: Boolean)
+
+/** The [PastNote.id] that a mark was made of. */
+private fun noteOf(mark: String) = mark.substringAfterLast(':')
+
+/**
+ * For a mark of another phone, in a book with the marks [here]. An import of that number is another one here, and must
+ * not take the mark with it. One that a history made here of the same words is the same mark.
+ */
+fun markOfCopy(id: String, here: List<String>): String = when {
+    id in here || !id.startsWith(MarkOfPast) -> id
+    else -> here.find { it.startsWith(MarkOfPast) && noteOf(it) == noteOf(id) }
+        ?: (MarkOfCopy + id.removePrefix(MarkOfPast).removePrefix("copy:"))
+}
 
 /** How the id of a [Sitting] begins that a history gave. */
 internal const val OfPast = "past:"

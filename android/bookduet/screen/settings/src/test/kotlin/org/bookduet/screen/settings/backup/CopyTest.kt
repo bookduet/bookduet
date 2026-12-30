@@ -240,6 +240,18 @@ class CopyTest {
     }
 
     @Test
+    fun `a mark of the same history, brought here before the copy, isn't there twice`() = runTest {
+        suspend fun DuetDatabase.emma() = books().search("emma").single().id
+        listOf(old, new).forEach { it.books().add("s", listOf(emma), 1) }
+        old.marks().put(mark("past:1:n", old.emma(), "a note", changedAt = 5))
+        old.marks().put(mark("past:1:gone", old.emma(), "", changedAt = 5))
+        new.marks().put(mark("past:2:n", new.emma(), "", changedAt = 3))
+        new.marks().put(mark("past:2:gone", new.emma(), "", changedAt = 9, deleted = true))
+        bringTo(new, copyOf(old))
+        assertThat(new.marks().of(new.emma()).first().map { it.id to it.note }).containsExactly("past:2:n" to "a note")
+    }
+
+    @Test
     fun `the newer of two stays, and what only one has is kept`() = runTest {
         suspend fun DuetDatabase.emma() = books().search("emma").single().id
         listOf(old, new).forEach { it.books().add("s", listOf(emma), 1) }
