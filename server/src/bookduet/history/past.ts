@@ -8,6 +8,12 @@ import { sameOf } from './same';
 // What a book of a history becomes here, and what is kept when the same history is brought again. The app has the same
 // in NewerFile.kt and Histories.kt.
 
+/**
+ * The format of what the reader said by hand, one by one. It is in the statistics and among the finished books, and not
+ * shown as a history.
+ */
+export const SAID = 'said';
+
 /** A book of a history. */
 export interface Past {
   /** What the same book is known by when the history comes again. */

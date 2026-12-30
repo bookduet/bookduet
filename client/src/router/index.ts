@@ -163,8 +163,8 @@ export const routes: RouteRecordRaw[] = [
           to.meta.returningFromPdf = isPdfReader(from)
         },
         props: (route) => ({ returningFromPdf: route.meta.returningFromPdf === true }),
-        component: () => import('@/views/DashboardView.vue'),
-        meta: { titleRow: true, title: () => t('titles.dashboard') },
+        component: () => import('@/bookduet/home/HomePage.vue'),
+        meta: { titleRow: true, title: () => t('bookduet.home.title') },
       },
       {
         path: '/settings',

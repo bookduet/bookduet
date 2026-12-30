@@ -130,5 +130,6 @@ export * from "./bookduet/drops";
 export * from "./bookduet/voices";
 export * from "./bookduet/discover";
 export * from "./bookduet/history";
+export * from "./bookduet/home";
 export * from "./bookduet/reading";
 export * from "./bookduet/taste";

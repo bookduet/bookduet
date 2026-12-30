@@ -21,7 +21,7 @@ beforeEach(async () => {
 const picks = [
   {
     ...shown('guard', 'Белая гвардия', { score: 4.3, ratings: 48_000, bookId: 4, state: 'Yours' }),
-    because: ['Author of Белая гвардия'],
+    because: ['The author by another name'],
     likedByAuthor: 2,
   },
   { ...shown('mary', 'Project Hail Mary', { score: 4.5, ratings: 980_000 }), themes: ['science fiction', 'humour'] },

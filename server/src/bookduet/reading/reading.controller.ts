@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { FinishedAskedDto, ReadBookChangeDto, SaidBookDto, StatsAskedDto } from './reading.dto';
+import { FinishedAskedDto, ReadBookChangeDto, SaidBookDto, StatsAskedDto, WeekAskedDto } from './reading.dto';
 import { ReadingService } from './reading.service';
 import { SaidService } from './said.service';
 
@@ -19,6 +19,11 @@ export class ReadingController {
   @Get('stats')
   stats(@CurrentUser() user: RequestUser, @Query() { span, zone, source }: StatsAskedDto) {
     return this.reading.stats(user, span, zone, source);
+  }
+
+  @Get('week')
+  week(@CurrentUser() user: RequestUser, @Query() { zone }: WeekAskedDto) {
+    return this.reading.week(user, zone);
   }
 
   @Get('finished')

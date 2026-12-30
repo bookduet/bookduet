@@ -3,12 +3,13 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import type { BookMark } from '@bookorbit/types';
 import { DB } from '../../db/db.module';
-import { books, userBookStatus } from '../../db/schema';
+import { bookMetadata, books, userBookStatus } from '../../db/schema';
 import { isAmong } from '../db/among';
 import type { Db } from '../db/db';
 import { forgetDeleted } from '../db/forget';
 import { libraryScores, libraryWorks, marks, places, scoredLibraries, websites, works } from '../db/schema';
 import { ranked, shown, worth, type Counted } from '../score/order';
+import { CALLED } from './called';
 import { isSeen, type Owned } from './owned';
 
 /** The work that this one turned out to be, if it did. */
@@ -25,10 +26,11 @@ export class ShelfRepository {
   async copies(userId: number, owned: Owned, ids: readonly number[]) {
     if (ids.length === 0) return [];
     return this.db
-      .select({ workId: real, bookId: books.id, status: userBookStatus.status })
+      .select({ workId: real, bookId: books.id, status: userBookStatus.status, ...CALLED })
       .from(libraryWorks)
       .innerJoin(works, eq(works.id, libraryWorks.workId))
       .innerJoin(books, eq(books.id, libraryWorks.bookId))
+      .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
       .leftJoin(userBookStatus, and(eq(userBookStatus.bookId, books.id), eq(userBookStatus.userId, userId)))
       .where(and(among(ids), isSeen(owned, this.db)))
       .orderBy(books.id);

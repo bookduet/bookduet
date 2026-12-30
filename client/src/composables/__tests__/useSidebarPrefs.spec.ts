@@ -38,6 +38,7 @@ describe('useSidebarPrefs', () => {
         libraries: { open: true, cap: 8 },
         smartScopes: { open: true, cap: 8 },
         collections: { open: true, cap: 8 },
+        manage: { open: false },
       })
     })
 
@@ -69,6 +70,13 @@ describe('useSidebarPrefs', () => {
       expect(parseSidebarConfig({ sections: { browse: { open: false, cap: 20 } } }).browse).toEqual({ open: false })
     })
 
+    it('has Manage folded until the user opens it', async () => {
+      const { parseSidebarConfig } = await loadModule()
+
+      expect(parseSidebarConfig({ sections: { manage: {} } }).manage).toEqual({ open: false })
+      expect(parseSidebarConfig({ sections: { manage: { open: true } } }).manage).toEqual({ open: true })
+    })
+
     it('drops stored sections this client no longer has', async () => {
       const { parseSidebarConfig } = await loadModule()
 
@@ -80,7 +88,7 @@ describe('useSidebarPrefs', () => {
         },
       })
 
-      expect(Object.keys(parsed)).toEqual(['reading', 'browse', 'libraries', 'smartScopes', 'collections'])
+      expect(Object.keys(parsed)).toEqual(['reading', 'browse', 'libraries', 'smartScopes', 'collections', 'manage'])
       expect(parsed.libraries).toEqual({ open: false, cap: 12 })
     })
   })
@@ -214,6 +222,7 @@ describe('useSidebarPrefs', () => {
                   libraries: { open: true, cap: 8 },
                   smartScopes: { open: true, cap: 8 },
                   collections: { open: false, cap: 20 },
+                  manage: { open: false },
                 },
               },
               sidebarLayout: { hidden: [], groupOrder: [], rowOrder: {}, primaryStyle: 'list', groupStyles: {} },

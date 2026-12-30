@@ -41,6 +41,7 @@ function defaultSections(): Record<SidebarSectionId, SidebarSectionState> {
     libraries: { open: true, cap: SIDEBAR_DEFAULT_CAP },
     smartScopes: { open: true, cap: SIDEBAR_DEFAULT_CAP },
     collections: { open: true, cap: SIDEBAR_DEFAULT_CAP },
+    manage: { open: false },
   }
 }
 
@@ -60,7 +61,8 @@ export function parseSidebarConfig(raw: unknown): Record<SidebarSectionId, Sideb
     const stored = (storedSections as Record<string, unknown>)[id]
     if (typeof stored !== 'object' || stored === null) continue
     const entry = stored as { open?: unknown; cap?: unknown }
-    sections[id] = isCappedSection(id) ? { open: entry.open !== false, cap: clampCap(entry.cap) } : { open: entry.open !== false }
+    const open = typeof entry.open === 'boolean' ? entry.open : sections[id].open
+    sections[id] = isCappedSection(id) ? { open, cap: clampCap(entry.cap) } : { open }
   }
   return sections
 }

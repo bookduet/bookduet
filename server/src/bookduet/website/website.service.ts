@@ -22,12 +22,12 @@ import type { ScoreDetails } from '../advice/messages';
 import type { Change } from '../info/choices.service';
 import { InfoService } from '../info/info.service';
 import { LibraryService } from '../library/library.service';
-import { scoreOf, worthOf } from '../score/score';
+import { scoreOf } from '../score/score';
 import { ShelfService } from '../shelf/shelf.service';
 import { genreName, genreOf, GENRE_IDS } from '../works/genres';
 import { idOf, keyOf, type Work } from '../works/work';
 import { WorksService } from '../works/works.service';
-import { ShownService } from './shown.service';
+import { ShownService, worthIn } from './shown.service';
 import { WebsiteRepository } from './website.repository';
 
 export interface BestWanted extends BestAsked {
@@ -204,8 +204,12 @@ export class WebsiteService {
   }
 
   async choice(userId: number): Promise<WebsiteChoice> {
-    const [choice, country] = await Promise.all([this.repository.choice(userId), this.info.homeOf(userId)]);
-    return { ...choice, country };
+    const [choice, country, takesRequests] = await Promise.all([
+      this.repository.choice(userId),
+      this.info.homeOf(userId),
+      this.repository.takesRequests(),
+    ]);
+    return { ...choice, country, takesRequests };
   }
 
   async choose(userId: number, { showsRatings, country }: { showsRatings?: boolean; country?: string }): Promise<void> {
@@ -230,5 +234,3 @@ export class WebsiteService {
 
 const askedOf = ({ id, title, author, language }: Work) => ({ key: keyOf(id), title, author, language });
 const ratingsIn = ({ score, ratings, sources }: ScoreDetails): BookRatings => ({ score, ratings, sources });
-
-const worthIn = ({ score, ratings }: ShownBook) => (score && ratings ? worthOf({ score, ratings }) : 0);

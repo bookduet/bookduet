@@ -1,4 +1,4 @@
-import type { BookMark, DropHow, DropReason, Liking } from '@bookorbit/types';
+import type { BookMark, DropHow, DropReason, HomeArrangement, Liking } from '@bookorbit/types';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -343,6 +343,8 @@ export const marks = bookduet.table(
 export const websites = bookduet.table('websites', {
   userId: integer('user_id').primaryKey(),
   showsRatings: boolean('shows_ratings').notNull().default(true),
+  /** How they arranged Home. None for as it comes. */
+  home: jsonb('home').$type<HomeArrangement>(),
 });
 
 /** What the owner of the server turned on or off for all. Without a row it is as it comes. */

@@ -161,7 +161,16 @@ describe('My reading', () => {
 describe('Finished books', () => {
   const books: ReadBooks['books'] = [
     { title: 'Ананасная вода', author: 'Виктор Пелевин', source: 'here', on: '2026-12-18', minutes: 360, stars: 4, bookId: 3 },
-    { title: 'The Martian', author: 'Andy Weir', source: 'kindle', on: '2026-12-02', minutes: 540, key: 'martian', past: 12 },
+    {
+      title: 'The Martian',
+      author: 'Andy Weir',
+      source: 'kindle',
+      on: '2026-12-02',
+      minutes: 540,
+      key: 'martian',
+      past: 12,
+      inHistory: { title: 'Martian, The', author: 'Weir' },
+    },
     { title: 'Old one', author: '', source: 'said', on: '2025-11-03', minutes: 0, stars: 5, past: 13 },
     { title: 'Marked', author: 'Someone', source: 'here', minutes: 0, key: 'marked' },
   ]
@@ -278,7 +287,8 @@ describe('Finished books', () => {
     })
     const { page } = await open()
     await choose(page, 'The Martian', 'This is another book')
-    expect(asked.at(-1)).toBe('search?text=The+Martian')
+    expect(asked.at(-1)).toBe('search?text=Martian%2C+The')
+    expect(dialog().text()).toContain('Martian, The, Weir')
     expect(button(dialog(), 'Save').attributes('disabled')).toBeDefined()
     await dialog().get('input[type=radio][value=hail]').setValue()
     await dialog().get('form').trigger('submit')

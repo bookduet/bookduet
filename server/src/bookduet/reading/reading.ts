@@ -1,7 +1,7 @@
-import type { MyReading, ReadBook, ReadBooks, ReadingBar, ReadingSource, ReadingSpan } from '@bookorbit/types';
+import type { MyReading, ReadBook, ReadBooks, ReadingBar, ReadingSource, ReadingSpan, WeekAndGoal } from '@bookorbit/types';
 import type { Day } from '../history/files/found';
 import { grouped } from '../history/files/grouped';
-import { apart, besides } from '../history/past';
+import { apart, besides, SAID } from '../history/past';
 import { plainText } from '../history/same';
 import { byDay, dayAt, numberOf, streakIn, type Part, type Sitting, type Zone } from './days';
 
@@ -33,6 +33,8 @@ export interface Finish {
   stars: number | null;
   /** Its number in the history that tells it. */
   past?: number;
+  /** What that history calls the book. */
+  called?: { title: string; author: string };
 }
 
 export interface Reading {
@@ -132,6 +134,26 @@ export function statsOf(reading: Reading, span: ReadingSpan, { source, goal }: {
   };
 }
 
+const DAYS = 7;
+
+export function weekOf({ parts, finishes, today }: Reading, goal?: number): WeekAndGoal {
+  const [last, year] = [numberOf(today), today.slice(0, 4)];
+  const byDays = grouped(parts, ({ day }) => day);
+  const daysTo = (end: number) => Array.from({ length: DAYS }, (_, at) => dayAt(end - DAYS + 1 + at));
+  const all = (days: readonly Day[]) => minutesIn(days.flatMap((day) => byDays.get(day) ?? []));
+  const [now, before] = [daysTo(last), daysTo(last - DAYS)];
+  const done = finishes.filter(({ on }) => on?.startsWith(year) && on <= today);
+  const brought = grouped(
+    done.filter((each) => !isOwn(each) && each.source !== SAID),
+    ({ source }) => source,
+  );
+  return {
+    ...{ minutes: all(now), before: all(before), days: now.map((on) => ({ on, minutes: all([on]) })) },
+    ...{ year: Number(year), finished: done.length, ...(goal ? { goal } : {}) },
+    brought: [...brought].map(([source, { length: books }]) => ({ source, books })).sort((a, b) => b.books - a.books),
+  };
+}
+
 const sourcesOf = ({ parts, finishes }: Reading) => [...new Set([...parts, ...finishes].map(({ source }) => source))].sort();
 
 function barsOf(bars: readonly Day[], parts: readonly Part[], finishes: readonly Finish[]): ReadingBar[] {
@@ -191,6 +213,10 @@ function bestOf(finishes: readonly Finish[], books: Reading['books']): MyReading
 const starsOf = ({ book, stars }: Finish, books: Reading['books']) => books.get(book)?.stars ?? stars ?? undefined;
 const shownOf = ({ title, author, key, cover, bookId }: Book) => ({ title, author, key, cover, bookId });
 
+/** What the history calls it, when it is shown under another name. */
+const otherName = ({ called }: Finish, { title, author }: Book) =>
+  called && (called.title !== title || called.author !== author) ? called : undefined;
+
 /** What a book says of the reader's taste. */
 export interface Signal extends Book {
   finished: boolean;
@@ -230,12 +256,13 @@ export function finishedIn(reading: Reading, { text, year, source, skip = 0 }: F
   const words = plainText(text ?? '')
     .split(' ')
     .filter(Boolean);
-  const isCalled = ({ title, author }: Book) => {
-    const name = plainText(`${title} ${author}`);
+  const isCalled = ({ book, called }: Finish) => {
+    const { title, author } = books.get(book)!;
+    const name = plainText([title, author, called?.title, called?.author].join(' '));
     return words.every((word) => name.includes(word));
   };
   const found = reading.finishes
-    .filter((each) => (!source || each.source === source) && (!year || each.on?.startsWith(String(year))) && isCalled(books.get(each.book)!))
+    .filter((each) => (!source || each.source === source) && (!year || each.on?.startsWith(String(year))) && isCalled(each))
     .sort((a, b) => ((a.on ?? '') === (b.on ?? '') ? 0 : (a.on ?? '') < (b.on ?? '') ? 1 : -1));
   const minutes = grouped(parts, ({ book }) => book);
   const months = grouped(found, ({ on }) => on?.slice(0, 7) ?? '');
@@ -243,6 +270,7 @@ export function finishedIn(reading: Reading, { text, year, source, skip = 0 }: F
     books: found.slice(skip, skip + PAGE).map((finish): ReadBook => ({
       ...shownOf(books.get(finish.book)!),
       ...{ source: finish.source, on: finish.on ?? undefined, stars: starsOf(finish, books), past: finish.past },
+      inHistory: otherName(finish, books.get(finish.book)!),
       minutes: minutesIn(minutes.get(finish.book) ?? []),
     })),
     count: found.length,

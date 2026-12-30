@@ -20,7 +20,7 @@ type There = Partial<
 >;
 
 /** The reading of somebody over a database that has `there`. */
-function readingWith(there: There) {
+function readingWith(there: There, onShelf: object = {}) {
   const of = (name: keyof There) => vi.fn().mockResolvedValue(there[name] ?? []);
   const repository = {
     ...{ sessions: of('sessions'), attempts: of('attempts'), ticked: of('ticked'), onPhone: of('onPhone'), marked: of('marked') },
@@ -30,7 +30,7 @@ function readingWith(there: There) {
   const service = new ReadingService(
     repository as never,
     { get: vi.fn().mockResolvedValue(works) } as never,
-    { of: vi.fn().mockResolvedValue(new Map([[1, { bookId: 10, state: 'Read' }]])), owned: vi.fn().mockResolvedValue({}) } as never,
+    { of: vi.fn().mockResolvedValue(new Map([[1, { bookId: 10, state: 'Read', ...onShelf }]])), owned: vi.fn().mockResolvedValue({}) } as never,
   );
   return { service, repository };
 }
@@ -72,6 +72,11 @@ describe('All that somebody read', () => {
       expect(await service.stats({ ...reader, settings } as RequestUser, 'year', 'UTC')).not.toHaveProperty('goal');
   });
 
+  it('tells of the week and the goal', async () => {
+    const { service } = readingWith({ sessions: [session(10, '2026-12-17T10:00:00Z', 2)], library: [inLibrary({})] });
+    expect(await service.week(reader, 'UTC')).toMatchObject({ minutes: 120, before: 0, finished: 0, goal: 40, year: 2026 });
+  });
+
   it('counts a book once, whoever tells of it, and calls it what the library does', async () => {
     const { service } = readingWith({
       ticked: [{ bookId: 10, at: new Date('2026-12-10T10:00:00Z') }],
@@ -87,7 +92,48 @@ describe('All that somebody read', () => {
       ...{ title: 'Dune (my copy)', author: 'F. Herbert', key: 'w1', cover: 'cover1', bookId: 10 },
       // The day of a tick isn't the day it was read.
       ...{ source: 'kindle', on: '2025-05-03', stars: 4.5, past: 90, minutes: 0 },
+      inHistory: { title: 'Dune: Deluxe', author: 'Jane Austen' },
     });
+  });
+
+  it('calls a book that was only read elsewhere what the library does', async () => {
+    const elsewhere = [
+      { onPhone: [{ workId: 1, at: new Date('2026-12-11T10:00:00Z'), wasRead: true }] },
+      { past: [told({ workId: 1, title: 'Dune: Deluxe' })] },
+      { marked: [1] },
+    ];
+    for (const there of elsewhere) {
+      const { service } = readingWith(there, { title: 'Дюна', author: 'Фрэнк Герберт' });
+      expect((await service.finished(reader, 'UTC', {})).books).toMatchObject([{ title: 'Дюна', author: 'Фрэнк Герберт' }]);
+    }
+  });
+
+  it('says what a history calls a book, when that is something else', async () => {
+    const past = [told({ workId: 1, title: 'Dune: Deluxe', author: 'Herbert' }), told({ id: 91 })];
+    const { service } = readingWith({ past }, { title: 'Дюна' });
+    const sameTitle = readingWith({ past }, { title: 'Dune: Deluxe', author: 'Somebody' }).service;
+    expect((await sameTitle.finished(reader, 'UTC', {})).books[0].inHistory).toEqual({ title: 'Dune: Deluxe', author: 'Herbert' });
+    const { books } = await service.finished(reader, 'UTC', {});
+    expect(books.map(({ title, inHistory }) => [title, inHistory])).toEqual([
+      ['Дюна', { title: 'Dune: Deluxe', author: 'Herbert' }],
+      ['Emma', undefined],
+    ]);
+    expect((await service.finished(reader, 'UTC', { text: 'deluxe' })).count).toBe(1);
+  });
+
+  it('is added up once for all who ask at the same time, and anew for who asks later', async () => {
+    const { service, repository } = readingWith({ sessions: [session(10, '2026-12-17T10:00:00Z', 2)], library: [inLibrary({})] });
+    await Promise.all([service.signals(reader), service.signals(reader), service.signals({ ...reader, id: 8 })]);
+    expect(repository.sessions.mock.calls).toEqual([[7], [8]]);
+    await service.signals(reader);
+    expect(repository.sessions).toHaveBeenCalledTimes(3);
+  });
+
+  it('is not shared with a key of the same reader that may see less', async () => {
+    const { service, repository } = readingWith({});
+    const key = { ...reader, permissions: [], credential: { kind: 'api_key', access: 'read', libraryIds: [3], ownerIsSuperuser: false } };
+    await Promise.all([service.signals(reader), service.signals(key as unknown as RequestUser)]);
+    expect(repository.sessions).toHaveBeenCalledTimes(2);
   });
 
   it('knows books that no site does, and those that are no longer there', async () => {

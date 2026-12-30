@@ -50,8 +50,8 @@ describe('useSidebarLayout', () => {
     Object.assign(layout, { hidden: [], groupOrder: [], rowOrder: {}, primaryStyle: 'list', groupStyles: {} })
   })
 
-  it("keeps today's group order by default: Browse, the list sections, then Reading", () => {
-    expect(SIDEBAR_DEFAULT_GROUP_ORDER).toEqual(['browse', 'libraries', 'smartScopes', 'collections', 'reading'])
+  it('has the libraries with Browse first by default, then Reading, the other lists and Manage', () => {
+    expect(SIDEBAR_DEFAULT_GROUP_ORDER).toEqual(['libraries', 'browse', 'reading', 'smartScopes', 'collections', 'manage'])
   })
 
   describe('hiding', () => {
@@ -131,7 +131,7 @@ describe('useSidebarLayout', () => {
       layout.rowOrder = { primary: ['retired-row', 'tools', 'dashboard'] }
       const groups = [{ id: 'browse' }, { id: 'libraries' }, { id: 'smartScopes' }, { id: 'collections' }, { id: 'reading' }]
 
-      expect(ids(arrangeGroups(groups))).toEqual(['reading', 'browse', 'libraries', 'smartScopes', 'collections'])
+      expect(ids(arrangeGroups(groups))).toEqual(['libraries', 'reading', 'smartScopes', 'collections', 'browse'])
       expect(ids(arrangeRows('primary', [entry('dashboard'), entry('book-dock'), entry('book-requests'), entry('tools')]))).toEqual([
         'dashboard',
         'tools',
@@ -155,8 +155,19 @@ describe('useSidebarLayout', () => {
       moveGroups(['reading', 'browse', 'libraries', 'smartScopes', 'collections'])
 
       expect(ids(arrangeGroups(groups))).toEqual(['reading', 'browse', 'libraries', 'smartScopes', 'collections'])
-      expect(layout.groupOrder).toEqual(['reading', 'browse', 'libraries', 'smartScopes', 'collections'])
+      expect(layout.groupOrder).toEqual(['reading', 'browse', 'libraries', 'smartScopes', 'collections', 'manage'])
     })
+  })
+
+  it('has Manage last for who moved the groups before there was one', () => {
+    const { arrangeGroups, moveGroups } = useSidebarLayout()
+    const groups = SIDEBAR_DEFAULT_GROUP_ORDER.map((id) => ({ id }))
+    layout.groupOrder = ['libraries', 'browse', 'smartScopes', 'collections', 'reading']
+    expect(ids(arrangeGroups(groups))).toEqual([...layout.groupOrder, 'manage'])
+    moveGroups(['reading', 'libraries', 'browse', 'smartScopes', 'collections'])
+    expect(layout.groupOrder.at(-1)).toBe('manage')
+    layout.groupOrder = ['manage', 'libraries']
+    expect(ids(arrangeGroups(groups))[0]).toBe('manage')
   })
 
   it('switches the top group between rows and an icon row', () => {

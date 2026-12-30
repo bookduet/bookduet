@@ -10,6 +10,7 @@ const sections = reactive<Record<SidebarSectionId, { open: boolean; cap?: Sideba
   libraries: { open: true, cap: 8 },
   smartScopes: { open: true, cap: 8 },
   collections: { open: true, cap: 8 },
+  manage: { open: false },
 })
 
 vi.mock('@/composables/useSidebarPrefs', () => ({

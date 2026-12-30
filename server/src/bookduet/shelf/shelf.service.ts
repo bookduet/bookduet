@@ -8,8 +8,8 @@ import type { Counted } from '../score/order';
 import type { Owned } from './owned';
 import { ShelfRepository } from './shelf.repository';
 
-/** What a reader has of a work, and did with it. */
-export type OnShelf = Pick<ShownBook, 'bookId' | 'state' | 'mark'>;
+/** What a reader has of a work, and did with it. A book of the library goes by the name that it has there. */
+export type OnShelf = Pick<ShownBook, 'bookId' | 'state' | 'mark'> & Partial<Pick<ShownBook, 'title' | 'author'>>;
 
 /** Sites are asked all the time, so the scores change a little all the time. */
 const SCORES_KEEP = 10 * 60_000;
@@ -42,11 +42,11 @@ export class ShelfService {
       this.repository.finished(user.id, workIds),
     ]);
     const shelf = new Map<number, OnShelf>();
-    for (const { workId, bookId, status } of copies) {
+    for (const { workId, bookId, status, title, author } of copies) {
       const state = finished.has(workId) || isOneOf(READ, status) ? 'Read' : isOneOf(READING, status) ? 'Reading' : 'Yours';
       const before = shelf.get(workId);
       // Of several copies the one that the reader read.
-      if (!before || RANK[state] > RANK[before.state!]) shelf.set(workId, { bookId, state });
+      if (!before || RANK[state] > RANK[before.state!]) shelf.set(workId, { bookId, state, ...(title && { title }), ...(author && { author }) });
     }
     for (const { workId, mark } of marks) {
       const before = shelf.get(workId);

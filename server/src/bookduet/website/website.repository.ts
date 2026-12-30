@@ -25,6 +25,11 @@ export class WebsiteRepository {
       .onConflictDoUpdate({ target: websites.userId, set: choice });
   }
 
+  async takesRequests(): Promise<boolean> {
+    const { rows } = await this.db.execute<{ there: boolean }>(sql`select exists (select 1 from public.download_clients where enabled) there`);
+    return rows[0]?.there === true;
+  }
+
   /** Who was here lately: the website and the app get a new token all the time. */
   async readers(): Promise<number[]> {
     const { rows } = await this.db.execute<{ id: number }>(sql`

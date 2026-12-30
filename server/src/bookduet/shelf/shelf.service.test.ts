@@ -38,6 +38,16 @@ describe('What is on the shelf', () => {
     expect(await stateOf('reading', [1])).toEqual({ bookId: 10, state: 'Read' });
   });
 
+  it('calls a book what the library calls it', async () => {
+    const copies = [
+      { workId: 1, bookId: 10, status: null, title: 'Жизнь Пи', author: 'Янн Мартел' },
+      { workId: 2, bookId: 11, status: null, title: 'Emma', author: null },
+    ];
+    const shelf = await shelfWith({ copies }).shelf.of(reader, [1, 2]);
+    expect(shelf.get(1)).toEqual({ bookId: 10, state: 'Yours', title: 'Жизнь Пи', author: 'Янн Мартел' });
+    expect(shelf.get(2)).toEqual({ bookId: 11, state: 'Yours', title: 'Emma' });
+  });
+
   it('takes the copy that was read, of several', async () => {
     const copy = (bookId: number, status: string | null) => ({ workId: 1, bookId, status });
     const { shelf } = shelfWith({ copies: [copy(10, null), copy(11, 'read'), copy(12, 'reading')] });

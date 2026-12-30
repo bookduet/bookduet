@@ -6,6 +6,7 @@ import { bookMetadata, books, readingAttempts, readingSessions, userBookRatings,
 import { isAmong } from '../db/among';
 import type { Db } from '../db/db';
 import { histories, libraryWorks, marks, pastBooks, pastSittings, places, works } from '../db/schema';
+import { CALLED } from '../shelf/called';
 import { isSeen, type Owned } from '../shelf/owned';
 
 /** The work that this one turned out to be, if it did. */
@@ -127,9 +128,7 @@ export class ReadingRepository {
     if (ids.length === 0) return [];
     return this.db
       .select({
-        ...{ bookId: books.id, title: bookMetadata.title, isSeen: sql<boolean>`${isSeen(owned, this.db)}`, stars: STARS(userBookRatings) },
-        author: sql<string | null>`(select string_agg(a.name, ', ' order by ba.display_order, ba.author_id) from public.book_authors ba
-          join public.authors a on a.id = ba.author_id where ba.book_id = ${books.id})`,
+        ...{ bookId: books.id, ...CALLED, isSeen: sql<boolean>`${isSeen(owned, this.db)}`, stars: STARS(userBookRatings) },
         workId: sql<
           number | null
         >`(select coalesce(w.same_as, w.id) from ${libraryWorks} l join ${works} w on w.id = l.work_id where l.book_id = ${books.id})`,

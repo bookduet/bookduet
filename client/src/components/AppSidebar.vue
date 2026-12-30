@@ -7,6 +7,8 @@ import { formatCompactNumber } from '@/i18n/formatters'
 import { Sidebar, SidebarContent, SidebarHeader, SidebarRail, SidebarSeparator, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import BrandMark from '@/bookduet/brand/BrandMark.vue'
 import BrandWordmark from '@/bookduet/brand/BrandWordmark.vue'
+import { useWebsiteChoice } from '@/bookduet/ratings/useWebsiteChoice'
+import SidebarBottom from '@/bookduet/sidebar/SidebarBottom.vue'
 import SidebarZone from '@/components/sidebar/SidebarZone.vue'
 import SidebarNavItem from '@/components/sidebar/SidebarNavItem.vue'
 import SidebarBadge from '@/components/sidebar/SidebarBadge.vue'
@@ -23,6 +25,7 @@ import { useSidebarDataSync } from '@/composables/useSidebarDataSync'
 import { useSidebarNav, type SidebarNavZone } from '@/composables/useSidebarNav'
 import { followJobsSummary } from '@/features/jobs/composables/useJobsSummary'
 import { useSidebarLayout } from '@/composables/useSidebarLayout'
+import { useSidebarPrefs } from '@/composables/useSidebarPrefs'
 import { useSidebarCustomizeMode } from '@/composables/useSidebarCustomizeMode'
 import { useSidebarSections, type SidebarListKind, type SidebarSection } from '@/composables/useSidebarSections'
 import { useSidebarLibraryActivity } from '@/composables/useSidebarLibraryActivity'
@@ -60,6 +63,7 @@ const { sections } = useSidebarSections()
 const { subscribe: subscribeLibraryActivity } = useSidebarLibraryActivity()
 const { handleLibraryCreated } = useLibraryCreationRedirect()
 const { layout, isHidden, arrangeRows, visibleRows, arrangeGroups, groupStyle } = useSidebarLayout()
+const { sections: folding } = useSidebarPrefs()
 const { isCustomizing, stopCustomizing } = useSidebarCustomizeMode()
 
 const isRail = computed(() => state.value === 'collapsed' && !isMobile.value)
@@ -85,16 +89,36 @@ const arrangedBlocks = computed<SidebarBlock[]>(() =>
   ]),
 )
 
-const runs = computed(() =>
-  groupRuns(
-    arrangedBlocks.value
-      .filter((block) => !isHidden(block.id))
-      .map((block): SidebarBlock =>
-        block.kind === 'nav' ? { ...block, zone: { ...block.zone, entries: visibleRows(block.id, block.zone.entries) } } : block,
-      )
-      .filter((block) => block.kind === 'list' || block.zone.entries.length > 0),
-  ).map((run) => ({ ...run, key: run.blocks.map((block) => block.id).join(',') })),
+const visibleBlocks = computed(() =>
+  arrangedBlocks.value
+    .filter((block) => !isHidden(block.id))
+    .map((block): SidebarBlock =>
+      block.kind === 'nav' ? { ...block, zone: { ...block.zone, entries: visibleRows(block.id, block.zone.entries) } } : block,
+    )
+    .filter((block) => block.kind === 'list' || block.zone.entries.length > 0),
 )
+/** Manage is pinned to the bottom, unless the user put something below it. */
+const pinnedManage = computed(() => {
+  const last = visibleBlocks.value.at(-1)
+  return last?.kind === 'nav' && last.id === 'manage' ? last.zone : null
+})
+
+const runs = computed(() =>
+  groupRuns(pinnedManage.value ? visibleBlocks.value.slice(0, -1) : visibleBlocks.value).map((run) => ({
+    ...run,
+    key: run.blocks.map((block) => block.id).join(','),
+  })),
+)
+
+/** Right below the libraries, the pages of what is in them need no heading of their own, and fold with them. */
+const isBrowseWithLibraries = computed(() => {
+  const shown = visibleBlocks.value.map((block) => block.id)
+  return !isRail.value && shown.includes('browse') && shown[shown.indexOf('browse') - 1] === 'libraries'
+})
+
+function isJoined(block: SidebarBlock | undefined): boolean {
+  return block?.id === 'browse' && isBrowseWithLibraries.value
+}
 
 const customizePrimaryEntries = computed(() => (primaryZone.value ? arrangeRows('primary', primaryZone.value.entries) : []))
 const customizeGroups = computed<SidebarCustomizeGroup[]>(() =>
@@ -128,6 +152,9 @@ watch(isCustomizing, (customizing) => {
   }
 })
 
+/** Whether books can be downloaded is set up there. */
+const { reload: reloadChoice } = useWebsiteChoice()
+watch(isSettingsRoute, (settings) => !settings && void reloadChoice())
 watch(isSettingsRoute, (settings) => {
   if (settings) stopCustomizing()
 })
@@ -190,7 +217,7 @@ async function onLibrarySaved(library: Library) {
         <RouterLink
           to="/"
           class="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-(--shell-radius) outline-hidden group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-          :aria-label="t('components.sidebar.dashboard')"
+          :aria-label="t('bookduet.home.title')"
           @click="handleNavigate"
         >
           <BrandMark :size="28" class="shrink-0" />
@@ -238,14 +265,15 @@ async function onLibrarySaved(library: Library) {
         <!-- Groups follow in the user's order. A separator sits wherever nav groups meet list
              sections; the pinned top group counts as nav. -->
         <template v-for="(run, runIndex) in runs" :key="run.key">
-          <SidebarSeparator v-if="runIndex > 0 || run.kind === 'list'" />
+          <SidebarSeparator v-if="(runIndex > 0 || run.kind === 'list') && !isJoined(run.blocks[0])" />
 
           <template v-if="run.kind === 'nav'">
             <template v-for="block in run.blocks" :key="block.id">
               <SidebarZone
-                v-if="block.kind === 'nav'"
-                :label="block.zone.labelKey ? t(block.zone.labelKey) : null"
-                :section-id="block.zone.sectionId ?? undefined"
+                v-if="block.kind === 'nav' && !(isJoined(block) && !folding.libraries.open)"
+                :class="{ 'pt-0': isJoined(block) }"
+                :label="block.zone.labelKey && !isJoined(block) ? t(block.zone.labelKey) : null"
+                :section-id="isJoined(block) ? undefined : (block.zone.sectionId ?? undefined)"
                 :always-open="isRail"
               >
                 <SidebarIconRow v-if="showGroupIcons(block.id)" class="pt-0.5" :entries="block.zone.entries" @navigate="handleNavigate" />
@@ -311,6 +339,7 @@ async function onLibrarySaved(library: Library) {
       </template>
     </SidebarContent>
 
+    <SidebarBottom v-if="!isSettingsRoute && !isCustomizing" :manage="pinnedManage" :is-rail="isRail" @navigate="handleNavigate" />
     <SidebarCustomizeBar v-if="isCustomizing && !isSettingsRoute" />
     <SidebarDock v-else :is-rail="isRail" :is-mobile="isMobile" @navigate="handleNavigate" />
     <SidebarFooterBar v-if="!isSettingsRoute" :is-rail="isRail" @navigate="handleNavigate" />

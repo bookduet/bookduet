@@ -5,6 +5,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { AdviceService } from '../advice/advice.service';
 import type { KnownBook } from '../advice/messages';
 import type { Used } from '../info/choices.service';
+import { worthOf } from '../score/score';
 import { ShelfService } from '../shelf/shelf.service';
 import { idOf, type Work } from '../works/work';
 import { WorksService } from '../works/works.service';
@@ -35,6 +36,9 @@ export class ShownService {
     );
   }
 }
+
+/** By how well and by how many it is rated. */
+export const worthIn = ({ score, ratings }: ShownBook) => (score && ratings ? worthOf({ score, ratings }) : 0);
 
 /** Without what the app finds the reader's own by, and what only its rows tell. */
 function plain({ key, title, author, series, number, language, year, cover, score, ratings, audio, minutes }: KnownBook) {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { useLocalStorage } from '@vueuse/core'
 import type { Bestsellers } from '@bookorbit/types'
 import { Select } from '@/components/ui/select'
@@ -8,21 +9,32 @@ import { formatDateTime } from '@/i18n/formatters'
 import { useWebsiteChoice } from '../ratings/useWebsiteChoice'
 import { useAnswer } from '../useAnswer'
 import BestsellerRow from './BestsellerRow.vue'
+import { byScore } from './bestsellers'
 import { useCountry } from './country'
 import { isRead } from './places'
 import { useGenres } from './useGenres'
 
 const { t } = useI18n()
-const { country, countries } = useCountry()
+const { query } = useRoute()
+const { country: kept, countries } = useCountry()
+/** The list that a link leads to, which the reader's own country doesn't change for. */
+const linked = ref(countries.value.some(({ id }) => id === query.country) ? String(query.country) : '')
+const country = computed({
+  get: () => linked.value || kept.value,
+  set: (value: string) => {
+    linked.value = ''
+    kept.value = value
+  },
+})
 const { genres } = useGenres()
 const { answer, isLoading, failed, load } = useAnswer<Bestsellers>(() =>
   country.value ? `/api/v1/bookduet/website/bestsellers?country=${country.value}` : null,
 )
 const { hidesRatings } = useWebsiteChoice()
 
-const isAudio = ref('false')
+const isAudio = ref(String(query.audio === 'true'))
 const genre = ref('')
-const chosenList = ref('')
+const chosenList = ref(typeof query.list === 'string' ? query.list : '')
 const hidesRead = useLocalStorage('bookduet-bestsellers-hide-read', false)
 
 const lists = computed(() => (answer.value?.lists ?? []).filter((list) => String(list.audio) === isAudio.value))
@@ -30,9 +42,7 @@ const list = computed(() => lists.value.find(({ id }) => id === chosenList.value
 const books = computed(() =>
   (list.value?.books ?? []).filter((book) => (!genre.value || book.genres.includes(genre.value)) && !(hidesRead.value && isRead(book))),
 )
-/** Without ratings in the order of the shop. */
-const rated = computed(() => (hidesRatings.value ? [...books.value].sort((a, b) => a.place - b.place) : books.value.filter((book) => book.score)))
-const unrated = computed(() => (hidesRatings.value ? [] : books.value.filter((book) => !book.score)))
+const ordered = computed(() => byScore(books.value, hidesRatings.value))
 /** Only the genres that some book of the list has. */
 const there = computed(() => genres.value.filter(({ id }) => list.value?.books.some((book) => book.genres.includes(id)) || id === genre.value))
 
@@ -101,13 +111,13 @@ function handleList(id: string | number) {
           </tr>
         </thead>
         <tbody class="divide-y divide-border">
-          <BestsellerRow v-for="(book, at) in rated" :key="book.key" :book="book" :number="at + 1" />
+          <BestsellerRow v-for="(book, at) in ordered.rated" :key="book.key" :book="book" :number="at + 1" />
         </tbody>
-        <tbody v-if="unrated.length" class="divide-y divide-border border-t border-border">
+        <tbody v-if="ordered.unrated.length" class="divide-y divide-border border-t border-border">
           <tr>
             <th colspan="6" scope="rowgroup" class="px-4 py-2 text-left font-normal text-muted-foreground">{{ t('bookduet.discover.nobody') }}</th>
           </tr>
-          <BestsellerRow v-for="book in unrated" :key="book.key" :book="book" />
+          <BestsellerRow v-for="book in ordered.unrated" :key="book.key" :book="book" />
         </tbody>
       </table>
     </div>

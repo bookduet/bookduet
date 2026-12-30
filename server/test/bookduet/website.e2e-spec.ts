@@ -98,14 +98,15 @@ describe('What our pages of the website ask', () => {
     expect((await world.ask('GET', 'website/bestsellers?country=nowhere')).status).toBe(400);
   });
 
-  it('knows a translation in the library for the same book', async () => {
+  it('knows a translation in the library for the same book, and calls it by its name there', async () => {
     const { books: found } = await best('genre=fantasy');
-    expect(named(found, 'Nine Princes in Amber')).toMatchObject({ bookId: ids['Девять принцев Амбера'], state: 'Yours' });
+    expect(titles(found)).not.toContain('Nine Princes in Amber');
+    expect(named(found, 'Девять принцев Амбера')).toMatchObject({ bookId: ids['Девять принцев Амбера'], state: 'Yours' });
   });
 
   it('gives the best of the library alone, from a score on, and none of an unknown genre', async () => {
     const mine = await best('mine=true');
-    expect(titles(mine.books).sort()).toEqual(['Nine Princes in Amber', 'Омон Ра']);
+    expect(titles(mine.books).sort()).toEqual(['Девять принцев Амбера', 'Омон Ра']);
     expect(mine.count).toBe(2);
     const all = await best();
     const middle = all.books.map((book) => book.score!).sort()[Math.floor(all.books.length / 2)];
@@ -177,12 +178,12 @@ describe('What our pages of the website ask', () => {
     expect(await state('Омон Ра')).toBe('Reading');
     await world.db.update(userBookStatus).set({ status: 'skimmed' });
     expect(await state('Омон Ра')).toBe('Read');
-    expect(await state('Nine Princes in Amber')).toBe('Yours');
+    expect(await state('Девять принцев Амбера')).toBe('Yours');
     const { status } = await world.ask('POST', 'places', {
       ...{ book: { title: 'Девять принцев Амбера', author: 'Роджер Желязны' }, now: Date.now(), finished: { at: Date.now(), saidAt: Date.now() } },
     });
     expect(status).toBe(200);
-    expect(await state('Nine Princes in Amber')).toBe('Read');
+    expect(await state('Девять принцев Амбера')).toBe('Read');
   });
 
   it('looks at a book anew when its name was changed', async () => {
@@ -410,16 +411,16 @@ describe('What our pages of the website ask', () => {
   });
 
   it('keeps whether a reader wants to see ratings', async () => {
-    expect(await get('choice')).toEqual({ showsRatings: true, country: 'GB' });
+    expect(await get('choice')).toEqual({ showsRatings: true, country: 'GB', takesRequests: false });
     expect((await world.ask('PUT', 'website/choice', { showsRatings: false })).status).toBe(204);
-    expect(await get('choice')).toEqual({ showsRatings: false, country: 'GB' });
+    expect(await get('choice')).toEqual({ showsRatings: false, country: 'GB', takesRequests: false });
   });
 
   it('takes the country of a browser only when nothing is known', async () => {
     const { accessToken: token } = await newcomer();
-    expect(await get('choice', token)).toEqual({ showsRatings: true, country: null });
+    expect(await get('choice', token)).toEqual({ showsRatings: true, country: null, takesRequests: false });
     for (const country of ['US', 'DE']) expect((await world.ask('PUT', 'website/choice', { country }, token)).status).toBe(204);
-    expect(await get('choice', token)).toEqual({ showsRatings: true, country: 'US' });
+    expect(await get('choice', token)).toEqual({ showsRatings: true, country: 'US', takesRequests: false });
   });
 
   it('has a name for every genre in both languages', async () => {

@@ -237,7 +237,8 @@ describe('PDF metadata round trip', () => {
 
     expect(stored).toEqual(edited);
     expect(await tagsOf(filePath)).toEqual(first);
-    expect((await readFile(filePath)).length).toBe(size);
+    // The time of the change is in a packed part, which is a byte or two longer for some times than for others.
+    expect(Math.abs((await readFile(filePath)).length - size)).toBeLessThan(8);
     expect(first.info).toEqual({
       ...FULL_INFO,
       ModDate: undefined,

@@ -64,6 +64,7 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `history`                              | Brings what somebody read before, from files and from sites with an account                |
 | `reading`                              | All that somebody read, here, on the phone and before, as one                              |
 | `taste`                                | What a reader likes and what isn't theirs, and what to read next                           |
+| `home`                                 | What Home of the website has, and the books of its rows                                    |
 | `places`                               | One place per device in each book, and whether the book is finished                        |
 | `backup`                               | The last copy of what each app holds, and an older one                                     |
 | `drop`                                 | Files what people put into the drop folder, recordings to their books                      |
@@ -72,6 +73,10 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `texts`                                | Takes a book of the library apart into the app's chapters and sentences                    |
 
 What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else. Who chose nothing has what the owner of the server chose, except keys and countries.
+
+A part of Home is a name in `HOME_PARTS` in `packages/types`, its texts, and what shows it in `cards.ts` in `client/src/bookduet/home/`. It asks for what it shows itself, and isn't there when that is nothing.
+
+A book that a reader has goes by the title and the author that it has in their library, also when a site or a history calls it something else.
 
 BookOrbit sorts and filters a library in SQL, so `shelf` keeps the scores of a reader's library in a table, `library_scores`, and makes them again when other sites count, or when they are ten minutes old and the reader looks at them (an hour when not). BookOrbit's query reads that table and none of our code.
 

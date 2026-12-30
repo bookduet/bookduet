@@ -1,18 +1,21 @@
 import { Injectable } from '@nestjs/common';
 
-import type { MyReading, ReadBooks, ReadingSpan } from '@bookorbit/types';
-import type { RequestUser } from '../../common/types/request-user';
+import type { MyReading, ReadBooks, ReadingSpan, WeekAndGoal } from '@bookorbit/types';
+import { principalCacheKey, type RequestUser } from '../../common/types/request-user';
 import { ShelfService } from '../shelf/shelf.service';
 import { genresOf, mainGenre } from '../works/genres';
 import { keyOf } from '../works/work';
 import { WorksService } from '../works/works.service';
 import { Zone, type Sitting } from './days';
-import { finishedIn, HERE, PHONE, readingOf, signalsOf, statsOf, type Book, type Finish, type FinishedWish, type Signal } from './reading';
+import { finishedIn, HERE, PHONE, readingOf, signalsOf, statsOf, weekOf, type Book, type Finish, type FinishedWish, type Signal } from './reading';
 import { ReadingRepository } from './reading.repository';
 
 /** All that somebody read: here, on the phone and before BookDuet. */
 @Injectable()
 export class ReadingService {
+  /** What is being added up now. Several cards of Home ask for it at once. */
+  private readonly running = new Map<string, ReturnType<ReadingService['add']>>();
+
   constructor(
     private readonly repository: ReadingRepository,
     private readonly works: WorksService,
@@ -21,6 +24,10 @@ export class ReadingService {
 
   async stats(user: RequestUser, span: ReadingSpan, zone: string, source?: string): Promise<MyReading> {
     return statsOf((await this.of(user, zone)).reading, span, { source, goal: goalOf(user) });
+  }
+
+  async week(user: RequestUser, zone: string): Promise<WeekAndGoal> {
+    return weekOf((await this.of(user, zone)).reading, goalOf(user));
   }
 
   async finished(user: RequestUser, zone: string, wish: FinishedWish): Promise<ReadBooks> {
@@ -33,7 +40,17 @@ export class ReadingService {
     return signalsOf(reading, others);
   }
 
-  private async of(user: RequestUser, name: string) {
+  private of(user: RequestUser, zone: string): ReturnType<ReadingService['add']> {
+    // One who comes with a key may see less.
+    const who = principalCacheKey(user, `${user.id} ${zone}`);
+    const there = this.running.get(who);
+    if (there) return there;
+    const adding = this.add(user, zone).finally(() => this.running.delete(who));
+    this.running.set(who, adding);
+    return adding;
+  }
+
+  private async add(user: RequestUser, name: string) {
     const { id } = user;
     const zone = new Zone(name);
     const [sessions, attempts, ticked, onPhone, marked, past, pastSittings, rated, owned] = await Promise.all([
@@ -48,8 +65,12 @@ export class ReadingService {
     const stars = new Map(rated.map((each) => [each.workId, each.stars ?? undefined]));
 
     const books = new Map<string, Book>();
-    /** What is known of the work, under the name that the source gives it. */
-    const ofWork = (workId: number, called?: { title: string; author: string }): string => {
+    const inShelf = (workId: number) => {
+      const { title, author } = shelf.get(workId) ?? {};
+      return title ? { title, author: author ?? '' } : undefined;
+    };
+    /** What is known of the work, under the name that it has in the library, or else where it was read. */
+    const ofWork = (workId: number, called = inShelf(workId)): string => {
       const key = keyOf(workId);
       const work = works.get(workId);
       if (!books.has(key))
@@ -78,7 +99,7 @@ export class ReadingService {
       return `a${attempt}`;
     };
     const ofPast = ({ workId, same, title, author, genres }: (typeof past)[number]): string => {
-      if (workId) return ofWork(workId, { title, author });
+      if (workId) return ofWork(workId, inShelf(workId) ?? { title, author });
       if (!books.has(`p${same}`)) books.set(`p${same}`, { title, author, genre: mainGenre(genresOf(genres)) });
       return `p${same}`;
     };
@@ -101,7 +122,14 @@ export class ReadingService {
     const pastOf = new Map(past.map((each) => [each.id, { book: ofPast(each), source: each.source }]));
     const pastFinishes = past
       .filter(({ finished }) => finished)
-      .map((each) => ({ ...pastOf.get(each.id)!, on: each.finishedOn, ticked: false, stars: each.stars, past: each.id }));
+      .map((each) => ({
+        ...pastOf.get(each.id)!,
+        on: each.finishedOn,
+        ticked: false,
+        stars: each.stars,
+        past: each.id,
+        called: { title: each.title, author: each.author },
+      }));
     const reading = readingOf(
       {
         books,

@@ -3,8 +3,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { ReadBookChange, SaidBook } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import { found } from '../history/files/found';
-import { HistoryRepository, SAID } from '../history/history.repository';
-import { booksOf, type Past } from '../history/past';
+import { HistoryRepository } from '../history/history.repository';
+import { booksOf, SAID, type Past } from '../history/past';
 import { Turns } from '../history/turns';
 import { idOf } from '../works/work';
 import { WorksService } from '../works/works.service';

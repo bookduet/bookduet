@@ -9,11 +9,8 @@ import { forgetDeleted } from '../db/forget';
 import { histories, libraryWorks, pastBooks, pastSittings, tastes, works } from '../db/schema';
 import type { FoundSitting } from './files/found';
 import { grouped } from './files/grouped';
-import type { Kept, Past } from './past';
+import { SAID, type Kept, type Past } from './past';
 import { plainText } from './same';
-
-/** Books that the reader said by hand, one by one. They are in the statistics and among the finished books, and not shown as a history. */
-export const SAID = 'said';
 
 /** Postgres takes at most 65,535 values in one question. */
 const AT_ONCE = 5000;

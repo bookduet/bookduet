@@ -50,7 +50,7 @@ export interface Why {
   because?: string[];
   /** Genres and themes that it shares with them. */
   themes?: string[];
-  /** How many books by its author the reader read and liked. */
+  /** When it is suggested for its author: how many books by them the reader read and liked. */
   likedByAuthor?: number;
 }
 

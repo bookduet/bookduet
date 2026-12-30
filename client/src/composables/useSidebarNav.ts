@@ -11,7 +11,7 @@ import {
   FolderInput,
   Highlighter,
   History,
-  LayoutDashboard,
+  House,
   Library,
   Newspaper,
   PackageOpen,
@@ -27,6 +27,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookDockSummary } from '@/features/book-dock/composables/useBookDockSummary'
 import { useDropQuestions } from '@/bookduet/drop/useDrops'
 import { useHasMadeBooks } from '@/bookduet/made/useMadeBooks'
+import { useWebsiteChoice } from '@/bookduet/ratings/useWebsiteChoice'
 import { useBrowseCounts } from '@/composables/useBrowseCounts'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
@@ -34,12 +35,14 @@ import { useJobsSummary } from '@/features/jobs/composables/useJobsSummary'
 import { formatList } from '@/i18n/formatters'
 
 /** `primary` is pinned on top; useSidebarLayout places the others among the list sections in the user's order. */
-export const SIDEBAR_ZONE_IDS = ['primary', 'browse', 'reading'] as const
+export const SIDEBAR_ZONE_IDS = ['primary', 'browse', 'reading', 'manage'] as const
 export type SidebarZoneId = (typeof SIDEBAR_ZONE_IDS)[number]
 
 interface NavContext {
   hasPermission: (name: string) => boolean
   showBookRequests?: boolean
+  /** Without a program that downloads books, asking for one leads to nothing. */
+  takesRequests?: boolean
   achievementsEnabled?: boolean
   bookDockTotal: number
   /** Questions about dropped books, for the owner of the server alone. */
@@ -123,6 +126,7 @@ const ZONE_LABEL_KEYS: Record<SidebarZoneId, string | null> = {
   primary: null,
   browse: 'components.sidebar.zones.browse',
   reading: 'components.sidebar.zones.reading',
+  manage: 'bookduet.sidebar.manage',
 }
 
 /** Zones with a section id remember whether the user collapsed them; the rest always render. */
@@ -130,6 +134,7 @@ const ZONE_SECTION_IDS: Record<SidebarZoneId, SidebarSectionId | null> = {
   primary: null,
   browse: 'browse',
   reading: 'reading',
+  manage: 'manage',
 }
 
 function routeNameStartsWith(route: RouteLocationNormalizedLoaded, prefix: string): boolean {
@@ -169,8 +174,8 @@ function countBadge(total: number | undefined): SidebarNavBadge | null {
 export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
   {
     id: 'dashboard',
-    labelKey: 'components.sidebar.dashboard',
-    icon: LayoutDashboard,
+    labelKey: 'bookduet.home.title',
+    icon: House,
     zone: 'primary',
     to: { name: 'dashboard' },
     isActive: (route) => route.name === 'dashboard',
@@ -229,7 +234,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     id: 'book-dock',
     labelKey: 'components.appHeader.bookDock',
     icon: PackageOpen,
-    zone: 'primary',
+    zone: 'manage',
     to: { name: 'book-dock' },
     isActive: (route) => route.name === 'book-dock',
     permission: 'book_dock_access',
@@ -241,7 +246,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     id: 'bookduet-drop',
     labelKey: 'bookduet.drop.title',
     icon: FolderInput,
-    zone: 'primary',
+    zone: 'manage',
     to: { name: 'bookduet-drop' },
     isActive: (route) => route.name === 'bookduet-drop',
     visible: (context) => typeof context.dropQuestions === 'number',
@@ -252,7 +257,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     id: 'bookduet-made',
     labelKey: 'bookduet.made.title',
     icon: AudioLines,
-    zone: 'primary',
+    zone: 'manage',
     to: { name: 'bookduet-made' },
     isActive: (route) => route.name === 'bookduet-made',
     visible: (context) => context.hasMadeBooks === true,
@@ -261,12 +266,12 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     id: 'book-requests',
     labelKey: 'bookRequests.title',
     icon: BookPlus,
-    zone: 'primary',
+    zone: 'manage',
     to: { name: 'book-requests' },
     // The drawer routes are children of this one, so the row has to stay lit while one is open.
     isActive: (route) => routeNameStartsWith(route, 'book-request'),
     permission: 'book_request_access',
-    visible: (context) => context.showBookRequests !== false,
+    visible: (context) => context.showBookRequests !== false && (context.takesRequests !== false || context.outstandingRequestTotal > 0),
     badge: (context) =>
       context.outstandingRequestTotal > 0 ? { value: context.outstandingRequestTotal, label: context.outstandingRequestLabel, tone: 'accent' } : null,
     returnsWithWork: true,
@@ -275,7 +280,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     id: 'tools',
     labelKey: 'components.sidebar.tools',
     icon: Wrench,
-    zone: 'primary',
+    zone: 'manage',
     to: (context) => ({
       name: context.hasPermission('manage_libraries')
         ? 'tools-entity-manager'
@@ -290,7 +295,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     id: 'jobs',
     labelKey: 'jobsArea.title',
     icon: Activity,
-    zone: 'primary',
+    zone: 'manage',
     to: { name: 'jobs-activity' },
     isActive: (route) => routeNameStartsWith(route, 'jobs-'),
     permission: [...JOBS_VIEW_PERMISSIONS],
@@ -380,6 +385,8 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
   const hasMadeBooks = useHasMadeBooks()
   const { counts: browseCounts, hasMagazines } = useBrowseCounts()
   const { showBookRequests } = useBookRequestVisibility()
+  const { takesRequests, ask: askChoice } = useWebsiteChoice()
+  void askChoice()
   const { storyGuides } = useAppInfo()
   const { summary: jobsSummary } = useJobsSummary()
 
@@ -417,6 +424,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
     return {
       hasPermission,
       showBookRequests: showBookRequests.value,
+      takesRequests: takesRequests.value,
       achievementsEnabled: user.value?.settings?.achievementPreferences?.enabled !== false,
       bookDockTotal: bookDockSummary.value.total,
       dropQuestions: dropQuestions.value,

@@ -37,6 +37,12 @@ export function sharedAnswer<T>(path: string) {
       seen = asked
       return load()
     }
-    return { answer, load, reload }
+    /** What is on its way to the server is the answer from now on. */
+    function keep(changed: T): void {
+      if (user.value?.id === undefined) return
+      seen = asked
+      loaded.value = { by: user.value.id, answer: changed }
+    }
+    return { answer, load, reload, keep }
   }
 }

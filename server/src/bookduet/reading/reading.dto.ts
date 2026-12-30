@@ -33,11 +33,13 @@ const IsZone =
       },
     });
 
-class ReadingAskedDto {
+export class WeekAskedDto {
   /** Where the reader is, as their days are counted there. */
   @IsZone()
   zone: string;
+}
 
+class ReadingAskedDto extends WeekAskedDto {
   @IsOptional()
   @Matches(/^[\w-]{1,40}$/)
   source?: string;

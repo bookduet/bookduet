@@ -8,8 +8,14 @@ import { defaultSidebarLayout, useSidebarPrefs } from '@/composables/useSidebarP
 /** Search is the only way into ⌘K on touch devices and Dashboard is home, so neither hides or moves. */
 export const SIDEBAR_LOCKED_IDS: ReadonlySet<string> = new Set(['search', 'dashboard'])
 
-/** The top group is pinned first; these follow it, in today's order until the user moves them. */
-export const SIDEBAR_DEFAULT_GROUP_ORDER: readonly string[] = ['browse', ...SIDEBAR_SECTIONS.map((section) => section.id), 'reading']
+/** The top group is pinned first; these follow it until the user moves them: the libraries with what is in them, then the reader's own. */
+export const SIDEBAR_DEFAULT_GROUP_ORDER: readonly string[] = [
+  'libraries',
+  'browse',
+  'reading',
+  ...SIDEBAR_SECTIONS.map((section) => section.id).filter((id) => id !== 'libraries'),
+  'manage',
+]
 
 function defaultRowIds(zoneId: string): string[] {
   return SIDEBAR_NAV_REGISTRY.filter((entry) => entry.zone === zoneId).map((entry) => entry.id)
@@ -67,8 +73,14 @@ export function useSidebarLayout() {
     )
   }
 
-  function arrangeGroups<T extends { id: string }>(groups: readonly T[]): T[] {
+  /** An order from before there was Manage leaves it at the end. */
+  function groupsInOrder(): string[] {
     const order = arrangeIds(SIDEBAR_DEFAULT_GROUP_ORDER, layout.groupOrder)
+    return layout.groupOrder.includes('manage') ? order : [...order.filter((id) => id !== 'manage'), 'manage']
+  }
+
+  function arrangeGroups<T extends { id: string }>(groups: readonly T[]): T[] {
+    const order = groupsInOrder()
     const rank = (group: T) => {
       const index = order.indexOf(group.id)
       return index === -1 ? order.length : index
@@ -89,7 +101,7 @@ export function useSidebarLayout() {
   }
 
   function moveGroups(ordered: readonly string[]) {
-    const full = arrangeIds(SIDEBAR_DEFAULT_GROUP_ORDER, layout.groupOrder)
+    const full = groupsInOrder()
     layout.groupOrder = mergeSubsetOrder(
       full,
       ordered.filter((id) => full.includes(id)),

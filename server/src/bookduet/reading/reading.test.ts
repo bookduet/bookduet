@@ -1,5 +1,5 @@
 import { Zone, type Sitting } from './days';
-import { finishedIn, readingOf, signalsOf, spanOf, statsOf, type Book, type Finish, type Told } from './reading';
+import { finishedIn, readingOf, signalsOf, spanOf, statsOf, weekOf, type Book, type Finish, type Told } from './reading';
 
 const HOUR = 3_600_000;
 const NOW = Date.parse('2026-12-18T12:00:00Z');
@@ -209,5 +209,34 @@ describe('What the books say of a taste', () => {
       ['Emma', undefined, true, 2026],
       ['Nobody Knows', undefined, true, undefined],
     ]);
+  });
+});
+
+describe('The week and the year at a glance', () => {
+  it('has the last seven days, the week before and the goal', () => {
+    const all = {
+      own: [finish('w1', '2026-12-10')],
+      past: [past('w2', '2026-02-10'), past('w3', '2026-03-10', { source: 'said' }), past('pno', '2025-03-10')],
+      sat: [
+        sitting('w1', '2026-12-18T10:00:00Z', 1),
+        sitting('w1', '2026-12-12T10:00:00Z', 2, { heard: true }),
+        sitting('w1', '2026-12-11T10:00:00Z', 0.5),
+        sitting('w1', '2026-12-05T10:00:00Z', 1),
+        sitting('w1', '2026-12-04T10:00:00Z', 4),
+      ],
+    };
+    const { days, ...rest } = weekOf(reading(all), 40);
+    expect(rest).toEqual({ minutes: 180, before: 90, year: 2026, finished: 3, goal: 40, brought: [{ source: 'kindle', books: 1 }] });
+    expect(days).toHaveLength(7);
+    expect([days[0], days[1], days[6]]).toEqual([
+      { on: '2026-12-12', minutes: 120 },
+      { on: '2026-12-13', minutes: 0 },
+      { on: '2026-12-18', minutes: 60 },
+    ]);
+  });
+
+  it('is nothing for somebody new', () => {
+    expect(weekOf(reading({}))).toMatchObject({ minutes: 0, before: 0, finished: 0, brought: [] });
+    expect(weekOf(reading({}))).not.toHaveProperty('goal');
   });
 });

@@ -1,4 +1,4 @@
-export const SIDEBAR_SECTION_IDS = ["reading", "browse", "libraries", "smartScopes", "collections"] as const;
+export const SIDEBAR_SECTION_IDS = ["reading", "browse", "libraries", "smartScopes", "collections", "manage"] as const;
 export type SidebarSectionId = (typeof SIDEBAR_SECTION_IDS)[number];
 
 /** Sections backed by a variable-length entity list, so only these carry a rows-shown cap. */

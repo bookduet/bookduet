@@ -5,7 +5,7 @@ import { formatConjunctionList } from '@/i18n/formatters'
 /** Why a book is suggested, in one sentence. Empty when nothing is known of the reader. */
 export function reasonOf({ author, because = [], themes = [], likedByAuthor = 0 }: Why & { author: string }): string {
   const { t } = i18n.global
-  if (because.includes(author) && likedByAuthor > 0) return t('bookduet.forYou.sameAuthor', { count: likedByAuthor, author })
+  if (likedByAuthor > 0) return t('bookduet.forYou.sameAuthor', { count: likedByAuthor, author })
   if (because.length) return t('bookduet.forYou.because', { names: formatConjunctionList(because) })
   return themes.length ? t('bookduet.forYou.themes', { names: formatConjunctionList(themes) }) : ''
 }

@@ -12,8 +12,10 @@ const props = withDefaults(
     /** Zones without a section id are always rendered and get a plain, non-interactive label. */
     sectionId?: SidebarSectionId
     alwaysOpen?: boolean
+    /** Shown beside the label while the zone is folded. */
+    count?: number
   }>(),
-  { alwaysOpen: false },
+  { alwaysOpen: false, count: undefined },
 )
 
 const { sections, toggleSection } = useSidebarPrefs()
@@ -34,6 +36,7 @@ function handleToggle() {
       :content-id="contentId"
       :collapsible="!alwaysOpen"
       :can-customize="!alwaysOpen"
+      :count="count"
       @toggle="handleToggle"
     />
     <p v-else-if="label" class="mb-0.5 px-2 pt-1.5 pb-1 sidebar-section-label group-data-[collapsible=icon]:hidden">

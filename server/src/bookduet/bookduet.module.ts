@@ -5,6 +5,7 @@ import { BackupModule } from './backup/backup.module';
 import { DropModule } from './drop/drop.module';
 import { Migrator } from './db/migrator';
 import { HistoryModule } from './history/history.module';
+import { HomeModule } from './home/home.module';
 import { LibraryModule } from './library/library.module';
 import { MadeModule } from './made/made.module';
 import { PlacesModule } from './places/places.module';
@@ -27,6 +28,7 @@ import { WebsiteModule } from './website/website.module';
     WebsiteModule,
     HistoryModule,
     ReadingModule,
+    HomeModule,
   ],
   providers: [Migrator],
 })

@@ -100,10 +100,12 @@ describe('sidebar nav registry', () => {
     ])
   })
 
-  it('places Dashboard, Book Dock, Requests, Tools and Jobs in the primary zone, above the entity sections', () => {
-    const primary = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'primary').map((candidate) => candidate.id)
+  it('pins Home and Discover on top, and has what is for keeping the library in Manage', () => {
+    const idsIn = (zone: string) => SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === zone).map((candidate) => candidate.id)
 
-    expect(primary).toEqual(['dashboard', 'bookduet-discover', 'book-dock', 'bookduet-drop', 'bookduet-made', 'book-requests', 'tools', 'jobs'])
+    expect(idsIn('primary')).toEqual(['dashboard', 'bookduet-discover'])
+    expect(entry('dashboard').labelKey).toBe('bookduet.home.title')
+    expect(idsIn('manage')).toEqual(['book-dock', 'bookduet-drop', 'bookduet-made', 'book-requests', 'tools', 'jobs'])
   })
 
   it('marks Discover on each of its pages', () => {
@@ -286,6 +288,15 @@ describe('sidebar nav registry', () => {
     expect(resolveNavEntry(entry('series'), makeContext(), makeRoute('dashboard'), 'Series').returnsWithWork).toBe(false)
   })
 
+  it('has Requests only when a program can download books, or some are outstanding', () => {
+    const isThere = (context: object) => entry('book-requests').visible!({ ...makeContext(), ...context })
+
+    expect(isThere({ takesRequests: true })).toBe(true)
+    expect(isThere({ takesRequests: false })).toBe(false)
+    expect(isThere({ takesRequests: false, outstandingRequestTotal: 1 })).toBe(true)
+    expect(isThere({ takesRequests: true, showBookRequests: false })).toBe(false)
+  })
+
   it('exposes the Requests badge only when requests are outstanding', () => {
     const context = makeContext({
       permissions: ['book_request_access'],
@@ -406,7 +417,7 @@ describe('sidebar nav registry', () => {
 
     expect(new Set(ids).size).toBe(ids.length)
     for (const candidate of SIDEBAR_NAV_REGISTRY) {
-      expect(['primary', 'browse', 'reading']).toContain(candidate.zone)
+      expect(['primary', 'browse', 'reading', 'manage']).toContain(candidate.zone)
     }
   })
 })

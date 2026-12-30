@@ -38,6 +38,21 @@ export interface MyReading {
   sources: ReadingSource[];
 }
 
+/** The last seven days, and how the year goes. */
+export interface WeekAndGoal {
+  minutes: number;
+  /** In the seven days before. */
+  before: number;
+  /** Seven, today last. */
+  days: { on: string; minutes: number }[];
+  year: number;
+  /** How many books were finished this year, and how many the reader wants to, when they said so. */
+  finished: number;
+  goal?: number;
+  /** How many of them only a history tells of, the most first. */
+  brought: { source: ReadingSource; books: number }[];
+}
+
 export interface MyRatedBook {
   title: string;
   author: string;
@@ -61,6 +76,8 @@ export interface ReadBook {
   bookId?: number;
   /** Its number in the history it came from. The reader can put it right. */
   past?: number;
+  /** What that history calls it, when it is something else. */
+  inHistory?: { title: string; author: string };
 }
 
 export interface ReadBooks {

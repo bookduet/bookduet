@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { BadgeQuestionMark, ExternalLink, Info, KeyRound, LogOut, Settings, Sparkles, User } from '@lucide/vue'
+import { BadgeQuestionMark, ExternalLink, Info, KeyRound, LogOut, Sparkles, User } from '@lucide/vue'
 import { Permission } from '@bookorbit/types'
 import { GUIDE_URL } from '@/bookduet/brand/brand'
 import { Button } from '@/components/ui/button'
@@ -73,10 +73,6 @@ function goTo(name: string) {
 
 function navigateToAccount() {
   goTo('settings-account')
-}
-
-function navigateToSettings() {
-  goTo('settings-libraries')
 }
 
 function navigateToWhatsNew() {
@@ -190,15 +186,6 @@ function handleNotificationNavigate() {
 
         <SidebarAppearanceMenu :control-class="controlClass" :is-mobile="isMobile" :is-rail="isRail" :anchor="dockRef" />
         <SidebarLanguageMenu :control-class="controlClass" :is-mobile="isMobile" :is-rail="isRail" :anchor="dockRef" />
-
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button variant="ghost" size="icon" :class="controlClass" :aria-label="t('components.appHeader.settings')" @click="navigateToSettings">
-              <Settings :size="15" aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent :side="tooltipSide">{{ t('components.appHeader.settings') }}</TooltipContent>
-        </Tooltip>
       </div>
     </div>
   </div>

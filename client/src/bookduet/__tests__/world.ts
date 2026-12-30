@@ -42,7 +42,7 @@ export function serverWith(answers: Record<string, unknown>) {
 }
 
 const Other = { template: '<p>Another page</p>' }
-const OTHERS = { 'book-detail': '/book/:bookId', 'settings-maintenance': '/settings/maintenance' }
+const OTHERS = { 'book-detail': '/book/:bookId', reader: '/read/:bookId/:fileId', 'settings-maintenance': '/settings/maintenance' }
 
 // The browser of the tests shows nothing, so it has nothing to scroll either.
 Element.prototype.scrollIntoView ??= () => {}
@@ -50,7 +50,8 @@ Element.prototype.scrollIntoView ??= () => {}
 export async function openAt(path: string) {
   const { routes } = await import('@/router')
   const every = routes.flatMap((route) => [route, ...(route.children ?? [])])
-  const ours = every.filter(({ path }) => /^\/(discover|my-)/.test(path))
+  const home = every.filter(({ name }) => name === 'dashboard').map((route) => ({ ...route, path: '/' }))
+  const ours = [...home, ...every.filter(({ path }) => /^\/(discover|my-)/.test(path))]
   const others = Object.entries(OTHERS).map(([name, path]) => ({ path, name, component: Other }))
   const router = createRouter({ history: createMemoryHistory(), routes: [...ours, ...others] })
   await router.push(path)

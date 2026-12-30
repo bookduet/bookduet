@@ -6,6 +6,8 @@ import { SlidersHorizontal } from '@lucide/vue'
 import type { ForYou, SuggestedBook } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import ListState from '../ListState.vue'
+import { PART_OF } from '../home/parts'
+import RowMenu from '../home/RowMenu.vue'
 import { send, useAnswer } from '../useAnswer'
 import BookGrid from './BookGrid.vue'
 import { namesOf } from './reasons'
@@ -108,6 +110,9 @@ async function handleRefuse(book: SuggestedBook) {
         >
           {{ t(row.isAll ? 'bookduet.forYou.fewer' : 'bookduet.forYou.seeAll') }}
         </button>
+        <div v-if="PART_OF[row.kind]" class="self-center" :class="{ 'ms-auto': row.count <= FIRST }">
+          <RowMenu :part="PART_OF[row.kind]!" :name="row.title" />
+        </div>
       </div>
       <BookGrid :books="row.books" />
     </section>

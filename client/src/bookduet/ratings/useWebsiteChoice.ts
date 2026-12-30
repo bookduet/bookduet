@@ -36,5 +36,6 @@ export function useWebsiteChoice() {
   /** False until the server said so: nothing jumps in to be taken away again. */
   const showsRatings = computed(() => answer.value?.showsRatings === true)
   const hidesRatings = computed(() => answer.value?.showsRatings === false)
-  return { choice: answer, showsRatings, hidesRatings, ask, choose }
+  const takesRequests = computed(() => answer.value?.takesRequests === true)
+  return { choice: answer, showsRatings, hidesRatings, takesRequests, ask, reload, choose }
 }

@@ -11,6 +11,9 @@ const NAMES: Record<string, string> = {
   hardcover: 'Hardcover',
 }
 
+/** Whether it is of a service. A table, or what the reader said, only has a description. */
+export const isService = (source: string) => source in NAMES
+
 /** Where a history or some reading came from. */
 export function nameOfSource(source: string): string {
   const { t } = i18n.global

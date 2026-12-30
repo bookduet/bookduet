@@ -39,6 +39,8 @@ Your place, notes and finished books go to every server that can keep them, when
 - Sites without an official way in, such as Goodreads, Amazon and LiveLib, need a server and are off until you turn them on. The app says what that means.
 - To say what you like, open More, Your taste. "Not my taste" keeps a book out of suggestions without removing it.
 
+On the website, Home has the book you were in, your week and the goal of the year, suggestions, bestsellers and more. "Arrange" says what is there and in which order: drag a part, take it away, or add another. The website keeps an arrangement of its own. The pages for keeping the library, such as the drop folder and the jobs, are under Manage, at the bottom of the sidebar.
+
 On the website, Discover opens at For you, which suggests books and says why. It also has the bestsellers of a country, the best rated books and authors, and books that are free. "Want to read", "Already read" and "Not for me" work there for books you don't have. A library can be sorted by "Readers' score" and filtered by it. Settings, Ratings turns scores off for you, and lets the owner of the server choose the sites.
 
 ## Bring your history

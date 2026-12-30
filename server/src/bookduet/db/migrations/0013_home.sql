@@ -1,0 +1,1 @@
+ALTER TABLE "bookduet_own"."websites" ADD COLUMN "home" jsonb;

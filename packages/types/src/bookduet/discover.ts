@@ -112,6 +112,8 @@ export interface WebsiteChoice {
   showsRatings: boolean;
   /** Where the reader's app said it is, or else their browser. Null when neither did. */
   country: string | null;
+  /** A program that downloads books is set up on the server, so asking for a book can lead to one. */
+  takesRequests: boolean;
 }
 
 /** A site that rates books or lists bestsellers. */
