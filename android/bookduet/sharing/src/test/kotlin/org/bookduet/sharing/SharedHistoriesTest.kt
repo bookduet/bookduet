@@ -5,6 +5,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.library.history.FoundSitting
+import org.bookduet.library.history.KnownPast
 import org.bookduet.library.history.SourceHistory
 import org.bookduet.server.SharedBook
 import org.bookduet.sources.SourceProblem
@@ -295,6 +296,31 @@ class SharedHistoriesTest : WithWebsite() {
         assertThat(website.said.books).isEmpty()
         val left = imports().single { it.format != Import.Said }
         assertThat(phone.histories.known(left.id).map { it.book.stars }).containsExactly(2.0)
+    }
+
+    @Test
+    fun `one that a copy brings back beside the same becomes one with it`() = runBlocking<Unit> {
+        val import = bring(book("Emma"), book("Persuasion"), book("Lady Susan"))
+        settle()
+        val older = listOf(book("Emma").copy(stars = 2.0), book("Persuasion"), book("Sanditon")).map { KnownPast(it) }
+        website.histories[1] = there("Emma", "Persuasion", "Lady Susan").run {
+            copy(books = books.map { it.copy(stars = 5.0) })
+        }
+        val _ = phone.histories.take(null, "kindle", "", older)
+        settle()
+        assertThat(imports().map { it.id }).containsExactly(import)
+        assertThat(website.histories.keys).containsExactly(1L)
+        assertThat(website.histories.getValue(1).books.associate { it.title to it.stars })
+            .containsExactly("Emma", 5.0, "Persuasion", 5.0, "Lady Susan", 5.0, "Sanditon", null)
+        assertThat(titles(import)).isEqualTo(there(1))
+    }
+
+    @Test
+    fun `one that was still empty when the app was closed is filled the next time`() = runBlocking<Unit> {
+        phone.database.imports().start(Import(format = "kindle", from = "Kindle", at = 1, done = true))
+        website.bring(there("Emma"))
+        settle()
+        assertThat(titles(imports().single().id)).containsExactly("Emma")
     }
 
     @Test

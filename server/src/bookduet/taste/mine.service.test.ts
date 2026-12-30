@@ -1,5 +1,6 @@
 import type { RequestUser } from '../../common/types/request-user';
 import type { Signal } from '../reading/reading';
+import { Turns } from '../history/turns';
 import { MineService } from './mine.service';
 
 const reader = { id: 7 } as RequestUser;
@@ -51,9 +52,16 @@ function mineWith({ signals = [] as Signal[], out = [] as number[], rows = [] as
     get: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(new Map(ids.flatMap((id) => (known.has(id) ? [[id, known.get(id)]] : []))))),
   };
   const service = new MineService(
-    ...([repository, taste, { signals: vi.fn().mockResolvedValue(signals) }, history, shelf, shown, works] as unknown as ConstructorParameters<
-      typeof MineService
-    >),
+    ...([
+      repository,
+      taste,
+      { signals: vi.fn().mockResolvedValue(signals) },
+      history,
+      shelf,
+      shown,
+      works,
+      new Turns(),
+    ] as unknown as ConstructorParameters<typeof MineService>),
   );
   return { service, repository, taste, history, shelf };
 }

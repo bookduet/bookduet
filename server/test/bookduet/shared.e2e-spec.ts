@@ -6,6 +6,7 @@ import { LinksService } from '../../src/bookduet/library/links.service';
 import type { Opinion, Opinions, SharedAs, SharedBook, SharedHistory, SharedNow } from '../../src/bookduet/shared/shared';
 import { SharedService } from '../../src/bookduet/shared/shared.service';
 import { WorksService } from '../../src/bookduet/works/works.service';
+import { stars as given } from '../../src/bookduet/db/schema';
 import { bookMetadata, books, libraries, userBookRatings, users } from '../../src/db/schema';
 import { seedLibrary } from '../e2e/app-harness';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
@@ -436,6 +437,33 @@ describe('What the phone and the website share', () => {
       expect(await starsNow()).toBe(3);
       expect((await ask('PUT', `reading/finished/${row}`, { stars: null })).status).toBe(204);
       expect(await starsNow()).toBeUndefined();
+    });
+
+    it('stay taken back in the library, also when they were given before the book came', async () => {
+      const key = await keyOfBook('A Book of the Library', '');
+      const starsNow = async () => (await opinionsOf()).books.find((each) => each.key === key)?.stars;
+      const rate = async (rating: number | null) => {
+        const at = { rating, updatedAt: new Date() };
+        await world.db
+          .insert(userBookRatings)
+          .values({ userId: reader.id, bookId: owned, ...at })
+          .onConflictDoUpdate({ target: [userBookRatings.userId, userBookRatings.bookId], set: at });
+      };
+      await world.db.insert(given).values({ userId: reader.id, workId: Number(key.slice(1)), stars: 4, at: new Date(Date.now() - 60_000) });
+      expect(await starsNow()).toBe(4);
+      await rate(5);
+      expect(await starsNow()).toBe(5);
+      await rate(null);
+      expect(await starsNow()).toBeUndefined();
+    });
+
+    it('are the same in what the reader said of the book', async () => {
+      const key = await keyOfBook('Dune', 'Frank Herbert');
+      expect((await ask('POST', 'reading/finished', { key, stars: 4 })).status).toBe(204);
+      const digest = (await now()).said;
+      await keep({ key, isOut: false, stars: 2 });
+      expect((await now()).said).not.toBe(digest);
+      expect((await get<SharedHistory>('shared/said')).books).toMatchObject([{ title: 'Dune', stars: 2 }]);
     });
 
     it('may be half a one, as a site has them', async () => {

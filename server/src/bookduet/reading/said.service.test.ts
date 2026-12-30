@@ -7,9 +7,9 @@ import { SaidService } from './said.service';
 const reader = { id: 7 } as RequestUser;
 const dune = { id: 1, title: 'Dune', author: 'Frank Herbert' };
 
-type Said = Partial<{ there: boolean; known: boolean; theirs: boolean; kept: object[]; marked: number[] }>;
+type Said = Partial<{ there: boolean; known: boolean; theirs: boolean; kept: object[]; marked: number[]; rated: object[] }>;
 
-function saidWith({ there = false, known = true, theirs = true, kept = [], marked = [] }: Said = {}) {
+function saidWith({ there = false, known = true, theirs = true, kept = [], marked = [], rated = [] }: Said = {}) {
   const history = {
     all: vi.fn().mockResolvedValue(there ? [{ id: 4 }] : []),
     save: vi.fn().mockResolvedValue(4),
@@ -21,12 +21,18 @@ function saidWith({ there = false, known = true, theirs = true, kept = [], marke
     correct: vi.fn().mockResolvedValue(theirs),
     workOf: vi.fn().mockResolvedValue(known ? 3 : undefined),
     linkByName: vi.fn().mockResolvedValue(undefined),
+    worksIn: vi.fn().mockResolvedValue(
+      new Map([
+        ['dune', 1],
+        ['emma', 2],
+      ]),
+    ),
   };
   const works = {
     get: vi.fn().mockImplementation(([id]: number[]) => Promise.resolve(new Map(id === 1 ? [[1, dune]] : []))),
     of: vi.fn().mockResolvedValue([known ? { id: 3 } : null]),
   };
-  const reading = { marked: vi.fn().mockResolvedValue(marked) };
+  const reading = { marked: vi.fn().mockResolvedValue(marked), rated: vi.fn().mockResolvedValue(rated) };
   const shelf = { mark: vi.fn().mockResolvedValue(undefined) };
   const stars = { keep: vi.fn().mockResolvedValue(undefined) };
   const said = new SaidService(history as never, works as never, reading as never, shelf as never, stars as never, new Turns());
@@ -132,5 +138,15 @@ describe('All that a reader said, as their phone knows it', () => {
     await expect(said.replace(reader, [], (there) => there.length === 1)).rejects.toThrow('It was changed here meanwhile');
     expect(history.save).not.toHaveBeenCalled();
     expect(shelf.mark).not.toHaveBeenCalled();
+  });
+
+  it('has the stars that the reader gave it last, wherever that was', async () => {
+    const said = (same: string) => ({ past: { same, stars: 4 }, counts: true, sittings: [] });
+    const rated = [
+      { workId: 1, stars: 2 },
+      { workId: 2, stars: null },
+    ];
+    const { said: service } = saidWith({ there: true, kept: [said('dune'), said('emma'), said('persuasion')], rated });
+    expect((await service.all(reader)).map(({ past }) => past.stars)).toEqual([2, null, 4]);
   });
 });

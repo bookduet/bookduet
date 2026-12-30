@@ -27,10 +27,14 @@ internal data class AgreedOpinions(
     /** What the server calls the books of the phone's library. */
     val keys: Map<Long, String> = emptyMap(),
     /** Those of its names whose stars on the phone were from a history. */
-    val given: Set<String> = emptySet()
+    val given: Set<String> = emptySet(),
+    /** What another phone had agreed on, when a copy of it has just been joined with this one. */
+    val copied: Map<String, String> = emptyMap()
 ) {
     /** Another phone's: its works have other numbers, so each is found by its name again, or else is unknown here. */
     fun here() = copy(there = "", here = "", keys = keys.values.withIndex().associate { (at, key) -> -1L - at to key })
+
+    fun joined(copy: AgreedOpinions) = copy(there = "", here = "", copied = copy.said)
 }
 
 /** What the opinions of the phone are kept in. */
@@ -52,7 +56,8 @@ class SharedOpinions(private val rows: OpinionRows) {
 
     /** [digest] tells whether something is new there. */
     internal suspend fun share(digest: String, there: SharedBooks, ledger: Ledger) {
-        val old = ledger.of<AgreedOpinions>(Area) { it.here() } ?: AgreedOpinions()
+        val old = ledger.of<AgreedOpinions>(Area) { here, copied -> here?.joined(copied) ?: copied.here() }
+            ?: AgreedOpinions()
         val asked = here(old)
         if (digest == old.there && signOf(asked) == old.here) return
         val answer = there.opinions(asked.map { it.name })
@@ -99,6 +104,11 @@ class SharedOpinions(private val rows: OpinionRows) {
         )
     }.toMap()
 
+    private suspend fun change(works: Set<Long>, how: (Reading) -> Reading) {
+        val now = rows.readings.ofSome(works.toList()).associateBy { it.work }
+        rows.readings.putAll(works.map { how(now[it] ?: Reading(it)) })
+    }
+
     private inner class Exchange(
         private val old: AgreedOpinions,
         private val keys: Map<String, String>,
@@ -118,9 +128,12 @@ class SharedOpinions(private val rows: OpinionRows) {
             mine = all.filter { it.id in keys }.groupBy { keys.getValue(it.id) }
             works = findWorks()
             base = old.said - ofLostBooks() - ofLostHistories()
+            // What only came back from a copy isn't news: the website may have been told better since.
+            base += mine.said().filter { (what, value) -> what in base && old.copied[what] == value }
             val merged = Merged(mine.said(), theirs.values.said(), base)
             val agreed = merged.all.toMutableMap()
-            val isTaken = merged.take.map { (what, value) -> take(what, value, agreed) }.any { it }
+            val isTaken = (merged.take + ofNewerHistories(merged))
+                .map { (what, value) -> take(what, value, agreed) }.any { it }
             val isQuiet = !tell(merged, agreed) && !isTaken
             return AgreedOpinions(
                 agreed,
@@ -151,7 +164,8 @@ class SharedOpinions(private val rows: OpinionRows) {
         private fun Map<String, List<Mine>>.said() = flatMap { (key, all) ->
             listOfNotNull(
                 // What an old history told isn't news to a server that knows better.
-                all.starred()?.takeIf { !it.isGiven || "$key$Stars" in base }?.let { "$key$Stars" to "${it.stars}" },
+                all.starred()?.let { if (it.isGiven) base["$key$Stars"] else "${it.stars}" }
+                    ?.let { stars -> "$key$Stars" to stars },
                 if (all.any { it.isOut }) "$key$Out" to Yes else null
             )
         }.toMap()
@@ -168,6 +182,13 @@ class SharedOpinions(private val rows: OpinionRows) {
             val cleared = rows.shared.given().toSet()
             return gone.filter { key -> works[key].orEmpty().none { it in cleared } }.map { "$it$Stars" }.toSet()
         }
+
+        /** A newer file of a history has changed stars that both had agreed on. The reader hasn't. */
+        private fun ofNewerHistories(merged: Merged): Map<String, String?> = mine.mapNotNull { (key, all) ->
+            val stars = all.starred()?.takeIf { it.isGiven }?.stars
+            val value = merged.all["$key$Stars"]
+            if (stars == null || "$key$Stars" !in base || value == "$stars") null else "$key$Stars" to value
+        }.toMap()
 
         /** Whether anything has changed by it, here or there. */
         private suspend fun tell(merged: Merged, agreed: MutableMap<String, String>): Boolean {
@@ -223,11 +244,6 @@ class SharedOpinions(private val rows: OpinionRows) {
             } else if (own.isEmpty()) {
                 ofOther(key)?.let { val _ = rows.said.refuse(it) }
             }
-        }
-
-        private suspend fun change(works: Set<Long>, how: (Reading) -> Reading) {
-            val now = rows.readings.ofSome(works.toList()).associateBy { it.work }
-            rows.readings.putAll(works.map { how(now[it] ?: Reading(it)) })
         }
 
         private fun ofOther(key: String): Other? =

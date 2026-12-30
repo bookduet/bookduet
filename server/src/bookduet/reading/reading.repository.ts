@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import { DB } from '../../db/db.module';
 import { bookMetadata, books, readingAttempts, readingSessions, userBookRatings, userBookStatus } from '../../db/schema';
@@ -142,18 +142,21 @@ export class ReadingRepository {
   /** The stars that the reader gave books themselves, by their works. Those in the library count more, and are last. */
   async rated(userId: number): Promise<{ workId: number; stars: number | null }[]> {
     const given = await this.db
-      .select({ workId: REAL, stars: stars.stars })
+      .select({ workId: REAL, stars: stars.stars, at: stars.at })
       .from(stars)
       .innerJoin(works, eq(works.id, stars.workId))
       .where(eq(stars.userId, userId))
       .orderBy(stars.at);
     const inLibrary = await this.db
-      .select({ workId: REAL, stars: STARS(userBookRatings) })
+      .select({ workId: REAL, stars: STARS(userBookRatings), at: userBookRatings.updatedAt })
       .from(userBookRatings)
       .innerJoin(libraryWorks, eq(libraryWorks.bookId, userBookRatings.bookId))
       .innerJoin(works, eq(works.id, libraryWorks.workId))
-      .where(and(eq(userBookRatings.userId, userId), isNotNull(userBookRatings.rating)))
+      .where(eq(userBookRatings.userId, userId))
       .orderBy(userBookRatings.updatedAt);
-    return [...given, ...inLibrary];
+    // A rating that was taken back in the library stays there without stars. It counts unless stars were given since.
+    const last = new Map(given.map(({ workId, at }) => [workId, at]));
+    const takenBack = inLibrary.filter(({ workId, stars, at }) => stars === null && at >= (last.get(workId) ?? at));
+    return [...given, ...takenBack, ...inLibrary.filter((each) => each.stars !== null)];
   }
 }

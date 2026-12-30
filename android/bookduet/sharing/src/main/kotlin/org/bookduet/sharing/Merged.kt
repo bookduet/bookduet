@@ -31,12 +31,16 @@ internal class Ledger(private val server: String, private val rows: SharedRows) 
 
     /**
      * Null for nothing yet, and for what another version of the app wrote. A phone that was set up from a copy goes on
-     * where that one was, once [here] has put right what has another number on this one.
+     * where that one was, once [adopt] has put right what has another number on this one. When this phone shares with
+     * the server already, [adopt] is given what they agreed on here too.
      */
-    suspend inline fun <reified T> of(what: String, here: (T) -> T = { it }): T? {
-        read<T>(what)?.let { return it }
-        val copied = read<T>(Shared.copied(what)) ?: return null
-        return here(copied).also {
+    suspend inline fun <reified T> of(
+        what: String,
+        adopt: (here: T?, copied: T) -> T = { here, copied -> here ?: copied }
+    ): T? {
+        val here = read<T>(what)
+        val copied = read<T>(Shared.copied(what)) ?: return here
+        return adopt(here, copied).also {
             note(what, it)
             rows.forget(server, Shared.copied(what))
         }

@@ -199,15 +199,30 @@ class CopyTest {
         }
 
     @Test
-    fun `what was agreed on with a server comes marked as another phone's, unless this one has agreed too`() = runTest {
+    fun `what was agreed on with a server comes marked as another phone's`() = runTest {
         old.shared().put(Shared("reader", "taste", "old"))
         old.shared().put(Shared("reader", Shared.copied("home"), "older"))
         new.shared().put(Shared("reader", "taste", "new"))
         bringTo(new, copyOf(old))
         assertThat(new.copying().shared()).containsExactly(
             Shared("reader", "taste", "new"),
+            Shared("reader", Shared.copied("taste"), "old"),
             Shared("reader", Shared.copied("home"), "older")
         )
+    }
+
+    @Test
+    fun `what the reader said of single books stays one history, and what they said here counts`() = runTest {
+        suspend fun DuetDatabase.say(at: Long, vararg books: Pair<String, Double>) {
+            val import = imports().start(Import(0, Import.Said, "", at, true))
+            imports().put(books.map { (title, stars) -> Past(0, import, title, "J. Austen", stars = stars) })
+        }
+        old.say(1, "Emma" to 4.0, "Persuasion" to 3.0)
+        new.say(2, "Emma" to 5.0)
+        bringTo(new, copyOf(old))
+        val import = new.copying().imports().single()
+        assertThat(new.copying().past(import.id).map { it.title to it.stars })
+            .containsExactly("Emma" to 5.0, "Persuasion" to 3.0)
     }
 
     @Test

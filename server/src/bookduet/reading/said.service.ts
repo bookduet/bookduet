@@ -88,7 +88,8 @@ export class SaidService {
 
   private async known(user: RequestUser) {
     const [[there], marked] = await Promise.all([this.history.all(user.id, { format: SAID }), this.reading.marked(user.id)]);
-    const [said, works] = await Promise.all([there ? this.history.kept(there.id) : [], this.works.get(marked)]);
+    const [kept, works] = await Promise.all([there ? this.history.kept(there.id) : [], this.works.get(marked)]);
+    const said = there && kept.length > 0 ? await this.asRatedNow(user.id, there.id, kept) : kept;
     const names = new Set(said.map(({ past }) => past.same));
     const ticked = new Map(
       [...works.values()]
@@ -98,6 +99,16 @@ export class SaidService {
     for (const same of names) ticked.delete(same);
     const all: Kept[] = [...said, ...ticked.values()].sort((a, b) => (a.past.same < b.past.same ? -1 : 1));
     return { id: there?.id, said, ticked, all };
+  }
+
+  /** With the stars that count now: the reader may have rated a book elsewhere since they said so. */
+  private async asRatedNow(userId: number, historyId: number, said: readonly Kept[]): Promise<Kept[]> {
+    const [ids, rated] = await Promise.all([this.history.worksIn(historyId), this.reading.rated(userId)]);
+    const now = new Map(rated.map(({ workId, stars }) => [workId, stars]));
+    return said.map((book) => {
+      const stars = now.get(ids.get(book.past.same) ?? 0);
+      return stars === undefined ? book : { ...book, past: { ...book.past, stars } };
+    });
   }
 
   /** Adds it to the one history of what this reader says, and begins that when it is the first. */

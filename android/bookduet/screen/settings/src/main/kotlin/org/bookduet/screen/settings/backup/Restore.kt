@@ -112,12 +112,17 @@ class Restore(
 
         /** One that the reader has gone through takes the place of the same one here that they haven't. */
         override suspend fun import(import: CopiedImport) {
-            rows.imports().find { it.format == import.format && it.at == import.at }?.let { here ->
+            val all = rows.imports().filter { it.format == import.format }
+            // There is only one of what the reader said of single books.
+            val said = all.find { it.format == Import.Said }
+            if (said == null) all.find { it.at == import.at }?.let { here ->
                 if (here.done || !import.done) return
                 database.imports().delete(here.id)
             }
-            val id = database.imports().start(Import(0, import.format, import.from, import.at, import.done))
-            import.books.chunked(AtOnce).forEach { books ->
+            val id = said?.id
+                ?: database.imports().start(Import(0, import.format, import.from, import.at, import.done))
+            val known = said?.let { rows.past(it.id) }.orEmpty().map { it.same }.toSet()
+            import.books.filter { it.of(0, null, null).same !in known }.chunked(AtOnce).forEach { books ->
                 val names = books.flatMap { listOfNotNull(it.yours, it.given) }.distinct()
                 val works = names.zip(worksOf(names)).toMap()
                 val past = books.map { it.of(id, works[it.yours], works[it.given]) }
@@ -150,10 +155,9 @@ class Restore(
         override suspend fun settings(settings: List<CopiedSetting>) =
             rows.addSettings(settings.map { Setting(it.name, it.value) })
 
-        /** A phone that shares with that server already knows better what they agreed on. */
-        override suspend fun shared(shared: List<CopiedShared>) = shared
-            .filter { database.shared().of(it.server, it.what) == null }
-            .forEach { database.shared().put(Shared(it.server, Shared.copied(it.what), it.value)) }
+        /** Marked as another phone's: the sharing joins it with what this one agreed on. */
+        override suspend fun shared(shared: List<CopiedShared>) =
+            shared.forEach { database.shared().put(Shared(it.server, Shared.copied(it.what), it.value)) }
     }
 
     private companion object {

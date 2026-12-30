@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.store.Other
 import org.bookduet.store.Reading
+import org.bookduet.store.Shared
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -122,6 +123,39 @@ class SharedOpinionsTest : WithWebsite() {
         rate("Peace", 2)
         settle()
         assertThat(there("w2")).isEqualTo(2.0 to false)
+    }
+
+    @Test
+    fun `a newer file of a history changes nothing that the reader said on the website`() = runBlocking<Unit> {
+        own("War")
+        told("War", 5.0)
+        website.think("w1", 5.0)
+        settle()
+        told("War", 4.0)
+        assertThat(here("War")).isEqualTo(4 to false)
+        settle()
+        assertThat(here("War") to there("w1")).isEqualTo((5 to false) to (5.0 to false))
+    }
+
+    @Test
+    fun `stars that a copy brings back on a phone that shares already aren't news`() = runBlocking<Unit> {
+        own("War", "Peace")
+        rate("War", 5)
+        rate("Peace", 5)
+        settle()
+        val old = phone.database.copying().shared()
+        website.think("w1", 3.0)
+        settle()
+        old.forEach { phone.database.shared().put(it.copy(what = Shared.copied(it.what))) }
+        rate("War", 5)
+        website.think("w2", 2.0)
+        settle()
+        assertThat(here("War") to there("w1")).isEqualTo((3 to false) to (3.0 to false))
+        assertThat(here("Peace") to there("w2")).isEqualTo((2 to false) to (2.0 to false))
+        // From then on it is as before.
+        rate("War", 5)
+        settle()
+        assertThat(there("w1")).isEqualTo(5.0 to false)
     }
 
     @Test

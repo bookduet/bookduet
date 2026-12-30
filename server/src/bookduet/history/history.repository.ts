@@ -112,6 +112,12 @@ export class HistoryRepository {
     return { rows: rows.map(({ book, ...more }) => ({ ...book, ...more })), count };
   }
 
+  /** Which works the books of a history are, by their names in it. */
+  async worksIn(historyId: number): Promise<Map<string, number>> {
+    const rows = await this.db.select({ same: pastBooks.same, workId: REAL }).from(pastBooks).where(eq(pastBooks.historyId, historyId));
+    return new Map(rows.flatMap(({ same, workId }) => (workId ? [[same, workId] as const] : [])));
+  }
+
   /** All books of a history with their sittings, as a newer file is compared with them. */
   async kept(historyId: number): Promise<KeptAs[]> {
     const rows = await this.db.select().from(pastBooks).where(eq(pastBooks.historyId, historyId)).orderBy(pastBooks.id);

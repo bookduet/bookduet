@@ -5,6 +5,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import type { KnownBook } from '../advice/messages';
 import { HistoryRepository } from '../history/history.repository';
 import { plainText } from '../history/same';
+import { Turns } from '../history/turns';
 import type { Signal } from '../reading/reading';
 import { ReadingService } from '../reading/reading.service';
 import { ShelfService } from '../shelf/shelf.service';
@@ -41,6 +42,7 @@ export class MineService {
     private readonly shelf: ShelfService,
     private readonly shown: ShownService,
     private readonly works: WorksService,
+    private readonly turns: Turns,
   ) {}
 
   async of(user: RequestUser): Promise<MyTaste> {
@@ -72,7 +74,8 @@ export class MineService {
   /** The reader likes it after all, or read it themselves. */
   async bringBack(user: RequestUser, { key, past }: { key?: string; past?: number }): Promise<void> {
     if (past !== undefined) {
-      if (!(await this.history.correct(user.id, past, { counts: true }))) throw new NotFoundException('There is no such book');
+      const isThere = await this.turns.alone(user.id, () => this.history.correct(user.id, past, { counts: true }));
+      if (!isThere) throw new NotFoundException('There is no such book');
       return;
     }
     const work = (await this.works.get([idOf(key) ?? 0])).values().next().value;

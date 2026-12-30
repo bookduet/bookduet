@@ -49,7 +49,7 @@ class SharedHistories(private val imports: Imports, private val histories: Histo
             private set
 
         suspend fun read() {
-            all = ledger.of<List<Link>>(Area) { ofCopy(it) }.orEmpty()
+            all = ledger.of<List<Link>>(Area) { here, copied -> here ?: ofCopy(copied) }.orEmpty()
         }
 
         /** The histories came with the copy, and are known by what is in them. */
@@ -72,9 +72,32 @@ class SharedHistories(private val imports: Imports, private val histories: Histo
         suspend fun without() = all().filter { one -> one.format !in NotShared && all.none { it.import == one.id } }
 
         /** One of these that has the same books: one that is in use first. */
-        suspend fun without(theirs: SharedHistory): Mine? =
-            without().filter { it.format == theirs.format }.sortedByDescending { it.done }.map { mine(it.id) }
-                .find { it.books.isNotEmpty() && it.books.isSameHistoryAs(theirs.books) }
+        suspend fun without(theirs: SharedHistory): Mine? {
+            val all = without().filter { it.format == theirs.format }.sortedByDescending { it.done }.map { mine(it.id) }
+            // An empty one was about to be filled when the app was closed.
+            return all.same(theirs.books) ?: all.find { it.books.isEmpty() && it.import?.done == true }
+        }
+
+        /** The one that is shared already of the same books: a copy may bring back a history that the phone has. */
+        suspend fun twinOf(one: Mine): Mine? =
+            all.filter { it.id != null }.map { mine(it.import) }.filter { it.import?.format == one.import?.format }
+                .same(one.books)
+
+        /**
+         * Two of the same on the phone become the [shared] one, which is the newer. False when the reader has changed
+         * that in this very moment.
+         */
+        suspend fun join(shared: Mine, copied: Mine): Boolean {
+            val all = shared.books.with(copied.books)
+            val import = checkNotNull(shared.import)
+            val isJoined = all.toSet() == shared.books.toSet() ||
+                histories.take(import.id, import.format, "", all.map { it.known() }, shared.known) != null
+            if (isJoined) histories.remove(checkNotNull(copied.import).id)
+            return isJoined
+        }
+
+        private fun List<Mine>.same(books: List<SharedBook>) =
+            find { it.books.isNotEmpty() && it.books.isSameHistoryAs(books) }
     }
 
     private inner class Exchange(
@@ -146,6 +169,10 @@ class SharedHistories(private val imports: Imports, private val histories: Histo
         private suspend fun begin(import: Import) {
             val mine = mine(import.id)
             if (mine.books.isEmpty()) return
+            links.twinOf(mine)?.let {
+                if (!links.join(it, mine)) isDone = false
+                return
+            }
             val told = there.begin(shared(mine))
             links.note(null, Link(checkNotNull(told.id), import.id, told.digest, mine.digest))
         }

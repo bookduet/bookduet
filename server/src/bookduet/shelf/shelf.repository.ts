@@ -13,6 +13,9 @@ import { CALLED } from './called';
 import { isSeen, type Owned } from './owned';
 
 /** The work that this one turned out to be, if it did. */
+/** Postgres takes at most 65,535 values in one question. */
+const AT_ONCE = 5000;
+
 const real = sql<number>`coalesce(${works.sameAs}, ${works.id})`;
 /** These works, and those that turned out to be one of them. */
 const among = (ids: readonly number[]) => sql`(${isAmong(works.id, ids)} or ${isAmong(works.sameAs, ids)})`;
@@ -66,10 +69,12 @@ export class ShelfRepository {
       await tx.delete(marks).where(and(eq(marks.userId, userId), inArray(marks.workId, same)));
       if (!mark) return;
       const now = { mark, at: new Date() };
-      await tx
-        .insert(marks)
-        .values(workIds.map((workId) => ({ userId, workId, ...now })))
-        .onConflictDoUpdate({ target: [marks.userId, marks.workId], set: now });
+      for (let at = 0; at < workIds.length; at += AT_ONCE) {
+        await tx
+          .insert(marks)
+          .values(workIds.slice(at, at + AT_ONCE).map((workId) => ({ userId, workId, ...now })))
+          .onConflictDoUpdate({ target: [marks.userId, marks.workId], set: now });
+      }
     });
   }
 
