@@ -80,7 +80,7 @@ describe('Bring my history', () => {
     expect(page.get('section[aria-labelledby=bookduet-drop-here]').classes()).toContain('border-primary')
     expect((await drop(file)).defaultPrevented).toBe(true)
     expect(sent).toEqual([{ path: 'history/files', method: 'POST', body: { file } }])
-    expect(router.currentRoute.value.fullPath).toBe('/my-history/9?then=10')
+    expect(router.currentRoute.value.fullPath).toBe('/my-history/9?next=10')
   })
 
   it('leaves alone what is not a file', async () => {
@@ -479,14 +479,14 @@ describe('Choosing what counts', () => {
 
   it('uses them, and goes on to what became of them', async () => {
     const { sent, all } = serverWith(answers)
-    const { page, router } = await openAt('/my-history/4?then=5')
+    const { page, router } = await openAt('/my-history/4?next=5')
     all['POST history/4/use'] = 500
     await press(page, 'Use 251 books')
     expect(error).toHaveBeenCalledWith("That wasn't saved. Try again.")
     all['POST history/4/use'] = {}
     await press(page, 'Use 251 books')
     expect(sent.at(-1)!.path).toBe('history/4/use')
-    expect(router.currentRoute.value.fullPath).toBe('/my-history/4/done?then=5')
+    expect(router.currentRoute.value.fullPath).toBe('/my-history/4/done?next=5')
   })
 
   it('says when the history is gone', async () => {
@@ -565,9 +565,9 @@ describe('What became of it', () => {
       ['See suggestions', '/discover/for-you'],
       ['See my reading', '/my-reading'],
     ])
-    const second = await open('?then=5,6')
+    const second = await open('?next=5,6')
     expect(second.page.get('a').text()).toBe('Go on with the next one')
-    expect(second.page.get('a').attributes('href')).toBe('/my-history/5?then=6')
+    expect(second.page.get('a').attributes('href')).toBe('/my-history/5?next=6')
   })
 
   it('is undone only when that is said twice', async () => {

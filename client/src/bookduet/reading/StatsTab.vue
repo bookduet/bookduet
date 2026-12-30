@@ -34,7 +34,8 @@ const numbers = computed(() => {
   return [
     { id: 'books', number: formatNumber(finished), about: [t('bookduet.reading.books', { count: finished }), goalSays].filter(Boolean).join(', ') },
     {
-      ...{ id: 'time', number: timeOf(readMinutes + heardMinutes) },
+      id: 'time',
+      number: timeOf(readMinutes + heardMinutes),
       about: t('bookduet.reading.readAndHeard', { read: timeOf(readMinutes), heard: timeOf(heardMinutes) }),
     },
     { id: 'streak', number: t('bookduet.reading.days', { count: streak.now }), about: t('bookduet.reading.inARow', { best: streak.best }) },
@@ -44,7 +45,8 @@ const numbers = computed(() => {
 const genreRows = computed(() =>
   (answer.value?.genres ?? []).map(({ name, minutes }) => ({
     name: name ? (genres.value.find(({ id }) => id === name)?.name ?? name) : t('bookduet.reading.other'),
-    ...{ many: minutes, amount: timeOf(minutes) },
+    many: minutes,
+    amount: timeOf(minutes),
   })),
 )
 const authorRows = computed(() =>

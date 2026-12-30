@@ -98,8 +98,8 @@ async function handleUse() {
   const isDone = await send(`${at.value}/use`, 'POST', {})
   isBusy.value = false
   if (!isDone) return void toast.error(t('bookduet.discover.notSaved'))
-  const { then } = route.query
-  void router.push({ name: 'bookduet-history-done', params: { id: props.id }, query: then ? { then } : {} })
+  const { next: then } = route.query
+  void router.push({ name: 'bookduet-history-done', params: { id: props.id }, query: then ? { next: then } : {} })
 }
 </script>
 

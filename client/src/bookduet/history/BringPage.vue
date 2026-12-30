@@ -38,7 +38,7 @@ const asked = ref<{ file: File; table: HistoryTable } | null>(null)
 
 function open({ histories }: { histories: number[] }) {
   const [id, ...then] = histories
-  void router.push({ name: 'bookduet-history', params: { id }, query: then.length ? { then: then.join() } : {} })
+  void router.push({ name: 'bookduet-history', params: { id }, query: then.length ? { next: then.join() } : {} })
 }
 
 function take(file: File, brought: Brought<CameHistory>) {

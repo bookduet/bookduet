@@ -40,10 +40,10 @@ const numbers = computed(() => {
   ]
 })
 /** Other histories that were in the same file. */
-const then = computed(() => (typeof route.query.then === 'string' ? route.query.then.split(',').filter(Boolean) : []))
+const then = computed(() => (typeof route.query.next === 'string' ? route.query.next.split(',').filter(Boolean) : []))
 const next = computed(() => {
   const [id, ...rest] = then.value
-  return id ? { name: 'bookduet-history', params: { id }, query: rest.length ? { then: rest.join() } : {} } : null
+  return id ? { name: 'bookduet-history', params: { id }, query: rest.length ? { next: rest.join() } : {} } : null
 })
 
 const isBusy = ref(false)
