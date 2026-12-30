@@ -42,7 +42,7 @@ class SameTextsTest {
             val sentences = (1 until chapter.length()).map { Sentence(chapter.getString(it), null, null) }
             TextChapter(chapter.getString(0).takeUnless { chapter.isNull(0) }, sentences)
         }
-        assertThat(keyOf(names.getString("voice"), chapters)).isEqualTo(names.getString("key"))
+        assertThat(keyOf(names.getString("voice"), chapters)).isEqualTo(names.getString("digest"))
         assertThat(SavedSentences.nameOf(names.getString("title"), names.getString("author")))
             .isEqualTo(names.getString("book"))
     }
