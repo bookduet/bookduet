@@ -1,14 +1,17 @@
 import { Injectable, Logger, NotFoundException, type OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 
-import type { MadeBook } from '@bookorbit/types';
+import type { MadeBook, MadeText } from '@bookorbit/types';
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
+import type { RequestUser } from '../../common/types/request-user';
+import { LibraryTexts } from '../texts/library-texts.service';
 import { having } from '../voices/correcting';
 import { CorrectionsService } from '../voices/corrections.service';
 import { CannotSay } from '../voices/engine';
 import { VoicesService } from '../voices/voices.service';
 import { VoicesSettings } from '../voices/voices.settings';
-import type { MakeDto } from './made.dto';
+import type { AddDto, MakeDto } from './made.dto';
 import { MadeRepository, type Row } from './made.repository';
+import { bookNameOf, keyOf } from './names';
 
 /** By the clock of the server, from one hour to the other. */
 const NIGHT = [1, 7];
@@ -33,6 +36,7 @@ export class MadeService implements OnModuleDestroy {
     private readonly voices: VoicesService,
     private readonly chosen: VoicesSettings,
     private readonly corrections: CorrectionsService,
+    private readonly library: LibraryTexts,
   ) {
     corrections.onChange((...what) => void this.again(...what));
   }
@@ -58,6 +62,22 @@ export class MadeService implements OnModuleDestroy {
         chapters: chapters.map(({ title, ...rest }) => ({ ...(title === null ? {} : { title }), ...rest })),
       })),
     };
+  }
+
+  /** As the app would ask for it, so that it is one and the same book on the phone. */
+  async add(user: RequestUser, { bookId, voice, atNight }: AddDto): Promise<{ key: string }> {
+    if (!(await this.voices.has(voice))) throw new NotFoundException('This server has no such voice');
+    const { title, author, chapters } = await this.library.of(bookId, user);
+    const key = keyOf(voice, chapters);
+    await this.ask(user.id, key, { title, author, voice, atNight, chapters, book: bookNameOf(title, author) });
+    return { key };
+  }
+
+  /** What is said in the chapter with this number, counted from 0. */
+  async textOf(userId: number, key: string, number: number): Promise<MadeText> {
+    const row = (await this.repository.of(userId)).find((one) => one.key === key);
+    if (!row?.chapters[number]) throw new NotFoundException('There is no such chapter');
+    return { ...(row.book ? { book: row.book } : {}), sentences: await this.repository.textOf(row.id, number) };
   }
 
   async ask(userId: number, key: string, { title, author, voice, atNight, chapters, book }: MakeDto): Promise<void> {

@@ -1,6 +1,10 @@
 import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import { SchedulerRegistry } from '@nestjs/schedule';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { inspect } from 'node:util';
 
 import type { MadeBook } from '@bookorbit/types';
@@ -8,8 +12,11 @@ import type { MadeBook } from '@bookorbit/types';
 import { madeBooks } from '../../src/bookduet/db/schema';
 import { MadeRepository } from '../../src/bookduet/made/made.repository';
 import { MadeService } from '../../src/bookduet/made/made.service';
+import { bookNameOf, keyOf } from '../../src/bookduet/made/names';
 import { Said } from '../../src/bookduet/voices/said';
 import { voicesConfig } from '../../src/bookduet/voices/voices.config';
+import * as library from '../../src/db/schema';
+import { seedLibrary } from '../e2e/app-harness';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
 import { fakeEngine } from './fake-engine';
 import { sample, wrongIn } from './messages';
@@ -120,6 +127,102 @@ describe('Books that are read aloud ahead', () => {
       ['b', 'Ready', [1]],
     ]);
     expect(engine.asked.map(({ input }) => input)).toEqual(['Three.']);
+  });
+
+  describe('of the library', () => {
+    let folder: { libraryId: number; libraryFolderId: number };
+    let path: string;
+
+    beforeAll(async () => {
+      path = await mkdtemp(join(tmpdir(), 'made-'));
+      folder = await seedLibrary(world.db, { rootPath: path, mode: 'book_per_file' });
+    });
+    afterAll(async () => {
+      // Other tests count the books that there are.
+      await world.db.delete(library.libraries).where(eq(library.libraries.id, folder.libraryId));
+      await rm(path, { recursive: true });
+    });
+
+    const put = async (files: Record<string, string>, title: string | null = 'Метель', language = 'ru') => {
+      const [book] = await world.db
+        .insert(library.books)
+        .values({ ...folder, folderPath: randomUUID(), status: 'present' })
+        .returning();
+      await world.db.insert(library.bookMetadata).values({ bookId: book.id, title, language });
+      for (const [at, name] of ['Александр Пушкин', 'Иван Белкин'].entries()) {
+        await world.db.insert(library.authors).values({ name }).onConflictDoNothing();
+        const author = (await world.db.select().from(library.authors)).find((one) => one.name === name)!;
+        await world.db.insert(library.bookAuthors).values({ bookId: book.id, authorId: author.id, displayOrder: at });
+      }
+      for (const [format, text] of Object.entries(files)) {
+        const absolutePath = join(path, `${randomUUID()}.${format}`);
+        await writeFile(absolutePath, text);
+        const { libraryFolderId } = folder;
+        await world.db.insert(library.bookFiles).values({ bookId: book.id, libraryFolderId, absolutePath, format, ino: BigInt(book.id) });
+      }
+      return book.id;
+    };
+    const fb2 = (body: string) => `<FictionBook><body><section><title><p>Глава</p></title>${body}</section></body></FictionBook>`;
+    const add = (bookId: number, more: object = {}, token?: string) =>
+      world.ask('POST', 'made', { bookId, voice: 'anna', atNight: false, ...more }, token);
+
+    it('are taken apart as the app does it, and can be listened to here', async () => {
+      const id = await put({ pdf: 'no', fb2: fb2('<p>Мело. Весь месяц.</p>') });
+      const added = await add(id);
+      await settled();
+      const [book] = await books();
+      expect(added).toEqual({ status: 200, body: { key: book.key } });
+      expect(book).toMatchObject({ title: 'Метель', author: 'Александр Пушкин, Иван Белкин', voice: 'anna', state: 'Ready' });
+      expect(book.key).toBe(keyOf('anna', [{ title: 'Глава', sentences: ['Глава', 'Мело.', 'Весь месяц.'] }]));
+      expect(await world.ask('GET', `made/${book.key}/chapters/0`)).toEqual({
+        status: 200,
+        body: { book: bookNameOf('Метель', 'Александр Пушкин, Иван Белкин'), sentences: ['Глава', 'Мело.', 'Весь месяц.'] },
+      });
+      expect((await world.ask('GET', `made/${book.key}/chapters/1`)).status).toBe(404);
+      const { accessToken } = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);
+      expect((await world.ask('GET', `made/${book.key}/chapters/0`, undefined, accessToken)).status).toBe(404);
+    });
+
+    it('are read from the file that the app takes, when there are two', async () => {
+      const id = await put({ fb2: fb2('<p>Второй.</p>') });
+      const { libraryFolderId } = folder;
+      const absolutePath = join(path, `${randomUUID()}.fb2`);
+      await writeFile(absolutePath, fb2('<p>Первый.</p>'));
+      await world.db.update(library.bookFiles).set({ sortOrder: 2 }).where(eq(library.bookFiles.bookId, id));
+      await world.db
+        .insert(library.bookFiles)
+        .values({ bookId: id, libraryFolderId, absolutePath, format: 'fb2', ino: BigInt(id) + 1_000_000n, sortOrder: 1 });
+      await add(id);
+      await settled();
+      const [{ key }] = await books();
+      expect(key).toBe(keyOf('anna', [{ title: 'Глава', sentences: ['Глава', 'Первый.'] }]));
+    });
+
+    it('wait for the night when they are to', async () => {
+      await add(await put({ fb2: fb2('<p>Ночь.</p>') }), { atNight: true });
+      expect(await books()).toMatchObject([{ state: 'Waiting', atNight: true }]);
+    });
+
+    it('are refused with a reason when no voice can read them', async () => {
+      const why = async (files: Record<string, string>) => {
+        const { status, body } = await add(await put(files));
+        expect(status).toBe(422);
+        return (body as { errorCode: string }).errorCode;
+      };
+      expect(await why({ pdf: 'no' })).toBe('format');
+      expect(await why({ epub: 'PK\u0003\u0004 and no more' })).toBe('damaged');
+      expect(await why({ fb2: '<FictionBook><body><section><image/></section></body></FictionBook>' })).toBe('pictures');
+      expect(await books()).toEqual([]);
+    });
+
+    it('are only for those who may see them, with a voice that there is', async () => {
+      const id = await put({ fb2: fb2('<p>Да.</p>') });
+      const { accessToken } = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);
+      expect((await add(id, {}, accessToken)).status).toBe(404);
+      expect((await add(id, { voice: 'nobody' })).status).toBe(404);
+      expect((await add(2 ** 31 - 1)).status).toBe(404);
+      expect((await add(0)).status).toBe(400);
+    });
   });
 
   it('go on without their text being sent again', async () => {

@@ -4,13 +4,13 @@ BookDuet is one app and one optional server. Phone books, free books and a Calib
 
 ## Ours and theirs
 
-| Ours                                  | Upstream: use it, edit it only when unavoidable                                                                  |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `android/bookduet/`                   | `android/core/`, `android/source/`, `android/feature/`, `android/app/` (Lirelle)                                 |
-| `bookduet/` in `server/src/`          | the rest of `server/` (BookOrbit)                                                                                |
-| `bookduet/` in `client/src/`          | the rest of `client/` (BookOrbit), which may use our name and logo in `brand/`, our `texts/`, and list our pages |
-| `bookduet/` in `packages/types/src/`  | the rest of `packages/` (BookOrbit)                                                                              |
-| `docs/bookduet/`, `scripts/bookduet/` | the rest of `docs/` and `scripts/`                                                                               |
+| Ours                                  | Upstream: use it, edit it only when unavoidable                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `android/bookduet/`                   | `android/core/`, `android/source/`, `android/feature/`, `android/app/` (Lirelle)                                    |
+| `bookduet/` in `server/src/`          | the rest of `server/` (BookOrbit)                                                                                   |
+| `bookduet/` in `client/src/`          | the rest of `client/` (BookOrbit), which may use our name and logo in `brand/`, our `texts/`, and lead to our pages |
+| `bookduet/` in `packages/types/src/`  | the rest of `packages/` (BookOrbit)                                                                                 |
+| `docs/bookduet/`, `scripts/bookduet/` | the rest of `docs/` and `scripts/`                                                                                  |
 
 Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's own app, `android/app/`, keeps building because its tests show when an update breaks something. It is never shipped.
 
@@ -65,12 +65,13 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `drop`                                 | Files what people put into the drop folder, recordings to their books     |
 | `voices`                               | Says a sentence with an AI voice, and keeps the sound                     |
 | `made`                                 | Has `voices` say every sentence of a book ahead, in the background        |
+| `texts`                                | Takes a book of the library apart into the app's chapters and sentences   |
 
 What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else.
 
 The drop folder is looked at every 20 seconds. `folders` finds what is copied to the end, and `grouping` says which files are one book. BookOrbit's Book Dock reads it. Then `recording` says what it is called and `matching` which book of the library it belongs to, and the Book Dock files it there, so a dropped book ends up exactly as one that BookOrbit filed. Nothing is ever deleted or written over: what can't be filed stays in the folder. Only a sure match joins. An unsure one is filed alone, and the owner is asked on the page in `client/src/bookduet/drop/`.
 
-The app takes a book of any format apart and asks `voices` for one sentence after another, a few ahead. The models run in a program of their own, audio.cpp, started by `docker-compose.voices.yml`. How a language is to be read, where to pause and what to cut, is in a file of rules for each language. A sentence's file is named by its pieces and its voice, so a changed rule makes again only what it changes. For a whole book the app sends `made` all its sentences at once, under a name that it makes from the text and the voice. A word that a reader corrects is kept in `corrections`, for one book or for all, and changed in the sentence before those rules see it: only the sentences with that word are made again. A stress is written as an acute accent. What the owner chooses about the voices is a row in BookOrbit's `app_settings`. The date of a sentence's file is the day it was last heard: at night the oldest go when there is more sound than the owner gives space for, and a book that lost its sound is no longer ready.
+The app takes a book of any format apart and asks `voices` for one sentence after another, a few ahead. The models run in a program of their own, audio.cpp, started by `docker-compose.voices.yml`. How a language is to be read, where to pause and what to cut, is in a file of rules for each language. A sentence's file is named by its pieces and its voice, so a changed rule makes again only what it changes. For a whole book the app sends `made` all its sentences at once, under a name that it makes from the text and the voice. A book that is added on the website is taken apart by `texts` in the same way, so that it gets the same name: the cases in `docs/bookduet/rules/texts.json` hold both sides to that. A word that a reader corrects is kept in `corrections`, for one book or for all, and changed in the sentence before those rules see it: only the sentences with that word are made again. A stress is written as an acute accent. What the owner chooses about the voices is a row in BookOrbit's `app_settings`. The date of a sentence's file is the day it was last heard: at night the oldest go when there is more sound than the owner gives space for, and a book that lost its sound is no longer ready.
 
 Our tables have their own database schema, migration folder and journal in `db`, and are brought up to date at start. BookOrbit's migration tool skips every migration older than the last one applied, so mixing ours in could make it skip theirs without an error.
 
@@ -81,7 +82,7 @@ Our tables have their own database schema, migration folder and journal in `db`,
 1. A screen never uses a source or another screen area. `app` joins them.
 2. Sources never use each other, and only `app` uses them.
 3. No code names a source outside its own folder. Nothing says "if Calibre".
-4. Upstream code never uses ours. The exceptions are `server/src/app.module.ts`, which registers our server modules, `packages/types/src/index.ts`, which lists our types, and on the website the list of pages, the sidebar and the loading of texts.
+4. Upstream code never uses ours. The exceptions are `server/src/app.module.ts`, which registers our server modules, `packages/types/src/index.ts`, which lists our types, and on the website the list of pages, the sidebar, the loading of texts and the link to our page on that of a book.
 5. The server's `info` returns the sites' own numbers, and so does a `RatingSite` in the app. Only `score` and `OneScore.kt` make scores.
 6. Text on screen comes from `strings.xml`, and every request goes through the shared HTTP client. A string's name has the same text in every module, because the app keeps one of each.
 7. A source that can open a book is in the app. One that only tells something about a book is on the server, because rating files are large, keys don't belong in a public app, and slow lookups should be shared. A site with ratings can be in the app as well when it lets programs in, needs no key of ours and answers in a few kilobytes: the phone asks it only when there is no server.

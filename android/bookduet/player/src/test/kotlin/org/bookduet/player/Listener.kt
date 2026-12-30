@@ -155,7 +155,9 @@ internal class Listener {
             val said = (2..5).joinToString("") { "<p>$word $chapter-$it.</p>" }
             "<section><title><p>Chapter $chapter</p></title>$said</section>"
         }
-        file.writeText("<FictionBook><body>$sections</body></FictionBook>")
+        val whole = "<FictionBook><body>$sections</body></FictionBook>"
+        // Somebody may be reading it already.
+        if (!file.exists() || file.readText() != whole) file.writeText(whole)
         return FoundFile("fb2", saved = file.path)
     }
 

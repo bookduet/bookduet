@@ -84,7 +84,7 @@ The first start downloads 500 MB. The voices need 1.5 GB of memory and no graphi
 
 On the server's website, Settings, AI voices, you can hear them, choose which ones the app offers, add more English ones, leave whole books to the night and say how much sound is kept.
 
-A chapter is made while you listen. To have all of a book made ahead, open "AI voice" from "Listen with" and choose "Make the whole book". It goes on without your phone, and can come to it on Wi-Fi. On the server's website, "Made with a voice" shows how far each book is, and lets you stop it or take its sound away. "Only at night" means 1:00 to 7:00 by the server's clock: set `TZ` in `.env`.
+A chapter is made while you listen. To have all of a book made ahead, open "AI voice" from "Listen with" and choose "Make the whole book". It goes on without your phone, and can come to it on Wi-Fi. On the server's website, "Made with a voice" shows how far each book is, and lets you stop it or take its sound away. "Add a book" there, or "Make with a voice" on a book's own page, has any EPUB or FB2 of the library made; the app shows it as ready too, once it has the same file. "Listen" plays a book that is ready in the browser, which keeps its own place in it. "Only at night" means 1:00 to 7:00 by the server's clock: set `TZ` in `.env`.
 
 When the voice says a word wrong, hold a finger on it on the page and choose "Said wrong". Choose another reading, or write the word as it sounds. The voice says it so from then on, in this book or in all of yours, also in what was made ahead. The website lists your corrections under "Made with a voice", where you can take them away again.
 

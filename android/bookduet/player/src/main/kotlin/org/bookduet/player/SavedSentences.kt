@@ -69,7 +69,7 @@ internal class SavedSentences(
 
     suspend fun bookOf(work: Long): Corrections.Book {
         val book = shelf.book(work).first()?.work ?: throw SourceProblem.NotFound()
-        return Corrections.Book(nameOf("${book.title}\n${book.author}".lowercase()), book.title)
+        return Corrections.Book(nameOf(book.title, book.author), book.title)
     }
 
     /** The books of which anything is on the phone. */
@@ -87,6 +87,9 @@ internal class SavedSentences(
     }
 
     companion object {
+        /** What servers call a book. Ours makes the same name itself. */
+        fun nameOf(title: String, author: String): String = nameOf("$title\n$author".lowercase())
+
         /** The name of the file with [text]. */
         fun nameOf(text: String): String = text.encodeUtf8().sha256().hex()
     }

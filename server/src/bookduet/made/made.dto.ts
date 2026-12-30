@@ -4,15 +4,34 @@ import {
   ArrayNotEmpty,
   IsArray,
   IsBoolean,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
 
 import { MOST_SAID, NAME } from '../voices/voices.dto';
+
+/** A book of the server's own libraries. */
+export class AddDto {
+  @IsInt()
+  @Min(1)
+  @Max(2 ** 31 - 1)
+  bookId: number;
+
+  /** The id of one of the server's voices. */
+  @IsString()
+  @IsNotEmpty()
+  voice: string;
+
+  @IsBoolean()
+  atNight: boolean;
+}
 
 export class ChapterDto {
   @IsOptional()

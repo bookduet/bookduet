@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import org.bookduet.library.Narrated
 import org.bookduet.player.text.BookText
+import org.bookduet.player.text.TextChapter
 import org.bookduet.sources.Ahead
 import org.bookduet.sources.SourceProblem
 
@@ -111,11 +112,13 @@ internal class BooksAhead(private val sentences: SavedSentences) {
         val Never = Told(Narrated.Ahead.Never)
         val GoOn = setOf(Narrated.Ahead.AtNight, Narrated.Ahead.Waiting, Narrated.Ahead.Making)
 
-        /** Another text, or the same one divided in another way, is another book for the server. */
-        fun keyOf(narrating: Narrating, text: BookText): String = SavedSentences.nameOf(
-            text.chapters.joinToString("\n\n", narrating.voice + "\n\n") { chapter ->
-                chapter.title.orEmpty() + "\n" + chapter.sentences.joinToString("\n") { it.text }
-            }
-        )
+        fun keyOf(narrating: Narrating, text: BookText) = keyOf(narrating.voice, text.chapters)
     }
 }
+
+/** Another text, or the same one divided in another way, is another book for the server, which makes the same names. */
+internal fun keyOf(voice: String, chapters: List<TextChapter>): String = SavedSentences.nameOf(
+    chapters.joinToString("\n\n", voice + "\n\n") { chapter ->
+        chapter.title.orEmpty() + "\n" + chapter.sentences.joinToString("\n") { it.text }
+    }
+)

@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { MakeDto } from './made.dto';
+import { AddDto, MakeDto } from './made.dto';
 import { MadeService } from './made.service';
 
 /** The longest books there are have about ten megabytes of text. */
@@ -19,6 +19,18 @@ export class MadeController {
   @Get()
   list(@CurrentUser() user: RequestUser) {
     return this.made.list(user.id);
+  }
+
+  /** A book of the server's own libraries, whose text the server reads itself. */
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  add(@CurrentUser() user: RequestUser, @Body() book: AddDto) {
+    return this.made.add(user, book);
+  }
+
+  @Get(':key/chapters/:number')
+  textOf(@CurrentUser() user: RequestUser, @Param('key') key: string, @Param('number', ParseIntPipe) number: number) {
+    return this.made.textOf(user.id, key, number);
   }
 
   /** Begins, or goes on with one that was stopped. */

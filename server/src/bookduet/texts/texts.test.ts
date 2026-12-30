@@ -1,0 +1,116 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
+
+import type { BookText } from './chapters';
+import { readApart } from './apart';
+import { readEpub } from './epub';
+import { readFb2 } from './fb2';
+import { readBook } from './file';
+import { withoutNames } from './xml';
+
+type Chapters = (string | null)[][];
+const rules = JSON.parse(readFileSync(join(__dirname, '../../../../docs/bookduet/rules/texts.json'), 'utf8')) as {
+  fb2: { of: string; book: string; chapters: Chapters }[];
+  epub: { of: string; files: Record<string, string>; chapters: Chapters }[];
+};
+
+const CONTAINER = '<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>';
+const told = ({ chapters }: BookText) => chapters.map(({ title, sentences }) => [title, ...sentences]);
+
+describe('The text of a book', () => {
+  let folder: string;
+  beforeAll(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'texts-'));
+  });
+  afterAll(() => rm(folder, { recursive: true }));
+
+  const file = async (content: string | Uint8Array) => {
+    const path = join(folder, 'book');
+    await writeFile(path, content);
+    return path;
+  };
+  const zip = async (files: Record<string, string>) => {
+    const writer = new ZipWriter(new Uint8ArrayWriter());
+    for (const [name, text] of Object.entries(files)) await writer.add(name, new TextReader(text));
+    return file(await writer.close());
+  };
+  const why = (path: Promise<string>) => path.then((at) => readBook(at, null)).catch((error: { why: string }) => error.why);
+
+  it.each(rules.fb2)('of an FB2: $of', ({ book, chapters }) => {
+    expect(told(readFb2(book, null))).toEqual(chapters);
+  });
+
+  it.each(rules.epub)('of an EPUB: $of', async ({ files, chapters }) => {
+    const all: Record<string, string> = { 'META-INF/container.xml': CONTAINER, ...files };
+    const read = await readEpub((path) => Promise.resolve(path in all ? Buffer.from(all[path]) : null), null);
+    expect(told(read)).toEqual(chapters);
+    expect(read.language).toBe('en');
+  });
+
+  it('is found by what a file is, not by its name', async () => {
+    const [{ book, chapters }] = rules.fb2;
+    expect(told(await readBook(await file(book), null))).toEqual(chapters);
+    expect(told(await readBook(await zip({ 'book.fb2': book }), 'en'))).toEqual(chapters);
+    const [epub] = rules.epub;
+    expect(told(await readBook(await zip({ 'META-INF/container.xml': CONTAINER, ...epub.files }), null))).toEqual(epub.chapters);
+  });
+
+  it('is found without the pictures of an FB2, however many of them have no end', () => {
+    const picture = '<binary id="a">AAAA</binary>';
+    const started = Date.now();
+    const text = `<FictionBook>${picture}<body><p>Нет.</p><section><p>Одно.</p></section></body>${picture}${'<binary '.repeat(300_000)}`;
+    expect(told(readFb2(text, 'ru'))).toEqual([[null, 'Одно.']]);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it('is not read further than any honest book goes', async () => {
+    const page = `<html><!--${' '.repeat(9 * 1024 * 1024)}--><p>More.</p></html>`;
+    const book = (times: number) =>
+      `<package><manifest><item id="a" href="a.html" media-type="text/html"/></manifest><spine>${'<itemref idref="a"/>'.repeat(times)}</spine></package>`;
+    const files = (times: number) => ({ 'META-INF/container.xml': CONTAINER, 'OPS/book.opf': book(times), 'OPS/a.html': page });
+    expect(await why(zip(files(2)))).toMatchObject({ chapters: [{ sentences: ['More.', 'More.'] }] });
+    expect(await why(zip(files(20)))).toBe('damaged');
+  });
+
+  it('is read in a thread that can be given up', async () => {
+    const [{ book, chapters }] = rules.fb2;
+    const path = await file(book);
+    const [read, late] = await Promise.allSettled([readApart(path, null), readApart(path, null, 1)]);
+    expect(read).toMatchObject({ status: 'fulfilled' });
+    expect(told((read as PromiseFulfilledResult<BookText>).value)).toEqual(chapters);
+    expect(late).toMatchObject({ status: 'rejected', reason: { why: 'damaged', cause: { name: 'BookTextError' } } });
+    await expect(readApart(join(folder, 'gone'), null)).rejects.toMatchObject({ why: 'damaged', cause: { name: 'Error' } });
+  });
+
+  it('waits for a few others, not for many', async () => {
+    const path = await file(rules.fb2[0].book);
+    const asked = await Promise.allSettled(Array.from({ length: 6 }, () => readApart(path, null)));
+    expect(asked.map(({ status }) => status)).toEqual([...Array<string>(5).fill('fulfilled'), 'rejected']);
+    expect(asked[5]).toMatchObject({ reason: { status: 503 } });
+    expect(told(await readApart(path, null))).toEqual(rules.fb2[0].chapters);
+  });
+
+  it('knows letters by the names that HTML has for them', () => {
+    expect(withoutNames('&laquo;A&nbsp;&amp;&nbsp;B&raquo;')).toBe('«A\u00A0&amp;\u00A0B»');
+  });
+
+  it('is not there in a book that is locked, broken or without words', async () => {
+    const files = { 'META-INF/container.xml': CONTAINER, ...rules.epub[1].files };
+    const encrypted = (way: string) => `<encryption><EncryptedData><EncryptionMethod Algorithm="${way}"/></EncryptedData></encryption>`;
+    expect(await why(zip({ ...files, 'META-INF/rights.xml': '<rights/>' }))).toBe('locked');
+    expect(await why(zip({ ...files, 'META-INF/encryption.xml': encrypted('aes') }))).toBe('locked');
+    expect(await why(zip({ ...files, 'META-INF/encryption.xml': encrypted('http://www.idpf.org/2008/embedding') }))).toMatchObject({
+      language: 'en',
+    });
+    expect(await why(zip({ 'a.txt': 'Text' }))).toBe('damaged');
+    expect(await why(file('PK\u0003\u0004 and no more'))).toBe('damaged');
+    expect(await why(zip({ ...files, 'OPS/a.html': '<html><img src="a.png"/></html>' }))).toBe('pictures');
+    expect(await why(zip({ ...files, 'OPS/book.opf': '<package/>' }))).toBe('damaged');
+    expect(await why(zip({ 'META-INF/container.xml': CONTAINER }))).toBe('damaged');
+    expect(await why(Promise.resolve(join(folder, 'gone')))).toBe('damaged');
+  });
+});

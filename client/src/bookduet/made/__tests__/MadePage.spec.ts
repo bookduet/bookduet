@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MadeBook, WordCorrection } from '@bookorbit/types'
+import type { MadeBook, ServerVoice, WordCorrection } from '@bookorbit/types'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { activateI18nLocale, loadLocaleMessages } from '@/i18n'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { api } from '@/lib/api'
@@ -26,6 +27,7 @@ const book = (title: string, state: MadeBook['state'], made: number[], more: Par
 describe('Books that are made with a voice', () => {
   let books: MadeBook[]
   let words: WordCorrection[]
+  let voices: ServerVoice[]
   let isBroken: boolean
   let sent: string[]
   const { user } = useAuth()
@@ -34,12 +36,13 @@ describe('Books that are made with a voice', () => {
     vi.useFakeTimers()
     isBroken = false
     words = []
+    voices = [{ id: 'anna', name: 'Анна', language: 'ru', about: 'Calm' }]
     sent = []
     failure.mockClear()
     user.value = { id: 1 } as typeof user.value
     vi.mocked(api).mockImplementation(async (path, init) => {
       if (isBroken) return new Response(null, { status: 500 })
-      if (String(path).endsWith('/voices')) return Response.json({ voices: [{ id: 'anna', name: 'Анна', language: 'ru', about: 'Calm' }] })
+      if (String(path).endsWith('/voices')) return Response.json({ voices })
       if (!init?.method) return Response.json(String(path).endsWith('/corrections') ? { corrections: words } : { books })
       sent.push(`${init.method} ${String(path).split('/bookduet/')[1]}`)
       return new Response(null, { status: 204 })
@@ -48,7 +51,9 @@ describe('Books that are made with a voice', () => {
   afterEach(() => vi.useRealTimers())
 
   const open = async () => {
-    const page = mount(MadePage, { global: { stubs: { PageTitleRow: true } }, attachTo: document.body })
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/made', component: MadePage }] })
+    await router.push('/made')
+    const page = mount(MadePage, { global: { plugins: [router], stubs: { PageTitleRow: true } }, attachTo: document.body })
     await flushPromises()
     return page
   }
@@ -79,7 +84,7 @@ describe('Books that are made with a voice', () => {
       ['Stop', 'Take away'],
       ['Stop', 'Take away'],
       ['Go on', 'Take away'],
-      ['Take away'],
+      ['Listen', 'Take away'],
     ])
     expect(page.findAll('li')[0]!.text()).toContain('Анна')
     expect(page.findAll('li')[5]!.text()).toContain('Arthur')
@@ -191,6 +196,7 @@ describe('Books that are made with a voice', () => {
 
   it('is in the sidebar for those who have such books, and for nobody after them', async () => {
     books = [book('Hyperion', 'Ready', [10])]
+    voices = []
     let has!: ReturnType<typeof useHasMadeBooks>
     mount({ setup: () => ((has = useHasMadeBooks()), () => null) })
     await flushPromises()
@@ -201,12 +207,37 @@ describe('Books that are made with a voice', () => {
 
   it('is there too for those who only corrected a word', async () => {
     books = []
+    voices = []
     words = [{ id: 1, word: 'замок', said: 'за\u0301мок' }]
     user.value = { id: 3 } as typeof user.value
     let has!: ReturnType<typeof useHasMadeBooks>
     mount({ setup: () => ((has = useHasMadeBooks()), () => null) })
     await flushPromises()
     expect(has.value).toBe(true)
+  })
+
+  it('is there as soon as the server has voices, and says so when it has none', async () => {
+    books = []
+    user.value = { id: 4 } as typeof user.value
+    let has!: ReturnType<typeof useHasMadeBooks>
+    mount({ setup: () => ((has = useHasMadeBooks()), () => null) })
+    await flushPromises()
+    expect(has.value).toBe(true)
+    voices = []
+    const page = await open()
+    expect(has.value).toBe(false)
+    expect(page.text()).toContain('This server offers no voices')
+  })
+
+  it('says when the voices do not answer', async () => {
+    books = []
+    user.value = { id: 5 } as typeof user.value
+    const usual = vi.mocked(api).getMockImplementation()!
+    vi.mocked(api).mockImplementation(async (path, init) =>
+      String(path).endsWith('/voices') ? new Response(null, { status: 503 }) : usual(path, init),
+    )
+    const page = await open()
+    expect(page.text()).toContain("The voices don't answer now.")
   })
 
   it('lists the words that the reader corrected, and takes one away', async () => {

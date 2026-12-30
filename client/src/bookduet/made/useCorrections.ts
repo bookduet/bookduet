@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import type { WordCorrection } from '@bookorbit/types'
 import { api } from '@/lib/api'
-import { sharedAnswer } from './sharedAnswer'
+import { sharedAnswer } from '../sharedAnswer'
 
 const PATH = '/api/v1/bookduet/voices/corrections'
 const EVERY = 30_000

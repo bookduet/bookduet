@@ -3,10 +3,11 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { MadeBook } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
+import { Headphones } from '@lucide/vue'
 import { formatPercent } from '@/i18n/formatters'
 
 const props = defineProps<{ book: MadeBook; voice: string; isBusy: boolean }>()
-const emit = defineEmits<{ change: [how: 'stop' | 'go' | 'take'] }>()
+const emit = defineEmits<{ change: [how: 'stop' | 'go' | 'take']; listen: [button: HTMLElement] }>()
 const { t } = useI18n()
 
 const sum = (counts: number[]) => counts.reduce((all, one) => all + one, 0)
@@ -52,6 +53,17 @@ const says = computed(() => {
       <p class="text-sm text-muted-foreground">{{ says }}</p>
     </div>
     <div class="flex flex-wrap gap-2 lg:justify-end">
+      <Button
+        v-if="book.state === 'Ready'"
+        type="button"
+        variant="outline"
+        size="sm"
+        :aria-label="t('bookduet.made.listening.one', { title: book.title })"
+        @click="emit('listen', $event.currentTarget as HTMLElement)"
+      >
+        <Headphones class="size-4" aria-hidden="true" />
+        {{ t('bookduet.made.listening.start') }}
+      </Button>
       <Button
         v-if="book.state !== 'Ready'"
         type="button"

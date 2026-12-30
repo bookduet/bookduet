@@ -75,8 +75,8 @@
   },
   "made": {
     "title": "Made with a voice",
-    "intro": "Books that your server reads aloud ahead. The app asks for them under \"Listen with\", AI voice.",
-    "nothing": "No book is being made. In the app, open \"Listen with\", then AI voice, and choose \"Make the whole book\".",
+    "intro": "Books that your server reads aloud ahead. Add any book of the library, here or in the app under \"Listen with\", AI voice.",
+    "nothing": "No book is being made yet.",
     "making": "Chapter {chapter} of {count}",
     "next": "Next",
     "waits": "Waiting for its turn",
@@ -101,6 +101,45 @@
       "load": "The books could not be loaded.",
       "words": "Your corrections could not be loaded.",
       "save": "That didn't work. Try again."
+    },
+    "noVoices": "This server offers no voices, so no book can be added.",
+    "silent": "The voices don't answer now. Your books go on as soon as they do.",
+    "add": {
+      "button": "Add a book",
+      "title": "Add a book",
+      "hint": "Your server reads all of it with one voice. You can listen here and in the app.",
+      "search": "Title or author",
+      "nothing": "No book was found.",
+      "failed": "The search didn't work. Try again.",
+      "notFound": "This book could not be opened.",
+      "voice": "Voice",
+      "night": "Only at night",
+      "nightHint": "From 1:00 to 7:00 by the server's clock",
+      "reading": "Reading the file",
+      "send": "Add",
+      "done": "In line: {title}",
+      "ready": "{title} is ready already.",
+      "withVoice": "Make with a voice",
+      "why": {
+        "format": "The server can read only EPUB and FB2 files aloud. The app can read some other formats.",
+        "language": "No voice of this server speaks the book's language.",
+        "locked": "The file is protected against copying.",
+        "damaged": "The file can't be opened.",
+        "pictures": "The book has only pictures, and no text."
+      }
+    },
+    "listening": {
+      "start": "Listen",
+      "one": "Listen to {title}",
+      "title": "Listening to {title}",
+      "close": "Stop listening",
+      "back": "The sentence before",
+      "forward": "The next sentence",
+      "play": "Go on",
+      "pause": "Pause",
+      "chapter": "Chapter",
+      "numbered": "Chapter {number}",
+      "failed": "This can't be heard now. Try again."
     },
     "words": {
       "title": "Your corrections",

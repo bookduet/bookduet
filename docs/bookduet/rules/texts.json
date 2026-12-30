@@ -1,0 +1,227 @@
+{
+ "about": "How a book is taken apart into sentences that a voice says, and what the server calls it then. The app (Fb2.kt, Epub.kt, BooksAhead.kt and SavedSentences.kt in player) and the server (texts, and names.ts in made) must do it alike: a book that was added on the website is then ready on the phone. A chapter is its title, then its sentences.",
+ "fb2": [
+  {
+   "of": "sections with titles are chapters",
+   "book": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\" xmlns:l=\"http://www.w3.org/1999/xlink\"><description><title-info><book-title>Нет</book-title><annotation><p>Нет.</p></annotation><lang>ru</lang></title-info></description><body><section><title><p>Глава 1.</p><p>Утро.</p></title><p>Велик был год. И страшен.</p></section><section><title><p>Глава 2</p></title><p>Мело\nвесь  месяц в феврале.</p></section></body><binary id=\"a.png\" content-type=\"image/png\">AAAA</binary></FictionBook>",
+   "chapters": [
+    [
+     "Глава 1. Утро",
+     "Глава 1.",
+     "Утро.",
+     "Велик был год.",
+     "И страшен."
+    ],
+    [
+     "Глава 2",
+     "Глава 2",
+     "Мело весь месяц в феврале."
+    ]
+   ]
+  },
+  {
+   "of": "a title above another belongs to the first chapter in it",
+   "book": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\" xmlns:l=\"http://www.w3.org/1999/xlink\"><description><title-info><book-title>Нет</book-title><annotation><p>Нет.</p></annotation><lang>ru</lang></title-info></description><body><image l:href=\"#a.png\"/><title><p>Часть первая</p></title><epigraph><p>Слова.</p><text-author>Автор</text-author></epigraph><section><title><p>Глава 1</p></title><section><title><p>I</p></title><p>Мело.</p></section></section></body><binary id=\"a.png\" content-type=\"image/png\">AAAA</binary></FictionBook>",
+   "chapters": [
+    [
+     "Часть первая",
+     "Часть первая",
+     "Слова.",
+     "Автор"
+    ],
+    [
+     "I",
+     "Глава 1",
+     "I",
+     "Мело."
+    ]
+   ]
+  },
+  {
+   "of": "marks and lists of notes aren't read",
+   "book": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\" xmlns:l=\"http://www.w3.org/1999/xlink\"><description><title-info><book-title>Нет</book-title><annotation><p>Нет.</p></annotation><lang>ru</lang></title-info></description><body><section><p>Слово<a type=\"note\" l:href=\"#n1\">[1]</a> и дело<a l:href=\"#n2\">2</a>. Глава (<a l:href=\"#n3\">3</a>).</p></section></body><body name=\"notes\"><section><p>Примечание.</p></section></body><binary id=\"a.png\" content-type=\"image/png\">AAAA</binary></FictionBook>",
+   "chapters": [
+    [
+     null,
+     "Слово и дело.",
+     "Глава (3)."
+    ]
+   ]
+  },
+  {
+   "of": "a second body without a name is read, and what the page doesn't know isn't",
+   "book": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\" xmlns:l=\"http://www.w3.org/1999/xlink\"><description><title-info><book-title>Нет</book-title><annotation><p>Нет.</p></annotation><lang>ru</lang></title-info></description><body><section><p>Раз.</p><unknown><p>Нет.</p></unknown><table><tr><th>Два.</th><td>Три.</td></tr></table></section></body><body><section><cite><p>Четыре.</p></cite></section></body><binary id=\"a.png\" content-type=\"image/png\">AAAA</binary></FictionBook>",
+   "chapters": [
+    [
+     null,
+     "Раз.",
+     "Два.",
+     "Три.",
+     "Четыре."
+    ]
+   ]
+  },
+  {
+   "of": "lines of a poem are read one by one",
+   "book": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\" xmlns:l=\"http://www.w3.org/1999/xlink\"><description><title-info><book-title>Нет</book-title><annotation><p>Нет.</p></annotation><lang>ru</lang></title-info></description><body><section><poem><title><p>Метель</p></title><stanza><v>Мело, <emphasis>мело</emphasis></v><v>Во все пределы.</v></stanza><text-author>Поэт</text-author></poem><p>Со­рок &amp; два.</p></section></body><binary id=\"a.png\" content-type=\"image/png\">AAAA</binary></FictionBook>",
+   "chapters": [
+    [
+     null,
+     "Мело, мело",
+     "Во все пределы.",
+     "Поэт",
+     "Сорок & два."
+    ]
+   ]
+  },
+  {
+   "of": "a very long sentence is said in pieces",
+   "book": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\" xmlns:l=\"http://www.w3.org/1999/xlink\"><description><title-info><book-title>Нет</book-title><annotation><p>Нет.</p></annotation><lang>ru</lang></title-info></description><body><section><p>слово0, слово1, слово2, слово3, слово4, слово5, слово6, слово7, слово8, слово9, слово10, слово11, слово12, слово13, слово14, слово15, слово16, слово17, слово18, слово19, слово20, слово21, слово22, слово23, слово24, слово25, слово26, слово27, слово28, слово29, слово30, слово31, слово32, слово33, слово34, слово35, слово36, слово37, слово38, слово39, слово40, слово41, слово42, слово43, слово44, слово45, слово46, слово47, слово48, слово49, слово50, слово51, слово52, слово53, слово54, слово55, слово56, слово57, слово58, слово59, слово60, слово61, слово62, слово63, слово64, слово65, слово66, слово67, слово68, слово69, слово70, слово71, слово72, слово73, слово74, слово75, слово76, слово77, слово78, слово79, слово80, слово81, слово82, слово83, слово84, слово85, слово86, слово87, слово88, слово89, слово90, слово91, слово92, слово93, слово94, слово95, слово96, слово97, слово98, слово99.</p></section></body><binary id=\"a.png\" content-type=\"image/png\">AAAA</binary></FictionBook>",
+   "chapters": [
+    [
+     null,
+     "слово0, слово1, слово2, слово3, слово4, слово5, слово6, слово7, слово8, слово9, слово10, слово11, слово12, слово13, слово14, слово15, слово16, слово17, слово18, слово19, слово20, слово21, слово22, слово23, слово24, слово25, слово26, слово27, слово28, слово29, слово30, слово31, слово32, слово33, слово34, слово35, слово36, слово37, слово38, слово39, слово40, слово41, слово42, слово43, слово44,",
+     "слово45, слово46, слово47, слово48, слово49, слово50, слово51, слово52, слово53, слово54, слово55, слово56, слово57, слово58, слово59, слово60, слово61, слово62, слово63, слово64, слово65, слово66, слово67, слово68, слово69, слово70, слово71, слово72, слово73, слово74, слово75, слово76, слово77, слово78, слово79, слово80, слово81, слово82, слово83, слово84, слово85, слово86, слово87, слово88,",
+     "слово89, слово90, слово91, слово92, слово93, слово94, слово95, слово96, слово97, слово98, слово99."
+    ]
+   ]
+  },
+  {
+   "of": "signs without words aren't said",
+   "book": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\" xmlns:l=\"http://www.w3.org/1999/xlink\"><description><title-info><book-title>Нет</book-title><annotation><p>Нет.</p></annotation><lang>ru</lang></title-info></description><body><section><p>* * *</p><p>Да.</p><empty-line/><p>—</p></section></body><binary id=\"a.png\" content-type=\"image/png\">AAAA</binary></FictionBook>",
+   "chapters": [
+    [
+     null,
+     "Да."
+    ]
+   ]
+  },
+  {
+   "of": "a file that was cut short ends with its last whole paragraph",
+   "book": "<FictionBook><lang>ru</lang><body><section><title><p>Глава</p></title><p>Одно.</p><p>Друг",
+   "chapters": [
+    [
+     "Глава",
+     "Глава",
+     "Одно."
+    ]
+   ]
+  }
+ ],
+ "epub": [
+  {
+   "of": "chapters are named by the contents",
+   "files": {
+    "OPS/book.opf": "<package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:language>en</dc:language></metadata><manifest><item id=\"n\" href=\"nav.xhtml\" properties=\"nav\" media-type=\"application/xhtml+xml\"/><item id=\"a\" href=\"text/a%20b.xhtml\"/><item id=\"b\" href=\"text/b.xhtml\"/><item id=\"c\" href=\"text/c.xhtml\"/></manifest><spine><itemref idref=\"n\"/><itemref idref=\"a\"/><itemref idref=\"b\"/><itemref idref=\"c\" linear=\"no\"/></spine></package>",
+    "OPS/nav.xhtml": "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>No</title></head><body><nav epub:type=\"toc\"><ol><li><a href=\"text/a%20b.xhtml\">The <i>first</i></a></li><li><a href=\"text/b.xhtml#two\">The\n second&nbsp;</a></li></ol></nav><nav epub:type=\"page-list\"><ol><li><a href=\"text/b.xhtml\">1</a></li></ol></nav></body></html>",
+    "OPS/text/a b.xhtml": "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>No</title></head><body><h1>One</h1><p>He came in. She left.</p></body></html>",
+    "OPS/text/b.xhtml": "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>No</title></head><body><p>Still one.</p><h1 id=\"two\">Two</h1><p>Rain.</p></body></html>",
+    "OPS/text/c.xhtml": "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>No</title></head><body><p>A note.</p></body></html>"
+   },
+   "chapters": [
+    [
+     "The first",
+     "One",
+     "He came in.",
+     "She left.",
+     "Still one."
+    ],
+    [
+     "The second",
+     "Two",
+     "Rain."
+    ]
+   ]
+  },
+  {
+   "of": "an old book has its contents in another file",
+   "files": {
+    "OPS/book.opf": "<package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:language>en</dc:language></metadata><manifest><item id=\"x\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/><item id=\"a\" href=\"a.html\"/></manifest><spine><itemref idref=\"a\"/></spine></package>",
+    "OPS/toc.ncx": "<ncx><docTitle><text>Book</text></docTitle><navMap><navPoint><navLabel><text>Chapter 1</text></navLabel><content src=\"a.html\"/></navPoint></navMap></ncx>",
+    "OPS/a.html": "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>No</title></head><body><p>Text.</p></body></html>"
+   },
+   "chapters": [
+    [
+     "Chapter 1",
+     "Text."
+    ]
+   ]
+  },
+  {
+   "of": "notes and what isn't text stay silent",
+   "files": {
+    "OPS/book.opf": "<package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:language>en</dc:language></metadata><manifest><item id=\"a\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"a\"/></spine></package>",
+    "OPS/a.xhtml": "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>No</title></head><body><script>var a;</script><p>A word<a epub:type=\"noteref\" href=\"#n\">1</a> here<sup><a href=\"#m\">12</a></sup>, John 3:<a href=\"#b\">16</a>.</p><p hidden=\"\">No.</p><aside epub:type=\"footnote\" id=\"n\"><p>Explained.</p></aside><div>One<br/>two <ruby>three<rt>3</rt></ruby>.<p>Four.</p>Five.</div></body></html>"
+   },
+   "chapters": [
+    [
+     null,
+     "A word here, John 3:16.",
+     "One",
+     "two three.",
+     "Four.",
+     "Five."
+    ]
+   ]
+  },
+  {
+   "of": "a page that isn't quite right is mended",
+   "files": {
+    "OPS/book.opf": "<package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:language>en</dc:language></metadata><manifest><item id=\"a\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"a\"/></spine></package>",
+    "OPS/a.xhtml": "<html><head><title>No</title><body><p>One &amp; one&hellip;<br>Two.<p>Three.</body></html>"
+   },
+   "chapters": [
+    [
+     null,
+     "One & one…",
+     "Two.",
+     "Three."
+    ]
+   ]
+  },
+  {
+   "of": "a document stays XHTML when it says so",
+   "files": {
+    "OPS/book.opf": "<package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:language>en</dc:language></metadata><manifest><item id=\"a\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"a\"/></spine></package>",
+    "OPS/a.xhtml": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" \"http://www.w3.org/xhtml11.dtd\"><html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title/><script src=\"a.js\"/></head><body><p>It&rsquo;s <a id=\"x\"/>one.</p></body></html>"
+   },
+   "chapters": [
+    [
+     null,
+     "It’s one."
+    ]
+   ]
+  },
+  {
+   "of": "a name with a bare percent sign is a name like any other",
+   "files": {
+    "OPS/book.opf": "<package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:language>en</dc:language></metadata><manifest><item id=\"a\" href=\"100% wool.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"a\"/></spine></package>",
+    "OPS/100% wool.xhtml": "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>No</title></head><body><p>Wool.</p></body></html>"
+   },
+   "chapters": [
+    [
+     null,
+     "Wool."
+    ]
+   ]
+  }
+ ],
+ "names": {
+  "voice": "anna",
+  "chapters": [
+   [
+    null,
+    "Для брата."
+   ],
+   [
+    "Пролог",
+    "Пролог",
+    "Шёл дождь."
+   ]
+  ],
+  "key": "d4a8f71909ce9b7b3b440a0ee4533a464cc3224283beac481b69fd52921a57d2",
+  "title": "Белая Гвардия",
+  "author": "Михаил Булгаков",
+  "book": "e47659e721b1a2f9721dc4db178525e9d61bd39d5ecad0326eeba9a864f385e3"
+ }
+}

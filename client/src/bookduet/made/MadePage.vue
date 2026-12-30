@@ -1,17 +1,34 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { AudioLines } from '@lucide/vue'
+import { useRoute, useRouter } from 'vue-router'
+import { AudioLines, Plus } from '@lucide/vue'
 import type { MadeBook } from '@bookorbit/types'
+import { Button } from '@/components/ui/button'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import AddBook from './AddBook.vue'
 import CorrectedWords from './CorrectedWords.vue'
+import ListenBar from './ListenBar.vue'
 import MadeRow from './MadeRow.vue'
+import { useListening } from './useListening'
 import { useMadeBooks } from './useMadeBooks'
 
 const { t } = useI18n()
-const { books, failed, isBusy, nameOf, change } = useMadeBooks()
+const route = useRoute()
+const router = useRouter()
+const { books, voices, areSilent, failed, isBusy, nameOf, change, reload } = useMadeBooks()
+const { book: heard, place, sentence, isOn, failed: isMute, open, close, play, pause, step, toChapter } = useListening()
+
+/** The book whose own page led here. */
+const wanted = computed(() => (/^\d+$/.test(String(route.query.book)) ? Number(route.query.book) : null))
+const isAsking = ref(false)
+const isAdding = computed(() => !!voices.value?.length && (isAsking.value || wanted.value !== null))
+const noVoices = computed(() => {
+  if (voices.value?.length === 0) return t('bookduet.made.noVoices')
+  return areSilent.value ? t('bookduet.made.silent') : ''
+})
 
 /** The one whose sound is about to go. */
 const leaving = ref<MadeBook | null>(null)
@@ -34,7 +51,38 @@ async function handleChange(book: MadeBook, how: 'stop' | 'go' | 'take') {
 
 async function handleTake() {
   if (leaving.value) await send(leaving.value, 'take')
+  if (done.value && leaving.value?.key === heard.value?.key) close()
   leaving.value = null
+}
+
+function handleAsk() {
+  done.value = ''
+  isAsking.value = true
+}
+
+async function handleAskingClosed() {
+  isAsking.value = false
+  if (route.query.book !== undefined) await router.replace({ query: { ...route.query, book: undefined } })
+}
+
+async function handleAdded(key: string, title: string) {
+  await reload()
+  const isReady = books.value?.some((one) => one.key === key && one.state === 'Ready')
+  done.value = t(isReady ? 'bookduet.made.add.ready' : 'bookduet.made.add.done', { title })
+  await handleAskingClosed()
+}
+
+/** Where the focus goes back to. */
+let listenButton: HTMLElement | null = null
+
+function handleListen(book: MadeBook, button: HTMLElement) {
+  listenButton = button
+  void open(book)
+}
+
+function handleListened() {
+  close()
+  listenButton?.focus()
 }
 
 /** The button that opened the dialog may be gone with its book. */
@@ -48,7 +96,14 @@ async function handleClosed(event: Event) {
 
 <template>
   <div class="mx-auto flex w-full max-w-4xl flex-col gap-4 pt-2 pb-8">
-    <PageTitleRow :title="t('bookduet.made.title')" :icon="AudioLines" />
+    <PageTitleRow :title="t('bookduet.made.title')" :icon="AudioLines">
+      <template #actions>
+        <Button type="button" size="sm" :disabled="!voices?.length" @click="handleAsk">
+          <Plus class="size-4" aria-hidden="true" />
+          {{ t('bookduet.made.add.button') }}
+        </Button>
+      </template>
+    </PageTitleRow>
 
     <p v-if="failed" role="alert" class="text-destructive">{{ t('bookduet.made.errors.load') }}</p>
 
@@ -56,6 +111,7 @@ async function handleClosed(event: Event) {
 
     <template v-if="books">
       <p class="text-muted-foreground">{{ t('bookduet.made.intro') }}</p>
+      <p v-if="noVoices" class="text-foreground">{{ noVoices }}</p>
       <p v-if="books.length === 0" class="text-foreground">{{ t('bookduet.made.nothing') }}</p>
       <ul v-else class="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
         <MadeRow
@@ -65,11 +121,34 @@ async function handleClosed(event: Event) {
           :voice="nameOf(book.voice)"
           :is-busy="isBusy"
           @change="handleChange(book, $event)"
+          @listen="handleListen(book, $event)"
         />
       </ul>
     </template>
 
     <CorrectedWords />
+
+    <ListenBar
+      v-if="heard"
+      :book="heard"
+      :chapter="place.chapter"
+      :sentence="sentence"
+      :is-on="isOn"
+      :failed="isMute"
+      @turn="isOn ? pause() : play()"
+      @step="step"
+      @chapter="toChapter"
+      @close="handleListened"
+    />
+
+    <AddBook
+      :open="isAdding"
+      :voices="voices ?? []"
+      :first="wanted"
+      @added="handleAdded"
+      @close="handleAskingClosed"
+      @close-auto-focus="handleClosed"
+    />
 
     <ConfirmDialog
       :open="leaving !== null"

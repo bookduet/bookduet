@@ -113,6 +113,7 @@ import { useReadAloudSyncStatus } from '@/features/book/composables/useReadAloud
 import { useProviderLinkSettings } from '@/features/book/composables/useProviderLinkSettings'
 import { hasReadAlong } from '@/features/book/lib/file-capabilities'
 import { hasCoverPair } from '@/features/book/lib/cover-stack'
+import AddBookLink from '@/bookduet/made/AddBookLink.vue'
 import BookCoverStack from '@/features/book/components/detail/details/BookCoverStack.vue'
 import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
 import ReadAloudSparkles from '@/features/read-aloud/components/ReadAloudSparkles.vue'
@@ -1745,6 +1746,7 @@ watch(
               </PopoverContent>
             </Popover>
           </div>
+          <AddBookLink :book="book" />
         </div>
 
         <KoreaderResetHoldNotice v-if="resetHeldDevices.length > 0" class="mt-2" :held="resetHeldDevices" :release="releaseResetHold" />

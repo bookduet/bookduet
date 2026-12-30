@@ -1,12 +1,14 @@
 import { computed, ref } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
-import type { MadeBook, ServerVoice } from '@bookorbit/types'
+import type { MadeBook } from '@bookorbit/types'
 import { api } from '@/lib/api'
-import { sharedAnswer } from './sharedAnswer'
+import { sharedAnswer } from '../sharedAnswer'
+import { useOfferedVoices } from '../voices/useOfferedVoices'
 import { useSharedCorrections } from './useCorrections'
 
 const PATH = '/api/v1/bookduet/made'
 const OFTEN = 5_000
+const VOICES_EVERY = 30_000
 const SELDOM = 5 * 60_000
 
 const useShared = sharedAnswer<{ books: MadeBook[] }>(PATH)
@@ -17,13 +19,10 @@ export function useMadeBooks() {
   const books = computed(() => answer.value?.books ?? null)
   const failed = ref(false)
   const isBusy = ref(false)
-  const names = ref<Record<string, string>>({})
-
-  async function loadNames(): Promise<void> {
-    const response = await api('/api/v1/bookduet/voices').catch(() => null)
-    const voices = response?.ok ? ((await response.json().catch(() => null)) as { voices: ServerVoice[] } | null) : null
-    names.value = Object.fromEntries((voices?.voices ?? []).map(({ id, name }) => [id, name]))
-  }
+  const offered = useOfferedVoices()
+  /** Null until the server says which it has. */
+  const voices = computed(() => offered.answer.value?.voices ?? null)
+  const areSilent = ref(false)
 
   /** False when it didn't work. */
   async function change(key: string, how: 'stop' | 'go' | 'take'): Promise<boolean> {
@@ -35,18 +34,19 @@ export function useMadeBooks() {
     return response?.ok ?? false
   }
 
-  void loadNames()
   useIntervalFn(async () => void (failed.value = !(await load())), OFTEN, { immediateCallback: true })
+  useIntervalFn(async () => void (areSilent.value = !(await offered.load())), VOICES_EVERY, { immediateCallback: true })
 
   /** A voice that is no longer offered goes by its id, which is its name in Latin letters. */
-  const nameOf = (voice: string) => names.value[voice] ?? voice.charAt(0).toUpperCase() + voice.slice(1)
-  return { books, failed, isBusy, nameOf, change }
+  const nameOf = (voice: string) => voices.value?.find(({ id }) => id === voice)?.name ?? voice.charAt(0).toUpperCase() + voice.slice(1)
+  return { books, voices, areSilent, failed, isBusy, nameOf, change, reload }
 }
 
-/** Whether there is anything to see on the page. */
+/** Whether there is anything to see or to do on the page. */
 export function useHasMadeBooks() {
   const { answer, load } = useShared()
   const words = useSharedCorrections()
-  useIntervalFn(() => void Promise.all([load(), words.load()]), SELDOM, { immediateCallback: true })
-  return computed(() => !!answer.value?.books.length || !!words.answer.value?.corrections.length)
+  const offered = useOfferedVoices()
+  useIntervalFn(() => void Promise.all([load(), words.load(), offered.load()]), SELDOM, { immediateCallback: true })
+  return computed(() => !!answer.value?.books.length || !!words.answer.value?.corrections.length || !!offered.answer.value?.voices.length)
 }

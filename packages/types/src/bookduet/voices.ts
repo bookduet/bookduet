@@ -43,6 +43,16 @@ export interface MadeBook {
   chapters: { title?: string; sentences: number; made: number }[];
 }
 
+/** Why no voice can read a book of the library: another format than EPUB and FB2, or what is wrong with its file. */
+export type WhyNotMade = "format" | "locked" | "damaged" | "pictures";
+
+/** One chapter of a book that is made. */
+export interface MadeText {
+  /** The app's name for the book, for the words that are corrected in it. */
+  book?: string;
+  sentences: string[];
+}
+
 /** A word that this reader wants to hear said otherwise. */
 export interface WordCorrection {
   id: number;
