@@ -69,7 +69,7 @@ interface Changes {
     /** What changed since [state] was [before]. Null when that can't be told: then everything is read. */
     suspend fun since(before: String): Changed? = null
 
-    /** The [books] that are new or changed, and the [keys] of all there are. */
+    /** The [books] that are new or changed, and the [keys] of all there are: whole only once [books] were read. */
     class Changed(val books: Flow<List<FoundBook>>, val keys: Collection<String>)
 }
 

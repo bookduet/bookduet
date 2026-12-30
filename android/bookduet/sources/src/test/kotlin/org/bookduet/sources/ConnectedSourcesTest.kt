@@ -327,6 +327,28 @@ class ConnectedSourcesTest {
     }
 
     @Test
+    fun `what is new stays when the check breaks off, and nothing is taken for gone`() = runTest {
+        connect("one", answers())
+        one.has = listOf(book("1", "War"), book("2", "Peace"))
+        one.changes = Changing("1")
+        sources.check()
+        now++
+        val broken = flow {
+            emit(listOf(book("3", "Rest")))
+            throw SourceProblem.Unreachable("one", null)
+        }
+        one.changes = Changing("2", Changes.Changed(broken, listOf("3")))
+        sources.check()
+        val books = database.books()
+        assertThat(listOf("War", "Peace", "Rest").map { books.search(it).size }).containsExactly(1, 1, 1)
+        // The next check asks again, as if this one had never been.
+        now++
+        one.changes = Changing("2", Changes.Changed(flowOf(emptyList()), listOf("2", "3")))
+        sources.check()
+        assertThat(listOf("War", "Peace", "Rest").map { books.search(it).size }).containsExactly(0, 1, 1).inOrder()
+    }
+
+    @Test
     fun `a library that is shown again brings its books back`() = runTest {
         val id = connect("one", answers()).id
         suspend fun choose(options: String?, vararg books: FoundBook) {

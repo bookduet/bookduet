@@ -1,6 +1,5 @@
 package org.bookduet.source.bookorbit
 
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -8,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import okhttp3.Headers
@@ -78,26 +78,31 @@ class Bookorbit internal constructor(
         return (listOf("${last ?: 0}") + newest.map { (cards, id) -> "$id ${cards.total}" }).joinToString("\n")
     }
 
-    /** The list is read whole, for what is gone. What is known of a book is asked and written only if it changed. */
+    /**
+     * What changed comes first, and shows before the list is read to its end, for what is gone: of a very large library
+     * that takes minutes. What is known of a book is asked and written only if it changed.
+     */
     override suspend fun since(before: String): Changes.Changed? {
         val last = before.lines().first().toLongOrNull() ?: return null
-        val keys = ConcurrentHashMap.newKeySet<String>()
-        val changed = mutableListOf<Card>()
-        cards().collect { cards ->
-            keys += cards.map { "${it.id}" }
-            changed += cards.filter { (Facts.millis(it.updatedAt) ?: 0) >= last }
+        val shown = libraries.shown()
+        val keys = mutableSetOf<String>()
+        val changed = flow {
+            shown.forEach { library ->
+                emitAll(
+                    cards(library).map { cards -> cards.filter { (Facts.millis(it.updatedAt) ?: 0) >= last } }
+                        .takeWhile { it.isNotEmpty() }.map { it.asFound { _ -> true } }
+                )
+            }
+            shown.forEach { library -> cards(library).collect { cards -> keys += cards.map { "${it.id}" } } }
         }
-        return Changes.Changed(
-            flow { changed.chunked(PageSize).forEach { emit(it.asFound { _ -> true }) } },
-            keys
-        )
+        return Changes.Changed(changed, keys)
     }
 
-    private fun cards(): Flow<List<Card>> = flow {
-        libraries.shown().forEach { library ->
-            emitAll(pages { number -> page(library.id, number, PageSize).let { Some(it.items, it.total) } })
-        }
-    }
+    private fun cards(): Flow<List<Card>> = flow { libraries.shown().forEach { emitAll(cards(it)) } }
+
+    /** Those that changed last come first. */
+    private fun cards(library: Library): Flow<List<Card>> =
+        pages { number -> page(library.id, number, PageSize).let { Some(it.items, it.total) } }
 
     private suspend fun page(library: String, number: Int, size: Int): Cards = web.post(
         "libraries/$library/books",

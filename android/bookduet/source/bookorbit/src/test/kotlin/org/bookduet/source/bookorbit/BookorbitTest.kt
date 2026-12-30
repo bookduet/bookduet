@@ -147,8 +147,34 @@ class BookorbitTest : KindTest() {
         )
         assertThat(source.changes!!.state()).isNotEqualTo(before)
         val changed = source.changes!!.since(before)!!
-        assertThat(changed.keys).containsExactly("1", "5")
         assertThat(changed.books.toList().flatten().map { it.key }).contains("1")
+        assertThat(changed.keys).containsExactly("1", "5")
+    }
+
+    @Test
+    fun `what is new in a very large library shows before its list is read to the end`() = runBlocking<Unit> {
+        answers()
+        server.answer(
+            "GET /books/api/v1/libraries",
+            """[{"id":1,"name":"Books","bookCount":155000},{"id":3,"name":"New","bookCount":1}]"""
+        )
+        server.answerWith { request ->
+            val library = Regex("libraries/(\\d)/books").find(request.target)?.groupValues?.get(1)
+                ?: return@answerWith null
+            val page = Regex(""""page":(\d+)""").find(request.body!!.utf8())!!.groupValues[1].toInt()
+            val items = List(if (library == "1") 200 else 1) {
+                val day = if (page == 0 && it < 2) "26" else "24"
+                """{"id":1${library}0${page * 200 + it},"title":"Книга","updatedAt":"2026-12-${day}T10:00:00.000Z"}"""
+            }
+            // The phone loses its connection on the way.
+            if (page > 9) return@answerWith MockResponse(502)
+            MockResponse(200, body = """{"items":[${items.joinToString(",")}],"total":${items.size * 775}}""")
+        }
+        val changed = open().changes!!.since("${Facts.millis("2026-12-25T10:00:00.000Z")}\n1 155000\n3 1")!!
+        val shown = mutableListOf<String>()
+        val problem = runCatching { changed.books.collect { some -> shown += some.map { it.key } } }.exceptionOrNull()
+        assertThat(shown).containsExactly("1100", "1101", "1300").inOrder()
+        assertThat(problem).isInstanceOf(SourceProblem.Unreachable::class.java)
     }
 
     @Test
