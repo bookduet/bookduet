@@ -4,7 +4,7 @@ import { Compass } from '@lucide/vue'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 
 const { t } = useI18n()
-const TABS = ['bestsellers', 'best', 'authors', 'free'] as const
+const TABS = ['for-you', 'bestsellers', 'best', 'authors', 'free'] as const
 </script>
 
 <template>

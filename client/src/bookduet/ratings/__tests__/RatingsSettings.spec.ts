@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import type { RatingSource, RatingSources } from '@bookorbit/types'
 import { activateI18nLocale, loadLocaleMessages } from '@/i18n'
 import { api } from '@/lib/api'
-import { serverWith } from '../../discover/__tests__/world'
+import { serverWith } from '../../__tests__/world'
 import RatingsSettings from '../RatingsSettings.vue'
 
 const { failure, user } = vi.hoisted(() => ({ failure: vi.fn<(message: string) => void>(), user: { id: 1, isSuperuser: true } }))
@@ -146,7 +146,7 @@ describe('The settings of the ratings', () => {
   })
 
   it('says so when something was not saved', async () => {
-    server.all['sources/audible'] = 500
+    server.all['PUT sources/audible'] = 500
     const page = await open()
     await turn(row(page, 'Audible'))
     expect(failure).toHaveBeenCalledWith("That wasn't saved. Try again.")

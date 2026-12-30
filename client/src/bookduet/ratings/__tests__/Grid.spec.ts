@@ -5,7 +5,7 @@ import type { BookCard } from '@bookorbit/types'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import VirtualBookGrid from '@/features/book/components/VirtualBookGrid.vue'
 import { api } from '@/lib/api'
-import { serverWith } from '../../discover/__tests__/world'
+import { serverWith } from '../../__tests__/world'
 
 const { user } = vi.hoisted(() => ({ user: { id: 500 } }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<object>()), api: vi.fn<typeof api>() }))
@@ -34,7 +34,7 @@ describe('A grid of books with scores', () => {
   })
 
   const open = async (showsRatings = true) => {
-    serverWith({ choice: { showsRatings }, scores: [] })
+    serverWith({ choice: { showsRatings }, 'POST scores': [] })
     const page = mount(VirtualBookGrid, { props: { books: [{ id: 1 } as BookCard], coverSize: 120, gridGap: 12 } })
     await flushPromises()
     return { hasScore: page.find('[data-testid=bookduet-cover-score]').exists(), room: /--book-grid-label-height: (\d+)px/.exec(page.html())?.[1] }

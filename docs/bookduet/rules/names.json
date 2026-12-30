@@ -20,6 +20,14 @@
   {"title": "Re:Zero", "called": "Re:Zero"},
   {"title": "(Untitled)", "called": "(Untitled)"}
  ],
+ "plain": [
+  {"title": "Salt: Book One of the Harbour Series", "series": null, "plain": "Salt"},
+  {"title": "Time of Silence: Hunter 2 – Now a major Netflix show", "series": "The Hunter", "plain": "Time of Silence"},
+  {"title": "Magick: Edgar Bloom Book 3", "series": "Edgar Bloom", "plain": "Magick"},
+  {"title": "Magick: Edgar Bloom Book 3", "series": null, "plain": "Magick: Edgar Bloom Book 3"},
+  {"title": "Harbour 42: Low Water", "series": "Harbour 42", "plain": "Harbour 42: Low Water"},
+  {"title": "Reef: Omnibus Edition", "series": "The Reef Chronicles", "plain": "Reef: Omnibus Edition"}
+ ],
  "searched": [
   {"author": "Arkady and Boris Strugatsky", "searched": "Arkady and Boris Strugatsky"},
   {"author": "Arkady & Boris Strugatsky; A translator", "searched": "Arkady & Boris Strugatsky"},

@@ -1,0 +1,89 @@
+{
+ "days": [
+  {"text": "2025-05-03", "day": "2025-05-03"},
+  {"text": "2025/05/03", "day": "2025-05-03"},
+  {"text": "2025-05-03T21:14:05Z", "day": "2025-05-03"},
+  {"text": "2025-05-03 21:14:05 UTC", "day": "2025-05-03"},
+  {"text": "3.5.2025", "day": "2025-05-03"},
+  {"text": "03/05/2025", "day": "2025-05-03"},
+  {"text": "3/5/25", "day": "2025-05-03"},
+  {"text": "3 May 2025", "day": "2025-05-03"},
+  {"text": "May 3, 2025", "day": "2025-05-03"},
+  {"text": "Saturday, May 3, 2025 9:14:05 PM", "day": "2025-05-03"},
+  {"text": "3 мая 2025 г.", "day": "2025-05-03"},
+  {"text": "Добавлено: суббота, 3 мая 2025 г. в 15:54:52", "day": "2025-05-03"},
+  {"text": "3 mai 2025", "day": "2025-05-03"},
+  {"text": "3. Mai 2025", "day": "2025-05-03"},
+  {"text": "20250503", "day": "2025-05-03"},
+  {"text": "45780", "day": "2025-05-03"},
+  {"text": "45780.5", "day": "2025-05-03"},
+  {"text": "1746306000000", "day": "2025-05-03"},
+  {"text": "1746306000", "day": "2025-05-03"},
+  {"text": "05/13/2025", "day": "2025-05-13"},
+  {"text": "03/05/2025", "monthFirst": true, "day": "2025-03-05"},
+  {"text": "", "day": null},
+  {"text": "soon", "day": null},
+  {"text": "2025", "day": null},
+  {"text": "31.02.2025", "day": null},
+  {"text": "99/99/9999", "day": null},
+  {"text": "0000-00-00", "day": null},
+  {"text": "13/2025", "day": null},
+  {"text": "May", "day": null},
+  {"text": "12", "day": null},
+  {"text": "1.1.0001", "day": null}
+ ],
+ "stars": [
+  {"text": "4", "outOf": 5, "stars": 4},
+  {"text": "8", "outOf": 10, "stars": 4},
+  {"text": "4,25", "outOf": 5, "stars": 4.25},
+  {"text": "7/10", "outOf": 5, "stars": 3.5},
+  {"text": "★★★", "outOf": 5, "stars": 3},
+  {"text": "0", "outOf": 10, "stars": null},
+  {"text": "", "outOf": 10, "stars": null},
+  {"text": "11", "outOf": 10, "stars": null},
+  {"text": "-1", "outOf": 10, "stars": null},
+  {"text": "good", "outOf": 10, "stars": null},
+  {"text": "NaN", "outOf": 10, "stars": null}
+ ],
+ "isbns": [
+  {"text": "978-1-250-31319-5", "isbn": "9781250313195"},
+  {"text": "0-306-40615-2", "isbn": "9780306406157"},
+  {"text": "9.78125E+12", "isbn": null},
+  {"text": "9781250313190", "isbn": null},
+  {"text": "B00ABCDE12", "isbn": null},
+  {"text": "", "isbn": null},
+  {"text": "123", "isbn": null}
+ ],
+ "titles": [
+  {"text": "Harrow the Ninth (The Locked Tomb, #2)", "title": "Harrow the Ninth", "series": "The Locked Tomb", "number": 2},
+  {"text": "Dune (Dune Chronicles Book 1)", "title": "Dune", "series": "Dune Chronicles", "number": 1},
+  {"text": "Dune (Dune Chronicles #1) (Kindle Edition)", "title": "Dune", "series": "Dune Chronicles", "number": 1},
+  {"text": "The Station (The Outposts Book Ten)", "title": "The Station", "series": "The Outposts", "number": 10},
+  {"text": "Идиот (Russian Edition)", "title": "Идиот", "series": null, "number": null},
+  {"text": "Emma (Unabridged)", "title": "Emma", "series": null, "number": null},
+  {"text": "Catch-22 (a novel)", "title": "Catch-22 (a novel)", "series": null, "number": null},
+  {"text": "Two in one (Ships, Books 1-2)", "title": "Two in one (Ships, Books 1-2)", "series": null, "number": null}
+ ],
+ "authors": [
+  {"text": "Christie, Agatha", "author": "Agatha Christie"},
+  {"text": "Достоевский, Федор Михайлович", "author": "Федор Михайлович Достоевский"},
+  {"text": "Neil Gaiman, Terry Pratchett", "author": "Neil Gaiman"},
+  {"text": "Le Guin, Ursula K.", "lastFirst": true, "author": "Ursula K. Le Guin"},
+  {"text": "Ильф, Илья; Петров, Евгений", "author": "Илья Ильф"},
+  {"text": "", "author": ""}
+ ],
+ "same": [
+  {"title": "Анна Каренина", "author": "Толстой, Лев", "same": "анна каренина|лев толстои"},
+  {"title": "Ёлка", "author": "Чехов", "same": "елка|чехов"},
+  {"title": "The O'Brien Book: 2nd", "author": "Charlotte Brontë", "same": "the o brien book 2nd|bronte charlotte"},
+  {"title": "Мар’яна", "author": "", "same": "мар яна"}
+ ],
+ "children": [
+  {"author": "Julia Donaldson", "kinds": [], "isForChildren": true},
+  {"author": "", "kinds": ["Children's eBooks"], "isForChildren": true},
+  {"author": "", "kinds": ["Детские детективы"], "isForChildren": true},
+  {"author": "", "kinds": ["Детектив"], "isForChildren": false},
+  {"author": "Frank Herbert", "kinds": ["Science Fiction", "classics"], "isForChildren": false},
+  {"author": "", "kinds": ["Русские сказки"], "isForChildren": true}
+ ]
+}

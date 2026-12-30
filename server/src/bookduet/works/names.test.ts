@@ -7,6 +7,7 @@ import {
   bareTitle,
   isbnsOf,
   languageOf,
+  plainTitle,
   sameAuthor,
   sameBook,
   searchedBy,
@@ -18,6 +19,7 @@ import {
 /** The phone decides by the same rules, and its tests read the same file. */
 const rules = JSON.parse(readFileSync(join(__dirname, '../../../../docs/bookduet/rules/names.json'), 'utf8')) as {
   called: { title: string; called: string }[];
+  plain: { title: string; series: string | null; plain: string }[];
   searched: { author: string; searched: string }[];
   same: { what: string; books: [string, string][]; answer: string }[];
 };
@@ -54,6 +56,8 @@ describe('names', () => {
   });
 
   it.each(rules.called)('$title is called $called', ({ title, called }) => expect(bareTitle(title)).toBe(called));
+
+  it.each(rules.plain)('$title of $series is $plain', ({ title, series, plain }) => expect(plainTitle(title, series)).toBe(plain));
 
   it('searches for each name once, without what a shop adds', () => {
     const names = [

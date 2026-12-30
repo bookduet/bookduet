@@ -10,7 +10,8 @@ import java.time.ZoneOffset
 import java.util.Locale
 
 // What people and programs write in a cell, made into what it means. Null for what can't be read: a wrong date is
-// worse than none.
+// worse than none. Our server has the same rules in history/files/cells.ts, and docs/bookduet/rules/history.json has
+// what both must answer.
 
 private val Numbers = Regex("(\\d{1,4})[./\\-\\s]+(\\d{1,2})[./\\-\\s]+(\\d{1,4})(?!\\d)")
 private val Words = Regex("\\p{L}+")

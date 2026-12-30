@@ -13,14 +13,14 @@ export interface World extends E2EContext {
   asked: string[];
   /** What each host answers. A test may change it. */
   sites: Record<string, Answer>;
-  ask(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown, token?: string): Promise<{ status: number; body: unknown }>;
+  ask(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, token?: string): Promise<{ status: number; body: unknown }>;
   /** Waits until Open Library's file, or another, is read. */
   fileRead(source: string): Promise<void>;
   close(): Promise<void>;
 }
 
 /** The whole server with an empty BookDuet part, and made-up sites that answer at once. */
-export async function createWorld(options: { realMetadata?: boolean } = {}): Promise<World> {
+export async function createWorld(options: { realMetadata?: boolean; multipart?: boolean } = {}): Promise<World> {
   process.env.BOOK_REQUEST_ENCRYPTION_KEY = randomBytes(32).toString('hex');
   const context = await createE2EContext({ isolateAppData: true, ...options });
   const { app, db, adminToken } = context;
@@ -57,4 +57,18 @@ export async function createWorld(options: { realMetadata?: boolean } = {}): Pro
 async function empty(db: E2EContext['db']): Promise<void> {
   const { rows } = await db.execute<{ name: string }>(sql`select tablename as name from pg_tables where schemaname = 'bookduet_own'`);
   await db.execute(sql.raw(`truncate ${rows.map((row) => `bookduet_own.${row.name}`).join(', ')} restart identity`));
+}
+
+/** Sends a file as a browser does. */
+export async function sendFile(world: World, path: string, name: string, content: string | Buffer, token = world.adminToken) {
+  const form = new FormData();
+  form.set('file', new File([new Uint8Array(Buffer.from(content))], name));
+  const sent = new Response(form);
+  const answer = await world.app.inject({
+    method: 'POST',
+    url: `/api/v1/bookduet/${path}`,
+    headers: { authorization: `Bearer ${token}`, 'content-type': sent.headers.get('content-type')! },
+    payload: Buffer.from(await sent.arrayBuffer()),
+  });
+  return { status: answer.statusCode, body: JSON.parse(answer.body) as unknown };
 }

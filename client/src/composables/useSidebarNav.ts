@@ -6,6 +6,7 @@ import {
   AudioLines,
   BarChart3,
   BookPlus,
+  ChartNoAxesColumn,
   Compass,
   FolderInput,
   Highlighter,
@@ -15,6 +16,7 @@ import {
   Newspaper,
   PackageOpen,
   Shapes,
+  SlidersHorizontal,
   Trophy,
   Users,
   Wrench,
@@ -137,7 +139,10 @@ function routeNameStartsWith(route: RouteLocationNormalizedLoaded, prefix: strin
 /** Tags share the Genres row: the index switches between the two. */
 const GENRE_ROUTE_NAMES = new Set(['genres', 'genre-detail', 'tags', 'tag-detail'])
 
+const TASTE_ROUTE_NAMES = new Set(['bookduet-taste', 'bookduet-kept-out', 'bookduet-bring', 'bookduet-history', 'bookduet-history-done'])
+
 const DISCOVER_ROUTE_NAMES = new Set([
+  'bookduet-for-you',
   'bookduet-bestsellers',
   'bookduet-best',
   'bookduet-authors',
@@ -177,6 +182,22 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     zone: 'primary',
     to: { name: 'bookduet-discover' },
     isActive: (route) => typeof route.name === 'string' && DISCOVER_ROUTE_NAMES.has(route.name),
+  },
+  {
+    id: 'bookduet-reading',
+    labelKey: 'bookduet.reading.title',
+    icon: ChartNoAxesColumn,
+    zone: 'reading',
+    to: { name: 'bookduet-reading' },
+    isActive: (route) => routeNameStartsWith(route, 'bookduet-reading'),
+  },
+  {
+    id: 'bookduet-taste',
+    labelKey: 'bookduet.taste.title',
+    icon: SlidersHorizontal,
+    zone: 'reading',
+    to: { name: 'bookduet-taste' },
+    isActive: (route) => typeof route.name === 'string' && TASTE_ROUTE_NAMES.has(route.name),
   },
   {
     id: 'statistics',

@@ -1,8 +1,9 @@
-import type { BookMark, DropHow, DropReason } from '@bookorbit/types';
+import type { BookMark, DropHow, DropReason, Liking } from '@bookorbit/types';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  date,
   doublePrecision,
   index,
   integer,
@@ -425,3 +426,78 @@ export const corrections = bookduet.table(
   },
   (t) => [uniqueIndex('corrections_word').on(t.userId, t.book, t.word)],
 );
+
+/** The reading histories that were brought here. Books said by hand are one too, of the format "said". */
+export const histories = bookduet.table(
+  'histories',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id').notNull(),
+    format: text('format').notNull(),
+    name: text('name').notNull(),
+    buys: boolean('buys').notNull().default(false),
+    at: at('at').notNull(),
+    /** Whether the reader has said what counts. Nothing of it counts before. */
+    done: boolean('done').notNull().default(false),
+  },
+  (t) => [index('histories_user_idx').on(t.userId)],
+);
+
+/** A book of a history. What `history/past.ts` says of its fields goes for these too. */
+export const pastBooks = bookduet.table(
+  'past_books',
+  {
+    id: serial('id').primaryKey(),
+    historyId: integer('history_id')
+      .notNull()
+      .references(() => histories.id, { onDelete: 'cascade' }),
+    same: text('same').notNull(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    isbn: text('isbn'),
+    series: text('series'),
+    genres: words('genres'),
+    startedOn: date('started_on', { mode: 'string' }),
+    finishedOn: date('finished_on', { mode: 'string' }),
+    finished: boolean('finished').notNull(),
+    opened: boolean('opened').notNull(),
+    stars: real('stars'),
+    minutes: integer('minutes'),
+    forChildren: boolean('for_children').notNull(),
+    /** Whether it shapes suggestions and is in the statistics. */
+    counts: boolean('counts').notNull(),
+    /** Stays as it was when the work turns out to be another. None for a book whose title says nothing. */
+    workId: integer('work_id').references(() => works.id, { onDelete: 'set null' }),
+    /** The work it may be, until the reader has said so. */
+    maybeId: integer('maybe_id').references(() => works.id, { onDelete: 'set null' }),
+    /** The reader said which it is, or that they don't care. */
+    settled: boolean('settled').notNull().default(false),
+  },
+  (t) => [uniqueIndex('past_books_same').on(t.historyId, t.same), index('past_books_work_idx').on(t.workId)],
+);
+
+/** When those were read and heard. Moments are in milliseconds since 1970, and `millis` is without the pauses. */
+export const pastSittings = bookduet.table(
+  'past_sittings',
+  {
+    pastId: integer('past_id')
+      .notNull()
+      .references(() => pastBooks.id, { onDelete: 'cascade' }),
+    heard: boolean('heard').notNull(),
+    startedAt: bigint('started_at', { mode: 'number' }).notNull(),
+    endedAt: bigint('ended_at', { mode: 'number' }).notNull(),
+    millis: integer('millis').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pastId, t.heard, t.startedAt] })],
+);
+
+/** What a reader said they like. Without a row they said nothing. */
+export const tastes = bookduet.table('tastes', {
+  userId: integer('user_id').primaryKey(),
+  /** In their own words, in any language. */
+  words: text('words').notNull().default(''),
+  likes: jsonb('likes').$type<Liking[]>().notNull().default([]),
+  never: jsonb('never').$type<Liking[]>().notNull().default([]),
+  /** From 0, not at all, to 3, above all. */
+  popular: smallint('popular').notNull().default(2),
+});

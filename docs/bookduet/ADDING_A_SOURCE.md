@@ -10,7 +10,7 @@
 | Ratings, readers, bestsellers or prices              | Info     | `server/src/bookduet/info/sources/<name>`         |
 | Ratings, but in your own repository                  | none     | A web service, see [BUILDING_METADATA_PROVIDERS.md](../BUILDING_METADATA_PROVIDERS.md) |
 | Ratings without a server, from a site that lets phones ask | Rating | `android/bookduet/rating/<name>`, besides the one on the server |
-| A reading history file                               | History  | `android/bookduet/history/<name>`                 |
+| A reading history file                               | History  | `android/bookduet/history/<name>`, and a file in `server/src/bookduet/history/formats/` |
 
 One site can be two kinds. Write two; they don't know each other.
 
@@ -67,6 +67,8 @@ Only for phones without a server, and only one that lets programs in, needs no k
 ## A history format
 
 Same steps in `history/<name>`, with the contract `HistoryFormat` in [library](../../android/bookduet/library/src/main/kotlin/org/bookduet/library/history/). Beside it are the parts that read tables in any encoding, days, ratings and files in a zip: use those, because a file from outside can be broken or made to harm.
+
+The server reads the same files for the website: one file in `formats/` with its own `HistoryFormat`, listed in `formats.ts`, under the same `id`. What both must read alike goes into [history.json](rules/history.json).
 
 A service that readers sign in to gives an `Account`. It lets them in on its own page through `SignIn`; the app keeps the key, renews it and hands it to our server.
 

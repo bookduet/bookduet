@@ -1,10 +1,9 @@
-import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { enableAutoUnmount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import type { BestsellerList, BookPage } from '@bookorbit/types'
-import { activateI18nLocale, loadLocaleMessages } from '@/i18n'
 import { api } from '@/lib/api'
-import { openAt, serverWith, shown } from './world'
+import { choices, inEnglish, openAt, pick, press, serverWith, settled, shown, texts } from '../../__tests__/world'
 
 const { failure, user } = vi.hoisted(() => ({ failure: vi.fn<(message: string) => void>(), user: { id: 0 } }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<object>()), api: vi.fn<typeof api>() }))
@@ -24,28 +23,12 @@ const list = (id: string, name: string, books: BestsellerList['books'], audio = 
   books,
 })
 
-const texts = (page: VueWrapper, selector: string) => page.findAll(selector).map((one) => one.text())
-const choices = (page: VueWrapper, label: string) => texts(page, `select[aria-label="${label}"] option`)
-const pick = async (page: VueWrapper, label: string, value: string) => {
-  await page.get(`select[aria-label="${label}"]`).setValue(value)
-  await flushPromises()
-}
-const press = async (page: VueWrapper, name: string) => {
-  const found = page.findAll('button').find((one) => one.text() === name)
-  if (!found) throw new Error(`There is no "${name}" among ${texts(page, 'button').join(', ')}`)
-  await found.trigger('click')
-  await flushPromises()
-}
-
 enableAutoUnmount(afterEach)
 
 beforeEach(async () => {
-  localStorage.clear()
-  window.dispatchEvent(new StorageEvent('storage', { storageArea: localStorage }))
   failure.mockClear()
   user.id++
-  await loadLocaleMessages('en')
-  activateI18nLocale('en')
+  await inEnglish()
 })
 
 describe('The bestsellers', () => {
@@ -70,11 +53,10 @@ describe('The bestsellers', () => {
   })
   const rows = (page: VueWrapper) => texts(page, 'tbody tr td:nth-child(3) a')
 
-  it('has a tab for each kind and begins with the bestsellers', async () => {
+  it('has its tab among the others', async () => {
     serverWith(answers())
-    const { page, router } = await openAt('/discover')
-    expect(router.currentRoute.value.name).toBe('bookduet-bestsellers')
-    expect(texts(page, 'nav a')).toEqual(['Bestsellers', 'Best rated', 'Authors', 'Free books'])
+    const { page } = await openAt('/discover/bestsellers')
+    expect(texts(page, 'nav a')).toEqual(['For you', 'Bestsellers', 'Best rated', 'Authors', 'Free books'])
     expect(page.get('nav a[aria-current="page"]').text()).toBe('Bestsellers')
   })
 
@@ -294,8 +276,7 @@ describe('The authors', () => {
     expect(asked.at(-1)).toBe('authors?mine=true')
 
     await page.get('ol a').trigger('click')
-    await vi.dynamicImportSettled()
-    await flushPromises()
+    await settled()
     expect(router.currentRoute.value.path).toBe('/discover/author/Frank%20Herbert')
     expect(asked.at(-1)).toBe('author?name=Frank%20Herbert')
     expect(page.text()).toContain('Dune')
@@ -344,6 +325,16 @@ describe('A book one does not have', () => {
     expect(section.text()).toContain('A lone astronaut wakes up on a ship.')
   })
 
+  it('says why it is one for the reader, when it is', async () => {
+    const { all, asked } = serverWith({ ...answers, [`taste/why/${encodeURIComponent(book.key)}`]: { because: ['Dune', 'Wool'] } })
+    const { page } = await open()
+    expect(asked).toContain(`taste/why/${encodeURIComponent(book.key)}?language=en`)
+    expect(page.text()).toContain('Because you liked Dune and Wool')
+    page.unmount()
+    all[`taste/why/${encodeURIComponent(book.key)}`] = {}
+    expect((await open()).page.text()).not.toMatch(/you like/i)
+  })
+
   it('says what each site gives, in its numbers and on our scale', async () => {
     serverWith(answers)
     const { page } = await open()
@@ -385,7 +376,7 @@ describe('A book one does not have', () => {
   })
 
   it('takes what the reader says of it, and takes it back', async () => {
-    const { sent, all } = serverWith({ ...answers, [`${at}/mark`]: {} })
+    const { sent, all } = serverWith(answers)
     const { page } = await open()
     const pressed = () => texts(page, '[aria-label=Yours] [aria-pressed=true]')
     expect(texts(page, '[aria-label=Yours] button')).toEqual(['Want to read', 'Already read', 'Not for me'])
@@ -400,7 +391,7 @@ describe('A book one does not have', () => {
       [`${at}/mark`, 'PUT', { mark: 'Never' }],
       [`${at}/mark`, 'PUT', { mark: null }],
     ])
-    all[`${at}/mark`] = 500
+    all[`PUT ${at}/mark`] = 500
     await press(page, 'Already read')
     expect(pressed()).toEqual([])
     expect(failure).toHaveBeenCalledWith("That wasn't saved. Try again.")

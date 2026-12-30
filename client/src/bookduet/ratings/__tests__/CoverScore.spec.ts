@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, h } from 'vue'
 import { activateI18nLocale, loadLocaleMessages } from '@/i18n'
 import { api } from '@/lib/api'
-import { serverWith } from '../../discover/__tests__/world'
+import { serverWith } from '../../__tests__/world'
 import CoverScore from '../CoverScore.vue'
 import LibraryRatings from '../LibraryRatings.vue'
 import { forgetLibraryScores } from '../useLibraryScore'
@@ -31,7 +31,7 @@ afterEach(() => vi.useRealTimers())
 
 describe('The score under a cover', () => {
   it('is asked for together with the others, and once', async () => {
-    const { sent } = serverWith({ scores })
+    const { sent } = serverWith({ 'POST scores': scores })
     const page = covers([1, 2])
     await settle()
     expect(sent).toEqual([{ path: 'scores', method: 'POST', body: { bookIds: [1, 2] } }])
@@ -45,7 +45,7 @@ describe('The score under a cover', () => {
   })
 
   it('is not asked for once its cover has scrolled by', async () => {
-    const { sent } = serverWith({ scores })
+    const { sent } = serverWith({ 'POST scores': scores })
     const page = covers([1])
     await flushPromises()
     page.unmount()
@@ -54,7 +54,7 @@ describe('The score under a cover', () => {
   })
 
   it('is not there when ratings are off', async () => {
-    const { sent } = serverWith({ scores, choice: { showsRatings: false } })
+    const { sent } = serverWith({ 'POST scores': scores, choice: { showsRatings: false } })
     const page = covers([1])
     await settle()
     expect(page.find('[data-testid=bookduet-cover-score]').exists()).toBe(false)

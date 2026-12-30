@@ -141,7 +141,15 @@ function resolveLegacyIntegrationRoute(tab: unknown): string | null {
   }
 }
 
-const discoverTab = (tab: string) => ({ titleRow: true, title: () => t(`bookduet.discover.tabs.${tab}`) })
+const ourPage = (title: string) => ({ titleRow: true, title: () => t(`bookduet.${title}`) })
+const discoverTab = (tab: string) => ourPage(`discover.tabs.${tab}`)
+const readingTab = (span: string) => ({
+  path: span,
+  name: `bookduet-reading-${span}`,
+  component: () => import('@/bookduet/reading/StatsTab.vue'),
+  props: { span },
+  meta: ourPage('reading.title'),
+})
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -603,9 +611,10 @@ export const routes: RouteRecordRaw[] = [
         path: '/discover',
         name: 'bookduet-discover',
         component: () => import('@/bookduet/discover/DiscoverPage.vue'),
-        redirect: { name: 'bookduet-bestsellers' },
+        redirect: { name: 'bookduet-for-you' },
         meta: { titleRow: true, title: () => t('bookduet.discover.title') },
         children: [
+          { path: 'for-you', name: 'bookduet-for-you', component: () => import('@/bookduet/discover/ForYouTab.vue'), meta: discoverTab('for-you') },
           {
             path: 'bestsellers',
             name: 'bookduet-bestsellers',
@@ -636,6 +645,44 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/bookduet/discover/UnownedBookPage.vue'),
         props: (route) => ({ bookKey: route.params.key }),
         meta: { titleRow: true, title: () => t('bookduet.discover.title') },
+      },
+      {
+        path: '/my-reading',
+        name: 'bookduet-reading',
+        component: () => import('@/bookduet/reading/ReadingPage.vue'),
+        redirect: { name: 'bookduet-reading-year' },
+        meta: ourPage('reading.title'),
+        children: [
+          ...['week', 'month', 'year', 'all'].map(readingTab),
+          {
+            path: 'finished',
+            name: 'bookduet-reading-finished',
+            component: () => import('@/bookduet/reading/FinishedTab.vue'),
+            meta: ourPage('reading.tabs.finished'),
+          },
+        ],
+      },
+      { path: '/my-taste', name: 'bookduet-taste', component: () => import('@/bookduet/taste/TastePage.vue'), meta: ourPage('taste.title') },
+      {
+        path: '/my-taste/not-mine',
+        name: 'bookduet-kept-out',
+        component: () => import('@/bookduet/taste/KeptOutPage.vue'),
+        meta: ourPage('taste.notMine'),
+      },
+      { path: '/my-history', name: 'bookduet-bring', component: () => import('@/bookduet/history/BringPage.vue'), meta: ourPage('history.title') },
+      {
+        path: '/my-history/:id(\\d+)',
+        name: 'bookduet-history',
+        component: () => import('@/bookduet/history/ChoosePage.vue'),
+        props: true,
+        meta: ourPage('history.title'),
+      },
+      {
+        path: '/my-history/:id(\\d+)/done',
+        name: 'bookduet-history-done',
+        component: () => import('@/bookduet/history/DonePage.vue'),
+        props: true,
+        meta: ourPage('history.done.title'),
       },
       {
         path: '/drop',

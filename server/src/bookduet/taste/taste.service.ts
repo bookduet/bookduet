@@ -6,6 +6,7 @@ import { said, type KnownBook, type Row, type Suggestions } from '../advice/mess
 import type { Used } from '../info/choices.service';
 import { answers, InfoService } from '../info/info.service';
 import { CAUTION, scoreOf, stepsOf } from '../score/score';
+import type { Owned } from '../shelf/owned';
 import { genreOf } from '../works/genres';
 import { authorKey, languageOf, plainWords, sameAuthor, titleKey, titlesAlike } from '../works/names';
 import type { Work } from '../works/work';
@@ -37,6 +38,14 @@ interface Named {
 /** A book of the reader: which work it is, and what their app says of it. */
 type Own = Omit<PastDto, 'book'> & { work: Work; called: Asked };
 
+/** The app asks without these. */
+export interface Wish {
+  /** Only from the libraries that the reader sees. */
+  within?: { owned: Owned; has: (ids: readonly number[]) => Promise<ReadonlySet<number>> };
+  /** Of the genres' names. */
+  language?: string;
+}
+
 /** Suggests books from what the app tells of the reader's taste. Nothing of that is kept here. */
 @Injectable()
 export class TasteService {
@@ -49,7 +58,11 @@ export class TasteService {
     private readonly repository: TasteRepository,
   ) {}
 
-  async suggestions(userId: number, asked: SuggestionsAskedDto): Promise<Suggestions> {
+  async suggestions(
+    userId: number,
+    asked: Omit<SuggestionsAskedDto, 'country'> & { country?: string },
+    { within, language }: Wish = {},
+  ): Promise<Suggestions> {
     const { taste: told, country, among } = asked;
     const languages = [...new Set(asked.languages.flatMap((each) => languageOf(each) ?? []))];
     const used = await this.info.usedBy(userId, country);
@@ -78,9 +91,9 @@ export class TasteService {
 
     const { works, listed } = own
       ? { works: own.map(({ work }) => work), listed: undefined }
-      : await this.pool(tasteFrom(await books(known)), usual, used, languages, read);
+      : await this.pool(tasteFrom(await books(known)), { usual, used, languages, read, within });
     // The next volume may be one the reader doesn't have. Then a later one isn't.
-    const missing = own ? await this.volumesOf(works, read) : [];
+    const missing = own || within ? await this.volumesOf(works, read) : [];
     // Those of the reader last: by now they know what is like them.
     const all = await books([...works, ...missing, ...known], listed);
     const gone = past.filter((each) => !own || isRead(each)).map(({ work }) => all.get(work.id)!);
@@ -100,9 +113,10 @@ export class TasteService {
         .map(({ work }) => all.get(work.id)!)
         .filter(wanted({ gone: [], hidden, never, languages: [] })),
       readAt: new Map(past.map(({ work, at }) => [work.id, at ?? 0])),
-      own: !!own,
+      own: !!own || !!within,
+      language,
     });
-    const shown = await this.shown(rows, used, languages);
+    const shown = await this.shown(rows, used, languages, language);
     void this.advice.later([...new Set([...known, ...works.filter((work) => own || shown.ids.has(work.id))])], used);
     return { rows: shown.rows, ...(written.likes.length > 0 ? { genres: written.likes } : {}) };
   }
@@ -133,14 +147,22 @@ export class TasteService {
   /** Where to look for books: in the genres and by the authors the reader likes, among those like what they liked, and in the lists. */
   private async pool(
     taste: Taste<Book>,
-    usual: ReadonlyMap<string, number>,
-    used: readonly Used[],
-    languages: readonly string[],
-    read: readonly Work[],
+    {
+      usual,
+      used,
+      languages,
+      read,
+      within,
+    }: Pick<Wish, 'within'> & {
+      usual: ReadonlyMap<string, number>;
+      used: readonly Used[];
+      languages: readonly string[];
+      read: readonly Work[];
+    },
   ) {
     const counted = countedOf(used);
     const best = (genre: string | null, order: 'loved' | 'gems' = 'loved') =>
-      this.advice.bestOf(counted, { order, genre, languages, atLeast: 0, audio: false, skip: 0 });
+      this.advice.bestOf(counted, { order, genre, languages, atLeast: 0, audio: false, skip: 0, owned: within?.owned });
     const liked = likedGenres(taste, usual).slice(0, FROM_GENRES);
     const genres = liked.length > 0 ? liked : usualGenres(usual);
     // Who wants fewer popular books gets to see those that few people know.
@@ -160,7 +182,9 @@ export class TasteService {
     const ids = new Set([...byGenre.flatMap((list) => list.ids), ...alike.flat(), ...known, ...listed]);
     const works = [...(await this.works.inOrder([...ids])), ...byAuthors];
     // The volume that comes next may not be among them.
-    return { works: [...works, ...(await this.volumesOf([...works, ...read], read))], listed };
+    const all = [...works, ...(await this.volumesOf([...works, ...read], read))];
+    const there = within && (await within.has(all.map(({ id }) => id)));
+    return { works: there ? all.filter(({ id }) => there.has(id)) : all, listed };
   }
 
   /** Volumes of the series these works are in, first those nearest to the last one that was read. */
@@ -215,7 +239,7 @@ export class TasteService {
     );
   }
 
-  private async shown(planned: readonly Planned[], used: readonly Used[], languages: readonly string[]) {
+  private async shown(planned: readonly Planned[], used: readonly Used[], languages: readonly string[], language?: string) {
     const books = [...new Map(planned.flatMap((row) => row.books.map(({ book }) => [book.id, book]))).values()];
     const known = await this.advice.known(
       books.map(({ work }) => work),
@@ -228,7 +252,7 @@ export class TasteService {
       rows: planned.map((row): Row => ({
         ...row,
         books: row.books.map((each) => {
-          const [because, themes] = [becauseIn(row, each), themesIn(each)];
+          const [because, themes] = [becauseIn(row, each), themesIn(each, language)];
           return said<KnownBook>({ ...shown.get(each.book.id)!, because: orNothing(because), themes: orNothing(themes) });
         }),
       })),

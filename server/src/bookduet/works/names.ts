@@ -237,6 +237,24 @@ export function bareTitle(title: string): string {
   return apart(title, mayDescribe).bare;
 }
 
+/**
+ * The title without what a shop adds to it, as long as nobody could take it for another book then. A number is no doubt
+ * when it comes with the name of the series.
+ */
+export function plainTitle(title: string, series: string | null = null): string {
+  const name = series ? withoutPlaceIn(title, series) : title;
+  const bare = bareTitle(name);
+  return titlesAlike(name, bare) === 'sure' ? bare : name;
+}
+
+/** "Time of Silence" for "Time of Silence: Hunter 2" and "The Hunter". */
+function withoutPlaceIn(title: string, series: string): string {
+  const name = series.replace(/^the\s+|\s+(?:series|saga|trilogy)$/gi, '').replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  if (!name) return title;
+  const place = String.raw`(?:the\s+)?${name},?\s+(?:(?:${VOLUME})\s+)?(?:${NUMBER})`;
+  return title.replace(new RegExp(String.raw`(?<=\S)(?:\s*:|\s+[-–—])\s+${place}(?=$|\s+[-–—(])`, 'giu'), '');
+}
+
 /** One author finds more than several. "Аркадий и Борис Стругацкие" stay together, as the first alone has no surname. */
 function searchedAuthor(author: string): string {
   const [together] = author.split(/\s*[;/]/);

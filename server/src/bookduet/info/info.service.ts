@@ -6,7 +6,7 @@ import { plainWords } from '../works/names';
 import type { Work } from '../works/work';
 import { WorksService } from '../works/works.service';
 import { ChoicesService, type Change, type Used } from './choices.service';
-import { SiteProblem, type Found, type FoundOffer, type InfoSource, type Search, type Wanted } from './info-source';
+import { SiteProblem, type Ask, type Found, type FoundOffer, type InfoSource, type Search, type Wanted } from './info-source';
 import { InfoSources } from './info-sources';
 import { InfoRepository, type Fact, type FactNarration, type List } from './info.repository';
 import { keyed, Sites } from './sites';
@@ -51,6 +51,12 @@ export class InfoService {
   async usedBy(userId: number, country?: string | null, isHome = true): Promise<Used[]> {
     this.readFiles();
     return this.choices.of(userId, country, isHome);
+  }
+
+  /** The way to one site, at its pace, for a reader who waits. Null when there is no such site. */
+  siteFor(id: string, used: readonly Used[]): Ask | null {
+    const site = used.find(({ source }) => source.id === id);
+    return site ? this.sites.ask(site.source, { country: site.country, token: site.token, urgent: true }) : null;
   }
 
   /** Only for who has none: the reader's app knows better than their browser. */

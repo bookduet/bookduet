@@ -1,5 +1,5 @@
 import type { Row } from '../advice/messages';
-import { genreName } from '../works/genres';
+import { genreName, VAGUE } from '../works/genres';
 import { keyOf, type Work } from '../works/work';
 import { worthOf } from '../score/score';
 import { forTheirAge, Leaning, popularEnough, suggest, varied, type Choice, type Liked, type Reason, type Suggested, type Taste } from './mix';
@@ -25,6 +25,8 @@ export interface Shelf {
   readAt: ReadonlyMap<number, number>;
   /** Whether the choices are the reader's own. Then a short row is better than none. */
   own: boolean;
+  /** Of the genres' names. */
+  language?: string;
 }
 
 const MOST_SHOWN = 20;
@@ -37,11 +39,9 @@ const MOST_REASONS = 2;
 const LOVED = 2;
 /** What can be read or heard in an evening. */
 const SHORT = { pages: 160, minutes: 240 };
-/** Nearly every novel is that, so it is no name for a row and no reason. */
-const VAGUE = 'fiction';
 
 export function rowsOf(shelf: Shelf): Planned[] {
-  const { taste, usual, waiting, own } = shelf;
+  const { taste, usual, waiting, own, language } = shelf;
   const choices = forTheirAge(taste, shelf.choices);
   const ranked = suggest(taste, choices, usual);
   const enough = (from: readonly Suggested<Book>[]) => popularEnough(from, taste.popular);
@@ -67,10 +67,10 @@ export function rowsOf(shelf: Shelf): Planned[] {
       'LovedInGenres',
       popularEnough(loved, Math.max(taste.popular, LOVED)),
       undefined,
-      liked.length > 0 ? LIST.format(genres.map(named)) : undefined,
+      liked.length > 0 ? new Intl.ListFormat(language ?? 'en').format(genres.map((genre) => named(genre, language))) : undefined,
     ),
     ...genres.flatMap((genre) =>
-      row(`genre:${genre}`, 'Genre', enough(ranked.filter(({ book }) => book.genres.includes(genre))), undefined, genreName(genre)),
+      row(`genre:${genre}`, 'Genre', enough(ranked.filter(({ book }) => book.genres.includes(genre))), undefined, genreName(genre, language)),
     ),
     ...row('audio', 'NowAsAudio', heard, 1),
     ...row('new', 'NewByAuthors', ranked.filter(isNew), 1),
@@ -101,11 +101,11 @@ export function becauseIn({ kind, about }: Pick<Row, 'kind' | 'about'>, { book, 
   return [...new Set((exact.length > 0 ? exact : reasons).map(said))].slice(0, MOST_REASONS);
 }
 
-export function themesIn({ book, shared }: Suggested<Book>): string[] {
+export function themesIn({ book, shared }: Suggested<Book>, language?: string): string[] {
   return shared
     .filter((each) => each !== VAGUE)
     .slice(0, MOST_REASONS)
-    .map((each) => (book.themes.includes(each) ? each.toLowerCase() : named(each)));
+    .map((each) => (book.themes.includes(each) ? each.toLowerCase() : named(each, language)));
 }
 
 /** For the last books the reader liked: what is by the same author, what readers of it liked too, and what is of its kind. */
@@ -142,5 +142,4 @@ const isShort = ({ pages, minutes }: Work) => (pages ? pages <= SHORT.pages : !!
 const sharesOf = (book: Book, genres: readonly string[]) => book.genres.filter((genre) => genres.includes(genre));
 const titleOf = (book: Book) => book.called?.title ?? book.work.title;
 /** The app puts these into sentences of its own. */
-const named = (genre: string) => genreName(genre).toLowerCase();
-const LIST = new Intl.ListFormat('en');
+const named = (genre: string, language?: string) => genreName(genre, language).toLowerCase();

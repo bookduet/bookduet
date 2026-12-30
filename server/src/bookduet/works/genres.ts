@@ -100,6 +100,12 @@ export function genreName(id: string, language?: string | null): string {
   return (language === 'ru' ? genre?.ru : genre?.en) ?? id;
 }
 
+/** Nearly every novel is that, so it says little of a book. */
+export const VAGUE = 'fiction';
+
+/** What a book is above all. */
+export const mainGenre = (genres: readonly string[]): string | undefined => genres.find((genre) => genre !== VAGUE) ?? genres[0];
+
 export const CHILDREN = 'children';
 /** Of the books for children, grown-ups read these too. */
 const FOR_ALL = ['young-adult', 'classics'];

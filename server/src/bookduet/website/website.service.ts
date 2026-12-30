@@ -18,8 +18,8 @@ import type {
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import { AdviceService, countedOf, marksOf, type BestAsked } from '../advice/advice.service';
-import type { KnownBook, ScoreDetails } from '../advice/messages';
-import type { Change, Used } from '../info/choices.service';
+import type { ScoreDetails } from '../advice/messages';
+import type { Change } from '../info/choices.service';
 import { InfoService } from '../info/info.service';
 import { LibraryService } from '../library/library.service';
 import { scoreOf, worthOf } from '../score/score';
@@ -27,6 +27,7 @@ import { ShelfService } from '../shelf/shelf.service';
 import { genreName, genreOf, GENRE_IDS } from '../works/genres';
 import { idOf, keyOf, type Work } from '../works/work';
 import { WorksService } from '../works/works.service';
+import { ShownService } from './shown.service';
 import { WebsiteRepository } from './website.repository';
 
 export interface BestWanted extends BestAsked {
@@ -46,6 +47,7 @@ export class WebsiteService {
     private readonly info: InfoService,
     private readonly works: WorksService,
     private readonly shelf: ShelfService,
+    private readonly shown: ShownService,
     private readonly library: LibraryService,
     private readonly repository: WebsiteRepository,
   ) {}
@@ -54,7 +56,7 @@ export class WebsiteService {
     // Who looks at the shops of another country still has the scores of their own.
     const [there, used] = await Promise.all([this.info.usedBy(user.id, country, false), this.info.usedBy(user.id)]);
     const { charts, isAll } = await this.advice.charts(there, used);
-    const shown = await this.shown(
+    const shown = await this.shown.books(
       user,
       charts.flatMap(({ list }) => list.books),
     );
@@ -80,7 +82,7 @@ export class WebsiteService {
     const owned = mine ? await this.shelf.owned(user) : undefined;
     const wish = { order, genre, languages, atLeast, audio, skip, above, owned, givenBy };
     const { ids, count } = await this.advice.bestOf(countedOf(used), wish);
-    return { books: await this.shownOf(user, await this.works.inOrder(ids), used, languages), count };
+    return { books: await this.shown.of(user, await this.works.inOrder(ids), used, languages), count };
   }
 
   async authors(user: RequestUser, asked: string | undefined, languages: readonly string[], mine: boolean): Promise<BestAuthors> {
@@ -93,7 +95,7 @@ export class WebsiteService {
   /** The best of an author come first. */
   async author(user: RequestUser, name: string): Promise<{ name: string; books: ShownBook[] }> {
     const { books } = await this.advice.author(user.id, name);
-    const shown = await this.shown(user, books);
+    const shown = await this.shown.books(user, books);
     return { name, books: [...shown.values()].sort((a, b) => worthIn(b) - worthIn(a)) };
   }
 
@@ -101,9 +103,9 @@ export class WebsiteService {
     const about = await this.advice.about(user.id, askedOf(await this.seen(user, key)));
     const [work, used] = await Promise.all([this.workOf(about.key), this.info.usedBy(user.id)]);
     const [[book], details, alike] = await Promise.all([
-      this.shownOf(user, [work], used, []),
+      this.shown.of(user, [work], used, []),
       this.advice.details(work, used),
-      this.shown(user, about.alike),
+      this.shown.books(user, about.alike),
     ]);
     const genres = work.genres.map((id) => ({ id, name: genreName(id, work.language) }));
     return { book, text: about.text, genres, pages: about.pages, ratings: details && ratingsIn(details), alike: [...alike.values()] };
@@ -211,23 +213,6 @@ export class WebsiteService {
     if (showsRatings !== undefined) await this.repository.choose(userId, { showsRatings });
   }
 
-  private async shownOf(user: RequestUser, works: readonly Work[], used: readonly Used[], languages: readonly string[]): Promise<ShownBook[]> {
-    const shown = await this.shown(user, await this.advice.known(works, used, languages), works);
-    return [...shown.values()];
-  }
-
-  /** By their keys, in the same order. */
-  private async shown(user: RequestUser, books: readonly KnownBook[], known?: readonly Work[]): Promise<Map<string, ShownBook>> {
-    const ids = books.flatMap((book) => idOf(book.key) ?? []);
-    const [works, shelf] = await Promise.all([known ? new Map(known.map((work) => [work.id, work])) : this.works.get(ids), this.shelf.of(user, ids)]);
-    return new Map(
-      books.map((book) => {
-        const id = idOf(book.key)!;
-        return [book.key, { ...plain(book), genres: works.get(id)?.genres ?? [], ...shelf.get(id) }];
-      }),
-    );
-  }
-
   private async workOf(key: string): Promise<Work> {
     const id = idOf(key);
     const work = id === null ? undefined : (await this.works.get([id])).get(id);
@@ -245,10 +230,5 @@ export class WebsiteService {
 
 const askedOf = ({ id, title, author, language }: Work) => ({ key: keyOf(id), title, author, language });
 const ratingsIn = ({ score, ratings, sources }: ScoreDetails): BookRatings => ({ score, ratings, sources });
-
-/** Without what the app finds the reader's own by, and what only its rows tell. */
-function plain({ key, title, author, series, number, language, year, cover, score, ratings, audio, minutes }: KnownBook) {
-  return { key, title, author, series, number, language, year, cover, score, ratings, audio, minutes };
-}
 
 const worthIn = ({ score, ratings }: ShownBook) => (score && ratings ? worthOf({ score, ratings }) : 0);

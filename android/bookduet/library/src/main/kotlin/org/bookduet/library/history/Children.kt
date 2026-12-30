@@ -3,14 +3,17 @@ package org.bookduet.library.history
 import org.bookduet.sources.Genre
 import org.bookduet.store.plainText
 
+// Our server has the same rules in history/files/children.ts, and docs/bookduet/rules/history.json has what both must
+// answer.
+
 /** What shops, libraries and readers call books for children: genres, shelves and tags. */
 private val Kinds = listOf(
     "children", "childrens", "kids", "picture book", "picture books", "early reader", "middle grade", "ages 3",
     "ages 6", "дет", "малыш", "сказк", "для детей", "kinderbuch", "kinderbucher", "enfants", "jeunesse"
 ).map(::plainText)
 
-/** Said of books for grown-ups too, though they have one of the words above. */
-private val NotKinds = listOf("детектив", "детек").map(::plainText)
+/** "Детектив" isn't, though it begins like "детские". */
+private val NotKinds = Regex(" детек\\S*")
 
 /** Many histories name no genre, so the authors most often read to children are here by name. */
 private val Authors = setOf(
@@ -31,6 +34,7 @@ fun isForChildren(genre: String): Boolean = looksForChildren("", listOf(genre)) 
 
 /** Whether a book looks like one for children. It is only a guess, which the reader sees and can change. */
 fun looksForChildren(author: String, kinds: List<String>): Boolean =
-    plainText(author) in Authors || kinds.map(::plainText).any { kind ->
-        Kinds.any { " $kind".contains(" $it") } && NotKinds.none { " $kind".contains(" $it") }
+    plainText(author) in Authors || kinds.any { kind ->
+        val said = " ${plainText(kind)}".replace(NotKinds, "")
+        Kinds.any { " $it" in said }
     }

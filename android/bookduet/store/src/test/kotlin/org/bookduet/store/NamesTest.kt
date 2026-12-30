@@ -44,14 +44,8 @@ class NamesTest {
     private fun called(book: JSONArray) = calledOf(book.getString(0))
 
     @Test
-    fun `a title loses what the shop added, and its place in its own series`() {
-        fun plain(title: String, series: String? = null) = plainTitle(title, series)
-        assertThat(plain("Salt: Book One of the Harbour Series")).isEqualTo("Salt")
-        assertThat(plain("Time of Silence: Hunter 2 – Now a major Netflix show", "The Hunter"))
-            .isEqualTo("Time of Silence")
-        assertThat(plain("Magick: Edgar Bloom Book 3", "Edgar Bloom")).isEqualTo("Magick")
-        assertThat(plain("Magick: Edgar Bloom Book 3")).isEqualTo("Magick: Edgar Bloom Book 3")
-        assertThat(plain("Harbour 42: Low Water", "Harbour 42")).isEqualTo("Harbour 42: Low Water")
-        assertThat(plain("Reef: Omnibus Edition", "The Reef Chronicles")).isEqualTo("Reef: Omnibus Edition")
+    fun `a title that says the place in a series loses it`() = each("plain").forEach {
+        val series = it.getString("series").takeUnless { _ -> it.isNull("series") }
+        assertWithMessage("$it").that(plainTitle(it.getString("title"), series)).isEqualTo(it.getString("plain"))
     }
 }

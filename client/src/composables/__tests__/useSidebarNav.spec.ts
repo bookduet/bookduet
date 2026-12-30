@@ -88,6 +88,8 @@ describe('sidebar nav registry', () => {
     expect(allowedIds(makeContext())).toEqual([
       'dashboard',
       'bookduet-discover',
+      'bookduet-reading',
+      'bookduet-taste',
       'statistics',
       'reading-history',
       'achievements',
@@ -105,7 +107,7 @@ describe('sidebar nav registry', () => {
   })
 
   it('marks Discover on each of its pages', () => {
-    for (const name of ['bookduet-bestsellers', 'bookduet-free', 'bookduet-author', 'bookduet-book']) {
+    for (const name of ['bookduet-for-you', 'bookduet-bestsellers', 'bookduet-free', 'bookduet-author', 'bookduet-book']) {
       expect(entry('bookduet-discover').isActive(makeRoute(name))).toBe(true)
     }
     expect(entry('bookduet-discover').isActive(makeRoute('book-detail'))).toBe(false)
@@ -151,10 +153,20 @@ describe('sidebar nav registry', () => {
     expect(entry('jobs').to).toEqual({ name: 'jobs-activity' })
   })
 
-  it('groups Statistics, History, Achievements and Annotations in the Reading zone', () => {
+  it('groups My reading, My taste, Statistics, History, Achievements and Annotations in the Reading zone', () => {
     const reading = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'reading').map((candidate) => candidate.id)
 
-    expect(reading).toEqual(['statistics', 'reading-history', 'achievements', 'annotations'])
+    expect(reading).toEqual(['bookduet-reading', 'bookduet-taste', 'statistics', 'reading-history', 'achievements', 'annotations'])
+  })
+
+  it('marks My reading and My taste on each of their pages', () => {
+    for (const name of ['bookduet-reading-week', 'bookduet-reading-finished']) {
+      expect(entry('bookduet-reading').isActive(makeRoute(name))).toBe(true)
+      expect(entry('bookduet-taste').isActive(makeRoute(name))).toBe(false)
+    }
+    for (const name of ['bookduet-taste', 'bookduet-kept-out', 'bookduet-bring', 'bookduet-history', 'bookduet-history-done']) {
+      expect(entry('bookduet-taste').isActive(makeRoute(name))).toBe(true)
+    }
   })
 
   it('hides Achievements when the user has turned achievements off', () => {

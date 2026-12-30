@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Ban, BookOpen, Check, Plus } from '@lucide/vue'
-import type { BookMark, BookPage } from '@bookorbit/types'
+import type { BookMark, BookPage, Why } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import { formatList } from '@/i18n/formatters'
@@ -12,14 +12,20 @@ import BookGrid from './BookGrid.vue'
 import OffersCard from './OffersCard.vue'
 import { pageOf } from './places'
 import RatingsCard from './RatingsCard.vue'
+import { reasonOf } from './reasons'
 import ScoreLine from './ScoreLine.vue'
 import ShownCover from './ShownCover.vue'
 
 /** A book that the library may not have. The library's own keep their page. */
 const props = defineProps<{ bookKey: string }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const path = computed(() => `/api/v1/bookduet/website/books/${encodeURIComponent(props.bookKey)}`)
 const { answer: page, failed, load } = useAnswer<BookPage>(() => path.value)
+// It comes later, and only says more.
+const { answer: why } = useAnswer<Why>(
+  () => `/api/v1/bookduet/taste/why/${encodeURIComponent(props.bookKey)}?${new URLSearchParams({ language: locale.value.slice(0, 2) })}`,
+)
+const reason = computed(() => page.value && why.value && reasonOf({ author: page.value.book.author, ...why.value }))
 
 const MARKS = [
   { mark: 'Want', icon: Plus },
@@ -76,7 +82,8 @@ async function handleMark(chosen: BookMark) {
             <p v-if="series" class="text-sm text-muted-foreground">{{ series }}</p>
             <p v-if="about" class="text-sm text-muted-foreground">{{ about }}</p>
             <p class="text-sm"><ScoreLine :score="page.book.score" :ratings="page.book.ratings" long /></p>
-            <p v-if="page.genres.length" class="text-sm text-primary">{{ formatList(page.genres.map(({ name }) => name)) }}</p>
+            <p v-if="reason" class="text-sm text-primary">{{ reason }}</p>
+            <p v-if="page.genres.length" class="text-sm text-muted-foreground">{{ formatList(page.genres.map(({ name }) => name)) }}</p>
             <p v-if="page.text" class="text-sm break-words whitespace-pre-line text-foreground">{{ page.text }}</p>
             <RouterLink
               v-if="page.book.bookId"

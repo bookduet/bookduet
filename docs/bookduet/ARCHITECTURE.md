@@ -61,7 +61,9 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `library`                              | Looks up every book of the server's libraries ahead, slowly. Which work each one is        |
 | `shelf`                                | What a reader has of a work and did with it, and the scores of their library               |
 | `website`                              | Answers our pages of the website: what `advice` tells the app, with what is on the `shelf` |
-| `taste`                                | History, likes, suggestions                                                                |
+| `history`                              | Brings what somebody read before, from files and from sites with an account                |
+| `reading`                              | All that somebody read, here, on the phone and before, as one                              |
+| `taste`                                | What a reader likes and what isn't theirs, and what to read next                           |
 | `places`                               | One place per device in each book, and whether the book is finished                        |
 | `backup`                               | The last copy of what each app holds, and an older one                                     |
 | `drop`                                 | Files what people put into the drop folder, recordings to their books                      |
@@ -72,6 +74,10 @@ What the app and the server say to each other is in [api](api/): one sample for 
 What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else. Who chose nothing has what the owner of the server chose, except keys and countries.
 
 BookOrbit sorts and filters a library in SQL, so `shelf` keeps the scores of a reader's library in a table, `library_scores`, and makes them again when other sites count, or when they are ten minutes old and the reader looks at them (an hour when not). BookOrbit's query reads that table and none of our code.
+
+A history comes from outside, so it is read in a thread of its own, with limits on what it may hold. `formats` has one file for each kind of file and `accounts` one for each site. What was found is kept apart until the reader has chosen, and an import can be undone. The app reads the same files, and [rules](rules/history.json) has what both must make of a day, a rating and a children's book.
+
+`reading` makes no rows of its own: it reads BookOrbit's, those of `places` and those of `history` when it is asked. A book that several of them know was finished once, on the day that the best of them tells: a book read here before one from a history, and a tick last. The same hour counts once too.
 
 The drop folder is looked at every 20 seconds. `folders` finds what is copied to the end, and `grouping` says which files are one book. BookOrbit's Book Dock reads it. Then `recording` says what it is called and `matching` which book of the library it belongs to, and the Book Dock files it there, so a dropped book ends up exactly as one that BookOrbit filed. Nothing is ever deleted or written over: what can't be filed stays in the folder. Only a sure match joins. An unsure one is filed alone, and the owner is asked on the page in `client/src/bookduet/drop/`.
 
