@@ -57,6 +57,8 @@ export async function createWorld(options: { realMetadata?: boolean; multipart?:
 async function empty(db: E2EContext['db']): Promise<void> {
   const { rows } = await db.execute<{ name: string }>(sql`select tablename as name from pg_tables where schemaname = 'bookduet_own'`);
   await db.execute(sql.raw(`truncate ${rows.map((row) => `bookduet_own.${row.name}`).join(', ')} restart identity`));
+  // They stay when the library of an earlier test is deleted.
+  await db.execute(sql`delete from public.authors`);
 }
 
 /** Sends a file as a browser does. */
