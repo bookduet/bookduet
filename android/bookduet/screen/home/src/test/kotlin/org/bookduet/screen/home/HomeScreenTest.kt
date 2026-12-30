@@ -78,9 +78,10 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `a book in a row without reasons can be held too`() {
-        show(Piece.Row(HomePart.Bestsellers, books(1L..3L), all = To.Bestsellers))
+    fun `a bestseller can be held, and what is just the reader's own can't`() {
+        show(Piece.Row(HomePart.Bestsellers, books(1L..3L)), Piece.Row(HomePart.Added, books(4L..6L)))
         cover("Book 2").performTouchInput { longClick() }
+        assertThat(cover("Book 5").fetchSemanticsNode().config.contains(SemanticsActions.OnLongClick)).isFalse()
         assertThat(asked).containsExactly("why null Book 2 true")
     }
 

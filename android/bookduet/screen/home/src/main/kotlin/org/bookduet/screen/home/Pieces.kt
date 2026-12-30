@@ -34,6 +34,7 @@ import org.bookduet.store.Mark
 import org.bookduet.suggestions.Covers
 import org.bookduet.suggestions.PickOne
 import org.bookduet.suggestions.Rating
+import org.bookduet.suggestions.Suggestion
 import org.bookduet.suggestions.titleOf
 import org.bookduet.ui.Card
 import org.bookduet.ui.Cover
@@ -121,6 +122,9 @@ private fun NextInSeries(part: NextPart, go: (To) -> Unit) {
     )
 }
 
+/** Rows without a reason that a book leaves when it was read or isn't for the reader. */
+private val Suggested = setOf(HomePart.Bestsellers, HomePart.Free)
+
 @Composable
 private fun RowOfCovers(piece: Piece.Row, taps: HomeTaps) {
     val row = piece.row
@@ -138,7 +142,8 @@ private fun RowOfCovers(piece: Piece.Row, taps: HomeTaps) {
     Covers(
         piece.books,
         taps.onOpen,
-        onWhy = { one -> taps.onWhy(row, one, piece.part != HomePart.Audio) }
+        onWhy = { one: Suggestion -> taps.onWhy(row, one, piece.part != HomePart.Audio) }
+            .takeIf { row != null || piece.part in Suggested }
     ) { Rating(it) }
 }
 

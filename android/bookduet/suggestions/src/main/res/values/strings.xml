@@ -13,7 +13,6 @@
     <string name="row_listed">From your list, now in shops</string>
 
     <!-- Why a book is suggested -->
-    <string name="why">Why this?</string>
     <string name="why_book">You liked %1$s.</string>
     <string name="why_book_theme">You liked %1$s, also %2$s.</string>
     <string name="why_theme">You like %1$s.</string>

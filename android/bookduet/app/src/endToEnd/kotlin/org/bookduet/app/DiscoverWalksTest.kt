@@ -138,6 +138,15 @@ class DiscoverWalksTest : Checks() {
         tap("C6", "Not for me")
         expect("C10")
         gone("Bestseller two")
+        // One of the reader's own, which has no genre to look for more of.
+        hold("C10", "The Guns of Avalon")
+        see("C6", "The Guns of Avalon")
+        gone("More like this")
+        tap("C6", "Already read")
+        expect("D5")
+        tap("D5", "Back")
+        expect("C10")
+        gone("The Guns of Avalon")
     }
 
     @Test

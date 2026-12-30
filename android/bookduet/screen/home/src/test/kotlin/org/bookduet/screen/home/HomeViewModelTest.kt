@@ -279,6 +279,21 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `a bestseller that was read or refused under its other name isn't there`() = runBlocking<Unit> {
+        add("Emma")
+        fun called(title: String, other: String) =
+            known(title, "An author", 4.5, 9_000) { copy(names = listOf(KnownBook.Name(other, "An author"))) }
+        val books = listOf(
+            called("Sorcerer's Stone", "Philosopher's Stone"),
+            called("Northern Lights", "The Golden Compass")
+        )
+        phone.server.shops = listOf(BookList("apple", "Apple Books", books + courts))
+        phone.said.read(Other(key = "a", title = "Philosopher's Stone", author = "An author"))
+        phone.said.refuse(Other(key = "b", title = "The Golden Compass", author = "An author"))
+        assertThat(row(HomePart.Bestsellers) { it.books.size == 1 }.titles()).containsExactly(courts.title)
+    }
+
+    @Test
     fun `bestsellers for children are for who reads such books`() = runBlocking<Unit> {
         add("Emma")
         val picture = known("The Gruffalo", "Julia Donaldson", 4.7, 50_000) { copy(children = true) }

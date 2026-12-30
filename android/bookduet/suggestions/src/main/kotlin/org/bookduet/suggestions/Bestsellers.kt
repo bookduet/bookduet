@@ -26,8 +26,7 @@ class Bestsellers(private val advice: Advice, private val ways: ReadersWays, pri
 
     val now: Flow<ShopsNow> = combine(ways.country, advice.there, ::Pair).flatMapLatest { (country, there) ->
         if (!there) return@flatMapLatest flowOf(ShopsNow(there = false, busy = false))
-        // An own book may go by another name in a shop: whether it was read is looked up anew when that changes.
-        combine(advice.bestsellers(country).asked(), hand.known) { asked, _ -> asked }.map { asked ->
+        advice.bestsellers(country).asked().map { asked ->
             ShopsNow(
                 asked.what?.lists.orEmpty().map {
                     ShopsBest(it.id, it.name, it.updatedAt, hand.suggestions(it.books).withIndex().toList())

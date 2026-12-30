@@ -28,6 +28,13 @@ data class Suggestion(val book: KnownBook, val yours: ShelfBook? = null) {
     val worth: Double? get() = score?.let { worthOf(it, ratings) }
     val same: String get() = sameName(book.title, book.author)
 
+    /** With what else it is called, and what the reader's own copy is. */
+    val names: Sequence<String> get() = sequence {
+        yield(same)
+        yours?.work?.let { yield(sameName(it.title, it.author)) }
+        book.names.forEach { yield(sameName(it.title, it.author)) }
+    }
+
     /** For lists, each of which has it once: the reader can have several books that go by one name. */
     val key: String get() = yours?.let { "work ${it.work.id}" } ?: same
     val free: Boolean get() = book.key.startsWith(FreeBook.Free)
@@ -59,10 +66,10 @@ private fun Work.toKnown(because: List<String>, themes: List<String>) = KnownBoo
     minutes = minutes, because = because, themes = themes
 )
 
-/** What the reader has read, and what they never want to see again, by [Suggestion.same]. */
+/** What the reader has read, and what they never want to see again, by [Suggestion.names]. */
 data class Known(val read: Set<String> = emptySet(), val refused: Set<String> = emptySet()) {
-    fun isRead(one: Suggestion) = one.same in read || one.yours?.finished == true
-    fun isRefused(one: Suggestion) = one.same in refused || one.yours?.reading?.notMyTaste == true
+    fun isRead(one: Suggestion) = one.names.any { it in read } || one.yours?.finished == true
+    fun isRefused(one: Suggestion) = one.names.any { it in refused } || one.yours?.reading?.notMyTaste == true
 }
 
 /** Brings together what the server and the free libraries name and what the phone knows of it. */
