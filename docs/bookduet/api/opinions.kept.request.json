@@ -1,0 +1,13 @@
+{
+ "books": [
+  {
+   "key": "w12",
+   "isOut": false,
+   "stars": 5
+  },
+  {
+   "key": "w31",
+   "isOut": false
+  }
+ ]
+}

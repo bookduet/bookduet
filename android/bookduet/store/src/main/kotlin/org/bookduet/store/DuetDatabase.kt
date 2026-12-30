@@ -16,10 +16,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         Work::class, Copy::class, Words::class, Reading::class, Place::class, Mark::class, Sitting::class,
         Other::class, BookList::class, Listed::class, Taste::class, Import::class, Past::class,
         PastNote::class, PastSitting::class, Hidden::class, Connected::class, Refused::class, Saving::class,
-        Answer::class, Setting::class, FolderFile::class, Exchanged::class
+        Answer::class, Setting::class, FolderFile::class, Exchanged::class,
+        Shared::class
     ],
     views = [KeptOut::class, Finished::class],
-    version = 4
+    version = 5
 )
 @Suppress("TooManyFunctions") // One for each table.
 abstract class DuetDatabase : RoomDatabase() {
@@ -44,11 +45,12 @@ abstract class DuetDatabase : RoomDatabase() {
     abstract fun copying(): Copying
     abstract fun news(): NewsRows
     abstract fun exchanges(): Exchanges
+    abstract fun shared(): SharedRows
 
     companion object {
         fun open(context: Context): DuetDatabase =
             Room.databaseBuilder(context, DuetDatabase::class.java, "bookduet.db")
-                .addMigrations(ToSecond, ToThird, ToFourth).build()
+                .addMigrations(ToSecond, ToThird, ToFourth, ToFifth).build()
 
         /** When a score was asked for, and what a book is called. By hand, as Room would copy all books. */
         private val ToSecond = object : Migration(1, 2) {
@@ -57,6 +59,14 @@ abstract class DuetDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE works ADD COLUMN called TEXT")
                 db.execSQL("CREATE INDEX index_works_called ON works (called)")
             }
+        }
+
+        /** What our own server and the phone both have of the reader. */
+        private val ToFifth = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(
+                "CREATE TABLE shared (`server` TEXT NOT NULL, `what` TEXT NOT NULL, `value` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`server`, `what`))"
+            )
         }
 
         /** When the books of a history were read, and books are told apart by better rules. */

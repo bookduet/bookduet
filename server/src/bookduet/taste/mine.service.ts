@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
-import type { ForYou, KeptOutBooks, MyTaste, SuggestedBook, TasteChange, Why } from '@bookorbit/types';
+import type { ForYou, KeptOutBooks, Liking, MyTaste, SuggestedBook, TasteChange, Why } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import type { KnownBook } from '../advice/messages';
 import { HistoryRepository } from '../history/history.repository';
@@ -9,6 +9,7 @@ import type { Signal } from '../reading/reading';
 import { ReadingService } from '../reading/reading.service';
 import { ShelfService } from '../shelf/shelf.service';
 import { ShownService } from '../website/shown.service';
+import { fromApp } from '../works/genres';
 import { authorKey } from '../works/names';
 import { idOf, keyOf } from '../works/work';
 import { WorksService } from '../works/works.service';
@@ -19,6 +20,13 @@ const PAGE = 100;
 /** Enough to know a reader by. The others are only not suggested. */
 const TELLING = 500;
 const LIKED = 4;
+
+/** Each once. */
+const ours = (likings: readonly Liking[]): Liking[] => [
+  ...new Map(
+    likings.map(({ kind, name }) => ({ kind, name: kind === 'Genre' ? fromApp(name) : name })).map((each) => [`${each.kind} ${each.name}`, each]),
+  ).values(),
+];
 
 type Because = Pick<KnownBook, 'key' | 'author' | 'because'>;
 
@@ -42,8 +50,9 @@ export class MineService {
     return { ...said, histories: histories.filter(({ isDone }) => isDone), keptOut };
   }
 
-  change(user: RequestUser, change: TasteChange): Promise<void> {
-    return this.repository.say(user.id, change);
+  /** The app has names for genres where the website has ids. */
+  change(user: RequestUser, { likes, never, ...change }: TasteChange): Promise<void> {
+    return this.repository.say(user.id, { ...change, likes: likes && ours(likes), never: never && ours(never) });
   }
 
   async keptOut(user: RequestUser, { text, skip }: { text?: string; skip: number }): Promise<KeptOutBooks> {

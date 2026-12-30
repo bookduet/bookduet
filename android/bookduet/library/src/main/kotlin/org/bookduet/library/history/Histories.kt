@@ -6,9 +6,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.io.File
 import java.time.Clock
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +17,7 @@ import org.bookduet.library.offsetAt
 import org.bookduet.store.Copying
 import org.bookduet.store.Import
 import org.bookduet.store.Imports
+import org.bookduet.store.Match
 import org.bookduet.store.Past
 import org.bookduet.store.PastBooks
 import org.bookduet.store.PastNote
@@ -90,10 +88,7 @@ class Histories(
         // What a server knows is missing whenever it is out of reach.
         val isWhole = format != SourceHistory.Format && file.isWhole(known, books.sittings(import).map { it.same })
         renewSittings(import, file, old, isWhole)
-        val lost = old.values.flatMap { it.drop(1) } + known.filterKeys { isWhole && it !in file.books }.values
-        val _ = gifts.takeBack(lost)
-        lost.forEach { books.delete(it.id) }
-        gifts.tidy(lost)
+        forget(old.values.flatMap { it.drop(1) } + known.filterKeys { isWhole && it !in file.books }.values)
         books.keep(
             file.books.values.map {
                 known[it.same]?.let { old -> file.updated(old, isWhole) }
@@ -106,6 +101,99 @@ class Histories(
         if (before?.done == true) gifts.renew(import)
         import
     }
+
+    private suspend fun forget(lost: List<Past>) {
+        val _ = gifts.takeBack(lost)
+        lost.forEach { books.delete(it.id) }
+        gifts.tidy(lost)
+    }
+
+    /** All that is in a history, in the order of the names. */
+    suspend fun known(import: Long): List<KnownPast> = withContext(Dispatchers.Default) {
+        val sittings = books.sittings(import).groupBy { it.same }
+        books.all(import).sortedBy { it.same }.map { past ->
+            val read = sittings[past.same].orEmpty().map {
+                FoundSitting(it.startedAt, it.endedAt, it.millis, heard = it.kind == PlaceKind.Audio)
+            }
+            past.run {
+                KnownPast(
+                    FoundPast(
+                        title, author, isbn, series, startedAt?.let(clock::dayAtNoon),
+                        finishedAt?.let(clock::dayAtNoon), finished, opened, stars, minutes,
+                        genres = genres.orEmpty().lines().filter { it.isNotEmpty() }, sittings = read
+                    ),
+                    counts,
+                    forChildren,
+                    key.takeIf { match == Match.Found }
+                )
+            }
+        }
+    }
+
+    /**
+     * Has a history as our server knows it, where the reader said what counts. It takes the place of [import], or is a
+     * new one that the reader there called [name]. Which of the reader's own a book is stays as it is known here.
+     */
+    suspend fun take(import: Long?, format: String, name: String, all: List<KnownPast>): Long =
+        alone(Dispatchers.Default) {
+            val id = import
+                ?: imports.start(Import(format = format, from = named(format, name), at = clock.millis(), done = true))
+            val before = books.all(id)
+            fun nameOf(past: Past) = sameOf(past.title, past.author)
+            val old = before.associateBy(::nameOf)
+            val there = all.filter { it.book.title.isNotBlank() }.associateBy { it.book.toPast().same }
+            // What isn't for the reader goes with their stars, not with the other books they told of.
+            val isLeft = { past: Past -> format == Import.Said && past.isOnlyRefused }
+            forget(before.filter { it !== old[nameOf(it)] || nameOf(it) !in there && !isLeft(it) })
+            books.keep(there.map { (same, known) -> known.toPast(id, old[same]) })
+            // Only the phone knows what time it was where the reader was.
+            val timed = books.sittings(id).associateBy { Triple(it.same, it.kind, it.startedAt) }
+            val sittings = there.flatMap { (same, known) ->
+                known.book.sittings.mapNotNull { it.toPast(id, old[same]?.same ?: same) }
+            }
+            books.replaceSittings(
+                id,
+                sittings.map {
+                    it.copy(utcOffset = timed[Triple(it.same, it.kind, it.startedAt)]?.utcOffset ?: it.utcOffset)
+                }
+            )
+            own.match(id)
+            gifts.renew(id)
+            books.moveNotes(id)
+            id
+        }
+
+    private fun KnownPast.toPast(import: Long, old: Past?): Past {
+        val new = book.toPast()
+        val past = new.copy(import = import, counts = counts, forChildren = forChildren).let {
+            if (key == null) it else it.copy(match = Match.Found, key = key)
+        }
+        if (old == null) return past
+        val isSame = key == null || key == old.key
+        return past.copy(
+            id = old.id,
+            same = old.same,
+            // The reader may be in another part of the world by now.
+            startedAt = old.startedAt.takeIf { it?.let(clock::dayAtNoon) == book.startedOn } ?: new.startedAt,
+            finishedAt = old.finishedAt.takeIf { it?.let(clock::dayAtNoon) == book.finishedOn } ?: new.finishedAt,
+            match = if (isSame) old.match else Match.Found,
+            work = old.work.takeIf { isSame },
+            key = if (isSame) old.key else key,
+            gaveTo = old.gaveTo,
+            gaveStart = old.gaveStart,
+            gaveFinish = old.gaveFinish,
+            gaveStars = old.gaveStars,
+            tookFinish = old.tookFinish
+        )
+    }
+
+    /** What the reader sees it called: a table by its name, all others by where they are from. */
+    private fun named(format: String, name: String): String =
+        formats.find { it.id == format && (it.table == null || name.isEmpty()) }?.let { context.getString(it.name) }
+            ?: name
+
+    /** What a server has to know of the name: nothing when it is only that of the format. */
+    fun nameFor(import: Import): String = import.from.takeIf { it != named(import.format, "") }.orEmpty()
 
     /** What was read when. A file that isn't the whole history only adds to it. */
     private suspend fun renewSittings(import: Long, file: NewerFile, old: Map<String, List<Past>>, isWhole: Boolean) {
@@ -149,8 +237,10 @@ class Histories(
     /** After something else changed what counts. */
     suspend fun countAgain() = alone(Dispatchers.IO) { inUse().forEach { gifts.renew(it.id) } }
 
-    private suspend fun inUse() =
-        imports.all().first().filter { it.done && it.format !in setOf(Import.Liked, Import.Said) }
+    /** After the reader said something else of a book that they don't have. */
+    suspend fun saidAgain(import: Long) = alone(Dispatchers.IO) { gifts.renew(import) }
+
+    private suspend fun inUse() = imports.all().first().filter { it.done && it.format != Import.Liked }
 
     /** One after the other: two at once would each forget what the other has just given. */
     private suspend fun <T> alone(on: CoroutineDispatcher, what: suspend () -> T): T =
@@ -209,8 +299,8 @@ class Histories(
         isbn = isbn,
         series = series?.take(Limits.Letters),
         genres = genresText(genres),
-        startedAt = startedOn?.toMillis(),
-        finishedAt = finishedOn?.toMillis(),
+        startedAt = startedOn?.let(clock::noonOf),
+        finishedAt = finishedOn?.let(clock::noonOf),
         finished = finished || finishedOn != null,
         opened = opened || finished || startedOn != null,
         stars = stars,
@@ -225,18 +315,17 @@ class Histories(
         same = same,
         text = text,
         note = note,
-        madeAt = on?.toMillis() ?: clock.millis()
+        madeAt = on?.let(clock::noonOf) ?: clock.millis()
     )
-
-    /** Noon, so that it is the same day wherever the reader goes. Null for a day that is yet to come. */
-    private fun LocalDate.toMillis(): Long? = atTime(LocalTime.NOON).atZone(clock.zone).toInstant()
-        .takeIf { it < Instant.now(clock).plusSeconds(DaySeconds) }?.toEpochMilli()
 
     private companion object {
         const val DaySeconds = 86_400L
         const val SecondMillis = 1_000L
     }
 }
+
+/** Said of a book that was never read: it isn't for the reader, and that is all. */
+internal val Past.isOnlyRefused get() = !counts && !finished && stars == null
 
 /** What counts until the reader says otherwise: what they read or began, unless it looks like a child's. */
 internal fun Past.countsAtFirst() = !forChildren && (opened || finished || stars != null)

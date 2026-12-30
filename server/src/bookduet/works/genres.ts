@@ -100,6 +100,18 @@ export function genreName(id: string, language?: string | null): string {
   return (language === 'ru' ? genre?.ru : genre?.en) ?? id;
 }
 
+/** What the app says otherwise than we do. */
+const IN_APP: Record<string, string> = { biography: 'Biography', children: "Children's books", cooking: 'Cookery', fiction: 'Contemporary fiction' };
+
+/** What the app calls this genre: a reader's own word for one stays as it is. */
+export const nameInApp = (id: string): string => IN_APP[id] ?? genreName(id);
+
+/** The genre that has exactly this name here or in the app, and else the name: "Cyberpunk" is more than science fiction. */
+export function fromApp(name: string): string {
+  const plain = normalizeTitleText(name);
+  return GENRES.find(({ id, en, ru }) => [en, ru, nameInApp(id)].some((each) => normalizeTitleText(each) === plain))?.id ?? name;
+}
+
 /** Nearly every novel is that, so it says little of a book. */
 export const VAGUE = 'fiction';
 

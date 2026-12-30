@@ -42,6 +42,12 @@ class SyncParts(
     val exchanges: Exchanges
 )
 
+/** What more there is than single books to keep the same here and on a server. Each adds itself to the app's set. */
+fun interface AlsoSynced {
+    /** False when a server is there and didn't answer: then it is tried again. */
+    suspend fun sync(): Boolean
+}
+
 /** What came of asking about a book. */
 enum class Checked { Answered, NoAnswer, NoServer }
 
@@ -60,6 +66,7 @@ class Syncing(
     private val progress: Progress,
     settings: Settings,
     private val later: Later,
+    private val also: Set<@JvmSuppressWildcards AlsoSynced>,
     private val clock: Clock,
     private val scope: CoroutineScope
 ) : AtStart {
@@ -102,7 +109,8 @@ class Syncing(
         val waiting = parts.exchanges.waiting() + finishes()
         val recent = parts.nexts.lastRead(Lately).first().map { it.id }
             .filter { clock.millis() - (checkedAt(it).first() ?: 0) >= since }
-        return (waiting + recent).distinct().map { exchange(it) }.none { it.missed }
+        val books = (waiting + recent).distinct().map { exchange(it) }
+        return also.map { it.sync() }.all { it } && books.none { it.missed }
     }
 
     /** Checks the books the reader is in, and those they just finished. */

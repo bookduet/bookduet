@@ -28,6 +28,7 @@ One book that is in several places is shown once, with its text and its recordin
 Your place, notes and finished books go to every server that can keep them, when there is a connection. When another device is further, the app asks before it moves. To look yourself, open the menu of the book and choose "Check other devices".
 
 - BookDuet's own server keeps a place for each device, also for books that are only on your phone. Two BookDuet phones need it to tell each other that a finished book was opened again.
+- With BookDuet's own server the histories you brought, your taste, your stars and "Not my taste" are the same on the phone and on the website, wherever you change them. "Sync reading stats" on the page of the server in Sources turns that off.
 - Audiobookshelf, Komga, Kavita and Calibre keep one place for each book: the last.
 
 ## Find the next book
@@ -39,7 +40,7 @@ Your place, notes and finished books go to every server that can keep them, when
 - Sites without an official way in, such as Goodreads, Amazon and LiveLib, need a server and are off until you turn them on. The app says what that means.
 - To say what you like, open More, Your taste. "Not my taste" keeps a book out of suggestions without removing it.
 
-On the website, Home has the book you were in, your week and the goal of the year, suggestions, bestsellers and more. "Arrange" says what is there and in which order: drag a part, take it away, or add another. The website keeps an arrangement of its own. The pages for keeping the library, such as the drop folder and the jobs, are under Manage, at the bottom of the sidebar.
+On the website, Home has the book you were in, your week and the goal of the year, suggestions, bestsellers and more. "Arrange" says what is there and in which order: drag a part, take it away, or add another. The website keeps an arrangement of its own, and "Copy the arrangement of my phone" takes over the one you have there. The pages for keeping the library, such as the drop folder and the jobs, are under Manage, at the bottom of the sidebar.
 
 On the website, Discover opens at For you, which suggests books and says why. It also has the bestsellers of a country, the best rated books and authors, and books that are free. "Want to read", "Already read" and "Not for me" work there for books you don't have. A library can be sorted by "Readers' score" and filtered by it. Settings, Ratings turns scores off for you, and lets the owner of the server choose the sites.
 
@@ -47,7 +48,7 @@ On the website, Discover opens at For you, which suggests books and says why. It
 
 More, Your taste, Bring my history takes the files that Goodreads, StoryGraph, Kindle, Audible and others give you, and public profiles of LiveLib and FantLab. You see what was found before anything counts, and can untick books you bought but didn't care for. What stays ticked shapes suggestions and is in your reading stats: when you finished a book and, from Kindle, how long you read. Books you don't have count too. Bring a newer file at any time: it replaces the older one and keeps your choices. An import can be undone.
 
-The website does the same in My taste, Bring my history, and reads Hardcover and FantLab by a key or a name. My reading there shows what you read here, on your phone and before, as one: by week, month, year or all time, and every finished book. A book you read on paper is added under Finished. What the phone and the website know of your history isn't shared between them yet.
+The website does the same in My taste, Bring my history, and reads Hardcover and FantLab by a key or a name. My reading there shows what you read here, on your phone and before, as one: by week, month, year or all time, and every finished book. A book you read on paper is added under Finished.
 
 Amazon sends its file days after you ask for it. The app takes you to the right page and can remind you.
 

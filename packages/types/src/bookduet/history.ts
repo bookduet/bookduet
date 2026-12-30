@@ -13,6 +13,8 @@ export interface BroughtHistory {
   isDone: boolean;
   books: number;
   counting: number;
+  /** Whether the app brought it. */
+  isFromPhone: boolean;
 }
 
 export type HistoryGroup = "Read" | "Started" | "Children" | "Unopened";

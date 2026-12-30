@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
 import type {
   BroughtHistory,
@@ -26,8 +26,8 @@ import type { HistoryAccount } from './accounts/account';
 import { ACCOUNTS } from './accounts/accounts';
 import { readApart } from './apart';
 import { HistoryProblem, type FoundPast } from './files/found';
-import { HistoryRepository, type PastRow, type Wish } from './history.repository';
-import { booksOf, isSameHistory, renewed } from './past';
+import { HistoryRepository, type KeptAs, type PastRow, type Wish } from './history.repository';
+import { booksOf, isSameHistory, renewed, type Kept } from './past';
 import { Turns } from './turns';
 
 const PAGE = 100;
@@ -102,9 +102,46 @@ export class HistoryService {
   /** From now on what is ticked counts. Sites are asked about it in the background. */
   async use(user: RequestUser, id: number): Promise<void> {
     await this.theirs(user, id);
-    await this.repository.use(id);
-    const works = await this.works.get(await this.repository.counting(id));
-    void this.advice.later([...works.values()], await this.info.usedBy(user.id));
+    await this.begin(user, id);
+  }
+
+  digests(user: RequestUser) {
+    return this.repository.digests(user.id);
+  }
+
+  /** All that is in a history that counts. */
+  async whole(user: RequestUser, id: number): Promise<{ history: BroughtHistory & { buys: boolean }; books: KeptAs[]; digest: string }> {
+    const [history, digest] = [await this.theirs(user, id), await this.digestOf(user, id)];
+    return { history, books: await this.repository.kept(id), digest };
+  }
+
+  /**
+   * Keeps a history as the app has it, where the reader said what counts. With an id it takes the place of what is here,
+   * as long as that is still what it is `based` on.
+   */
+  take(
+    user: RequestUser,
+    { id, based, format, name, buys }: { id?: number; based?: string; format: string; name: string; buys: boolean },
+    books: readonly (Kept & { workId?: number })[],
+  ): Promise<{ id: number; digest: string }> {
+    return this.turns.alone(user.id, async () => {
+      const from = id === undefined ? { format, name, buys, fromPhone: true } : keptAs(await this.theirs(user, id));
+      if (id !== undefined && (await this.digestOf(user, id)) !== based) throw new ConflictException('It was changed here meanwhile');
+      const all = new Map(books.map((book) => [book.past.same, book]));
+      const old = id === undefined ? [] : (await this.repository.kept(id)).map(({ past }) => past.same);
+      const now = await this.repository.save(
+        { id, userId: user.id, ...from },
+        [...all.values()],
+        old.filter((same) => !all.has(same)),
+      );
+      await this.repository.linkByName(
+        now,
+        [...all].flatMap(([same, { workId }]) => (workId ? [{ same, workId }] : [])),
+      );
+      await this.recognise(now, false);
+      if (id === undefined) await this.begin(user, now);
+      return { id: now, digest: await this.digestOf(user, now) };
+    });
   }
 
   async outcome(user: RequestUser, id: number): Promise<HistoryOutcome> {
@@ -163,13 +200,25 @@ export class HistoryService {
     });
   }
 
-  /** Finds out which works the books are, without asking anyone. */
-  private async recognise(id: number): Promise<number> {
+  private async digestOf(user: RequestUser, id: number): Promise<string> {
+    const [history] = await this.repository.digests(user.id, id);
+    if (!history) throw new NotFoundException('There is no such history');
+    return history.digest;
+  }
+
+  private async begin(user: RequestUser, id: number): Promise<void> {
+    await this.repository.use(id);
+    const works = await this.works.get(await this.repository.counting(id));
+    void this.advice.later([...works.values()], await this.info.usedBy(user.id));
+  }
+
+  /** Finds out which works the books are, without asking anyone, and `leavesOut` those that look like children's. */
+  private async recognise(id: number, leavesOut = true): Promise<number> {
     for (const books of chunks(await this.repository.unlinked(id))) {
       const works = await this.works.of(books.map(askedOf));
       await this.repository.link(books.map((book, at) => ({ id: book.id, workId: works[at]?.id })));
       // A guess, as the reader sees what is left out.
-      const childrens = books.filter((book, at) => !book.forChildren && works[at] && forChildren(works[at])).map((book) => book.id);
+      const childrens = books.filter((book, at) => leavesOut && !book.forChildren && works[at] && forChildren(works[at])).map((book) => book.id);
       if (childrens.length > 0) await this.repository.change(id, { books: childrens }, { forChildren: true, counts: false });
     }
     for (const books of chunks(await this.repository.unknown(id))) {
@@ -197,6 +246,7 @@ export class HistoryService {
   }
 }
 
+const keptAs = ({ format, name, buys }: BroughtHistory & { buys: boolean }) => ({ format, name, buys });
 const askedOf = ({ title, author, isbn }: PastRow) => ({ title, author, isbn });
 
 function chunks<T>(all: readonly T[]): T[][] {

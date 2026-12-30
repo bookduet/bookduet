@@ -30,7 +30,7 @@ const submit = async () => {
   await dialog().get('form').trigger('submit')
   await settled()
 }
-const kindle: BroughtHistory = { id: 4, format: 'kindle', name: 'Kindle.zip', at: 0, isDone: true, books: 412, counting: 251 }
+const kindle: BroughtHistory = { id: 4, format: 'kindle', name: 'Kindle.zip', at: 0, isDone: true, isFromPhone: false, books: 412, counting: 251 }
 
 describe('Bring my history', () => {
   const open = () => openAt('/my-history')
@@ -63,6 +63,23 @@ describe('Bring my history', () => {
     expect(card(page, 'Audiobookshelf or Calibre').get('a').attributes('href')).toBe('/settings/maintenance')
     expect(page.text()).toContain('It is kept on this server, for you only. Other people on this server do not see it.')
     expect(page.text()).not.toContain('Here already')
+  })
+
+  it('says what came from the phone, and where it is', async () => {
+    const fromPhone = { ...kindle, isFromPhone: true }
+    const { all } = serverWith({ history: { histories: [fromPhone, { ...kindle, id: 5 }] } })
+    const { page, router } = await open()
+    expect(card(page, 'From the app').get('p').text()).toBe('412 books came from your phone')
+    expect(card(page, 'From the app').get('a').attributes('href')).toBe('/my-history/4')
+
+    all.history = { histories: [fromPhone, { ...fromPhone, id: 6, format: 'goodreads', books: 1 }] }
+    await router.push('/')
+    await router.push('/my-history')
+    await settled()
+    expect(card(page, 'From the app').get('p').text()).toBe('413 books came from your phone')
+    // There are more than one, and all of them are on this page.
+    await press(card(page, 'From the app') as unknown as VueWrapper, 'See: From the app')
+    expect(document.activeElement?.textContent).toBe('Here already')
   })
 
   it('offers another server only to who may connect it', async () => {

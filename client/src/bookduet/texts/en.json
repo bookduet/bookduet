@@ -454,6 +454,10 @@
       "server": {
         "name": "Audiobookshelf or Calibre",
         "about": "From a server of yours"
+      },
+      "phone": {
+        "name": "From the app",
+        "about": "{books, plural, one {# book} other {# books}} came from your phone"
       }
     },
     "columns": {
@@ -628,7 +632,9 @@
     "another": "Another",
     "after": "{series} {number}, after {title}.",
     "updated": "{list}, {when}",
-    "removed": "“{name}” is no longer on Home. Arrange brings it back."
+    "removed": "“{name}” is no longer on Home. Arrange brings it back.",
+    "copyPhone": "Copy the arrangement of my phone",
+    "copied": "Home is arranged as on your phone"
   },
   "sidebar": {
     "manage": "Manage"

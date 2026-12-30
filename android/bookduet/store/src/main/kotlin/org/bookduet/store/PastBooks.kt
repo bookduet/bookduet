@@ -252,10 +252,15 @@ abstract class PastBooks {
 
     // What it gives to what the reader read here
 
-    /** The books that count and of which there is something to give. Those with a day first. */
+    /**
+     * The books that count and of which there is something to give. Those with a day first. What the reader only said
+     * here has no day, and is no more than a word to go by.
+     */
     @Query(
         "SELECT * FROM past WHERE import = :import AND counts AND (finished OR stars IS NOT NULL OR same IN " +
-            "(SELECT same FROM past_sittings WHERE import = :import)) ORDER BY finishedAt IS NULL, id"
+            "(SELECT same FROM past_sittings WHERE import = :import)) AND (finishedAt IS NOT NULL OR NOT EXISTS " +
+            "(SELECT 1 FROM imports WHERE id = :import AND format = '${Import.Said}')) " +
+            "ORDER BY finishedAt IS NULL, id"
     )
     abstract suspend fun giving(import: Long): List<Past>
 

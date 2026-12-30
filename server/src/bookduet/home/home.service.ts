@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { HOME_AT_FIRST, HOME_PARTS, type HomeArrangement, type LastOpen, type NextPart, type ShownBook } from '@bookorbit/types';
+import { HOME_AT_FIRST, HOME_PARTS, type HomeArrangement, type LastOpen, type MyHome, type NextPart, type ShownBook } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import { grouped } from '../history/files/grouped';
 import { InfoService } from '../info/info.service';
@@ -34,10 +34,12 @@ export class HomeService {
     private readonly info: InfoService,
   ) {}
 
-  async arrangement(userId: number): Promise<HomeArrangement> {
-    const { parts = HOME_AT_FIRST, list } = (await this.repository.arrangement(userId)) ?? {};
-    // A newer BookDuet may have had more.
-    return { parts: parts.filter((part) => HOME_PARTS.includes(part)), ...(list && { list }) };
+  async arrangement(userId: number): Promise<MyHome> {
+    const [own, phone] = await Promise.all([this.repository.arrangement(userId), this.repository.onPhone(userId)]);
+    const { parts = HOME_AT_FIRST, list } = own ?? {};
+    // A newer BookDuet may have had more, and a phone has some that are only for phones.
+    const onPhone = HOME_PARTS.filter((part) => phone?.includes(part)).sort((a, b) => phone!.indexOf(a) - phone!.indexOf(b));
+    return { parts: parts.filter((part) => HOME_PARTS.includes(part)), ...(list && { list }), ...(onPhone.length > 0 && { onPhone }) };
   }
 
   arrange(userId: number, { parts, list }: HomeArrangement): Promise<void> {

@@ -14,7 +14,7 @@ import { useHome } from './useHome'
 /** What is on Home, which changes behind it, and what could be. */
 const open = defineModel<boolean>('open', { required: true })
 const { t, te } = useI18n()
-const { parts, has, arrange, add, takeAway, move } = useHome()
+const { parts, onPhone, has, arrange, add, takeAway, move } = useHome()
 const list = useTemplateRef<HTMLElement>('list')
 const said = ref('')
 
@@ -42,6 +42,11 @@ function handleAway(part: HomePart) {
 function handleAdd(part: HomePart) {
   void add(part)
   void focusOn(part, '[data-away]')
+}
+
+function handleCopy() {
+  void arrange([...onPhone.value])
+  said.value = t('bookduet.home.copied')
 }
 
 function handleDone() {
@@ -108,6 +113,9 @@ function handleDone() {
           </ul>
         </template>
       </div>
+      <Button v-if="onPhone.length" type="button" variant="link" class="mt-2 self-start px-0" @click="handleCopy">
+        {{ t('bookduet.home.copyPhone') }}
+      </Button>
       <p role="status" class="sr-only">{{ said }}</p>
     </SheetContent>
   </Sheet>

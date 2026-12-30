@@ -104,6 +104,7 @@ class HomeViewModelTest {
         Progress(database.books(), database.readings(), database.places(), database.sittings(), phone.clock),
         phone.settings,
         {},
+        emptySet(),
         phone.clock,
         scope
     )

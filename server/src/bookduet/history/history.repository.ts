@@ -6,7 +6,7 @@ import { DB } from '../../db/db.module';
 import { isAmong } from '../db/among';
 import type { Db, Tx } from '../db/db';
 import { forgetDeleted } from '../db/forget';
-import { histories, libraryWorks, pastBooks, pastSittings, tastes, works } from '../db/schema';
+import { histories, libraryWorks, pastBooks, pastSittings, shares, tastes, works } from '../db/schema';
 import type { FoundSitting } from './files/found';
 import { grouped } from './files/grouped';
 import { SAID, type Kept, type Past } from './past';
@@ -21,6 +21,11 @@ export interface PastRow extends Past {
   workId: number | null;
   maybeId: number | null;
   settled: boolean;
+}
+
+/** With the work that the reader said it is. */
+export interface KeptAs extends Kept {
+  settledAs: number | null;
 }
 
 export interface Wish {
@@ -67,8 +72,8 @@ export class HistoryRepository {
       )
       .groupBy(histories.id)
       .orderBy(desc(histories.at), desc(histories.id));
-    return rows.map(({ history: { id, format, name, buys, at, done }, books, counting }) => ({
-      ...{ id, format, name, buys, at: at.getTime(), isDone: done, books, counting },
+    return rows.map(({ history: { id, format, name, buys, at, done, fromPhone }, books, counting }) => ({
+      ...{ id, format, name, buys, at: at.getTime(), isDone: done, books, counting, isFromPhone: fromPhone },
     }));
   }
 
@@ -108,7 +113,7 @@ export class HistoryRepository {
   }
 
   /** All books of a history with their sittings, as a newer file is compared with them. */
-  async kept(historyId: number): Promise<Kept[]> {
+  async kept(historyId: number): Promise<KeptAs[]> {
     const rows = await this.db.select().from(pastBooks).where(eq(pastBooks.historyId, historyId)).orderBy(pastBooks.id);
     const sittings = await this.db
       .select({ sitting: pastSittings })
@@ -116,12 +121,29 @@ export class HistoryRepository {
       .innerJoin(pastBooks, eq(pastBooks.id, pastSittings.pastId))
       .where(eq(pastBooks.historyId, historyId));
     const of = grouped(sittings, ({ sitting }) => sitting.pastId);
-    return rows.map(({ id, counts, ...past }) => ({ past, counts, sittings: (of.get(id) ?? []).map(({ sitting }) => sitting) }));
+    return rows.map(({ id, counts, settled, workId, ...past }) => ({
+      ...{ past, counts, settledAs: settled ? workId : null },
+      sittings: (of.get(id) ?? []).map(({ sitting }) => sitting),
+    }));
+  }
+
+  /** Of each history that counts: what is another as soon as anything is that a reader could see or say of it. */
+  async digests(userId: number, id?: number): Promise<{ id: number; format: string; digest: string }[]> {
+    const { rows } = await this.db.execute<{ id: number; format: string; digest: string }>(sql`
+      select h.id, h.format, md5(concat(
+        (select string_agg(row(p.title, p.author, p.isbn, p.series, p.genres, p.started_on, p.finished_on, p.finished, p.opened, p.stars, p.minutes,
+            p.for_children, p.counts, case when p.settled then p.work_id end)::text, '' order by p.same)
+          from ${pastBooks} p where p.history_id = h.id),
+        '|', (select string_agg(row(p.same, s.heard, s.started_at, s.ended_at, s.millis)::text, '' order by p.same, s.heard, s.started_at)
+          from ${pastSittings} s join ${pastBooks} p on p.id = s.past_id where p.history_id = h.id))) as digest
+      from ${histories} h where h.user_id = ${userId} and h.done and h.format <> ${SAID} ${id === undefined ? sql`` : sql`and h.id = ${id}`}
+      order by h.id`);
+    return rows;
   }
 
   /** Writes a history as it is now. Gives its id. */
   async save(
-    history: { id?: number; userId: number; format: string; name: string; buys: boolean },
+    history: { id?: number; userId: number; format: string; name: string; buys: boolean; fromPhone?: boolean },
     books: readonly Kept[],
     gone: readonly string[] = [],
   ) {
@@ -186,6 +208,17 @@ export class HistoryRepository {
         )}) v(id, work, maybe) where p.id = v.id`);
   }
 
+  /** Which works they are, as the app knows them. What the reader said here counts more. */
+  async linkByName(historyId: number, books: readonly { same: string; workId: number }[]): Promise<void> {
+    for (const some of chunks(books))
+      await this.db.execute(sql`
+        update ${pastBooks} p set work_id = v.work, maybe_id = null
+        from (values ${sql.join(
+          some.map(({ same, workId }) => sql`(${same}::text, ${workId}::int)`),
+          sql`, `,
+        )}) v(same, work) where p.history_id = ${historyId} and p.same = v.same and not p.settled`);
+  }
+
   /**
    * What the reader says of this book, in each of their histories that has it as read. When it is another work than was
    * thought, the others of that work are still right. Whether there is such a book of theirs.
@@ -203,6 +236,17 @@ export class HistoryRepository {
       .set(change)
       .where(sql`${pastBooks.id} in ${same}`);
     return (rowCount ?? 0) > 0;
+  }
+
+  /** Any of the reader's books that is this work: what is said of it goes for the others too. */
+  async ofWork(userId: number, workId: number): Promise<number | undefined> {
+    const [row] = await this.db
+      .select({ id: pastBooks.id })
+      .from(pastBooks)
+      .innerJoin(histories, eq(histories.id, pastBooks.historyId))
+      .where(and(eq(histories.userId, userId), histories.done, sql`${REAL} = ${workId}`))
+      .orderBy(desc(pastBooks.finished), pastBooks.id);
+    return row?.id;
   }
 
   async called(historyId: number, same: string): Promise<number> {
@@ -290,7 +334,14 @@ export class HistoryRepository {
   }
 
   async remove(historyId: number): Promise<void> {
-    await this.db.delete(histories).where(eq(histories.id, historyId));
+    await this.db.transaction(async (tx) => {
+      const [gone] = await tx.delete(histories).where(eq(histories.id, historyId)).returning({ userId: histories.userId });
+      if (!gone) return;
+      await tx
+        .update(shares)
+        .set({ removed: sql`array_append(${shares.removed}, ${historyId})` })
+        .where(eq(shares.userId, gone.userId));
+    });
   }
 
   forgetDeleted(): Promise<void> {

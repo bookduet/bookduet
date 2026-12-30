@@ -1,13 +1,13 @@
 import { computed, onMounted, onUnmounted, reactive } from 'vue'
 import { toast } from 'vue-sonner'
-import type { HomeArrangement, HomeList, HomePart } from '@bookorbit/types'
+import type { HomeArrangement, HomeList, HomePart, MyHome } from '@bookorbit/types'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { i18n } from '@/i18n'
 import { sharedAnswer } from '../sharedAnswer'
 import { send } from '../useAnswer'
 
 const PATH = '/api/v1/bookduet/home'
-const useShared = sharedAnswer<HomeArrangement>(PATH)
+const useShared = sharedAnswer<MyHome>(PATH)
 let asking: { by?: number; answer: Promise<boolean> } | null = null
 /** One after the other, so that the last change is the one that stays. */
 let saving: Promise<unknown> = Promise.resolve()
@@ -28,6 +28,7 @@ export function useHome() {
   const { user } = useAuth()
   const { answer: home, load, reload, keep } = useShared()
   const parts = computed(() => home.value?.parts ?? [])
+  const onPhone = computed(() => home.value?.onPhone ?? [])
   const has = (part: HomePart) => parts.value.includes(part)
 
   /** Asked once, however many menus want to know. False when there is no answer. */
@@ -46,12 +47,12 @@ export function useHome() {
 
   async function change(changed: Partial<HomeArrangement>): Promise<void> {
     if (!home.value) return
-    const now = { ...home.value, ...changed }
-    keep(now)
+    const { onPhone: ofPhone, ...mineNow } = { ...home.value, ...changed }
+    keep({ ...mineNow, ...(ofPhone && { onPhone: ofPhone }) })
     const [mine, by] = [++changes, user.value?.id]
     waiting++
     // Whoever signed in meanwhile has a Home of their own.
-    const saved = saving.then(() => by !== user.value?.id || send(PATH, 'PUT', now))
+    const saved = saving.then(() => by !== user.value?.id || send(PATH, 'PUT', mineNow))
     saving = saved.finally(() => waiting--)
     // A later change has this one in it.
     if ((await saved) || mine !== changes) return
@@ -80,5 +81,5 @@ export function useHome() {
     return next ? parts.value.indexOf(next) : -1
   }
 
-  return { home, parts, has, ask, refresh, arrange, add, takeAway, move, moveTo, placeBeside, choose }
+  return { home, parts, onPhone, has, ask, refresh, arrange, add, takeAway, move, moveTo, placeBeside, choose }
 }

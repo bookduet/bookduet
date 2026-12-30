@@ -26,6 +26,7 @@ Every edit to an upstream file is listed in [FORK.md](../../FORK.md). Lirelle's 
 | `library`                     | One book from many copies: matching, search, sorting. Reading histories: contract and import                          | `store`, `sources`                                                                              |
 | `server`                      | Asks our server for scores, shops and suggestions                                                                     | `store`, `sources`                                                                              |
 | `ratings`                     | Keeps what readers think of the books, looked up ahead for the lists. Asks a few sites itself when there is no server | `library`, `server`, `sources`, `store`                                                         |
+| `sharing`                     | Keeps taste, histories and stars the same on the phone and on our server                                              | `library`, `server`, `sources`, `store`                                                         |
 | `shops`                       | Who sells a book in the reader's country, and for how much                                                            | `library`, `server`                                                                             |
 | `suggestions`                 | What to read next, from the phone and our server, and how a row of it looks. Home and Discover show the same          | `ui`, `nav`, `library`, `ratings`, `server`, `sources`, `store`                                 |
 | `file`                        | Opens the file of a book, whatever its format, for the page and the voice                                             | nothing                                                                                         |
@@ -47,6 +48,8 @@ For a web address it first asks the sources (`Source.cover`), so that one that n
 
 The reader's devices are kept together by `Syncing` in `library`. The database is the truth of each phone, and `exchanged` in it says what every server has been told, so that nothing is sent twice or lost. Servers are asked through the sources' `Sync`, and our own through `ByName`, which knows a book by its name instead of its source. A place of another device is only written down: the reader is asked before the page moves.
 
+Taste, histories, stars and "not for me" are the same on the phone and on the website through `sharing`. The server only hands over what it has, whole, with a digest, and keeps what it is given. The phone does all the merging: a table, `shared`, says what both last agreed on, so what only one of them says otherwise was changed there. Where both changed the same thing the phone's word counts, and of a history that both changed every book stays. A history is taken out only when the other side says that the reader did so. What the phone can't place, such as the stars of a book it doesn't have, isn't noted as agreed on, or it would look taken back the next time. Home goes one way: the website offers to copy the phone's arrangement. The books picked as liked at the start stay on the phone, because the server has only books that were read.
+
 What the app and the server say to each other is in [api](api/): one sample for each question. The tests of both sides use them, so neither can change alone. Both also have to tell when two names are of one book, as in `Names.kt` in `store` and `names.ts` in `works`. [rules](rules/names.json) has what both must answer. Both make scores too, `OneScore.kt` in `ratings` and `score`, and share [cases](rules/score.json).
 
 ## Server modules
@@ -65,6 +68,7 @@ What the app and the server say to each other is in [api](api/): one sample for 
 | `reading`                              | All that somebody read, here, on the phone and before, as one                              |
 | `taste`                                | What a reader likes and what isn't theirs, and what to read next                           |
 | `home`                                 | What Home of the website has, and the books of its rows                                    |
+| `shared`                               | Hands taste, histories and stars to the phone and takes them back                          |
 | `places`                               | One place per device in each book, and whether the book is finished                        |
 | `backup`                               | The last copy of what each app holds, and an older one                                     |
 | `drop`                                 | Files what people put into the drop folder, recordings to their books                      |

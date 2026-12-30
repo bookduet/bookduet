@@ -65,6 +65,10 @@ describe('My taste', () => {
     expect(await service.of(reader)).toEqual({ ...said, histories: [{ id: 1, isDone: true }], keptOut: 3 });
     await service.change(reader, { popular: 1 });
     expect(repository.say).toHaveBeenCalledWith(7, { popular: 1 });
+    // From the app, which has the genres by name.
+    const [named, id] = ['Fantasy', 'fantasy'].map((name) => ({ kind: 'Genre' as const, name }));
+    await service.change(reader, { likes: [named, id], never: [{ kind: 'Theme', name: 'Fantasy' }] });
+    expect(repository.say).toHaveBeenLastCalledWith(7, { likes: [id], never: [{ kind: 'Theme', name: 'Fantasy' }] });
   });
 
   it('lists what is kept out and brings it back, by its work or in its history', async () => {

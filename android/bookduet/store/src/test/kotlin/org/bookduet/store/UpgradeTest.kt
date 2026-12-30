@@ -115,6 +115,22 @@ class UpgradeTest {
         database.close()
     }
 
+    @Test
+    fun `the fourth version has agreed on nothing with our server yet`() = runBlocking<Unit> {
+        val file = context.getDatabasePath("bookduet.db").also { it.parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            tablesOf(version = 4).forEach(old::execSQL)
+            old.execSQL("INSERT INTO settings (name, value) VALUES ('taste.words', 'dry humour')")
+            old.version = 4
+        }
+        val database = DuetDatabase.open(context)
+        assertThat(database.settings().all().first().single().value).isEqualTo("dry humour")
+        assertThat(database.shared().of("a", "taste")).isNull()
+        database.shared().put(Shared("a", "taste", "{}"))
+        assertThat(database.shared().of("a", "taste")).isEqualTo("{}")
+        database.close()
+    }
+
     /** What Room wrote down when that version was current. */
     private fun tablesOf(version: Int): List<String> {
         val written = "/org.bookduet.store.DuetDatabase/$version.json"

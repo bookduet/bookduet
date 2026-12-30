@@ -17,6 +17,7 @@ import org.bookduet.library.OwnLists
 import org.bookduet.library.Progress
 import org.bookduet.library.RoomShelf
 import org.bookduet.library.Settings
+import org.bookduet.library.history.Histories
 import org.bookduet.library.history.SaidOfOthers
 import org.bookduet.library.sync.SyncParts
 import org.bookduet.library.sync.Syncing
@@ -70,6 +71,7 @@ internal class TestParts(ratings: Ratings = silent(), tastes: (Tastes) -> Tastes
         Progress(database.books(), database.readings(), database.places(), database.sittings(), clock),
         settings,
         {},
+        emptySet(),
         clock,
         scope
     )
@@ -90,7 +92,19 @@ internal class TestParts(ratings: Ratings = silent(), tastes: (Tastes) -> Tastes
     val elsewhere = ElsewhereParts(
         database.others(),
         OwnLists(database.lists(), clock),
-        SaidOfOthers(database.imports(), database.pastBooks(), clock),
+        SaidOfOthers(
+            database.imports(),
+            database.pastBooks(),
+            Histories(
+                emptySet(),
+                database.imports(),
+                database.pastBooks(),
+                database.copying(),
+                ApplicationProvider.getApplicationContext(),
+                clock
+            ),
+            clock
+        ),
         free,
         BroughtFiles(
             ApplicationProvider.getApplicationContext(),

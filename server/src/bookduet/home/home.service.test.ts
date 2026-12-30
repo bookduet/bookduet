@@ -12,6 +12,7 @@ const ago = (minutes: number) => new Date(NOW - minutes * MINUTE);
 
 type There = Partial<{
   home: object;
+  onPhone: string[];
   open: object[];
   own: Partial<OwnBook>[];
   marked: object[];
@@ -22,13 +23,14 @@ type There = Partial<{
 }>;
 
 /** Home over a database that has `there`. */
-function homeWith({ home, open = [], own = [], marked = [], read = [], works = {}, numbers = [], shown = {} }: There) {
+function homeWith({ home, onPhone, open = [], own = [], marked = [], read = [], works = {}, numbers = [], shown = {} }: There) {
   const books = own.map((book) => ({ workId: null, title: null, author: null, authorId: null, wantedAt: null, ...book }));
   const all = new Map(
     Object.entries(works).map(([id, work]) => [Number(id), { id: Number(id), authorId: null, series: {}, seriesKeys: [], number: null, ...work }]),
   );
   const repository = {
     ...{ arrangement: vi.fn().mockResolvedValue(home ?? null), arrange: vi.fn().mockResolvedValue(undefined) },
+    onPhone: vi.fn().mockResolvedValue(onPhone ?? null),
     ...{ lastOpen: vi.fn().mockResolvedValue(open), added: vi.fn().mockResolvedValue(books), shelved: vi.fn().mockResolvedValue(books) },
     ...{ marked: vi.fn().mockResolvedValue(marked), unreadBy: vi.fn().mockResolvedValue(books), unreadIn: vi.fn().mockResolvedValue(books) },
     writers: vi.fn().mockResolvedValue([
@@ -70,6 +72,12 @@ describe('What Home shows of the library', () => {
     expect(repository.arrange).toHaveBeenLastCalledWith(7, { parts: ['Pick'], list: { country: 'DE', id: 'b' } });
     await service.arrange(7, { parts: [] });
     expect(repository.arrange).toHaveBeenLastCalledWith(7, { parts: [] });
+  });
+
+  it('says how the phone is arranged, as far as a website has the same', async () => {
+    const { service } = homeWith({ onPhone: ['Week', 'Scan', 'Continue'] });
+    expect((await service.arrangement(7)).onPhone).toEqual(['Week', 'Continue']);
+    expect(await homeWith({ onPhone: ['Scan'] }).service.arrangement(7)).not.toHaveProperty('onPhone');
   });
 
   it('says where a book was last open', async () => {

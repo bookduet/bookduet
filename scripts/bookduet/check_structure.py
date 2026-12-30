@@ -13,7 +13,7 @@ SERVER = "server/src/bookduet"
 # What a module may use of ours. "screen" stands for every module in screen/, and so on.
 MAY_USE = {
     "app": {"ui", "nav", "store", "sources", "file", "library", "server", "player", "ratings", "shops", "source", "rating",
-            "history", "screen"},
+            "history", "screen", "sharing"},
     "ui": set(),
     "nav": set(),
     "store": set(),
@@ -22,6 +22,7 @@ MAY_USE = {
     "library": {"store", "sources"},
     "server": {"store", "sources"},
     "ratings": {"library", "server", "sources", "store"},
+    "sharing": {"library", "server", "sources", "store"},
     "shops": {"library", "server"},
     "suggestions": {"ui", "nav", "library", "ratings", "server", "sources", "store"},
     "player": {"file", "library", "sources", "store"},

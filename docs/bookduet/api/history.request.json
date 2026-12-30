@@ -1,0 +1,44 @@
+{
+ "format": "goodreads",
+ "name": "my shelf.csv",
+ "buys": false,
+ "books": [
+  {
+   "title": "Белая гвардия",
+   "author": "Михаил Булгаков",
+   "finished": true,
+   "opened": true,
+   "forChildren": false,
+   "counts": true,
+   "genres": [
+    "classics"
+   ],
+   "sittings": [
+    {
+     "startedAt": 1745265600000,
+     "endedAt": 1745269200000,
+     "millis": 3000000,
+     "heard": false
+    }
+   ],
+   "isbn": "9785000000014",
+   "series": "Белая гвардия",
+   "startedOn": "2025-04-21",
+   "finishedOn": "2025-05-03",
+   "stars": 4.5,
+   "minutes": 50,
+   "key": "w12"
+  },
+  {
+   "title": "Omon Ra",
+   "author": "Victor Pelevin",
+   "finished": false,
+   "opened": false,
+   "forChildren": false,
+   "counts": false,
+   "genres": [],
+   "sittings": []
+  }
+ ],
+ "based": "e4d909c290d0fb1ca068ffaddf22cbd0"
+}

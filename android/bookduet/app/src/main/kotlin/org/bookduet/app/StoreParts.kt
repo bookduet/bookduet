@@ -21,6 +21,7 @@ import org.bookduet.store.Places
 import org.bookduet.store.Readings
 import org.bookduet.store.Savings
 import org.bookduet.store.SettingRows
+import org.bookduet.store.SharedRows
 import org.bookduet.store.Sittings
 import org.bookduet.store.Stats
 import org.bookduet.store.Tastes
@@ -66,4 +67,6 @@ interface StoreParts {
     @Provides fun news(database: DuetDatabase): NewsRows = database.news()
 
     @Provides fun exchanges(database: DuetDatabase): Exchanges = database.exchanges()
+
+    @Provides fun shared(database: DuetDatabase): SharedRows = database.shared()
 }

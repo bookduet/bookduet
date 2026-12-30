@@ -23,15 +23,25 @@ import org.bookduet.store.Work
 /** The places our own server keeps: one for each device, whichever source the book is from. */
 @ContributesBinding(AppScope::class)
 @Inject
-class HttpPlaces(private val sources: Sources, private val http: OkHttpClient, private val clock: Clock) : ByName {
+class HttpPlaces(sources: Sources, http: OkHttpClient, private val clock: Clock) : ByName {
+    private val ours = OurHalf(sources, http)
 
     override suspend fun find(work: Work): ByName.Found? {
+        val (id, web) = ours.find() ?: return null
+        return ByName.Found(id, "${work.title}, ${work.author}", HttpPlacesSync(web, work.bookName(), clock))
+    }
+}
+
+/** Our half of a connected server. */
+internal class OurHalf(private val sources: Sources, private val http: OkHttpClient) {
+
+    /** With the source it is reached through. Null when there is none. */
+    suspend fun find(): Pair<String, Web>? {
         val (id, source) = sources.connected.first()
             .firstNotNullOfOrNull { one -> sources.source(one.id)?.takeIf { it is HasAdvice }?.let { one.id to it } }
             ?: return null
         val (base, headers) = (source as HasAdvice).advice()
-        val sync = HttpPlacesSync(Web(http, base, Both(headers, source.login)), work.bookName(), clock)
-        return ByName.Found(id, "${work.title}, ${work.author}", sync)
+        return id to Web(http, base, Both(headers, source.login))
     }
 
     /** What our half of the server wants to see, and what the source signs with anyway. */

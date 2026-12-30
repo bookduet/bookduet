@@ -1,0 +1,20 @@
+{
+ "words": "Тихие книги о северных морях",
+ "likes": [
+  {
+   "kind": "Genre",
+   "name": "Fantasy"
+  },
+  {
+   "kind": "Author",
+   "name": "Roger Zelazny"
+  }
+ ],
+ "never": [
+  {
+   "kind": "Theme",
+   "name": "zombies"
+  }
+ ],
+ "popular": 2
+}

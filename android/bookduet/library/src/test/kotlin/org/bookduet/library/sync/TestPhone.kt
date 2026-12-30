@@ -73,6 +73,9 @@ class TestPhone(
     val opinions = RoomOpinions(database.readings(), database.places(), clock) {}
     var plans = 0
 
+    /** What else there is to keep the same, and whether that worked. */
+    var others: () -> Boolean = { true }
+
     /** Runs when a source is asked for: a test changes it there. */
     var opening: suspend () -> Unit = {}
 
@@ -110,6 +113,7 @@ class TestPhone(
         progress,
         settings,
         { plans++ },
+        setOf(AlsoSynced { others() }),
         clock,
         scope
     )

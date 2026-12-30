@@ -441,6 +441,8 @@ export const histories = bookduet.table(
     at: at('at').notNull(),
     /** Whether the reader has said what counts. Nothing of it counts before. */
     done: boolean('done').notNull().default(false),
+    /** Whether the app brought it. */
+    fromPhone: boolean('from_phone').notNull().default(false),
   },
   (t) => [index('histories_user_idx').on(t.userId)],
 );
@@ -502,4 +504,18 @@ export const tastes = bookduet.table('tastes', {
   never: jsonb('never').$type<Liking[]>().notNull().default([]),
   /** From 0, not at all, to 3, above all. */
   popular: smallint('popular').notNull().default(2),
+});
+
+/** What a reader's app and the website agree on besides the rest. */
+export const shares = bookduet.table('shares', {
+  userId: integer('user_id').primaryKey(),
+  /** The app remembers under it what was shared. A server set up anew has another. */
+  id: text('id').notNull(),
+  /** The histories that the reader took out, so that the app does too. */
+  removed: integer('removed')
+    .array()
+    .notNull()
+    .default(sql`'{}'::int[]`),
+  /** What Home on the phone is made of, by the app's own names. */
+  home: jsonb('home').$type<string[]>(),
 });

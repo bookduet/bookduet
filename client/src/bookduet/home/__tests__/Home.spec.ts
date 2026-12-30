@@ -693,6 +693,23 @@ describe('Arrange Home', () => {
     expect(sent).toHaveLength(2)
   })
 
+  it('copies the arrangement of the phone, once a phone has told it', async () => {
+    const onPhone = ['Added', 'Week'] satisfies HomePart[]
+    const list = { country: 'GB', id: 'gb-more' }
+    const { page, sent } = await arranging([], { home: { parts: ['Week', 'Bestsellers'], list, onPhone } })
+    await press(panel() as unknown as VueWrapper, 'Copy the arrangement of my phone')
+    expect(names(page)).toEqual(['Just added', 'This week and goal'])
+    expect(sent.map(({ body }) => body)).toEqual([{ parts: ['Added', 'Week'], list }])
+    expect(panel().get('[role=status].sr-only').text()).toBe('Home is arranged as on your phone')
+    // Still there for the next time.
+    expect(button(panel() as unknown as VueWrapper, 'Copy the arrangement of my phone').exists()).toBe(true)
+  })
+
+  it('has nothing to copy without a phone', async () => {
+    await arranging(['Week'])
+    expect(panel().text()).not.toContain('Copy the arrangement')
+  })
+
   it('goes back to what the server has when it could not be saved', async () => {
     const { page } = await arranging(['Week', 'Added'], { 'PUT home': 500 })
     await press(panel() as unknown as VueWrapper, 'Take away: This week and goal')

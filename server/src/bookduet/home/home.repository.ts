@@ -18,7 +18,7 @@ import {
 } from '../../db/schema';
 import { isAmong } from '../db/among';
 import type { Db } from '../db/db';
-import { libraryWorks, marks, places, websites, works } from '../db/schema';
+import { libraryWorks, marks, places, shares, websites, works } from '../db/schema';
 import { CALLED } from '../shelf/called';
 import { isSeen, type Owned } from '../shelf/owned';
 
@@ -44,6 +44,12 @@ export class HomeRepository {
 
   async arrangement(userId: number): Promise<HomeArrangement | null> {
     const [row] = await this.db.select({ home: websites.home }).from(websites).where(eq(websites.userId, userId));
+    return row?.home ?? null;
+  }
+
+  /** What Home on the reader's phone is made of. Null when no phone said so. */
+  async onPhone(userId: number): Promise<string[] | null> {
+    const [row] = await this.db.select({ home: shares.home }).from(shares).where(eq(shares.userId, userId));
     return row?.home ?? null;
   }
 

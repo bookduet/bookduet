@@ -1,5 +1,5 @@
 import { normalizeTitleText } from '../../common/text-match/title-match';
-import { forChildren, genreName, genreOf, genresIn, genresOf } from './genres';
+import { forChildren, fromApp, genreName, genreOf, genresIn, genresOf, nameInApp } from './genres';
 
 describe('genres', () => {
   it.each([
@@ -26,6 +26,16 @@ describe('genres', () => {
       expect(genreOf(genreName(id))).toBe(id);
       expect(genreOf(normalizeTitleText(genreName(id, 'ru')))).toBe(id);
     }
+  });
+
+  it.each([
+    ['science-fiction', 'Science fiction'],
+    ['children', "Children's books"],
+    ['fiction', 'Contemporary fiction'],
+    ['Cyberpunk', 'Cyberpunk'],
+  ])('%s is %s in the app', (id, name) => {
+    expect(nameInApp(id)).toBe(name);
+    expect(fromApp(name)).toBe(id);
   });
 
   it('tells books for children from those that others read too', () => {

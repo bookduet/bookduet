@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
-import { FileText, Library, Loader2, Upload, UserRound } from '@lucide/vue'
+import { FileText, Library, Loader2, Smartphone, Upload, UserRound } from '@lucide/vue'
 import { Permission, type BroughtHistory, type CameHistory, type HistoryColumns, type HistoryTable } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,12 @@ const account = ref<(typeof ACCOUNTS)[number] | null>(null)
 const mayConnect = computed(() => hasPermission(Permission.ManageAppSettings))
 
 const { answer } = useAnswer<{ histories: BroughtHistory[] }>(() => '/api/v1/bookduet/history')
+const fromPhone = computed(() => answer.value?.histories.filter(({ isFromPhone }) => isFromPhone) ?? [])
+const booksFromPhone = computed(() => fromPhone.value.reduce((sum, { books }) => sum + books, 0))
+const already = useTemplateRef<HTMLElement>('already')
 const linkOf = ({ id }: BroughtHistory) => ({ name: 'bookduet-history', params: { id } })
+
+const seePhone = computed(() => `${t('bookduet.history.see')}: ${t('bookduet.history.from.phone.name')}`)
 
 const picker = ref<HTMLInputElement | null>(null)
 const isOver = ref(false)
@@ -154,10 +159,23 @@ useEventListener(window, 'drop', (event) => {
           <RouterLink :to="{ name: 'settings-maintenance' }">{{ t('bookduet.history.connect') }}</RouterLink>
         </Button>
       </li>
+      <li v-if="fromPhone.length" class="flex items-center gap-4 rounded-lg border border-border bg-card p-4">
+        <Smartphone class="size-5 shrink-0 text-primary" aria-hidden="true" />
+        <div class="min-w-0 flex-1 text-sm">
+          <h2 class="font-semibold text-foreground">{{ t('bookduet.history.from.phone.name') }}</h2>
+          <p class="text-muted-foreground">{{ t('bookduet.history.from.phone.about', { books: booksFromPhone }) }}</p>
+        </div>
+        <Button v-if="fromPhone.length === 1" as-child variant="secondary" size="sm">
+          <RouterLink :to="linkOf(fromPhone[0]!)" :aria-label="seePhone">{{ t('bookduet.history.see') }}</RouterLink>
+        </Button>
+        <Button v-else type="button" variant="secondary" size="sm" :aria-label="seePhone" @click="already?.focus()">
+          {{ t('bookduet.history.see') }}
+        </Button>
+      </li>
     </ul>
 
     <section v-if="answer?.histories.length" class="rounded-lg border border-border bg-card p-4" aria-labelledby="bookduet-here-already">
-      <h2 id="bookduet-here-already" class="mb-2 font-semibold text-foreground">{{ t('bookduet.history.already') }}</h2>
+      <h2 id="bookduet-here-already" ref="already" tabindex="-1" class="mb-2 font-semibold text-foreground">{{ t('bookduet.history.already') }}</h2>
       <ul class="divide-y divide-border text-sm">
         <li v-for="history in answer.histories" :key="history.id" class="flex items-center gap-4 py-2">
           <div class="min-w-0 flex-1">

@@ -89,6 +89,7 @@ class LiveSyncTest {
             progress,
             Settings(database.settings()),
             {},
+            emptySet(),
             Clock.systemUTC(),
             CoroutineScope(Dispatchers.Default)
         )

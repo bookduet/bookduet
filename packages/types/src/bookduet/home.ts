@@ -36,6 +36,12 @@ export interface HomeArrangement {
   list?: HomeList;
 }
 
+/** How Home of the website is arranged. */
+export interface MyHome extends HomeArrangement {
+  /** What of it is on Home of the reader's phone, as far as it said. */
+  onPhone?: HomePart[];
+}
+
 /** When a book that the reader is in was last open. */
 export interface LastOpen {
   bookId: number;

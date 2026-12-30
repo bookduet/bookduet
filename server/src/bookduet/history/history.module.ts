@@ -15,6 +15,6 @@ import { HistoryService } from './history.service';
   imports: [ConfigModule.forFeature(storageConfig), WorksModule, InfoModule, AdviceModule, ShelfModule, WebsiteModule],
   controllers: [HistoryController],
   providers: [HistoryService, HistoryRepository],
-  exports: [HistoryRepository],
+  exports: [HistoryRepository, HistoryService],
 })
 export class HistoryModule {}

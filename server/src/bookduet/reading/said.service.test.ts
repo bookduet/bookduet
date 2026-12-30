@@ -1,23 +1,31 @@
 import type { RequestUser } from '../../common/types/request-user';
+import { found } from '../history/files/found';
+import { booksOf } from '../history/past';
 import { SaidService } from './said.service';
 
 const reader = { id: 7 } as RequestUser;
 const dune = { id: 1, title: 'Dune', author: 'Frank Herbert' };
 
-function saidWith({ there = false, known = true, theirs = true } = {}) {
+type Said = Partial<{ there: boolean; known: boolean; theirs: boolean; kept: object[]; marked: number[] }>;
+
+function saidWith({ there = false, known = true, theirs = true, kept = [], marked = [] }: Said = {}) {
   const history = {
     all: vi.fn().mockResolvedValue(there ? [{ id: 4 }] : []),
     save: vi.fn().mockResolvedValue(4),
     use: vi.fn().mockResolvedValue(undefined),
     called: vi.fn().mockResolvedValue(55),
     link: vi.fn().mockResolvedValue(undefined),
+    kept: vi.fn().mockResolvedValue(kept),
+    unlinked: vi.fn().mockResolvedValue([{ id: 56, title: 'Emma', author: '', isbn: null }]),
     correct: vi.fn().mockResolvedValue(theirs),
   };
   const works = {
     get: vi.fn().mockImplementation(([id]: number[]) => Promise.resolve(new Map(id === 1 ? [[1, dune]] : []))),
     of: vi.fn().mockResolvedValue([known ? { id: 3 } : null]),
   };
-  return { said: new SaidService(history as never, works as never), history };
+  const reading = { marked: vi.fn().mockResolvedValue(marked) };
+  const shelf = { mark: vi.fn().mockResolvedValue(undefined) };
+  return { said: new SaidService(history as never, works as never, reading as never, shelf as never), history, shelf };
 }
 
 describe('A book that the reader says they read', () => {
@@ -72,5 +80,52 @@ describe('Putting right what a history says', () => {
     const { said, history } = saidWith();
     await expect(said.change(reader, 55, { key: 'w9' })).rejects.toThrow('There is no such book');
     expect(history.correct).not.toHaveBeenCalled();
+  });
+});
+
+describe('All that a reader said, as their phone knows it', () => {
+  const kept = (title: string, more: Parameters<typeof found>[0] | object = {}) => {
+    const [{ past }] = booksOf([found({ title, author: title === 'Dune' ? 'Frank Herbert' : '', finished: true, ...more })]).values();
+    return { past: { ...past, opened: true }, counts: true, sittings: [] };
+  };
+  const names = (books: { past: { title: string } }[]) => books.map(({ past }) => past.title);
+  const always = () => true;
+
+  it('has those that were only ticked as read, each once', async () => {
+    const ticked = await saidWith({ there: true, kept: [kept('Emma')], marked: [1] }).said.all(reader);
+    expect(names(ticked)).toEqual(['Dune', 'Emma']);
+    const both = await saidWith({ there: true, kept: [kept('Dune', { stars: 5 })], marked: [1] }).said.all(reader);
+    expect(both.map(({ past }) => past.stars)).toEqual([5]);
+  });
+
+  it('is replaced as a whole: a tick stays one, and one that is missing is taken back', async () => {
+    const same = saidWith({ there: true, kept: [kept('Ulysses')], marked: [1] });
+    await same.said.replace(reader, [kept('Dune'), kept('Emma', { stars: 4 })], always);
+    const [to, books, gone] = same.history.save.mock.calls[0] as [object, { past: { title: string } }[], string[]];
+    expect(to).toMatchObject({ id: 4, format: 'said' });
+    expect(names(books)).toEqual(['Emma']);
+    expect(gone).toEqual([kept('Ulysses').past.same]);
+    expect(same.shelf.mark).not.toHaveBeenCalled();
+    expect(same.history.use).not.toHaveBeenCalled();
+    expect(same.history.link).toHaveBeenCalledWith([{ id: 56, workId: 3 }]);
+
+    const without = saidWith({ marked: [1] });
+    await without.said.replace(reader, [], always);
+    expect(without.shelf.mark).toHaveBeenCalledWith(7, 1, null);
+    expect(without.history.save).not.toHaveBeenCalled();
+  });
+
+  it('begins with the first book, and one with stars is more than a tick', async () => {
+    const { said, history } = saidWith({ marked: [1] });
+    await said.replace(reader, [kept('Dune', { stars: 5 })], always);
+    expect(names((history.save.mock.calls[0] as [object, { past: { title: string } }[]])[1])).toEqual(['Dune']);
+    expect(history.use).toHaveBeenCalledWith(4);
+  });
+
+  it('is left alone when it is no longer what the phone knew', async () => {
+    const { said, history, shelf } = saidWith({ there: true, kept: [kept('Emma')], marked: [1] });
+    await expect(said.replace(reader, [], (there) => there.length === 1)).rejects.toThrow('It was changed here meanwhile');
+    expect(history.save).not.toHaveBeenCalled();
+    expect(shelf.mark).not.toHaveBeenCalled();
   });
 });

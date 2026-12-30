@@ -417,3 +417,105 @@ data class Made(val books: List<Book>) {
 
     enum class State { Waiting, Making, Stopped, Ready }
 }
+
+/**
+ * GET shared: what the server knows of the reader, in short. Each digest is another as soon as something in what it
+ * stands for is. The phone compares, and asks for what it needs.
+ */
+@Serializable
+data class SharedNow(
+    /** Of this reader on this server. With another one nothing was shared before. */
+    val id: String,
+    val taste: SharedTaste,
+    val histories: List<History>,
+    /** Histories that were here, and that the reader took out. */
+    val removed: List<Long>,
+    /** Of what [SharedHistory] answers for "said": the books the reader said they read, one by one. */
+    val said: String,
+    val opinions: String
+) {
+    @Serializable
+    data class History(val id: Long, val format: String, val digest: String)
+}
+
+/** PUT taste sends the same. */
+@Serializable
+data class SharedTaste(
+    val words: String,
+    val likes: List<TasteSent.Named>,
+    val never: List<TasteSent.Named>,
+    val popular: Int
+)
+
+/**
+ * GET shared/histories/{id} and shared/said. POST shared/histories and PUT to either address send it whole: a book that
+ * isn't in it is no longer in the history.
+ */
+@Serializable
+data class SharedHistory(
+    val format: String,
+    /** What the reader called the file, or nothing when only the format tells where it is from. */
+    val name: String,
+    val buys: Boolean,
+    val books: List<SharedBook>,
+    /** Only in answers. */
+    val digest: String? = null,
+    /** Only with PUT: the digest of what was changed. The server refuses with 409 when it has something else now. */
+    val based: String? = null
+)
+
+/** The answer to who sent a [SharedHistory]. */
+@Serializable
+data class SharedAs(val digest: String, val id: Long? = null)
+
+@Serializable
+data class SharedBook(
+    val title: String,
+    val author: String,
+    val finished: Boolean,
+    val opened: Boolean,
+    val forChildren: Boolean,
+    val counts: Boolean,
+    val genres: List<String> = emptyList(),
+    val sittings: List<Sitting> = emptyList(),
+    val isbn: String? = null,
+    val series: String? = null,
+    /** As "2025-05-03". */
+    val startedOn: String? = null,
+    val finishedOn: String? = null,
+    /** Out of 5. */
+    val stars: Double? = null,
+    val minutes: Int? = null,
+    /** From the server only when the reader said there which book it is. */
+    val key: String? = null
+) {
+    @Serializable
+    data class Sitting(val startedAt: Long, val endedAt: Long, val millis: Long, val heard: Boolean)
+}
+
+/** POST shared/opinions: asks for all that the reader thinks of books, and what the server calls [books]. */
+@Serializable
+data class OpinionsAsked(val books: List<BookName>)
+
+/** The answer. The [keys] are in the order of the question, and null for a name that says nothing. */
+@Serializable
+data class Opinions(val books: List<Opinion>, val keys: List<String?> = emptyList())
+
+/** PUT shared/opinions: from now on it is so. The answer is what the server has of these books then. */
+@Serializable
+data class OpinionsKept(val books: List<Opinion>)
+
+/** What the reader gave a book, out of 5, and whether it is "not for me". */
+@Serializable
+data class Opinion(
+    val key: String,
+    val isOut: Boolean,
+    val stars: Double? = null,
+    /** Only from the server. */
+    val title: String? = null,
+    val author: String? = null
+)
+
+/** PUT shared/home: what Home on the phone is made of, from the top. The website offers to copy it. */
+@Serializable
+data class SharedHome(val parts: List<String>)

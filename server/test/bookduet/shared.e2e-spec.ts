@@ -1,0 +1,409 @@
+import { randomUUID } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
+
+import type { BroughtHistory, HistoryBooks, HomeArrangement, KeptOutBooks, MyTaste, ReadBooks, ShownBook } from '@bookorbit/types';
+import { LinksService } from '../../src/bookduet/library/links.service';
+import type { Opinion, Opinions, SharedAs, SharedBook, SharedHistory, SharedNow } from '../../src/bookduet/shared/shared';
+import { SharedService } from '../../src/bookduet/shared/shared.service';
+import { WorksService } from '../../src/bookduet/works/works.service';
+import { bookMetadata, books, libraries, userBookRatings, users } from '../../src/db/schema';
+import { seedLibrary } from '../e2e/app-harness';
+import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
+import { pathsIn, sample, wrongIn } from './messages';
+import { createWorld, sendFile, type World } from './world';
+
+// What the app asks to have the same history, taste and stars as the website.
+
+const GOODREADS = [
+  'Title,Author,ISBN,ISBN13,My Rating,Date Read,Bookshelves,Exclusive Shelf',
+  'Белая гвардия,Михаил Булгаков,,,5,2025/05/03,,read',
+  'Nine Princes in Amber,Roger Zelazny,,,4,2024/05/03,,read',
+  'The Gruffalo,Julia Donaldson,,,0,2022/05/03,childrens,read',
+].join('\n');
+
+describe('What the phone and the website share', () => {
+  let world: World;
+  let reader: { id: number; token: string };
+  let owned: number;
+
+  const ask = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: object, token = reader.token) => world.ask(method, path, body, token);
+  const get = async <T>(path: string, token?: string) => {
+    const { status, body } = await ask('GET', path, undefined, token);
+    expect(status).toBe(200);
+    return body as T;
+  };
+  const now = () => get<SharedNow>('shared');
+  const book = (title: string, author: string, more: Partial<SharedBook> = {}): SharedBook => ({
+    ...{ title, author, finished: true, opened: true, forChildren: false, counts: true, genres: [], sittings: [], ...more },
+  });
+  const history = (all: SharedBook[], format = 'kindle'): Omit<SharedHistory, 'digest' | 'based'> => ({ format, name: '', buys: true, books: all });
+  const share = async (all: SharedBook[]) => {
+    const { status, body } = await ask('POST', 'shared/histories', history(all));
+    expect(status).toBe(200);
+    return body as Required<SharedAs>;
+  };
+  const bring = async () => {
+    const { body } = await sendFile(world, 'history/files', 'my shelf.csv', GOODREADS, reader.token);
+    const [id] = (body as { histories: number[] }).histories;
+    await ask('POST', `history/${id}/use`);
+    return id;
+  };
+  const finished = async () => (await get<ReadBooks>('reading/finished?zone=UTC')).books;
+  const opinionsOf = async (...named: { title: string; author: string }[]) => {
+    const { status, body } = await ask('POST', 'shared/opinions', { books: named });
+    expect(status).toBe(200);
+    return body as Opinions;
+  };
+  const keep = async (...all: Opinion[]) => {
+    const { status, body } = await ask('PUT', 'shared/opinions', { books: all });
+    expect(status).toBe(200);
+    return (body as Opinions).books;
+  };
+  const mark = async (key: string, as: string | null) => expect((await ask('PUT', `website/books/${key}/mark`, { mark: as })).status).toBe(204);
+  const keyOfBook = async (title: string, author: string) => (await opinionsOf({ title, author })).keys[0]!;
+
+  beforeAll(async () => {
+    world = await createWorld({ multipart: true });
+    const folder = await seedLibrary(world.db, { rootPath: `/tmp/${randomUUID()}`, mode: 'book_per_file' });
+    const [row] = await world.db
+      .insert(books)
+      .values({ ...folder, folderPath: randomUUID(), status: 'present' })
+      .returning();
+    await world.db.insert(bookMetadata).values({ bookId: row.id, title: 'A Book of the Library' });
+    owned = row.id;
+    await world.app.get(LinksService, { strict: false }).everyMinute();
+    // Somebody found these in Discover.
+    for (const [title, author] of [
+      ['Dune', 'Frank Herbert'],
+      ['Persuasion', 'Jane Austen'],
+    ])
+      await world.app
+        .get(WorksService, { strict: false })
+        .take('openlibrary', { id: title, names: [{ title, author, language: 'en' }], language: 'en' });
+  }, 60_000);
+
+  beforeEach(async () => {
+    const { accessToken, userId } = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);
+    reader = { token: accessToken, id: userId };
+    await world.db.update(users).set({ isSuperuser: true }).where(eq(users.id, userId));
+  });
+
+  afterAll(async () => {
+    await world.db.delete(libraries);
+    await world.close();
+  });
+
+  it('says what the samples say', async () => {
+    for (const [name, type] of [
+      ...[['shared', 'SharedNow'] as const, ['taste.request', 'SharedTaste'] as const, ['history', 'SharedHistory'] as const],
+      ...[['history.request', 'SharedHistory'] as const, ['history.kept', 'SharedAs'] as const, ['opinions', 'Opinions'] as const],
+      ...[
+        ['opinions.request', 'OpinionsAsked'] as const,
+        ['opinions.kept.request', 'OpinionsKept'] as const,
+        ['home.request', 'SharedHome'] as const,
+      ],
+    ])
+      expect([name, wrongIn(sample(name), type)]).toEqual([name, []]);
+
+    expect((await ask('PUT', 'taste', sample('taste.request') as object)).status).toBe(204);
+    expect((await ask('PUT', 'shared/home', sample('home.request') as object)).status).toBe(204);
+    const first = await ask('POST', 'shared/histories', { ...(sample('history.request') as SharedHistory), based: undefined });
+    expect(first.status).toBe(200);
+    expect(wrongIn(first.body, 'SharedAs')).toEqual([]);
+    expect(pathsIn(first.body)).toEqual(pathsIn(sample('history.kept')));
+
+    const { id } = first.body as Required<SharedAs>;
+    const [{ id: seen }] = (await get<HistoryBooks>(`history/${id}/books?group=Read`)).books;
+    await ask('PUT', `history/${id}/books/${seen}/work`, { key: await keyOfBook('Белая гвардия', 'Михаил Булгаков') });
+    const there = await get<SharedHistory>(`shared/histories/${id}`);
+    expect(wrongIn(there, 'SharedHistory')).toEqual([]);
+    expect(pathsIn(there)).toEqual(pathsIn(sample('history')));
+
+    const shared = await now();
+    expect(wrongIn(shared, 'SharedNow')).toEqual([]);
+    expect(pathsIn({ ...shared, removed: [] })).toEqual(pathsIn({ ...(sample('shared') as object), removed: [] }));
+    expect(shared.taste).toEqual((sample('shared') as SharedNow).taste);
+
+    await keep({ key: await keyOfBook('Omon Ra', 'Victor Pelevin'), isOut: true });
+    const { books: asked } = sample('opinions.request') as { books: { title: string; author: string }[] };
+    const opinions = await opinionsOf(...asked);
+    expect(wrongIn(opinions, 'Opinions')).toEqual([]);
+    expect(pathsIn(opinions)).toEqual(pathsIn(sample('opinions')));
+  });
+
+  it('is for who signed in, and refuses what makes no sense', async () => {
+    expect((await world.ask('GET', 'shared', undefined, '')).status).toBe(401);
+    const { status } = await ask('POST', 'shared/histories', history([book('Dune', 'Frank Herbert')]));
+    expect(status).toBe(200);
+    for (const wrong of [
+      ...[{ stars: 6 }, { stars: -1 }, { finishedOn: '2025-02-31' }, { finishedOn: 'yesterday' }, { minutes: 1.5 }, { title: '' }],
+      ...[{ sittings: [{ startedAt: 1, endedAt: 'soon', millis: 1, heard: false }] }, { counts: 'yes' }, { key: 'x'.repeat(50) }],
+    ])
+      expect([
+        wrong,
+        (await ask('POST', 'shared/histories', history([{ ...book('Dune', 'Frank Herbert'), ...wrong } as SharedBook]))).status,
+      ]).toEqual([wrong, 400]);
+    expect((await ask('POST', 'shared/histories', history([], 'said'))).status).toBe(400);
+    expect((await ask('GET', 'shared/histories/999999')).status).toBe(404);
+    expect((await ask('PUT', 'shared/opinions', { books: [{ key: 'w1', isOut: false, stars: 7 }] })).status).toBe(400);
+    expect((await ask('PUT', 'shared/home', { parts: ['x'.repeat(100)] })).status).toBe(400);
+  });
+
+  it('is one and the same for a reader, and another for the next', async () => {
+    const { id } = await now();
+    expect((await now()).id).toBe(id);
+    const other = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);
+    expect((await get<SharedNow>('shared', other.accessToken)).id).not.toBe(id);
+    const mine = await share([book('Dune', 'Frank Herbert')]);
+    for (const [method, body] of [['GET'], ['PUT', { ...history([]), based: mine.digest }], ['DELETE']] as const)
+      expect((await ask(method, `shared/histories/${mine.id}`, body, other.accessToken)).status).toBe(404);
+    expect((await now()).histories).toHaveLength(1);
+  });
+
+  describe('Histories', () => {
+    const DUNE = book('Dune', 'Frank Herbert', {
+      ...{ finishedOn: '2025-05-03', startedOn: '2025-04-21', stars: 4.5, minutes: 50, genres: ['sci-fi'], series: 'Dune', isbn: '9780441013593' },
+      sittings: [{ startedAt: 1745265600000, endedAt: 1745269200000, millis: 3000000, heard: false }],
+    });
+
+    it('come from the phone as they are there, and count at once', async () => {
+      const childrens = book('The Gruffalo', 'Julia Donaldson', { forChildren: true });
+      const sent = [DUNE, childrens, book('Nobody Knows This', 'No One', { finished: false, counts: false })];
+      const { id, digest } = await share(sent);
+      const there = await get<SharedHistory>(`shared/histories/${id}`);
+      expect(there).toEqual({ ...history([]), digest, books: expect.arrayContaining(sent) as unknown });
+      expect((await now()).histories).toEqual([{ id, format: 'kindle', digest }]);
+      const [first] = await finished();
+      expect(first).toMatchObject({ title: 'Dune', on: '2025-05-03', source: 'kindle', stars: 4.5, minutes: 50 });
+      // The server's own guess of what is for children isn't asked: the reader has seen the phone's.
+      expect((await finished()).map(({ title }) => title)).toContain('The Gruffalo');
+      const { histories } = await get<{ histories: BroughtHistory[] }>('history');
+      expect(histories).toMatchObject([{ id, isDone: true, books: 3, counting: 2, isFromPhone: true }]);
+    });
+
+    it('that were brought on the website are there for the phone, once the reader said what counts', async () => {
+      const { body } = await sendFile(world, 'history/files', 'my shelf.csv', GOODREADS, reader.token);
+      const [id] = (body as { histories: number[] }).histories;
+      expect((await now()).histories).toEqual([]);
+      expect((await ask('GET', `shared/histories/${id}`)).status).toBe(404);
+      await ask('POST', `history/${id}/use`);
+      const [{ format, digest }] = (await now()).histories;
+      expect(format).toBe('goodreads');
+      const there = await get<SharedHistory>(`shared/histories/${id}`);
+      expect(there).toMatchObject({ format, digest, name: 'my shelf.csv', buys: false });
+      expect(there.books.find(({ title }) => title === 'Белая гвардия')).toMatchObject({ stars: 5, finishedOn: '2025-05-03', counts: true });
+      expect(there.books.find(({ title }) => title === 'The Gruffalo')).toMatchObject({ counts: false, forChildren: true });
+      expect((await get<{ histories: BroughtHistory[] }>('history')).histories[0].isFromPhone).toBe(false);
+    });
+
+    it('have another digest after each change, and the same without one', async () => {
+      const id = await bring();
+      const digest = async () => (await now()).histories[0].digest;
+      const seen = [await digest()];
+      expect(await digest()).toBe(seen[0]);
+      const list = (await get<HistoryBooks>(`history/${id}/books`)).books;
+      const princes = list.find(({ title }) => title.startsWith('Nine'))!.id;
+      for (const change of [
+        () => ask('PUT', `history/${id}/counts`, { books: [princes], counts: false }),
+        () => ask('PUT', `reading/finished/${princes}`, { stars: 3 }),
+        () => ask('PUT', `reading/finished/${princes}`, { finishedOn: '2024-05-04' }),
+        async () => ask('PUT', `history/${id}/books/${princes}/work`, { key: await keyOfBook('Sign of the Unicorn', 'Roger Zelazny') }),
+      ]) {
+        expect((await change()).status).toBe(204);
+        seen.push(await digest());
+      }
+      expect(new Set(seen).size).toBe(5);
+    });
+
+    it('are changed from the phone, unless the website changed them meanwhile', async () => {
+      const first = await share([DUNE, book('Emma', 'Jane Austen', { stars: 3 })]);
+      const change = (based: string, all: SharedBook[]) => ask('PUT', `shared/histories/${first.id}`, { ...history(all), based });
+      const { sittings } = DUNE;
+      const changed = [{ ...DUNE, stars: 5, counts: false }, book('Persuasion', 'Jane Austen', { sittings: [{ ...sittings[0], heard: true }] })];
+      const second = await change(first.digest, changed);
+      expect(second.status).toBe(200);
+      const { digest } = second.body as SharedAs;
+      const there = await get<SharedHistory>(`shared/histories/${first.id}`);
+      expect(there.digest).toBe(digest);
+      expect(there.books.map(({ title, stars, counts, sittings: { length } }) => [title, stars, counts, length])).toEqual([
+        ...[
+          ['Dune', 5, false, 1],
+          ['Persuasion', undefined, true, 1],
+        ],
+      ]);
+      // It was made for what is no longer there.
+      expect((await change(first.digest, [DUNE])).status).toBe(409);
+      expect((await now()).histories[0].digest).toBe(digest);
+      expect((await change(digest, [DUNE])).status).toBe(200);
+    });
+
+    it('keep what the reader said on the website of which book it is', async () => {
+      const id = await bring();
+      const list = (await get<HistoryBooks>(`history/${id}/books`)).books;
+      const unicorn = await keyOfBook('Sign of the Unicorn', 'Roger Zelazny');
+      await ask('PUT', `history/${id}/books/${list.find(({ title }) => title.startsWith('Nine'))!.id}/work`, { key: unicorn });
+      const { digest, ...there } = await get<SharedHistory>(`shared/histories/${id}`);
+      expect(there.books.map(({ title, key }) => [title, key])).toContainEqual(['Nine Princes in Amber', unicorn]);
+      const princes = await keyOfBook('Nine Princes in Amber', 'Roger Zelazny');
+      const white = await keyOfBook('The White Guard', 'Mikhail Bulgakov');
+      const sent = there.books.map((each) => ({
+        ...each,
+        key: each.title.startsWith('Nine') ? princes : each.title.startsWith('Белая') ? white : undefined,
+      }));
+      expect((await ask('PUT', `shared/histories/${id}`, { ...there, books: sent, based: digest })).status).toBe(200);
+      expect((await get<SharedHistory>(`shared/histories/${id}`)).books.find(({ title }) => title.startsWith('Nine'))?.key).toBe(unicorn);
+      // Where the reader said nothing here, the phone knows it.
+      expect((await finished()).find(({ on }) => on === '2025-05-03')?.key).toBe(white);
+    });
+
+    it('that were taken out are told as such, wherever that was done', async () => {
+      const [one, other] = [await share([DUNE]), await share([book('Emma', 'Jane Austen')])];
+      expect((await now()).removed).toEqual([]);
+      expect((await ask('DELETE', `history/${one.id}`)).status).toBe(204);
+      expect((await ask('DELETE', `shared/histories/${other.id}`)).status).toBe(204);
+      const { removed, histories } = await now();
+      expect([removed.sort(), histories]).toEqual([[one.id, other.id].sort(), []]);
+      expect((await ask('PUT', `shared/histories/${one.id}`, { ...history([DUNE]), based: one.digest })).status).toBe(404);
+    });
+  });
+
+  describe('Books that the reader said they read', () => {
+    const said = () => get<SharedHistory>('shared/said');
+    const send = async (all: SharedBook[], based?: string) =>
+      ask('PUT', 'shared/said', { format: 'said', name: '', buys: false, books: all, based: based ?? (await said()).digest });
+
+    it('go both ways, also those only ticked as read in Discover', async () => {
+      expect((await said()).books).toEqual([]);
+      expect((await ask('POST', 'reading/finished', { title: 'Emma', author: 'Jane Austen', finishedOn: '2025-05-03', stars: 4 })).status).toBe(204);
+      const persuasion = await keyOfBook('Persuasion', 'Jane Austen');
+      await mark(persuasion, 'Read');
+      const there = await said();
+      expect((await now()).said).toBe(there.digest);
+      expect(there.books).toEqual([...[book('Emma', 'Jane Austen', { finishedOn: '2025-05-03', stars: 4 }), book('Persuasion', 'Jane Austen')]]);
+
+      // The phone adds one, and no longer has the ticked one.
+      const { status, body } = await send([...there.books.slice(0, 1), book('Dune', 'Frank Herbert')]);
+      expect(status).toBe(200);
+      expect((body as SharedAs).digest).toBe((await said()).digest);
+      expect((await said()).books.map(({ title }) => title).sort()).toEqual(['Dune', 'Emma']);
+      expect((await finished()).map(({ title }) => title).sort()).toEqual(['Dune', 'Emma']);
+    });
+
+    it('stay a tick when nothing else is said of them', async () => {
+      const persuasion = await keyOfBook('Persuasion', 'Jane Austen');
+      await mark(persuasion, 'Read');
+      const { books: all } = await said();
+      expect((await send([...all, book('Dune', 'Frank Herbert')])).status).toBe(200);
+      expect((await said()).books).toHaveLength(2);
+      await mark(persuasion, null);
+      expect((await said()).books.map(({ title }) => title)).toEqual(['Dune']);
+    });
+
+    it('are taken out one by one, and refused when the website knows more', async () => {
+      const { digest } = await said();
+      expect((await send([book('Dune', 'Frank Herbert')], digest)).status).toBe(200);
+      expect((await send([], digest)).status).toBe(409);
+      expect((await send([])).status).toBe(200);
+      expect(await finished()).toEqual([]);
+    });
+  });
+
+  describe('Stars, and books that are not for the reader', () => {
+    it('are told by the names of the books, whatever they come from', async () => {
+      await bring();
+      await world.db.insert(userBookRatings).values({ userId: reader.id, bookId: owned, rating: 4, ratingExact: 3.5 });
+      const dune = await keyOfBook('Dune', 'Frank Herbert');
+      await mark(dune, 'Never');
+      const { books: all, keys } = await opinionsOf({ title: 'Dune', author: 'Herbert, Frank' }, { title: '...', author: '' });
+      expect(keys).toEqual([dune, null]);
+      const short = all.map(({ title, stars, isOut }) => [title, stars, isOut]);
+      expect(short).toHaveLength(4);
+      expect(short).toEqual(
+        expect.arrayContaining([
+          ['Белая гвардия', 5, false],
+          ['Nine Princes in Amber', 4, false],
+          ['A Book of the Library', 3.5, false],
+          ['Dune', undefined, true],
+        ]),
+      );
+    });
+
+    it('have another digest when one of them is another', async () => {
+      const digest = async () => (await now()).opinions;
+      const first = await digest();
+      const dune = await keyOfBook('Dune', 'Frank Herbert');
+      expect(await digest()).toBe(first);
+      await mark(dune, 'Never');
+      expect(await digest()).not.toBe(first);
+      await mark(dune, null);
+      expect(await digest()).toBe(first);
+    });
+
+    it('come to a book of the library where the library shows them', async () => {
+      const key = await keyOfBook('A Book of the Library', '');
+      expect(await keep({ key, isOut: false, stars: 4 })).toMatchObject([{ key, stars: 4 }]);
+      const [row] = await world.db.select().from(userBookRatings).where(eq(userBookRatings.userId, reader.id));
+      expect(row).toMatchObject({ bookId: owned, rating: 4 });
+      expect(await keep({ key, isOut: false })).toEqual([{ key, isOut: false }]);
+    });
+
+    it('put right what a history says, and begin one for a book that nothing tells of', async () => {
+      const id = await bring();
+      const princes = await keyOfBook('Nine Princes in Amber', 'Roger Zelazny');
+      const emma = await keyOfBook('Emma', 'Jane Austen');
+      await keep({ key: princes, isOut: false, stars: 2 }, { key: emma, isOut: false, stars: 3 });
+      const { books: there } = await get<SharedHistory>(`shared/histories/${id}`);
+      expect(there.find(({ title }) => title.startsWith('Nine'))?.stars).toBe(2);
+      expect((await get<SharedHistory>('shared/said')).books).toEqual([book('Emma', 'Jane Austen', { stars: 3 })]);
+      // Without stars nothing tells of any.
+      expect(await keep({ key: princes, isOut: false }, { key: emma, isOut: false })).toMatchObject([{ isOut: false }, { isOut: false }]);
+      expect((await opinionsOf()).books.map(({ title }) => title)).toEqual(['Белая гвардия']);
+    });
+
+    it('take a book out of the taste, and bring it back', async () => {
+      const dune = await keyOfBook('Dune', 'Frank Herbert');
+      const out = async () => (await get<KeptOutBooks>('taste/kept-out')).books.map(({ title }) => title);
+      expect(await keep({ key: dune, isOut: true })).toMatchObject([{ key: dune, isOut: true }]);
+      expect(await out()).toEqual(['Dune']);
+      expect(await keep({ key: dune, isOut: false })).toEqual([{ key: dune, isOut: false }]);
+      expect(await out()).toEqual([]);
+    });
+
+    it('leave what else was said of a book', async () => {
+      const dune = await keyOfBook('Dune', 'Frank Herbert');
+      await mark(dune, 'Want');
+      await keep({ key: dune, isOut: false, stars: 5 });
+      const shown = await get<{ book: ShownBook }>(`website/books/${dune}`);
+      expect(shown.book.mark).toBe('Want');
+    });
+
+    it('pass over a book that there is no more', async () => {
+      expect(await keep({ key: 'w999999', isOut: true, stars: 5 })).toEqual([]);
+    });
+  });
+
+  it('has the same taste on both', async () => {
+    await ask('PUT', 'taste', { words: 'Quiet', likes: [{ kind: 'Genre', name: 'Fantasy' }], never: [], popular: 3 });
+    expect((await now()).taste).toEqual({ words: 'Quiet', likes: [{ kind: 'Genre', name: 'Fantasy' }], never: [], popular: 3 });
+    // The website knows its genres by ids, and shows them in the reader's language.
+    expect(await get<MyTaste>('taste')).toMatchObject({ words: 'Quiet', likes: [{ kind: 'Genre', name: 'fantasy' }], popular: 3 });
+  });
+
+  it('tells the website how Home on the phone is arranged', async () => {
+    const home = () => get<HomeArrangement & { onPhone?: string[] }>('home');
+    expect((await home()).onPhone).toBeUndefined();
+    await ask('PUT', 'shared/home', { parts: ['Pick', 'Saved', 'Continue', 'Pick', 'Of a newer app'] });
+    // What only a phone has is left out.
+    expect((await home()).onPhone).toEqual(['Pick', 'Continue']);
+    await ask('PUT', 'home', { parts: ['Week'] });
+    expect(await home()).toMatchObject({ parts: ['Week'], onPhone: ['Pick', 'Continue'] });
+  });
+
+  it('forgets who was deleted', async () => {
+    await now();
+    await world.db.delete(users).where(eq(users.id, reader.id));
+    await world.app.get(SharedService, { strict: false }).forgetDeleted();
+    const { rows } = await world.db.execute(sql`select 1 from bookduet_own.shares where user_id = ${reader.id}`);
+    expect(rows).toEqual([]);
+  });
+});

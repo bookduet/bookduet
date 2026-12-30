@@ -1,0 +1,21 @@
+{
+ "books": [
+  {
+   "key": "w12",
+   "isOut": false,
+   "stars": 4.5,
+   "title": "Белая гвардия",
+   "author": "Михаил Булгаков"
+  },
+  {
+   "key": "w31",
+   "isOut": true,
+   "title": "Omon Ra",
+   "author": "Victor Pelevin"
+  }
+ ],
+ "keys": [
+  "w12",
+  null
+ ]
+}

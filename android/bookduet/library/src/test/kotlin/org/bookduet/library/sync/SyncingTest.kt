@@ -139,6 +139,14 @@ class SyncingTest {
     }
 
     @Test
+    fun `what else is kept the same is asked too, and tried again when that failed`() = runBlocking<Unit> {
+        val phone = phone("Phone")
+        assertThat(phone.syncing.all()).isTrue()
+        phone.others = { false }
+        assertThat(phone.syncing.all()).isFalse()
+    }
+
+    @Test
     fun `offline everything waits, and goes when the server is back`() = runBlocking<Unit> {
         val phone = phone()
         val (war, emma) = phone.has() to phone.has("Emma")

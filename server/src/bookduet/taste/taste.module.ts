@@ -18,5 +18,6 @@ import { TasteService } from './taste.service';
   imports: [WorksModule, InfoModule, AdviceModule, ShelfModule, WebsiteModule, HistoryModule, ReadingModule],
   controllers: [TasteController, MineController],
   providers: [TasteService, TasteRepository, MineService, MineRepository],
+  exports: [MineRepository],
 })
 export class TasteModule {}

@@ -24,7 +24,12 @@ import org.bookduet.store.samenessOf
  */
 @SingleIn(AppScope::class)
 @Inject
-class SaidOfOthers(private val imports: Imports, private val books: PastBooks, private val clock: Clock) {
+class SaidOfOthers(
+    private val imports: Imports,
+    private val books: PastBooks,
+    private val histories: Histories,
+    private val clock: Clock
+) {
     private val one = Mutex()
 
     /** The names, as [samenessOf] makes them, of what isn't to be suggested again. */
@@ -46,8 +51,26 @@ class SaidOfOthers(private val imports: Imports, private val books: PastBooks, p
     /** One at a time: "Already read" is still being kept when the reader taps the stars. */
     private suspend fun say(book: Other, how: (Past) -> Past): Undo = one.withLock {
         val before = of(book).first()
-        books.keep(listOf(how(before ?: new(book))))
-        Undo { if (before != null) books.keep(listOf(before)) else of(book).first()?.let { books.delete(it.id) } }
+        keep(how(before ?: new(book)))
+        Undo {
+            val now = of(book).first()
+            if (before != null) {
+                keep((now ?: before).copy(finished = before.finished, stars = before.stars, counts = before.counts))
+            } else if (now != null) {
+                books.delete(now.id)
+            }
+        }
+    }
+
+    /** One with a day came from the website, and is in the statistics. */
+    private suspend fun keep(book: Past) {
+        books.keep(listOf(book))
+        if (book.finishedAt != null) histories.saidAgain(book.import)
+    }
+
+    /** It is for the reader after all. */
+    suspend fun bringBack(book: Past) = one.withLock {
+        if (book.isOnlyRefused) books.delete(book.id) else keep(book.copy(counts = true))
     }
 
     private suspend fun new(book: Other) = Past(

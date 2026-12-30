@@ -33,7 +33,7 @@ const taste: MyTaste = {
   ],
   never: [{ kind: 'Theme', name: 'zombies' }],
   popular: 3,
-  histories: [{ id: 4, format: 'kindle', name: '', at: 0, isDone: true, books: 412, counting: 251 }],
+  histories: [{ id: 4, format: 'kindle', name: '', at: 0, isDone: true, isFromPhone: false, books: 412, counting: 251 }],
   keptOut: 161,
 }
 

@@ -4,27 +4,15 @@ import com.google.common.truth.Truth.assertThat
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
-import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import org.bookduet.sources.Finish
-import org.bookduet.sources.KeyLogin
-import org.bookduet.sources.Opened
 import org.bookduet.sources.Signing
-import org.bookduet.sources.Source
-import org.bookduet.sources.SourceKind
 import org.bookduet.sources.SourceProblem
-import org.bookduet.sources.Sources
-import org.bookduet.store.Connected
-import org.bookduet.store.Copy
-import org.bookduet.store.FoundBook
 import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 import org.bookduet.store.Work
@@ -36,7 +24,7 @@ class HttpPlacesTest {
     private val server = MockWebServer().apply { start() }
     private var ours = true
     private val http = OkHttpClient.Builder().addInterceptor(Signing()).build()
-    private val places = Connections().let {
+    private val places = ThisServer(server) { ours }.let {
         HttpPlaces(it, http, Clock.fixed(Instant.ofEpochMilli(1000), ZoneOffset.UTC))
     }
     private val guard = Work(7, "Белая гвардия", "Михаил Булгаков", addedAt = 1, language = "ru")
@@ -112,30 +100,4 @@ class HttpPlacesTest {
     }
 
     private fun RecordedRequest.told() = Json.decodeFromString<PlacesAsked>(body!!.utf8())
-
-    private inner class Connections : Sources {
-        override val kinds = emptySet<SourceKind>()
-        override val connected: Flow<List<Connected>> = flow {
-            emit(listOf(Connected("0", "k", "Folder", addedAt = 1), Connected("1", "k", "Home", addedAt = 1)))
-        }
-
-        override suspend fun source(id: String): Source = if (id == "1" && ours) Ours() else Folder()
-
-        override suspend fun connect(kind: String, answers: SourceKind.Answers, change: String?) = error("unused")
-        override suspend fun check(id: String?) = Unit
-        override suspend fun remove(id: String) = Unit
-    }
-
-    private open class Folder : Source {
-        override fun books(): Flow<List<FoundBook>> = flowOf(emptyList())
-        override suspend fun open(copy: Copy): Opened = error("unused")
-    }
-
-    private inner class Ours :
-        Folder(),
-        HasAdvice {
-        override val login = KeyLogin.bearer("x")
-
-        override suspend fun advice() = server.url("/api/v1/bookduet") to headersOf()
-    }
 }

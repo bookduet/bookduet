@@ -1,13 +1,16 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 
 import type { ReadBookChange, SaidBook } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import { found } from '../history/files/found';
 import { HistoryRepository } from '../history/history.repository';
-import { booksOf, SAID, type Past } from '../history/past';
+import { booksOf, SAID, type Kept, type Past } from '../history/past';
+import { sameOf } from '../history/same';
 import { Turns } from '../history/turns';
+import { ShelfService } from '../shelf/shelf.service';
 import { idOf } from '../works/work';
 import { WorksService } from '../works/works.service';
+import { ReadingRepository } from './reading.repository';
 
 /** What a reader says by hand of the books they read elsewhere. */
 @Injectable()
@@ -17,6 +20,8 @@ export class SaidService {
   constructor(
     private readonly history: HistoryRepository,
     private readonly works: WorksService,
+    private readonly reading: ReadingRepository,
+    private readonly shelf: ShelfService,
   ) {}
 
   /** Adds a book. Saying the same one again changes its day and stars. */
@@ -45,6 +50,46 @@ export class SaidService {
     if (!isThere) throw new NotFoundException('There is no such book');
   }
 
+  /** All of them, also those that were only ticked as read. */
+  async all(user: RequestUser): Promise<Kept[]> {
+    return (await this.known(user)).all;
+  }
+
+  /** From now on these are all, unless something else is here than what they were made of. */
+  async replace(user: RequestUser, books: readonly Kept[], isBase: (there: readonly Kept[]) => boolean): Promise<void> {
+    const id = await this.turns.alone(user.id, async () => {
+      const { id: there, said, ticked, all: before } = await this.known(user);
+      if (!isBase(before)) throw new ConflictException('It was changed here meanwhile');
+      const all = new Map(books.map((book) => [book.past.same, book]));
+      for (const [same, { workId }] of ticked) if (!all.has(same)) await this.shelf.mark(user.id, workId, null);
+      const kept = [...all.values()].filter((book) => !(ticked.has(book.past.same) && isOnlyTicked(book)));
+      const names = new Set(kept.map(({ past }) => past.same));
+      const gone = said.map(({ past }) => past.same).filter((same) => !names.has(same));
+      if (kept.length + gone.length === 0) return undefined;
+      const now = await this.history.save({ id: there, userId: user.id, format: SAID, name: '', buys: false }, kept, gone);
+      if (!there) await this.history.use(now);
+      return now;
+    });
+    if (id === undefined) return;
+    const unknown = await this.history.unlinked(id);
+    const works = await this.works.of(unknown.map(({ title, author, isbn }) => ({ title, author, isbn })));
+    await this.history.link(unknown.map(({ id: past }, at) => ({ id: past, workId: works[at]?.id })));
+  }
+
+  private async known(user: RequestUser) {
+    const [[there], marked] = await Promise.all([this.history.all(user.id, { format: SAID }), this.reading.marked(user.id)]);
+    const [said, works] = await Promise.all([there ? this.history.kept(there.id) : [], this.works.get(marked)]);
+    const names = new Set(said.map(({ past }) => past.same));
+    const ticked = new Map(
+      [...works.values()]
+        .map(({ id, title, author }) => ({ ...onlyTicked(title, author), workId: id }))
+        .map((each) => [each.past.same, each] as const),
+    );
+    for (const same of names) ticked.delete(same);
+    const all: Kept[] = [...said, ...ticked.values()].sort((a, b) => (a.past.same < b.past.same ? -1 : 1));
+    return { id: there?.id, said, ticked, all };
+  }
+
   /** Adds it to the one history of what this reader says, and begins that when it is the first. */
   private async keep(userId: number, past: Past): Promise<number> {
     const [there] = await this.history.all(userId, { format: SAID });
@@ -60,3 +105,10 @@ export class SaidService {
     return work;
   }
 }
+
+const NOTHING = { isbn: null, series: null, genres: [], startedOn: null, finishedOn: null, stars: null, minutes: null, forChildren: false };
+const onlyTicked = (title: string, author: string): Kept => ({
+  past: { ...NOTHING, same: sameOf(title, author), title, author, finished: true, opened: true },
+  ...{ counts: true, sittings: [] },
+});
+const isOnlyTicked = ({ past, counts }: Kept) => past.finished && counts && past.finishedOn === null && past.stars === null;

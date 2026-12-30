@@ -23,6 +23,7 @@ import org.bookduet.library.NextReads
 import org.bookduet.library.RoomOpinions
 import org.bookduet.library.RoomShelf
 import org.bookduet.library.Settings
+import org.bookduet.library.history.Histories
 import org.bookduet.library.history.SaidOfOthers
 import org.bookduet.ratings.AskedBy
 import org.bookduet.ratings.Rating
@@ -89,7 +90,9 @@ open class TestPhone {
     val next = NextReads(database.nexts(), database.tastes())
     val shelf = RoomShelf(database.books(), database.readings())
     val ways = ReadersWays(database.books(), database.nexts(), database.tastes(), Country(settings, context))
-    val said = SaidOfOthers(database.imports(), database.pastBooks(), clock)
+    val histories =
+        Histories(emptySet(), database.imports(), database.pastBooks(), database.copying(), context, clock)
+    val said = SaidOfOthers(database.imports(), database.pastBooks(), histories, clock)
     val hand = BooksAtHand(next, database.others(), said)
     val bestsellers = Bestsellers(server, ways, hand)
     val says = SuggestionSays(

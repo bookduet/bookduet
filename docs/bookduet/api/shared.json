@@ -1,0 +1,35 @@
+{
+ "id": "0f1d2c3b-4a59-4687-9785-a4b3c2d1e0f9",
+ "taste": {
+  "words": "Тихие книги о северных морях",
+  "likes": [
+   {
+    "kind": "Genre",
+    "name": "Fantasy"
+   },
+   {
+    "kind": "Author",
+    "name": "Roger Zelazny"
+   }
+  ],
+  "never": [
+   {
+    "kind": "Theme",
+    "name": "zombies"
+   }
+  ],
+  "popular": 2
+ },
+ "histories": [
+  {
+   "id": 4,
+   "format": "goodreads",
+   "digest": "9e107d9d372bb6826bd81d3542a419d6"
+  }
+ ],
+ "removed": [
+  3
+ ],
+ "said": "e4d909c290d0fb1ca068ffaddf22cbd0",
+ "opinions": "5d41402abc4b2a76b9719d911017c592"
+}

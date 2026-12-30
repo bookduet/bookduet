@@ -12,6 +12,6 @@ import { SaidService } from './said.service';
   imports: [HistoryModule, ShelfModule, WorksModule],
   controllers: [ReadingController],
   providers: [ReadingService, ReadingRepository, SaidService],
-  exports: [ReadingService],
+  exports: [ReadingService, SaidService],
 })
 export class ReadingModule {}

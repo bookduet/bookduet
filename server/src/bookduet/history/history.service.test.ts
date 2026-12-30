@@ -23,9 +23,10 @@ const row = (id: number, book: typeof dune, more: object = {}) => ({
 const work = (id: number, more: object = {}) => ({ id, title: `Work ${id}`, author: '', genres: [], cover: null, ...more });
 
 function historyWith(more: Record<string, unknown> = {}, { token, works = {} }: { token?: string; works?: Record<string, unknown> } = {}) {
-  const history = { id: 4, format: 'kindle', name: 'Kindle.zip', at: 0, isDone: false, books: 2, counting: 1, buys: true };
+  const history = { id: 4, format: 'kindle', name: 'Kindle.zip', at: 0, isDone: false, isFromPhone: false, books: 2, counting: 1, buys: true };
   const answers = {
     ...{ all: [history], groups: [], kept: [], save: 4, unlinked: [], unknown: [], link: undefined, change: 1, use: undefined, remove: undefined },
+    ...{ digests: [{ id: 4, format: 'kindle', digest: 'now' }], linkByName: undefined },
     ...{ outcome: { finished: 1 }, unsure: [], counting: [1], page: { rows: [], count: 0 }, forgetDeleted: undefined, ...more },
   };
   const fake = (all: object) => Object.fromEntries(Object.entries(all).map(([name, answer]) => [name, vi.fn().mockResolvedValue(answer)]));
@@ -215,5 +216,51 @@ describe('A history that is here', () => {
     await expect(service.settle(reader, 4, 1, 'w99')).rejects.toThrow('There is no such book');
     repository.change.mockResolvedValue(0);
     await expect(service.settle(reader, 4, 3, null)).rejects.toThrow('There is no such book in it');
+  });
+});
+
+describe('A history that a phone has', () => {
+  const kept = (book: typeof dune, more: object = {}) => ({ past: pastOf(book), counts: true, sittings: [], ...more });
+  const from = { format: 'goodreads', name: 'books.csv', buys: false };
+
+  it('begins as the phone has it, and nothing is left out by a guess', async () => {
+    const rows = [row(1, dune), row(2, emma)];
+    const { service, repository, advice } = historyWith({ unlinked: rows }, { works: { of: [work(1), work(2, { genres: ['children'] })] } });
+    expect(await service.take(reader, from, [kept(dune, { workId: 1 }), kept(emma)])).toEqual({ id: 4, digest: 'now' });
+    const [to, books, gone] = repository.save.mock.calls[0] as [object, object[], string[]];
+    expect(to).toEqual({ userId: 7, ...from, fromPhone: true });
+    expect(books).toHaveLength(2);
+    expect(gone).toEqual([]);
+    expect(repository.linkByName).toHaveBeenCalledWith(4, [{ same: pastOf(dune).same, workId: 1 }]);
+    expect(repository.change).not.toHaveBeenCalled();
+    expect(repository.use).toHaveBeenCalledWith(4);
+    expect(advice.later).toHaveBeenCalled();
+  });
+
+  it('takes the place of what is here, under the name it has here', async () => {
+    const { service, repository } = historyWith({ kept: [kept(dune), kept(emma)] });
+    await service.take(reader, { ...from, id: 4, based: 'now' }, [kept(dune)]);
+    expect(repository.save).toHaveBeenCalledWith(
+      { id: 4, userId: 7, format: 'kindle', name: 'Kindle.zip', buys: true },
+      [expect.objectContaining({ counts: true })],
+      [pastOf(emma).same],
+    );
+    expect(repository.use).not.toHaveBeenCalled();
+  });
+
+  it('is refused when it was changed here, or is no longer here', async () => {
+    const { service, repository } = historyWith();
+    await expect(service.take(reader, { ...from, id: 4, based: 'before' }, [])).rejects.toThrow('It was changed here meanwhile');
+    repository.digests.mockResolvedValue([]);
+    await expect(service.take(reader, { ...from, id: 4, based: 'now' }, [])).rejects.toThrow('There is no such history');
+    repository.all.mockResolvedValue([]);
+    await expect(service.take(reader, { ...from, id: 4, based: 'now' }, [])).rejects.toThrow('There is no such history');
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it('is given whole', async () => {
+    const { service } = historyWith({ kept: [kept(dune, { settledAs: 5 })] });
+    expect(await service.digests(reader)).toEqual([{ id: 4, format: 'kindle', digest: 'now' }]);
+    expect(await service.whole(reader, 4)).toMatchObject({ history: { id: 4, buys: true }, digest: 'now', books: [{ settledAs: 5 }] });
   });
 });
