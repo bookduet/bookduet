@@ -12,6 +12,7 @@ import org.bookduet.store.DuetDatabase
 import org.bookduet.store.Hidden
 import org.bookduet.store.Import
 import org.bookduet.store.Listed
+import org.bookduet.store.Mark
 import org.bookduet.store.Named
 import org.bookduet.store.Other
 import org.bookduet.store.Reading
@@ -74,7 +75,7 @@ class Restore(
             val marks = both.flatMap { (book, work) -> book.marks.map { it.of(work) } }
                 .map { if (it.id in sameHere) it else it.copy(id = markOfCopy(it.id, here[it.work].orEmpty())) }
             val marksHere = rows.marksNamed(marks.map { it.id }).associateBy { it.id }
-            rows.putMarks(marks.newest({ it.id }, marksHere) { it.changedAt })
+            rows.putMarks(marks.newest({ it.id }, marksHere) { it.touchedAt })
             val sittings = both.flatMap { (book, work) -> book.sittings.map { it.of(work) } }
             val sittingsHere = rows.sittingsNamed(sittings.map { it.id }).associateBy { it.id }
             rows.putSittings(sittings.newest({ it.id }, sittingsHere) { it.endedAt })
@@ -174,6 +175,9 @@ class Restore(
 private fun <T, K> List<T>.newest(key: (T) -> K, here: Map<K, T>, time: (T) -> Long): List<T> =
     groupBy(key).values.map { same -> same.maxBy(time) }
         .filter { new -> here[key(new)]?.let { time(it) < time(new) } ?: true }
+
+/** Never when the reader left it as it was made: a history without days makes it when it is brought. */
+private val Mark.touchedAt: Long get() = if (changedAt == madeAt) 0 else changedAt
 
 /** What was done last counts, and what only one of the two knows is kept. */
 internal fun Reading.joinedWith(other: Reading): Reading {

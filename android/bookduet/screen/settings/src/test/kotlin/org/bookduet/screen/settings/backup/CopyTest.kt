@@ -243,12 +243,16 @@ class CopyTest {
     fun `a mark of the same history, brought here before the copy, isn't there twice`() = runTest {
         suspend fun DuetDatabase.emma() = books().search("emma").single().id
         listOf(old, new).forEach { it.books().add("s", listOf(emma), 1) }
-        old.marks().put(mark("past:1:n", old.emma(), "a note", changedAt = 5))
+        old.marks().put(mark("past:1:n", old.emma(), "a note", changedAt = 6))
         old.marks().put(mark("past:1:gone", old.emma(), "", changedAt = 5))
-        new.marks().put(mark("past:2:n", new.emma(), "", changedAt = 3))
+        // Without a day of its own it is made when it is brought, which says nothing against the reader's note.
+        old.marks().put(mark("past:1:undated", old.emma(), "mine", changedAt = 6))
+        new.marks().put(mark("past:2:undated", new.emma(), "", changedAt = 8).copy(madeAt = 8))
+        new.marks().put(mark("past:2:n", new.emma(), "", changedAt = 5))
         new.marks().put(mark("past:2:gone", new.emma(), "", changedAt = 9, deleted = true))
         bringTo(new, copyOf(old))
-        assertThat(new.marks().of(new.emma()).first().map { it.id to it.note }).containsExactly("past:2:n" to "a note")
+        assertThat(new.marks().of(new.emma()).first().map { it.id to it.note })
+            .containsExactly("past:2:n" to "a note", "past:2:undated" to "mine")
     }
 
     @Test

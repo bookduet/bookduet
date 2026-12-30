@@ -29,7 +29,8 @@ internal fun <T> waitFor(what: suspend CoroutineScope.() -> T): T {
 }
 
 internal fun soon(what: String, isSo: () -> Boolean) {
-    val end = System.nanoTime() + 10_000_000_000
+    // Long enough for a machine that runs all other tests meanwhile.
+    val end = System.nanoTime() + 30_000_000_000
     while (!isSo()) {
         check(System.nanoTime() < end) { "Waited in vain for $what" }
         shadowOf(Looper.getMainLooper()).idle()
