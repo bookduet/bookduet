@@ -10,7 +10,7 @@ import { forChildren, genreName, genreOf } from '../works/genres';
 import { isbnsOf, languageOf, searchedBy } from '../works/names';
 import { keyOf, otherNames, seriesOf, shownName, type Author, type Work } from '../works/work';
 import { WorksService, type Asked } from '../works/works.service';
-import { AdviceRepository, type Wish } from './advice.repository';
+import { AdviceRepository, type RankedAuthor, type Wish, type WishForAuthors } from './advice.repository';
 import { Kept } from './kept';
 import {
   said,
@@ -74,11 +74,17 @@ export class AdviceService {
 
   async score(userId: number, book: Asked): Promise<ScoreDetails> {
     const used = await this.info.usedBy(userId);
-    const work = await this.opened(book, used);
+    const details = await this.details(await this.opened(book, used), used);
+    if (!details) throw new NotFoundException('Nobody rated this book yet');
+    return details;
+  }
+
+  /** From what is known now. Null when nobody rated it. */
+  async details(work: Work, used: readonly Used[]): Promise<ScoreDetails | null> {
     const [facts, narrations] = await Promise.all([this.info.facts([work], used), this.info.narrations(work.id, used)]);
     const rated = facts.get(work.id)!.filter((fact) => fact.value !== null);
     const score = scoreOf(marksOf(rated));
-    if (!score) throw new NotFoundException('Nobody rated this book yet');
+    if (!score) return null;
     const names = new Map(used.map(({ source }) => [source.id, source.name]));
     return {
       key: keyOf(work.id),
@@ -179,7 +185,11 @@ export class AdviceService {
     const counted = countedOf(await this.info.usedBy(userId));
     const genre = asked ? genreOf(asked) : null;
     if (asked && !genre) return { authors: [] };
-    return { authors: await this.kept.get(['authors', counted, genre], () => this.repository.authors(counted, genre, MOST_AUTHORS)) };
+    return { authors: await this.authorsOf(counted, { genre, languages: [] }) };
+  }
+
+  authorsOf(counted: readonly Counted[], wish: WishForAuthors): Promise<RankedAuthor[]> {
+    return this.kept.get(['authors', counted, wish], () => this.repository.authors(counted, wish, MOST_AUTHORS));
   }
 
   async author(userId: number, name: string): Promise<{ name: string; books: KnownBook[] }> {
@@ -201,28 +211,42 @@ export class AdviceService {
 
   async bestsellers(userId: number, country: string): Promise<{ lists: BookList[] }> {
     const used = await this.info.usedBy(userId, country);
-    const lists = await this.info.lists(used);
+    return { lists: (await this.charts(used, used)).charts.map(({ list }) => list) };
+  }
+
+  /** The bestsellers of the shops as [there] has them, scored as [used] says, and whether each list is of recordings. */
+  async charts(there: readonly Used[], used: readonly Used[]): Promise<{ charts: { list: BookList; audio: boolean }[]; isAll: boolean }> {
+    const { lists, isAll } = await this.info.lists(there);
     const works = await this.works.get(lists.flatMap((list) => list.works));
     void this.later([...new Set(works.values())], used);
-    return {
-      lists: await Promise.all(
-        lists.map(async ({ source, id, name, at, works: ids }) => {
-          const books = await this.known([...new Set(ids.flatMap((each) => works.get(each) ?? []))], used, []);
-          return { id: `${source}-${id}`, name, updatedAt: at.getTime(), count: books.length, books };
-        }),
-      ),
-    };
+    const charts = await Promise.all(
+      lists.map(async ({ source, id, name, at, audio, works: ids }) => {
+        const books = await this.known([...new Set(ids.flatMap((each) => works.get(each) ?? []))], used, []);
+        return { audio, list: { id: `${source}-${id}`, name, updatedAt: at.getTime(), count: books.length, books } };
+      }),
+    );
+    return { charts, isAll };
   }
 
   async offers(userId: number, book: Asked, country: string, shops: readonly string[]): Promise<{ books: Offer[]; audiobooks: Offer[] }> {
-    const used = await this.info.usedBy(userId, country);
+    const { books, audiobooks } = await this.offersOf(book, await this.info.usedBy(userId, country), shops);
+    return { books, audiobooks };
+  }
+
+  /** Whether that is all: a shop may be slow, or not answer. */
+  async offersOf(
+    book: Asked,
+    used: readonly Used[],
+    shops: readonly string[] = [],
+  ): Promise<{ books: Offer[]; audiobooks: Offer[]; isAll: boolean }> {
     const [work] = await this.works.of([book]);
-    if (!work) return { books: [], audiobooks: [] };
+    if (!work) return { books: [], audiobooks: [], isAll: true };
     // The shops are searched for the title the reader sees.
     const mine = { ...withIsbn(work, book), title: book.title, author: book.author || work.author, language: languageOf(book.language) };
-    const all = await this.info.offers(mine, used, shops);
-    const those = (audio: boolean) => all.filter((offer) => !!offer.audio === audio).map((offer) => said<FoundOffer>({ ...offer, audio: undefined }));
-    return { books: those(false), audiobooks: those(true) };
+    const { offers, isAll } = await this.info.offers(mine, used, shops);
+    const those = (audio: boolean) =>
+      offers.filter((offer) => !!offer.audio === audio).map((offer) => said<FoundOffer>({ ...offer, audio: undefined }));
+    return { books: those(false), audiobooks: those(true), isAll };
   }
 
   /** Which works the books of a reading history are. */

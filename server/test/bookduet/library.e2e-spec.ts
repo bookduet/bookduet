@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Scores } from '../../src/bookduet/advice/messages';
 import { InfoService } from '../../src/bookduet/info/info.service';
 import { LibraryService } from '../../src/bookduet/library/library.service';
-import { authors, bookAuthors, bookMetadata, books } from '../../src/db/schema';
+import { authors, bookAuthors, bookMetadata, books, libraries } from '../../src/db/schema';
 import { seedLibrary } from '../e2e/app-harness';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
 import { createWorld, type World } from './world';
@@ -32,7 +32,11 @@ describe('Looking up the whole library', () => {
     folder = await seedLibrary(world.db, { rootPath: `/tmp/${randomUUID()}`, mode: 'book_per_file' });
   }, 60_000);
 
-  afterAll(() => world?.close());
+  // Others that use this database count their books.
+  afterAll(async () => {
+    await world?.db.delete(libraries);
+    await world?.close();
+  });
 
   it('is for the owner of the server alone', async () => {
     const { accessToken } = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);

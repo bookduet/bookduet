@@ -55,8 +55,7 @@ export class LibraryService {
     const books = await this.repository.next(IN_A_MINUTE);
     if (books.length === 0) return;
     const works = await this.works.of(books.map(({ book }) => book));
-    // Nobody's choices: only the sites that are on for everyone.
-    const used = this.info.usedByNobody();
+    const used = await this.info.usedByOwner();
     let failed: number[] = [];
     for (const [at, { id }] of books.entries()) {
       const work = works[at];

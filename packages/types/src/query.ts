@@ -7,6 +7,7 @@ import type { CommunityRatingProviderKey } from "./metadata-fetch";
  * Most fields map directly to a DB column. The exceptions:
  * - `fileAvailability` - derived from `books.status` ('present' | 'missing')
  * - `communityRating` - from `book_community_ratings.rating` (optionally provider-specific)
+ * - `readersScore` - BookDuet's score from every site, from `bookduet_own.library_scores`
  * - `communityRatingCount` - from `book_community_ratings.rating_count` (optionally provider-specific)
  * - `readProgress` - per-user file progress, with audiobook playback progress also considered for audio-only books
  * - `readStatus` - stored in `user_book_status.status` (per-user)
@@ -72,6 +73,7 @@ export type StaticRuleField =
   | "cawpileE"
   | "communityRating"
   | "communityRatingCount"
+  | "readersScore"
   | "readProgress"
   | "readStatus"
   | "description"
@@ -165,6 +167,7 @@ export const FIELD_OPERATORS: Record<StaticRuleField, RuleOperator[]> = {
   cawpileE: ["eq", "notEq", "gt", "gte", "lt", "lte", "between", "isEmpty", "isNotEmpty"],
   communityRating: ["eq", "notEq", "gt", "gte", "lt", "lte", "between", "isEmpty", "isNotEmpty"],
   communityRatingCount: ["eq", "notEq", "gt", "gte", "lt", "lte", "between", "isEmpty", "isNotEmpty"],
+  readersScore: ["gte", "lte", "between", "isEmpty", "isNotEmpty"],
   readProgress: ["isUnread", "isInProgress", "isFinished"],
   readStatus: ["includesAny", "excludesAll", "isEmpty", "isNotEmpty"],
   description: ["isEmpty", "isNotEmpty"],
@@ -327,6 +330,7 @@ export type StaticSortField =
   | "random"
   | "language"
   | "metadataScore"
+  | "readersScore"
   | "collectionOrder";
 
 /**
@@ -375,6 +379,7 @@ export const SORT_FIELDS: StaticSortField[] = [
   "random",
   "language",
   "metadataScore",
+  "readersScore",
   "collectionOrder",
 ];
 

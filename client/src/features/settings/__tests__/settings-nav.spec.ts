@@ -59,7 +59,7 @@ describe('visibleSettingsNav', () => {
   it('drops groups with no reachable destination', () => {
     expect(visibleSettingsNav(NOBODY).map((group) => group.id)).toEqual(['you', 'library'])
     const library = visibleSettingsNav(NOBODY).find((group) => group.id === 'library')
-    expect(library?.items.flatMap((item) => item.children?.map((child) => child.id) ?? [item.id])).toEqual(['metadata-reminders'])
+    expect(library?.items.flatMap((item) => item.children?.map((child) => child.id) ?? [item.id])).toEqual(['ratings', 'metadata-reminders'])
   })
 
   it('keeps every group for a superuser', () => {

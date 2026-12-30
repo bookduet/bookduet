@@ -3,6 +3,7 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } fr
 import { useElementSize, useWindowSize, watchDebounced } from '@vueuse/core'
 import { RecycleScroller } from 'vue-virtual-scroller'
 import type { BookCard, ConcreteBookMediaKind, CoverAspectRatio, JumpBucketKind } from '@bookorbit/types'
+import { useWebsiteChoice } from '@/bookduet/ratings/useWebsiteChoice'
 import BookCoverCard from './BookCoverCard.vue'
 import BookCoverSkeleton from './BookCoverSkeleton.vue'
 import CollapsedSeriesCard from './CollapsedSeriesCard.vue'
@@ -123,11 +124,15 @@ const cardWidth = computed(() => Math.max(1, itemSecondarySize.value - gapPx.val
 const cardHeight = computed(() => Math.max(1, Math.round(cardWidth.value * aspectMultiplier.value)))
 
 const { gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
+const { showsRatings } = useWebsiteChoice()
 const labelAreaHeight = computed(() => {
-  if (cardInfoMode.value !== 'below-cover') return 0
+  const score = showScore.value && showsRatings.value ? 16 : 0
+  if (cardInfoMode.value !== 'below-cover') return score
   const hasSecondary = gridCardSecondaryLabel.value !== 'hidden'
-  return hasSecondary ? 40 : 24
+  return (hasSecondary ? 40 : 24) + score
 })
+/** Also when the title is only shown over the cover. */
+const showScore = computed(() => cardInfoMode.value !== 'off')
 const showLabel = computed(() => cardInfoMode.value === 'below-cover')
 
 const itemSize = computed(() => cardHeight.value + labelAreaHeight.value + gapPx.value)
@@ -303,6 +308,7 @@ defineExpose({ scrollToIndex })
           v-else
           :book="book"
           :show-label="showLabel"
+          :show-score="showScore"
           :cover-aspect-ratio="staticCoverAspectRatio(book)"
           :selection-mode="selectionMode"
           :selected="isSelected?.(book.id) ?? false"
@@ -322,6 +328,7 @@ defineExpose({ scrollToIndex })
           v-else
           :book="book"
           :show-label="showLabel"
+          :show-score="showScore"
           :selection-mode="selectionMode"
           :selected="isSelected?.(book.id) ?? false"
           :allow-move-to-library="allowMoveToLibrary"
@@ -365,6 +372,7 @@ defineExpose({ scrollToIndex })
             :book="asBook(item)"
             :cover-aspect-ratio="coverAspectRatio"
             :show-label="showLabel"
+            :show-score="showScore"
             :selection-mode="selectionMode"
             :selected="isSelected?.(item.id) ?? false"
             :allow-move-to-library="allowMoveToLibrary"

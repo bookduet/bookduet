@@ -55,6 +55,10 @@ vi.mock('@vueuse/core', () => ({
   useWindowSize: () => ({ width: ref(1024) }),
 }))
 
+vi.mock('@/bookduet/ratings/CoverScore.vue', () => ({ default: { template: '<i />' } }))
+
+vi.mock('@/bookduet/ratings/useWebsiteChoice', () => ({ useWebsiteChoice: () => ({ showsRatings: { value: false } }) }))
+
 vi.mock('@/lib/api', () => ({
   api: mocks.api,
 }))

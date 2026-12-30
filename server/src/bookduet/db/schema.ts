@@ -1,4 +1,4 @@
-import type { DropHow, DropReason } from '@bookorbit/types';
+import type { BookMark, DropHow, DropReason } from '@bookorbit/types';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -184,6 +184,7 @@ export const lists = bookduet.table(
     name: text('name').notNull(),
     place: integer('place').notNull(),
     works: integer('works').array().notNull(),
+    audio: boolean('audio').notNull().default(false),
     at: at('at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.source, t.country, t.id] })],
@@ -283,6 +284,64 @@ export const liveLibPages = bookduet.table('live_lib_pages', {
 export const libraryBooks = bookduet.table('library_books', {
   bookId: integer('book_id').primaryKey(),
   at: at('at').notNull().defaultNow(),
+});
+
+/** Which work each of those books is. */
+export const libraryWorks = bookduet.table(
+  'library_works',
+  {
+    bookId: integer('book_id').primaryKey(),
+    /** Stays as it was when the work turns out to be another. None for a book whose title says nothing. */
+    workId: integer('work_id').references(() => works.id, { onDelete: 'cascade' }),
+    /** What it was found by, to see that it is called something else now. */
+    called: text('called').notNull(),
+    /** When its name was read. It is looked at anew when somebody changes it after that. */
+    at: at('at').notNull(),
+  },
+  (t) => [index('library_works_work_idx').on(t.workId)],
+);
+
+/** The scores of the books of the libraries, by the sites that count for each reader: to sort a library by them. */
+export const libraryScores = bookduet.table(
+  'library_scores',
+  {
+    userId: integer('user_id').notNull(),
+    bookId: integer('book_id').notNull(),
+    score: real('score').notNull(),
+    ratings: integer('ratings').notNull(),
+    /** As `worthOf` in `score.ts`. */
+    worth: real('worth').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.bookId] })],
+);
+
+/** Whose scores those are, and how old. */
+export const scoredLibraries = bookduet.table('scored_libraries', {
+  userId: integer('user_id').primaryKey(),
+  at: at('at').notNull(),
+  /** The sites that counted. With others the scores have to be made anew. */
+  counted: text('counted').notNull(),
+});
+
+/** What a reader said of a book, in the library or not. */
+export const marks = bookduet.table(
+  'marks',
+  {
+    userId: integer('user_id').notNull(),
+    /** Stays as it was when the work turns out to be another. */
+    workId: integer('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    mark: text('mark').$type<BookMark>().notNull(),
+    at: at('at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.workId] }), index('marks_work_idx').on(t.workId)],
+);
+
+/** How a reader wants our pages of the website. Without a row they are as they come. */
+export const websites = bookduet.table('websites', {
+  userId: integer('user_id').primaryKey(),
+  showsRatings: boolean('shows_ratings').notNull().default(true),
 });
 
 /** What the owner of the server turned on or off for all. Without a row it is as it comes. */

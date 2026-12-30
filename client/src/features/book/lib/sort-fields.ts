@@ -35,6 +35,7 @@ import {
   Type,
   User,
   UserRound,
+  Users,
 } from '@lucide/vue'
 import type { CustomMetadataFieldType, SortSpec, StaticSortField } from '@bookorbit/types'
 import { CAWPILE_SORT_FIELDS } from '@bookorbit/types'
@@ -80,6 +81,7 @@ export const SORT_FIELD_KINDS: Record<BrowseSortField, SortKind> = {
   fileSize: 'number',
   updatedAt: 'date',
   metadataScore: 'number',
+  readersScore: 'number',
   random: 'random',
   collectionOrder: 'index',
 }
@@ -114,13 +116,14 @@ export const SORT_FIELD_ICONS: Record<BrowseSortField, Component> = {
   fileSize: HardDrive,
   updatedAt: CalendarRange,
   metadataScore: Sparkles,
+  readersScore: Users,
   random: Shuffle,
   collectionOrder: Layers,
 }
 
 /** The sort list's sections, most used first. A collection's own order leads Common inside a collection. */
 export const SORT_FIELD_GROUPS: { key: Exclude<SortGroupKey, 'custom'>; fields: BrowseSortField[] }[] = [
-  { key: 'common', fields: ['collectionOrder', 'title', 'author', 'series', 'addedAt', 'lastReadAt', 'rating'] },
+  { key: 'common', fields: ['collectionOrder', 'title', 'author', 'series', 'addedAt', 'lastReadAt', 'readersScore', 'rating'] },
   { key: 'reading', fields: ['readStatus', 'readProgress', 'startedAt', 'finishedAt'] },
   { key: 'cawpile', fields: [...CAWPILE_SORT_FIELDS] },
   { key: 'details', fields: ['seriesIndex', 'publishedDate', 'publishedYear', 'originalPublishedYear', 'publisher', 'language', 'pageCount'] },

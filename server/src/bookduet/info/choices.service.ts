@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 
 import { decryptAesGcm, encryptAesGcm, parseAesGcmKey } from '../../common/secrets/aes-gcm-secret';
 import { DB } from '../../db/db.module';
@@ -10,7 +10,7 @@ import { choices, readers } from '../db/schema';
 import type { InfoSource } from './info-source';
 import { InfoSources } from './info-sources';
 
-/** Until a reader's app says where it is. */
+/** Until a reader's app or browser says where it is. */
 const DEFAULT_COUNTRY = 'GB';
 
 /** A source as one reader has it. */
@@ -34,7 +34,7 @@ export interface Change {
   token?: string | null;
 }
 
-/** What each reader turned on, and their keys, encrypted as BookOrbit keeps its own. */
+/** What each reader turned on, and their keys, encrypted as BookOrbit keeps its own. What they didn't choose is as the owner of the server has it. */
 @Injectable()
 export class ChoicesService {
   private readonly logger = new Logger(ChoicesService.name);
@@ -48,22 +48,41 @@ export class ChoicesService {
     this.key = parseAesGcmKey(config.get<string>('bookRequest.encryptionKey'));
   }
 
-  /** Every source there is, for this reader. A country that comes with the question is remembered for those that come without. */
-  async of(userId: number, asked?: string | null): Promise<Used[]> {
-    const [rows, home] = await Promise.all([this.db.select().from(choices).where(eq(choices.userId, userId)), this.country(userId, asked)]);
-    const chosen = new Map(rows.map((row) => [row.source, row]));
+  /**
+   * Every source there is, for this reader. A country that comes with the question is remembered for those that come
+   * without, unless it is only looked at and not the reader's home.
+   */
+  async of(userId: number, asked?: string | null, isHome = true): Promise<Used[]> {
+    const [owner, home] = await Promise.all([this.owner(), asked && !isHome ? asked.toUpperCase() : this.country(userId, asked)]);
+    const rows = await this.db
+      .select()
+      .from(choices)
+      .where(inArray(choices.userId, [userId, owner]));
+    const of = (who: number) => new Map(rows.filter((row) => row.userId === who).map((row) => [row.source, row]));
+    const [chosen, usual] = [of(userId), of(owner)];
     return this.sources.all().map((source) => {
       const choice = chosen.get(source.id);
+      // Only whether a site is asked: a key and a country are each reader's own.
+      const isOn = choice?.on ?? usual.get(source.id)?.on ?? null;
       const token = choice?.token ? this.decrypt(choice.token, source.id) : null;
       return {
         source,
-        on: choice?.on ?? !source.askFirst,
-        lists: !source.askFirst || !!choice?.lists,
+        on: isOn ?? !source.askFirst,
+        lists: !source.askFirst || !!(choice?.lists ?? usual.get(source.id)?.lists),
         signedIn: token !== null,
         country: choice?.country ?? home,
         token,
       };
     });
+  }
+
+  async ofOwner(): Promise<Used[]> {
+    return this.of(await this.owner());
+  }
+
+  /** For everybody who didn't choose themselves. */
+  async changeForAll(source: string, change: Pick<Change, 'on' | 'lists'>): Promise<void> {
+    await this.change(await this.owner(), source, change);
   }
 
   async change(userId: number, source: string, change: Change): Promise<void> {
@@ -90,11 +109,25 @@ export class ChoicesService {
     return forgetDeleted(this.db, choices, readers);
   }
 
+  /** For a reader without a home yet. */
+  async settle(userId: number, country: string): Promise<void> {
+    await this.db.insert(readers).values({ userId, country: country.toUpperCase() }).onConflictDoNothing();
+  }
+
+  /** Where the reader's app said it is, or else their browser. */
+  async home(userId: number): Promise<string | null> {
+    const [row] = await this.db.select().from(readers).where(eq(readers.userId, userId));
+    return row?.country ?? null;
+  }
+
+  /** Of several administrators the first. 0 on a server without any. */
+  private async owner(): Promise<number> {
+    const { rows } = await this.db.execute<{ id: number }>(sql`select id from public.users where is_superuser and active order by id limit 1`);
+    return rows.at(0)?.id ?? 0;
+  }
+
   private async country(userId: number, asked?: string | null): Promise<string> {
-    if (!asked) {
-      const [row] = await this.db.select().from(readers).where(eq(readers.userId, userId));
-      return row?.country ?? DEFAULT_COUNTRY;
-    }
+    if (!asked) return (await this.home(userId)) ?? DEFAULT_COUNTRY;
     const country = asked.toUpperCase();
     await this.db
       .insert(readers)

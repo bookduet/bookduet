@@ -59,6 +59,7 @@ import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO, coverAspectRatioVal
 import { useBookDownload } from '@/features/book/composables/useBookDownload'
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
 import BookCreateMenuItems from './BookCreateMenuItems.vue'
+import CoverScore from '@/bookduet/ratings/CoverScore.vue'
 import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverSurface from './BookCoverSurface.vue'
 import { fetchAuthors } from '@/features/author/api/author'
@@ -81,6 +82,7 @@ const props = defineProps<{
   selectionMode?: boolean
   selected?: boolean
   showLabel?: boolean
+  showScore?: boolean
   coverAspectRatio?: CoverAspectRatio
   /** Opt-in: only views that host the destination sheet should offer this. */
   allowMoveToLibrary?: boolean
@@ -1117,6 +1119,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
         @activate="handleSecondaryLabelClick"
       />
     </div>
+    <CoverScore v-if="showScore" :book-id="book.id" />
   </div>
 
   <SendBookDialog

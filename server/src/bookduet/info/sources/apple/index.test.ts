@@ -13,7 +13,10 @@ describe('Apple Books', () => {
   it("has the bestsellers of the reader's country, books and audiobooks apart", async () => {
     const { ask, asked } = fakeAsk({ '/gb/books/': chart('The Fifth Kingdom'), '/gb/audio-books/': chart('Towers') });
     const lists = await apple.lists(ask);
-    expect(lists.map((list) => list.id)).toEqual(['books', 'audiobooks']);
+    expect(lists.map(({ id, audio }) => [id, audio])).toEqual([
+      ['books', false],
+      ['audiobooks', true],
+    ]);
     expect(lists[0].books[0]).toEqual({
       id: '9',
       names: [{ title: 'The Fifth Kingdom', author: 'John Green' }],
@@ -36,6 +39,19 @@ describe('Apple Books', () => {
 
   it('has no list where the shop has no chart', async () => {
     expect(await apple.lists(fakeAsk({ books: { feed: { results: [] } } }, { country: 'RU' }).ask)).toEqual([]);
+  });
+
+  it('has no list for a country it knows nothing of, but says so when nothing works', async () => {
+    const broken = new SiteProblem('broken', 'status 500');
+    const { ask, asked } = fakeAsk({ '/rs/': broken, '/us/': chart('Towers') }, { country: 'RS' });
+    expect(await apple.lists(ask)).toEqual([]);
+    expect(asked).toHaveLength(2);
+    await expect(apple.lists(fakeAsk({ books: broken }, { country: 'RS' }).ask)).rejects.toBe(broken);
+    await expect(apple.lists(fakeAsk({ books: broken }, { country: 'US' }).ask)).rejects.toBe(broken);
+    const late = new SiteProblem('broken', 'TimeoutError');
+    await expect(apple.lists(fakeAsk({ '/gb/': late, '/us/': chart('Towers') }).ask)).rejects.toBe(late);
+    const second = fakeAsk({ '/gb/books/': chart('Towers'), '/gb/audio-books/': broken, '/us/': chart('Towers') });
+    await expect(apple.lists(second.ask)).rejects.toBe(broken);
   });
 
   it('gives a price only for the same book', async () => {

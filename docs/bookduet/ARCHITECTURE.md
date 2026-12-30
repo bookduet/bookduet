@@ -51,23 +51,27 @@ What the app and the server say to each other is in [api](api/): one sample for 
 
 ## Server modules
 
-| Module in `bookduet/` in `server/src/` | Does                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------- |
-| `works`                                | Knows that editions and translations are the same work                    |
-| `info`                                 | Ratings, bestsellers and prices: contract, list of sources, cache, limits |
-| `info/sources/<name>`                  | One such source                                                           |
-| `score`                                | Our score and the orders. Pure functions, and the same sums in SQL        |
-| `advice`                               | Answers the app's questions from the three above                          |
-| `library`                              | Looks up every book of the server's libraries ahead, slowly               |
-| `taste`                                | History, likes, suggestions                                               |
-| `places`                               | One place per device in each book, and whether the book is finished       |
-| `backup`                               | The last copy of what each app holds, and an older one                    |
-| `drop`                                 | Files what people put into the drop folder, recordings to their books     |
-| `voices`                               | Says a sentence with an AI voice, and keeps the sound                     |
-| `made`                                 | Has `voices` say every sentence of a book ahead, in the background        |
-| `texts`                                | Takes a book of the library apart into the app's chapters and sentences   |
+| Module in `bookduet/` in `server/src/` | Does                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `works`                                | Knows that editions and translations are the same work                                     |
+| `info`                                 | Ratings, bestsellers and prices: contract, list of sources, cache, limits                  |
+| `info/sources/<name>`                  | One such source                                                                            |
+| `score`                                | Our score and the orders. Pure functions, and the same sums in SQL                         |
+| `advice`                               | Answers the app's questions from the three above                                           |
+| `library`                              | Looks up every book of the server's libraries ahead, slowly. Which work each one is        |
+| `shelf`                                | What a reader has of a work and did with it, and the scores of their library               |
+| `website`                              | Answers our pages of the website: what `advice` tells the app, with what is on the `shelf` |
+| `taste`                                | History, likes, suggestions                                                                |
+| `places`                               | One place per device in each book, and whether the book is finished                        |
+| `backup`                               | The last copy of what each app holds, and an older one                                     |
+| `drop`                                 | Files what people put into the drop folder, recordings to their books                      |
+| `voices`                               | Says a sentence with an AI voice, and keeps the sound                                      |
+| `made`                                 | Has `voices` say every sentence of a book ahead, in the background                         |
+| `texts`                                | Takes a book of the library apart into the app's chapters and sentences                    |
 
-What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else.
+What sites say is kept once for all readers, each site's numbers apart. Every reader chooses which sites count, so the same book can have another score for someone else. Who chose nothing has what the owner of the server chose, except keys and countries.
+
+BookOrbit sorts and filters a library in SQL, so `shelf` keeps the scores of a reader's library in a table, `library_scores`, and makes them again when other sites count, or when they are ten minutes old and the reader looks at them (an hour when not). BookOrbit's query reads that table and none of our code.
 
 The drop folder is looked at every 20 seconds. `folders` finds what is copied to the end, and `grouping` says which files are one book. BookOrbit's Book Dock reads it. Then `recording` says what it is called and `matching` which book of the library it belongs to, and the Book Dock files it there, so a dropped book ends up exactly as one that BookOrbit filed. Nothing is ever deleted or written over: what can't be filed stays in the folder. Only a sure match joins. An unsure one is filed alone, and the owner is asked on the page in `client/src/bookduet/drop/`.
 
@@ -82,7 +86,7 @@ Our tables have their own database schema, migration folder and journal in `db`,
 1. A screen never uses a source or another screen area. `app` joins them.
 2. Sources never use each other, and only `app` uses them.
 3. No code names a source outside its own folder. Nothing says "if Calibre".
-4. Upstream code never uses ours. The exceptions are `server/src/app.module.ts`, which registers our server modules, `packages/types/src/index.ts`, which lists our types, and on the website the list of pages, the sidebar, the loading of texts and the link to our page on that of a book.
+4. Upstream code never uses ours. The exceptions are `server/src/app.module.ts`, which registers our server modules, `packages/types/src/index.ts`, which lists our types, and on the website the list of pages, the sidebar, the settings, the loading of texts, the score under a cover, and on the page of a book the link to our page and the ratings.
 5. The server's `info` returns the sites' own numbers, and so does a `RatingSite` in the app. Only `score` and `OneScore.kt` make scores.
 6. Text on screen comes from `strings.xml`, and every request goes through the shared HTTP client. A string's name has the same text in every module, because the app keeps one of each.
 7. A source that can open a book is in the app. One that only tells something about a book is on the server, because rating files are large, keys don't belong in a public app, and slow lookups should be shared. A site with ratings can be in the app as well when it lets programs in, needs no key of ours and answers in a few kilobytes: the phone asks it only when there is no server.

@@ -40,6 +40,8 @@ export interface FoundNarration {
 export interface FoundList {
   id: string;
   name: string;
+  /** Whether it is a list of recordings. */
+  audio?: boolean;
   books: Found[];
 }
 
@@ -92,6 +94,8 @@ export interface InfoSource {
   readonly askFirst?: string;
   readonly needsLogin?: boolean;
   readonly narration?: boolean;
+  /** Gives the books away: a page that it names is where to get one. */
+  readonly isFree?: boolean;
   /** Counts readers and gives no score. */
   readonly reactionsOnly?: boolean;
   /** Where it is of use. Left out for everywhere. */

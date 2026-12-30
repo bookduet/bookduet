@@ -152,6 +152,13 @@ export class BookSortBuilder {
           sql`(SELECT ubr.rating FROM user_book_ratings ubr WHERE ubr.book_id = books.id AND ubr.user_id = ${userId}) ${sql.raw(D)} NULLS LAST`,
         );
         break;
+      // BookDuet: by score and by how many gave it, as the reader's sites say.
+      case 'readersScore':
+        if (userId === undefined) throw new BadRequestException('readersScore sort requires an authenticated user');
+        result.push(
+          sql`(SELECT ls.worth FROM bookduet_own.library_scores ls WHERE ls.book_id = books.id AND ls.user_id = ${userId}) ${sql.raw(D)} NULLS LAST`,
+        );
+        break;
       case 'cawpileScore':
       case 'cawpileC':
       case 'cawpileA':

@@ -6,6 +6,7 @@ import {
   AudioLines,
   BarChart3,
   BookPlus,
+  Compass,
   FolderInput,
   Highlighter,
   History,
@@ -136,6 +137,15 @@ function routeNameStartsWith(route: RouteLocationNormalizedLoaded, prefix: strin
 /** Tags share the Genres row: the index switches between the two. */
 const GENRE_ROUTE_NAMES = new Set(['genres', 'genre-detail', 'tags', 'tag-detail'])
 
+const DISCOVER_ROUTE_NAMES = new Set([
+  'bookduet-bestsellers',
+  'bookduet-best',
+  'bookduet-authors',
+  'bookduet-free',
+  'bookduet-author',
+  'bookduet-book',
+])
+
 /** Building story guides shows jobs only while the server builds them; every other Jobs permission always does. */
 function canSeeJobs(context: NavContext): boolean {
   if (context.storyGuidesBuilding === true) return true
@@ -159,6 +169,14 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     zone: 'primary',
     to: { name: 'dashboard' },
     isActive: (route) => route.name === 'dashboard',
+  },
+  {
+    id: 'bookduet-discover',
+    labelKey: 'bookduet.discover.title',
+    icon: Compass,
+    zone: 'primary',
+    to: { name: 'bookduet-discover' },
+    isActive: (route) => typeof route.name === 'string' && DISCOVER_ROUTE_NAMES.has(route.name),
   },
   {
     id: 'statistics',

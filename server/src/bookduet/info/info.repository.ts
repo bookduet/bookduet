@@ -68,7 +68,7 @@ export class InfoRepository {
       .orderBy(lists.place);
   }
 
-  async setLists(source: string, country: string, now: { id: string; name: string; works: number[] }[]): Promise<void> {
+  async setLists(source: string, country: string, now: { id: string; name: string; audio: boolean; works: number[] }[]): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.delete(lists).where(and(eq(lists.source, source), eq(lists.country, country)));
       const at = new Date();

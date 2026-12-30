@@ -47,27 +47,48 @@ export class InfoService {
     private readonly works: WorksService,
   ) {}
 
-  /** Every source as this reader has it. */
-  async usedBy(userId: number, country?: string | null): Promise<Used[]> {
+  /** Every source as this reader has it. A country is remembered as theirs, except when it isn't their home. */
+  async usedBy(userId: number, country?: string | null, isHome = true): Promise<Used[]> {
     this.readFiles();
-    return this.choices.of(userId, country);
+    return this.choices.of(userId, country, isHome);
   }
 
-  /** The sources as they come, for what is looked up for the whole server. */
-  usedByNobody(): Used[] {
-    return this.sources.all().map((source) => ({ source, on: !source.askFirst, lists: !source.askFirst, signedIn: false, country: '', token: null }));
+  /** Only for who has none: the reader's app knows better than their browser. */
+  settle(userId: number, country: string): Promise<void> {
+    return this.choices.settle(userId, country);
+  }
+
+  homeOf(userId: number): Promise<string | null> {
+    return this.choices.home(userId);
+  }
+
+  /** The sources as the owner of the server has them, for what is looked up for all. */
+  usedByOwner(): Promise<Used[]> {
+    return this.choices.ofOwner();
   }
 
   /** False when there is no such source. */
   async change(userId: number, id: string, change: Change): Promise<boolean> {
     if (!this.sources.find(id)) return false;
     await this.choices.change(userId, id, change);
+    this.changed(change);
+    return true;
+  }
+
+  /** As [change], for everybody who didn't choose themselves. */
+  async changeForAll(id: string, change: Pick<Change, 'on' | 'lists'>): Promise<boolean> {
+    if (!this.sources.find(id)) return false;
+    await this.choices.changeForAll(id, change);
+    this.changed(change);
+    return true;
+  }
+
+  private changed(change: Change): void {
     // What waits is with the choices of when it was asked for. It is asked for again when someone sees the book.
     if (change.on === false || change.lists === false) this.waiting.clear();
     // One that was just turned on may need its file first.
     this.filesCheckedAt = 0;
     this.readFiles();
-    return true;
   }
 
   async facts(works: readonly Work[], used: readonly Used[]): Promise<Map<number, Fact[]>> {
@@ -192,29 +213,35 @@ export class InfoService {
     return (await this.works.inOrder(alike)).filter((other) => other.id !== work.id);
   }
 
-  async lists(used: readonly Used[]): Promise<(List & { source: string })[]> {
+  /** Whether that is all: a shop may be slow, or not answer. */
+  async lists(used: readonly Used[]): Promise<{ lists: (List & { source: string })[]; isAll: boolean }> {
+    let isAll = true;
     const all = await Promise.all(
       used
         .filter((each) => answers(each) && !!each.source.lists)
         .map(async (each) => {
           const there = await this.repository.lists(each.source.id, each.country);
-          if (there.length > 0 && Date.now() - there[0].at.getTime() < LISTS_KEEP) return there;
-          const reading = this.once(`lists|${each.source.id}|${each.country}`, each, async () => {
+          const question = `lists|${each.source.id}|${each.country}`;
+          if (Date.now() - (await this.repository.askedAt(each.source.id, `lists:${each.country}`)) < LISTS_KEEP) return there;
+          const reading = this.once(question, each, async () => {
             const lists = await each.source.lists!(this.ask(each, { urgent: true }));
-            const now: { id: string; name: string; works: number[] }[] = [];
-            for (const { id, name, books } of lists) now.push({ id, name, works: await this.take(each, books) });
-            await this.repository.setLists(each.source.id, each.country, now);
+            const now: { id: string; name: string; audio: boolean; works: number[] }[] = [];
+            for (const { id, name, audio = false, books } of lists) now.push({ id, name, audio, works: await this.take(each, books) });
+            // A country that had lists doesn't lose them for an empty answer.
+            if (now.length > 0) await this.repository.setLists(each.source.id, each.country, now);
+            await this.repository.setAsked(each.source.id, `lists:${each.country}`);
           });
           if (there.length > 0) return there;
-          await patiently([reading]);
+          if (!(await patiently([reading])) || this.isSilent(question, each)) isAll = false;
           return this.repository.lists(each.source.id, each.country);
         }),
     );
-    return all.flat();
+    return { lists: all.flat(), isAll };
   }
 
   /** [shops] are the ones wanted, by their own id or their source's; all when there are none. */
-  async offers(work: Work, used: readonly Used[], shops: readonly string[]): Promise<FoundOffer[]> {
+  async offers(work: Work, used: readonly Used[], shops: readonly string[]): Promise<{ offers: FoundOffer[]; isAll: boolean }> {
+    let isAll = true;
     const wanted = (id: string) => shops.length === 0 || shops.includes(id);
     const all = await Promise.all(
       used
@@ -224,11 +251,12 @@ export class InfoService {
           const asking = this.quietly(each, 'offers', async () => {
             offers = await each.source.offers!(wantedOf(work, each.source), this.ask(each, { urgent: true }));
           });
-          await patiently([asking]);
+          const isInTime = await patiently([asking]);
+          if (!isInTime || !(await asking)) isAll = false;
           return offers.filter((offer) => wanted(each.source.id) || wanted(offer.shop));
         }),
     );
-    return all.flat();
+    return { offers: all.flat(), isAll };
   }
 
   @SystemCron('0 4 * * *')
@@ -255,6 +283,11 @@ export class InfoService {
   /** So lately that it isn't asked again yet. */
   private hasFailed(work: Work, used: Used): boolean {
     return Date.now() < (this.failed.get(findOf(work, used)) ?? 0);
+  }
+
+  /** Whether a question got no answer, and isn't asked again yet. */
+  private isSilent(asked: string, { source, token }: Used): boolean {
+    return Date.now() < (this.failed.get(questionOf(asked, source, token)) ?? 0) || !this.sites.open(source, token);
   }
 
   private async work(): Promise<void> {
@@ -300,8 +333,7 @@ export class InfoService {
   /** Runs the same question once at a time, and not again for a while after it failed. */
   private once(asked: string, used: Pick<Used, 'source' | 'token'>, run: () => Promise<void>, urgent = true): Promise<void> {
     const { source, token } = used;
-    // What goes wrong with one reader's key says nothing about another's.
-    const question = source.needsLogin && !asked.startsWith('find|') ? `${asked}|${keyed(source, token)}` : asked;
+    const question = questionOf(asked, source, token);
     const already = this.running.get(question);
     if (already) return already;
     if (Date.now() < (this.failed.get(question) ?? 0) || !this.sites.open(source, token, urgent)) return Promise.resolve();
@@ -357,6 +389,10 @@ export class InfoService {
     this.logger.log(`[bookduet.file] [end] source=${source.id} durationMs=${Date.now() - startedAt} books=${books} - file read`);
   }
 }
+
+/** What goes wrong with one reader's key says nothing about another's. */
+const questionOf = (asked: string, source: InfoSource, token: string | null) =>
+  source.needsLogin && !asked.startsWith('find|') ? `${asked}|${keyed(source, token)}` : asked;
 
 /** Whether a source is on and has the key it needs. */
 export function answers(used: Used): boolean {

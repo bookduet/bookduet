@@ -334,14 +334,14 @@ describe('useDisplaySettingsSync', () => {
     apiMock.mockResolvedValue({ ok: true })
 
     sync.initDisplaySettingsSync()
-    displaySettings.useDisplaySettings().gridCardPrimaryLabel.value = 'book-title'
+    displaySettings.useDisplaySettings().gridCardPrimaryLabel.value = 'series-title'
     await vi.advanceTimersByTimeAsync(1500)
 
     expect(apiMock).toHaveBeenCalledWith(
       '/api/v1/user-preferences/display',
       expect.objectContaining({
         method: 'PUT',
-        body: expect.stringContaining('"gridCardPrimaryLabel":"book-title"'),
+        body: expect.stringContaining('"gridCardPrimaryLabel":"series-title"'),
       }),
     )
   })
@@ -386,11 +386,11 @@ describe('useDisplaySettingsSync', () => {
     apiMock.mockResolvedValue({ ok: true })
 
     sync.initDisplaySettingsSync()
-    displaySettings.useDisplaySettings().cardInfoMode.value = 'below-cover'
+    displaySettings.useDisplaySettings().cardInfoMode.value = 'off'
     await vi.advanceTimersByTimeAsync(1500)
 
     const body = String((apiMock.mock.calls.at(-1)?.[1] as { body?: string } | undefined)?.body)
-    expect(body).toContain('"cardInfoMode":"below-cover"')
+    expect(body).toContain('"cardInfoMode":"off"')
     expect(body).not.toContain('thumbnailClickAction')
   })
 

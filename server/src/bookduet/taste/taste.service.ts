@@ -147,7 +147,7 @@ export class TasteService {
     const orders = taste.popular < POPULAR ? (['loved', 'gems'] as const) : (['loved'] as const);
     const authors = likedAuthors(taste).slice(0, MOST_AUTHORS).map(Number).filter(Number.isInteger);
     const loved = taste.past.filter(({ weight }) => weight > 0).sort((a, b) => b.weight - a.weight);
-    const [lists, byGenre, byAuthors, alike] = await Promise.all([
+    const [{ lists }, byGenre, byAuthors, alike] = await Promise.all([
       this.info.lists(used),
       Promise.all([best(null), ...genres.flatMap((genre) => orders.map((order) => best(genre, order)))]),
       this.works.byAuthors(authors, MOST_BY_AUTHORS),

@@ -1,10 +1,12 @@
 import { priceIn } from '../../countries';
 import { theBook } from '../../../works/names';
-import type { Ask, Found, FoundList, FoundOffer, InfoSource, Wanted } from '../../info-source';
+import { SiteProblem, type Ask, type Found, type FoundList, type FoundOffer, type InfoSource, type Wanted } from '../../info-source';
 import { link, shopWords } from '../../links';
 
 const CHARTS = 'https://rss.marketingtools.apple.com/api/v2';
 const MOST = 50;
+/** Its charts are always there. */
+const HOME = 'US';
 
 interface Item {
   trackId?: number;
@@ -39,9 +41,19 @@ export class AppleBooks implements InfoSource {
       { id: 'books', name: 'Apple Books', path: `books/top-paid/${MOST}/books.json`, audio: false },
       { id: 'audiobooks', name: 'Apple Audiobooks', path: `audio-books/top/${MOST}/audio-books.json`, audio: true },
     ];
+    const chartOf = (country: string, path: string) => ask.json<Chart>(`${CHARTS}/${country.toLowerCase()}/${path}`);
     const lists: FoundList[] = [];
     for (const { id, name, path, audio } of charts) {
-      const chart = await ask.json<Chart>(`${CHARTS}/${ask.country.toLowerCase()}/${path}`);
+      let chart: Chart | null;
+      try {
+        chart = await chartOf(ask.country, path);
+      } catch (error) {
+        // This is its answer for a country without charts, such as Serbia. Then those of another country are there.
+        const hasNone = error instanceof SiteProblem && error.message === 'status 500' && !audio && ask.country !== HOME;
+        if (!hasNone) throw error;
+        await chartOf(HOME, path);
+        break;
+      }
       const books = (chart?.feed?.results ?? []).flatMap((book): Found[] => {
         if (!book.name) return [];
         const cover = book.artworkUrl100?.replace(/\/\d+x\d+bb\.\w+$/, '/600x600bb.jpg');
@@ -49,7 +61,7 @@ export class AppleBooks implements InfoSource {
         return [{ id: book.id, ...calledOf(book.name, book.artistName ?? ''), cover, genres, ...(audio ? { audio } : {}) }];
       });
       // Some countries, such as Russia, have a shop without a chart.
-      if (books.length > 0) lists.push({ id, name, books });
+      if (books.length > 0) lists.push({ id, name, audio, books });
     }
     return lists;
   }

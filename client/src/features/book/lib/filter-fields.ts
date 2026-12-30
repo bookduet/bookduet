@@ -112,6 +112,7 @@ export const FILTER_FIELD_KINDS: Record<StaticRuleField, FilterKind> = {
   communityRating: 'number',
   communityRatingCount: 'number',
   metadataScore: 'number',
+  readersScore: 'number',
   lockStatus: 'choice',
 }
 
@@ -160,6 +161,7 @@ export const FILTER_FIELD_ICONS: Record<StaticRuleField, Component> = {
   communityRating: Users,
   communityRatingCount: MessageSquareText,
   metadataScore: Sparkles,
+  readersScore: Users,
   lockStatus: Lock,
 }
 
@@ -182,7 +184,7 @@ export const FILTER_FIELD_GROUPS: { key: Exclude<FilterGroupKey, 'custom'>; fiel
       'isbn',
     ],
   },
-  { key: 'reading', fields: ['readStatus', 'readProgress', 'rating', 'startedAt', 'finishedAt', 'seriesStatus'] },
+  { key: 'reading', fields: ['readersScore', 'readStatus', 'readProgress', 'rating', 'startedAt', 'finishedAt', 'seriesStatus'] },
   { key: 'cawpile', fields: [...CAWPILE_RULE_FIELDS] },
   {
     key: 'library',
@@ -340,6 +342,12 @@ export const NUMBER_PRESETS: Partial<Record<StaticRuleField, readonly NumberPres
     { key: 'under200', operator: 'lt', value: 200 },
     { key: 'from200to400', operator: 'between', value: 200, valueTo: 400 },
     { key: 'over400', operator: 'gt', value: 400 },
+  ],
+  readersScore: [
+    { key: '3.5', operator: 'gte', value: 3.5 },
+    { key: '4', operator: 'gte', value: 4 },
+    { key: '4.2', operator: 'gte', value: 4.2 },
+    { key: '4.5', operator: 'gte', value: 4.5 },
   ],
   metadataScore: [
     { key: 'outstanding', operator: 'gte', value: 90 },

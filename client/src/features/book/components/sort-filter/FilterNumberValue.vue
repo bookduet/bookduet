@@ -72,6 +72,7 @@ const limits = computed(() => {
     case 'fileSize':
       return { min: '0', step: '0.1', max: undefined }
     case 'communityRating':
+    case 'readersScore':
       return { min: '0', step: '0.1', max: '5' }
     case 'communityRatingCount':
       return { min: '0', step: '1', max: undefined }
@@ -151,6 +152,7 @@ function pickProvider(value: CommunityRatingProvider) {
 }
 
 function presetLabel(preset: NumberPreset) {
+  if (props.rule.field === 'readersScore') return t('bookduet.discover.andUp', { score: formatNumber(preset.value) })
   return props.rule.field === 'metadataScore' ? t(`book.filter.scorePreset.${preset.key}`) : t(`book.filter.pagePreset.${preset.key}`)
 }
 </script>

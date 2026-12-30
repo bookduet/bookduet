@@ -9,10 +9,11 @@ import { MadeModule } from './made/made.module';
 import { PlacesModule } from './places/places.module';
 import { TasteModule } from './taste/taste.module';
 import { VoicesModule } from './voices/voices.module';
+import { WebsiteModule } from './website/website.module';
 
 /** All that BookDuet adds to the server. */
 @Module({
-  imports: [AdviceModule, LibraryModule, TasteModule, PlacesModule, BackupModule, DropModule, VoicesModule, MadeModule],
+  imports: [AdviceModule, LibraryModule, TasteModule, PlacesModule, BackupModule, DropModule, VoicesModule, MadeModule, WebsiteModule],
   providers: [Migrator],
 })
 export class BookduetModule {}

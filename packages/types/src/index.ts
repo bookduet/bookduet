@@ -128,3 +128,4 @@ export * from "./story-guide-fixes";
 export * from "./setup-overview";
 export * from "./bookduet/drops";
 export * from "./bookduet/voices";
+export * from "./bookduet/discover";

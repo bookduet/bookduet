@@ -109,6 +109,10 @@ vi.mock('../api/series', () => ({
   fetchSeriesBooks: (...args: unknown[]) => mocks.fetchSeriesBooks(...args),
 }))
 
+vi.mock('@/bookduet/ratings/CoverScore.vue', () => ({ default: { template: '<i />' } }))
+
+vi.mock('@/bookduet/ratings/useWebsiteChoice', () => ({ useWebsiteChoice: () => ({ showsRatings: { value: false } }) }))
+
 vi.mock('@/lib/api', () => ({
   api: (...args: unknown[]) => mocks.api(...args),
 }))

@@ -67,6 +67,8 @@ const GENRES: Genre[] = [
   },
 ];
 
+export const GENRE_IDS = GENRES.map((genre) => genre.id);
+
 /** The genre a site's or a reader's word stands for. */
 export function genreOf(word: string): string | null {
   const plain = normalizeTitleText(word);

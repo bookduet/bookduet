@@ -251,6 +251,11 @@ export class BookQueryBuilder {
       case 'rating':
         if (userId === undefined) throw new BadRequestException('rating filter requires an authenticated user');
         return this.ratingRuleToSql(operator, value as number | undefined, valueTo as number | undefined, userId);
+      case 'readersScore': {
+        if (userId === undefined) throw new BadRequestException('readersScore filter requires an authenticated user');
+        const score = sql`(SELECT ls.score FROM bookduet_own.library_scores ls WHERE ls.book_id = ${books.id} AND ls.user_id = ${userId})`;
+        return this.numericRuleToSql(score, operator, value as number, valueTo as number | undefined, plainValue);
+      }
       case 'communityRating':
         return this.communityRatingRuleToSql(
           bookCommunityRatings.rating,
@@ -1513,6 +1518,11 @@ export class BookQueryBuilder {
           break;
         case 'rating':
           parts.push(`rating ${D} NULLS LAST`);
+          break;
+        case 'readersScore':
+          parts.push(
+            `(SELECT ls.worth FROM bookduet_own.library_scores ls WHERE ls.book_id = r.id AND ls.user_id = ${safeUserId}) ${D} NULLS LAST`,
+          );
           break;
         // Projected from the reader's rating row by both collapsed representatives CTEs.
         case 'cawpileScore':

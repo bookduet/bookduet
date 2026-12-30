@@ -87,6 +87,7 @@ describe('sidebar nav registry', () => {
   it('shows only ungated destinations to a user with no permissions', () => {
     expect(allowedIds(makeContext())).toEqual([
       'dashboard',
+      'bookduet-discover',
       'statistics',
       'reading-history',
       'achievements',
@@ -100,7 +101,14 @@ describe('sidebar nav registry', () => {
   it('places Dashboard, Book Dock, Requests, Tools and Jobs in the primary zone, above the entity sections', () => {
     const primary = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'primary').map((candidate) => candidate.id)
 
-    expect(primary).toEqual(['dashboard', 'book-dock', 'bookduet-drop', 'bookduet-made', 'book-requests', 'tools', 'jobs'])
+    expect(primary).toEqual(['dashboard', 'bookduet-discover', 'book-dock', 'bookduet-drop', 'bookduet-made', 'book-requests', 'tools', 'jobs'])
+  })
+
+  it('marks Discover on each of its pages', () => {
+    for (const name of ['bookduet-bestsellers', 'bookduet-free', 'bookduet-author', 'bookduet-book']) {
+      expect(entry('bookduet-discover').isActive(makeRoute(name))).toBe(true)
+    }
+    expect(entry('bookduet-discover').isActive(makeRoute('book-detail'))).toBe(false)
   })
 
   it('shows the books made with a voice to those who have some', () => {

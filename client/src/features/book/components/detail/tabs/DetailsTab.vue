@@ -114,6 +114,7 @@ import { useProviderLinkSettings } from '@/features/book/composables/useProvider
 import { hasReadAlong } from '@/features/book/lib/file-capabilities'
 import { hasCoverPair } from '@/features/book/lib/cover-stack'
 import AddBookLink from '@/bookduet/made/AddBookLink.vue'
+import LibraryRatings from '@/bookduet/ratings/LibraryRatings.vue'
 import BookCoverStack from '@/features/book/components/detail/details/BookCoverStack.vue'
 import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
 import ReadAloudSparkles from '@/features/read-aloud/components/ReadAloudSparkles.vue'
@@ -2211,6 +2212,7 @@ watch(
     <div
       class="flex min-w-0 flex-col gap-3 @min-[46rem]/book-detail:col-start-3 @min-[46rem]/book-detail:row-start-1 @min-[46rem]/book-detail:min-h-0 @min-[46rem]/book-detail:self-start @min-[46rem]/book-detail:overflow-y-auto"
     >
+      <LibraryRatings :book-id="book.id" />
       <section
         class="flex min-h-0 flex-col rounded-xl border border-border bg-card px-4 pt-3 pb-2"
         :aria-label="t('book.detail.details.detailsHeading')"

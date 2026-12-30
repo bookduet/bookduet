@@ -39,6 +39,8 @@ Your place, notes and finished books go to every server that can keep them, when
 - Sites without an official way in, such as Goodreads, Amazon and LiveLib, need a server and are off until you turn them on. The app says what that means.
 - To say what you like, open More, Your taste. "Not my taste" keeps a book out of suggestions without removing it.
 
+On the website, Discover has the bestsellers of a country, the best rated books and authors, and books that are free. "Want to read", "Already read" and "Not for me" work there for books you don't have. A library can be sorted by "Readers' score" and filtered by it. Settings, Ratings turns scores off for you, and lets the owner of the server choose the sites.
+
 ## Bring your history
 
 More, Your taste, Bring my history takes the files that Goodreads, StoryGraph, Kindle, Audible and others give you, and public profiles of LiveLib and FantLab. You see what was found before anything counts, and can untick books you bought but didn't care for. What stays ticked shapes suggestions and is in your reading stats: when you finished a book and, from Kindle, how long you read. Books you don't have count too. Bring a newer file at any time: it replaces the older one and keeps your choices. An import can be undone.

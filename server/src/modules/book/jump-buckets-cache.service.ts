@@ -13,7 +13,14 @@ const JUMP_BUCKETS_CACHE_MAX_ENTRIES = 500;
  * read moment change on every sync, custom values and collection order are written outside it. A rail
  * sorted by any of them is always computed.
  */
-const UNANNOUNCED_SORT_FIELDS: ReadonlySet<string> = new Set(['lastReadAt', 'readProgress', 'collectionOrder', 'startedAt', 'finishedAt']);
+const UNANNOUNCED_SORT_FIELDS: ReadonlySet<string> = new Set([
+  'lastReadAt',
+  'readProgress',
+  'collectionOrder',
+  'startedAt',
+  'finishedAt',
+  'readersScore',
+]);
 
 export function isCacheableJumpSort(sort: readonly SortSpec[]): boolean {
   return sort.every(({ field }) => !isCustomSortField(field) && !UNANNOUNCED_SORT_FIELDS.has(field));

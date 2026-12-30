@@ -14,7 +14,7 @@ function library(...books: number[]) {
     } as never,
     { of: (all: { title: string }[]) => Promise.resolve(all.map(({ title }) => ({ id: Number(title) }))) } as never,
     {
-      usedByNobody: () => [],
+      usedByOwner: () => Promise.resolve([]),
       ahead: ({ id }: { id: number }) => {
         asked.push(id);
         return Promise.resolve(goes.get(id) ?? 'asked');

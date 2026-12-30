@@ -21,6 +21,7 @@ export class LibriVox implements InfoSource {
   readonly id = 'librivox';
   readonly name = 'LibriVox';
   readonly kind = 'Facts';
+  readonly isFree = true;
   // https://librivox.org/api/info, read in December 2026.
   readonly about = 'An open API without a key, for recordings in the public domain. It asks for a delay between requests; one in two seconds.';
   readonly pace = { everyMs: 2000 };

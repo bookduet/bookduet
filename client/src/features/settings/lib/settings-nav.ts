@@ -285,6 +285,14 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         isVisible: anyPermission('manage_libraries'),
       },
       {
+        id: 'ratings',
+        routeName: 'bookduet-ratings',
+        labelKey: 'bookduet.ratings.title',
+        descriptionKey: 'bookduet.ratings.description',
+        icon: Star,
+        keywords: 'ratings scores bestsellers goodreads hardcover open library amazon audible livelib new york times key',
+      },
+      {
         id: 'metadata',
         routeName: 'settings-metadata-providers',
         labelKey: 'settings.common.nav.metadata',

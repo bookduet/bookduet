@@ -141,6 +141,8 @@ function resolveLegacyIntegrationRoute(tab: unknown): string | null {
   }
 }
 
+const discoverTab = (tab: string) => ({ titleRow: true, title: () => t(`bookduet.discover.tabs.${tab}`) })
+
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -508,6 +510,12 @@ export const routes: RouteRecordRaw[] = [
             meta: { maxWidth: 'max-w-4xl', title: () => t('titles.admin.tts') },
           },
           {
+            path: 'ratings',
+            name: 'bookduet-ratings',
+            component: () => import('@/bookduet/ratings/RatingsSettings.vue'),
+            meta: { maxWidth: 'max-w-4xl', title: () => t('bookduet.ratings.title') },
+          },
+          {
             path: 'admin/voices',
             name: 'bookduet-voices',
             component: () => import('@/bookduet/voices/VoicesSettings.vue'),
@@ -590,6 +598,44 @@ export const routes: RouteRecordRaw[] = [
         name: 'book-dock',
         component: () => import('@/views/BookDockView.vue'),
         meta: { titleRow: true, title: () => t('titles.bookDock') },
+      },
+      {
+        path: '/discover',
+        name: 'bookduet-discover',
+        component: () => import('@/bookduet/discover/DiscoverPage.vue'),
+        redirect: { name: 'bookduet-bestsellers' },
+        meta: { titleRow: true, title: () => t('bookduet.discover.title') },
+        children: [
+          {
+            path: 'bestsellers',
+            name: 'bookduet-bestsellers',
+            component: () => import('@/bookduet/discover/BestsellersTab.vue'),
+            meta: discoverTab('bestsellers'),
+          },
+          { path: 'best', name: 'bookduet-best', component: () => import('@/bookduet/discover/BestRatedTab.vue'), meta: discoverTab('best') },
+          { path: 'authors', name: 'bookduet-authors', component: () => import('@/bookduet/discover/AuthorsTab.vue'), meta: discoverTab('authors') },
+          {
+            path: 'free',
+            name: 'bookduet-free',
+            component: () => import('@/bookduet/discover/BestRatedTab.vue'),
+            props: { free: true },
+            meta: discoverTab('free'),
+          },
+        ],
+      },
+      {
+        path: '/discover/author/:name',
+        name: 'bookduet-author',
+        component: () => import('@/bookduet/discover/AuthorPage.vue'),
+        props: true,
+        meta: { titleRow: true, title: () => t('bookduet.discover.title') },
+      },
+      {
+        path: '/discover/book/:key',
+        name: 'bookduet-book',
+        component: () => import('@/bookduet/discover/UnownedBookPage.vue'),
+        props: (route) => ({ bookKey: route.params.key }),
+        meta: { titleRow: true, title: () => t('bookduet.discover.title') },
       },
       {
         path: '/drop',
