@@ -27,7 +27,7 @@ import { ACCOUNTS } from './accounts/accounts';
 import { readApart } from './apart';
 import { HistoryProblem, type FoundPast } from './files/found';
 import { HistoryRepository, type KeptAs, type PastRow, type Wish } from './history.repository';
-import { booksOf, isSameHistory, renewed, type Kept } from './past';
+import { booksOf, isEqual, isSameHistory, renewed, type Kept } from './past';
 import { Turns } from './turns';
 
 const PAGE = 100;
@@ -39,8 +39,6 @@ const ASKED = 50;
 /** Brings what a reader read elsewhere, says what is in it, and takes it out again. */
 @Injectable()
 export class HistoryService {
-  private readonly turns = new Turns();
-
   constructor(
     private readonly repository: HistoryRepository,
     private readonly works: WorksService,
@@ -48,6 +46,7 @@ export class HistoryService {
     private readonly advice: AdviceService,
     private readonly shelf: ShelfService,
     private readonly shown: ShownService,
+    private readonly turns: Turns,
   ) {}
 
   all(user: RequestUser): Promise<BroughtHistory[]> {
@@ -94,9 +93,11 @@ export class HistoryService {
     return { books, count };
   }
 
-  async count(user: RequestUser, id: number, { counts, ...which }: Parameters<HistoryRepository['change']>[1] & { counts: boolean }): Promise<void> {
-    await this.theirs(user, id);
-    await this.repository.change(id, which, { counts });
+  count(user: RequestUser, id: number, { counts, ...which }: Parameters<HistoryRepository['change']>[1] & { counts: boolean }): Promise<void> {
+    return this.turns.alone(user.id, async () => {
+      await this.theirs(user, id);
+      await this.repository.change(id, which, { counts });
+    });
   }
 
   /** From now on what is ticked counts. Sites are asked about it in the background. */
@@ -117,7 +118,8 @@ export class HistoryService {
 
   /**
    * Keeps a history as the app has it, where the reader said what counts. With an id it takes the place of what is here,
-   * as long as that is still what it is `based` on.
+   * as long as that is still what it is `based` on. One that is here already, word for word, isn't begun again: the app
+   * asks once more when it got no answer.
    */
   take(
     user: RequestUser,
@@ -128,6 +130,8 @@ export class HistoryService {
       const from = id === undefined ? { format, name, buys, fromPhone: true } : keptAs(await this.theirs(user, id));
       if (id !== undefined && (await this.digestOf(user, id)) !== based) throw new ConflictException('It was changed here meanwhile');
       const all = new Map(books.map((book) => [book.past.same, book]));
+      const same = id === undefined ? await this.find(user, format, [...all.values()]) : undefined;
+      if (same) return same;
       const old = id === undefined ? [] : (await this.repository.kept(id)).map(({ past }) => past.same);
       const now = await this.repository.save(
         { id, userId: user.id, ...from },
@@ -166,13 +170,16 @@ export class HistoryService {
     await this.theirs(user, id);
     const work = key === null ? null : (await this.works.get([idOf(key) ?? 0])).values().next().value;
     if (work === undefined) throw new NotFoundException('There is no such book');
-    const changed = await this.repository.change(id, { books: [book] }, { settled: true, maybeId: null, ...(work && { workId: work.id }) });
+    const now = { settled: true, maybeId: null, ...(work && { workId: work.id }) };
+    const changed = await this.turns.alone(user.id, () => this.repository.change(id, { books: [book] }, now));
     if (changed === 0) throw new NotFoundException('There is no such book in it');
   }
 
-  async remove(user: RequestUser, id: number): Promise<void> {
-    await this.theirs(user, id);
-    await this.repository.remove(id);
+  remove(user: RequestUser, id: number): Promise<void> {
+    return this.turns.alone(user.id, async () => {
+      await this.theirs(user, id);
+      await this.repository.remove(id);
+    });
   }
 
   @SystemCron('40 4 * * *')
@@ -198,6 +205,13 @@ export class HistoryService {
       }
       return this.recognise(await this.repository.save({ userId: user.id, ...from }, renewed([], books).kept));
     });
+  }
+
+  private async find(user: RequestUser, format: string, books: readonly Kept[]) {
+    for (const there of await this.repository.digests(user.id)) {
+      if (there.format === format && isEqual(await this.repository.kept(there.id), books)) return { id: there.id, digest: there.digest };
+    }
+    return undefined;
   }
 
   private async digestOf(user: RequestUser, id: number): Promise<string> {

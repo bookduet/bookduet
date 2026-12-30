@@ -102,7 +102,91 @@ class SharedOpinionsTest : WithWebsite() {
         rate("Peace", 1)
         settle()
         assertThat(here("War")).isEqualTo(4 to false)
-        assertThat(here("Peace")).isEqualTo(null to false)
+        // There is nothing to put in the place of what the reader said here.
+        assertThat(here("Peace")).isEqualTo(1 to false)
+    }
+
+    private suspend fun told(title: String, stars: Double) = bring(book(title, Website.Author).copy(stars = stars))
+
+    @Test
+    fun `what an old history told doesn't count against what the reader said on the website`() = runBlocking<Unit> {
+        own("War", "Peace")
+        told("War", 5.0)
+        website.think("w1", 3.0)
+        settle()
+        assertThat(here("War") to there("w1")).isEqualTo((3 to false) to (3.0 to false))
+        // Nor is it told as if the reader had said it here.
+        told("Peace", 5.0)
+        settle()
+        assertThat(here("Peace") to there("w2")).isEqualTo((5 to false) to null)
+        rate("Peace", 2)
+        settle()
+        assertThat(there("w2")).isEqualTo(2.0 to false)
+    }
+
+    @Test
+    fun `stars that go with a history stay on the website, and those that the reader clears don't`() =
+        runBlocking<Unit> {
+            own("War", "Peace")
+            val import = told("War", 5.0)
+            website.think("w1", 5.0)
+            settle()
+            phone.histories.remove(import)
+            settle()
+            assertThat(here("War") to there("w1")).isEqualTo((5 to false) to (5.0 to false))
+
+            told("Peace", 4.0)
+            website.think("w2", 4.0)
+            settle()
+            rate("Peace", null)
+            settle()
+            assertThat(here("Peace") to there("w2")).isEqualTo((null to false) to null)
+        }
+
+    @Test
+    fun `what the reader undoes is undone there too, also when the book has another name there`() = runBlocking<Unit> {
+        own("War")
+        website.keys["Guerre"] = "w1"
+        website.keys -= "War"
+        website.keys["War"] = "w1"
+        rate("War", null, isOut = true)
+        settle()
+        assertThat(there("w1")).isEqualTo(null to true)
+        website.opinions["w1"] = website.opinions.getValue("w1").copy(title = "Guerre")
+        phone.database.readings().delete(listOf(phone.id("War")))
+        settle()
+        assertThat(there("w1")).isNull()
+        assertThat(phone.said.refused.first()).isEmpty()
+    }
+
+    @Test
+    fun `two books there of one name keep their own stars`() = runBlocking<Unit> {
+        own("War")
+        rate("War", 5)
+        website.keys["War (another)"] = "w9"
+        website.think("w9", 3.0)
+        website.opinions["w9"] = website.opinions.getValue("w9").copy(title = "War")
+        settle()
+        assertThat(here("War")).isEqualTo(5 to false)
+        assertThat(there("w1") to there("w9")).isEqualTo((5.0 to false) to (3.0 to false))
+    }
+
+    @Test
+    fun `a phone from an old copy takes what was said on the website since`() = runBlocking<Unit> {
+        own("War", "Peace", "Hadji")
+        rate("War", 5)
+        rate("Peace", 4)
+        val _ = phone.said.refuse(Other(key = "w4", title = "Elsewhere", author = Website.Author))
+        settle()
+        fromCopy()
+        website.think("w1", 3.0)
+        website.opinions -= "w2"
+        website.think("w3", isOut = true)
+        settle()
+        assertThat(listOf("War", "Peace", "Hadji").map { here(it) })
+            .containsExactly(3 to false, null to false, null to true).inOrder()
+        assertThat(listOf("w1", "w2", "w4").map { there(it) })
+            .containsExactly(3.0 to false, null, null to true).inOrder()
     }
 
     @Test

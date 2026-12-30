@@ -29,8 +29,20 @@ internal class Merged(mine: Map<String, String>, theirs: Map<String, String>, ba
 /** What the phone and one reader's account on our server last agreed on, each area by its name. */
 internal class Ledger(private val server: String, private val rows: SharedRows) {
 
-    /** Null for nothing yet, and for what another version of the app wrote. */
-    suspend inline fun <reified T> of(what: String): T? = rows.of(server, what)?.let {
+    /**
+     * Null for nothing yet, and for what another version of the app wrote. A phone that was set up from a copy goes on
+     * where that one was, once [here] has put right what has another number on this one.
+     */
+    suspend inline fun <reified T> of(what: String, here: (T) -> T = { it }): T? {
+        read<T>(what)?.let { return it }
+        val copied = read<T>(Shared.copied(what)) ?: return null
+        return here(copied).also {
+            note(what, it)
+            rows.forget(server, Shared.copied(what))
+        }
+    }
+
+    private suspend inline fun <reified T> read(what: String): T? = rows.of(server, what)?.let {
         try {
             Web.Json.decodeFromString<T>(it)
         } catch (_: SerializationException) {

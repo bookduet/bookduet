@@ -1,5 +1,5 @@
 import { found, type FoundPast } from './files/found';
-import { apart, booksOf, countsAtFirst, isSameHistory, renewed, type Kept } from './past';
+import { apart, booksOf, countsAtFirst, isEqual, isSameHistory, renewed, type Kept } from './past';
 
 // The app's tests in HistoriesTest.kt and BroughtAgainTest.kt expect the same.
 
@@ -56,6 +56,26 @@ describe('A history that comes for the first time', () => {
 it('writes nothing that a database can not keep', () => {
   const [{ past }] = kept(found({ title: 'Em\0ma', author: 'A\0', series: 'S\0', genres: ['G\0'] }));
   expect(past).toMatchObject({ title: 'Emma', author: 'A', series: 'S', genres: ['G'] });
+});
+
+describe('A history that is sent twice', () => {
+  const two = kept(read, { ...opened, sittings: [sitting(1, 2), sitting(3, 4)] });
+
+  it('is the same in any order', () => {
+    const [first, second] = two;
+    expect(isEqual(two, [{ ...second, sittings: [...second.sittings].reverse() }, first])).toBe(true);
+  });
+
+  it('is another when anything in it is', () => {
+    const [first, second] = two;
+    for (const other of [
+      [first],
+      [first, { ...second, counts: false }],
+      [first, { ...second, sittings: [sitting(1, 2)] }],
+      [first, { ...second, past: { ...second.past, stars: 1 } }],
+    ])
+      expect(isEqual(two, other)).toBe(false);
+  });
 });
 
 describe('A history that comes again', () => {

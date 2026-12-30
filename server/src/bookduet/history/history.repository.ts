@@ -238,15 +238,14 @@ export class HistoryRepository {
     return (rowCount ?? 0) > 0;
   }
 
-  /** Any of the reader's books that is this work: what is said of it goes for the others too. */
-  async ofWork(userId: number, workId: number): Promise<number | undefined> {
+  /** The work of a book of a history. */
+  async workOf(book: number): Promise<number | undefined> {
     const [row] = await this.db
-      .select({ id: pastBooks.id })
+      .select({ workId: REAL })
       .from(pastBooks)
-      .innerJoin(histories, eq(histories.id, pastBooks.historyId))
-      .where(and(eq(histories.userId, userId), histories.done, sql`${REAL} = ${workId}`))
-      .orderBy(desc(pastBooks.finished), pastBooks.id);
-    return row?.id;
+      .innerJoin(works, eq(works.id, pastBooks.workId))
+      .where(eq(pastBooks.id, book));
+    return row?.workId ?? undefined;
   }
 
   async called(historyId: number, same: string): Promise<number> {

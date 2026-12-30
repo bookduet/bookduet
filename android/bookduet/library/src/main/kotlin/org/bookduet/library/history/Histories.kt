@@ -35,6 +35,9 @@ sealed interface Came {
     data class Table(val import: Long) : Came
 }
 
+/** A history as [Histories.take] has kept it. */
+class Taken(val import: Long, val all: List<KnownPast>)
+
 /** Brings reading histories into the phone's database, and takes them out again. */
 @SingleIn(AppScope::class)
 @Inject
@@ -133,9 +136,20 @@ class Histories(
     /**
      * Has a history as our server knows it, where the reader said what counts. It takes the place of [import], or is a
      * new one that the reader there called [name]. Which of the reader's own a book is stays as it is known here.
+     * Null when the history isn't [from] any more: the reader changed it or took it out meanwhile, and nothing is done.
      */
-    suspend fun take(import: Long?, format: String, name: String, all: List<KnownPast>): Long =
+    suspend fun take(
+        import: Long?,
+        format: String,
+        name: String,
+        all: List<KnownPast>,
+        from: List<KnownPast> = emptyList()
+    ): Taken? =
         alone(Dispatchers.Default) {
+            val now = imports.all().first()
+            val isSame = if (import != null) now.any { it.id == import } && known(import) == from
+            else format != Import.Said || now.none { it.format == Import.Said }
+            if (!isSame) return@alone null
             val id = import
                 ?: imports.start(Import(format = format, from = named(format, name), at = clock.millis(), done = true))
             val before = books.all(id)
@@ -160,7 +174,7 @@ class Histories(
             own.match(id)
             gifts.renew(id)
             books.moveNotes(id)
-            id
+            Taken(id, known(id))
         }
 
     private fun KnownPast.toPast(import: Long, old: Past?): Past {

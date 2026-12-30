@@ -77,7 +77,8 @@ function pastOf(book: FoundPast, now: number): Past {
   };
 }
 
-const wasPossible =
+/** What was read tomorrow, or for days on end, never was. */
+export const wasPossible =
   (now: number) =>
   ({ startedAt, endedAt, millis }: FoundSitting) =>
     startedAt >= 1 && startedAt <= now && endedAt - startedAt <= DAY && millis >= 1 && millis <= endedAt - startedAt;
@@ -88,6 +89,21 @@ export const countsAtFirst = ({ forChildren, opened, finished, stars }: Past) =>
 /** A newer file has most of the older one's books. */
 export function isSameHistory(old: readonly string[], books: ReadonlyMap<string, unknown>): boolean {
   return old.length > 0 && old.filter((same) => books.has(same)).length * 2 >= Math.min(old.length, books.size);
+}
+
+/** Whether both have the same books, and say the same of each. */
+export function isEqual(some: readonly Kept[], others: readonly Kept[]): boolean {
+  const said = (books: readonly Kept[]) =>
+    books
+      .map(({ past, counts, sittings }) => {
+        const { title, author, isbn, series, genres, startedOn, finishedOn, finished, opened, stars, minutes, forChildren } = past;
+        const times = sittings.map(({ heard, startedAt, endedAt, millis }) => [heard, startedAt, endedAt, millis].join(' ')).sort();
+        const read = [startedOn, finishedOn, finished, opened, stars, minutes];
+        return JSON.stringify([title, author, isbn, series, genres, forChildren, counts, ...read, ...times]);
+      })
+      .sort()
+      .join('\n');
+  return some.length === others.length && said(some) === said(others);
 }
 
 /** Whether the file says all that is known, unless it is of a kind that knows less: then what it doesn't say was wrong. */

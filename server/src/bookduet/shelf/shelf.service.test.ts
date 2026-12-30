@@ -77,7 +77,9 @@ describe('What is on the shelf', () => {
     expect(await shelf.worksOf(reader, [1])).toEqual(new Map([[1, 2]]));
     expect(repository.worksOf).toHaveBeenCalledWith({ libraryIds: [3], contentFilters: [] }, [1]);
     await shelf.mark(7, 2, 'Want');
-    expect(repository.mark).toHaveBeenCalledWith(7, 2, 'Want');
+    expect(repository.mark).toHaveBeenCalledWith(7, [2], 'Want');
+    await shelf.mark(7, [2, 3], 'Never');
+    expect(repository.mark).toHaveBeenCalledWith(7, [2, 3], 'Never');
     await shelf.forgetDeleted();
     expect(repository.forgetDeleted).toHaveBeenCalledOnce();
   });

@@ -35,8 +35,9 @@ export class ReadingService {
   }
 
   /** What the reader's books say of their taste. */
-  async signals(user: RequestUser): Promise<Signal[]> {
-    const { reading, others } = await this.of(user, 'UTC');
+  async signals(user: RequestUser, { afterChange = false } = {}): Promise<Signal[]> {
+    // One that is being added up already may not have the change yet.
+    const { reading, others } = await (afterChange ? this.add(user, 'UTC') : this.of(user, 'UTC'));
     return signalsOf(reading, others);
   }
 
@@ -62,7 +63,7 @@ export class ReadingService {
     const library = new Map((await this.repository.library(id, owned, inLibrary)).map((book) => [book.bookId, book]));
     const workIds = [...library.values(), ...onPhone, ...past, ...rated].flatMap(({ workId }) => workId ?? []).concat(marked);
     const [works, shelf] = await Promise.all([this.works.get(workIds), this.shelf.of(user, workIds)]);
-    const stars = new Map(rated.map((each) => [each.workId, each.stars ?? undefined]));
+    const stars = new Map(rated.map((each) => [each.workId, each.stars]));
 
     const books = new Map<string, Book>();
     const inShelf = (workId: number) => {
@@ -140,7 +141,7 @@ export class ReadingService {
     );
     const others = [
       ...past.filter(({ finished }) => !finished).map((each) => ({ book: pastOf.get(each.id)!.book, stars: each.stars })),
-      ...rated.map((each) => ({ book: ofWork(each.workId), stars: each.stars })),
+      ...rated.filter(({ stars: given }) => given !== null).map((each) => ({ book: ofWork(each.workId), stars: each.stars })),
     ];
     return { reading, others };
   }

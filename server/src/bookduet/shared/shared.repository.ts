@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 
 import { DB } from '../../db/db.module';
+import { isAmong } from '../db/among';
 import type { Db } from '../db/db';
 import { forgetDeleted } from '../db/forget';
-import { histories, marks, pastBooks, shares, works } from '../db/schema';
+import { histories, marks, pastBooks, shares, stars, works } from '../db/schema';
 import { SAID } from '../history/past';
 
 /** What a reader's app and the website agree on. */
@@ -34,17 +35,21 @@ export class SharedRepository {
   }
 
   /** They are for the reader after all. */
-  async bringBack(userId: number, workId: number): Promise<void> {
-    const same = sql`(select w.id from ${works} w where ${workId} in (w.id, w.same_as))`;
-    await this.db.delete(marks).where(and(eq(marks.userId, userId), eq(marks.mark, 'Never'), sql`${marks.workId} in ${same}`));
+  async bringBack(userId: number, workIds: readonly number[]): Promise<void> {
+    if (workIds.length === 0) return;
+    const same = this.db
+      .select({ id: works.id })
+      .from(works)
+      .where(or(isAmong(works.id, workIds), isAmong(works.sameAs, workIds)));
+    await this.db.delete(marks).where(and(eq(marks.userId, userId), eq(marks.mark, 'Never'), inArray(marks.workId, same)));
     const theirs = sql`(select h.id from ${histories} h where h.user_id = ${userId} and h.format = ${SAID})`;
     await this.db
       .update(pastBooks)
       .set({ counts: true })
-      .where(and(sql`${pastBooks.historyId} in ${theirs}`, sql`${pastBooks.workId} in ${same}`));
+      .where(and(sql`${pastBooks.historyId} in ${theirs}`, inArray(pastBooks.workId, same)));
   }
 
   forgetDeleted(): Promise<void> {
-    return forgetDeleted(this.db, shares);
+    return forgetDeleted(this.db, shares, stars);
   }
 }

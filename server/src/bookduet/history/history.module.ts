@@ -10,11 +10,12 @@ import { WorksModule } from '../works/works.module';
 import { HistoryController } from './history.controller';
 import { HistoryRepository } from './history.repository';
 import { HistoryService } from './history.service';
+import { Turns } from './turns';
 
 @Module({
   imports: [ConfigModule.forFeature(storageConfig), WorksModule, InfoModule, AdviceModule, ShelfModule, WebsiteModule],
   controllers: [HistoryController],
-  providers: [HistoryService, HistoryRepository],
-  exports: [HistoryRepository, HistoryService],
+  providers: [HistoryService, HistoryRepository, Turns],
+  exports: [HistoryRepository, HistoryService, Turns],
 })
 export class HistoryModule {}

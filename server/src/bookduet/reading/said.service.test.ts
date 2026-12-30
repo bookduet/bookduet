@@ -1,6 +1,7 @@
 import type { RequestUser } from '../../common/types/request-user';
 import { found } from '../history/files/found';
 import { booksOf } from '../history/past';
+import { Turns } from '../history/turns';
 import { SaidService } from './said.service';
 
 const reader = { id: 7 } as RequestUser;
@@ -18,6 +19,8 @@ function saidWith({ there = false, known = true, theirs = true, kept = [], marke
     kept: vi.fn().mockResolvedValue(kept),
     unlinked: vi.fn().mockResolvedValue([{ id: 56, title: 'Emma', author: '', isbn: null }]),
     correct: vi.fn().mockResolvedValue(theirs),
+    workOf: vi.fn().mockResolvedValue(known ? 3 : undefined),
+    linkByName: vi.fn().mockResolvedValue(undefined),
   };
   const works = {
     get: vi.fn().mockImplementation(([id]: number[]) => Promise.resolve(new Map(id === 1 ? [[1, dune]] : []))),
@@ -25,7 +28,9 @@ function saidWith({ there = false, known = true, theirs = true, kept = [], marke
   };
   const reading = { marked: vi.fn().mockResolvedValue(marked) };
   const shelf = { mark: vi.fn().mockResolvedValue(undefined) };
-  return { said: new SaidService(history as never, works as never, reading as never, shelf as never), history, shelf };
+  const stars = { keep: vi.fn().mockResolvedValue(undefined) };
+  const said = new SaidService(history as never, works as never, reading as never, shelf as never, stars as never, new Turns());
+  return { said, history, shelf, stars };
 }
 
 describe('A book that the reader says they read', () => {

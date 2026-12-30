@@ -56,8 +56,13 @@ export class ShelfService {
     return shelf;
   }
 
-  mark(userId: number, workId: number, mark: BookMark | null): Promise<void> {
-    return this.repository.mark(userId, workId, mark);
+  mark(userId: number, workId: number | readonly number[], mark: BookMark | null): Promise<void> {
+    return this.repository.mark(userId, typeof workId === 'number' ? [workId] : workId, mark);
+  }
+
+  /** Every book of the libraries that is one of these works, as far as the reader may see it. */
+  async copies(user: RequestUser, workIds: readonly number[]): Promise<{ workId: number; bookId: number }[]> {
+    return this.repository.copies(user.id, await this.owned(user), workIds);
   }
 
   async worksOf(user: RequestUser, bookIds: readonly number[]): Promise<Map<number, number>> {

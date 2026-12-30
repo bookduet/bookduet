@@ -17,6 +17,7 @@ import org.bookduet.sources.Sources
 import org.bookduet.store.Connected
 import org.bookduet.store.Import
 import org.bookduet.store.Reading
+import org.bookduet.store.Shared
 import org.bookduet.testing.suggesting.TestPhone
 import org.bookduet.testing.suggesting.found
 import org.junit.After
@@ -69,6 +70,15 @@ abstract class WithWebsite {
     protected suspend fun settle() {
         repeat(3) { val _ = share() }
         assertThat(share()).isEmpty()
+    }
+
+    /**
+     * The phone is set up from a copy: what it had agreed on is another phone's now. Its imports have other numbers,
+     * but that a test has to do itself.
+     */
+    protected suspend fun fromCopy() = database.copying().shared().forEach {
+        database.shared().forget(it.server, it.what)
+        database.shared().put(it.copy(what = Shared.copied(it.what)))
     }
 
     protected suspend fun own(vararg titles: String) =

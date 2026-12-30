@@ -45,6 +45,8 @@ internal interface CopyTaker {
     suspend fun sources(sources: List<CopiedSource>) = Unit
 
     suspend fun settings(settings: List<CopiedSetting>) = Unit
+
+    suspend fun shared(shared: List<CopiedShared>) = Unit
 }
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -108,6 +110,7 @@ class CopyReader {
         "hidden.json" -> copy(hidden = part.each(taker::hidden))
         "sources.json" -> copy(sources = part.each(taker::sources))
         "settings.json" -> copy(settings = part.each(taker::settings))
+        "shared.json" -> copy(shared = part.each(taker::shared))
         else -> this
     }
 

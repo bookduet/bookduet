@@ -127,6 +127,9 @@ describe('All that somebody read', () => {
     expect(repository.sessions.mock.calls).toEqual([[7], [8]]);
     await service.signals(reader);
     expect(repository.sessions).toHaveBeenCalledTimes(3);
+    // Who has just changed something doesn't take what was begun before.
+    await Promise.all([service.signals(reader), service.signals(reader, { afterChange: true })]);
+    expect(repository.sessions).toHaveBeenCalledTimes(5);
   });
 
   it('is not shared with a key of the same reader that may see less', async () => {
@@ -171,5 +174,17 @@ describe('All that somebody read', () => {
       ['Emma', 'w2', false, 5],
       ['Emma', undefined, true, undefined],
     ]);
+  });
+
+  it('has no stars where the reader took them back, whatever a history says', async () => {
+    const { service } = readingWith({
+      past: [told({ id: 91, same: 'dune', title: 'Dune', stars: 4, workId: 1 })],
+      rated: [
+        { workId: 1, stars: null },
+        { workId: 2, stars: null },
+      ],
+    });
+    expect((await service.signals(reader)).map(({ key, stars }) => [key, stars])).toEqual([['w1', undefined]]);
+    expect((await service.finished(reader, 'UTC', {})).books[0].stars).toBeUndefined();
   });
 });

@@ -58,19 +58,17 @@ export class ShelfRepository {
     return new Set(rows.map((row) => row.workId));
   }
 
-  async mark(userId: number, workId: number, mark: BookMark | null): Promise<void> {
+  async mark(userId: number, workIds: readonly number[], mark: BookMark | null): Promise<void> {
+    if (workIds.length === 0) return;
     await this.db.transaction(async (tx) => {
       // Also what was said of it under the key it had before.
-      const same = tx
-        .select({ id: works.id })
-        .from(works)
-        .where(among([workId]));
+      const same = tx.select({ id: works.id }).from(works).where(among(workIds));
       await tx.delete(marks).where(and(eq(marks.userId, userId), inArray(marks.workId, same)));
       if (!mark) return;
       const now = { mark, at: new Date() };
       await tx
         .insert(marks)
-        .values({ userId, workId, ...now })
+        .values(workIds.map((workId) => ({ userId, workId, ...now })))
         .onConflictDoUpdate({ target: [marks.userId, marks.workId], set: now });
     });
   }

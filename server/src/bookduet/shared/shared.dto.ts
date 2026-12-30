@@ -8,6 +8,7 @@ import {
   IsNotEmpty,
   IsNumber,
   IsOptional,
+  IsPositive,
   IsString,
   Matches,
   Max,
@@ -165,9 +166,10 @@ class OpinionDto {
   @IsBoolean()
   isOut: boolean;
 
+  /** Half a one, too: a site may give that. */
   @IsOptional()
   @IsNumber()
-  @Min(1)
+  @IsPositive()
   @Max(5)
   stars?: number | null;
 }

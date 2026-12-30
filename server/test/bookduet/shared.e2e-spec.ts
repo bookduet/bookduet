@@ -267,6 +267,42 @@ describe('What the phone and the website share', () => {
     });
   });
 
+  describe('What a phone may send', () => {
+    it('is one history when the answer got lost and the phone asks again', async () => {
+      const all = [book('Emma', 'Jane Austen', { stars: 4.5, genres: ['Classics'] }), book('Dune', 'Frank Herbert', { finishedOn: '2025-05-03' })];
+      const [one, other] = await Promise.all([share(all), share([...all].reverse())]);
+      expect(other).toEqual(one);
+      expect((await now()).histories).toHaveLength(1);
+      expect((await share(all.slice(0, 1))).id).not.toBe(one.id);
+    });
+
+    it('has no hours that never were, and no characters that nothing can keep', async () => {
+      const sitting = { startedAt: 1745265600000, endedAt: 1745269200000, millis: 3000000, heard: false };
+      const never = [
+        { ...sitting, endedAt: 8.64e15 },
+        { ...sitting, endedAt: sitting.startedAt - 1 },
+        { ...sitting, startedAt: Date.now() + 86_400_000, endedAt: Date.now() + 90_000_000 },
+      ];
+      const { id } = await share([book('Em\x00ma', 'Jane Austen', { isbn: '97\x008', sittings: [sitting, ...never] })]);
+      const [there] = (await get<SharedHistory>(`shared/histories/${id}`)).books;
+      expect(there).toMatchObject({ title: 'Emma', isbn: '978', sittings: [sitting] });
+    });
+
+    it('waits while the reader changes something else, and none of it is lost', async () => {
+      const all = Array.from({ length: 300 }, (_, at) => book(`Book number ${at}`, 'Somebody', { stars: 3 }));
+      const { id, digest } = await share(all);
+      const [row] = (await get<HistoryBooks>(`history/${id}/books`)).books;
+      const [sent] = await Promise.all([
+        ask('PUT', `shared/histories/${id}`, { ...history(all.slice(1)), based: digest }),
+        ask('PUT', `history/${id}/counts`, { books: [row.id], counts: false }),
+      ]);
+      const { histories } = await now();
+      // Either was first: then the other wasn't made for it, or has another digest now.
+      if (sent.status === 200) expect([(sent.body as SharedAs).digest === histories[0].digest]).toEqual([row.title === all[0].title]);
+      else expect(sent.status).toBe(409);
+    });
+  });
+
   describe('Books that the reader said they read', () => {
     const said = () => get<SharedHistory>('shared/said');
     const send = async (all: SharedBook[], based?: string) =>
@@ -297,6 +333,12 @@ describe('What the phone and the website share', () => {
       expect((await said()).books).toHaveLength(2);
       await mark(persuasion, null);
       expect((await said()).books.map(({ title }) => title)).toEqual(['Dune']);
+    });
+
+    it('are the works that the phone knows them as', async () => {
+      const dune = await keyOfBook('Dune', 'Frank Herbert');
+      expect((await send([book('Дюна', 'Фрэнк Герберт', { key: dune })])).status).toBe(200);
+      expect((await finished()).map(({ key }) => key)).toEqual([dune]);
     });
 
     it('are taken out one by one, and refused when the website knows more', async () => {
@@ -347,17 +389,78 @@ describe('What the phone and the website share', () => {
       expect(await keep({ key, isOut: false })).toEqual([{ key, isOut: false }]);
     });
 
-    it('put right what a history says, and begin one for a book that nothing tells of', async () => {
+    it('count more than what a history says, and stay when that is taken out', async () => {
       const id = await bring();
       const princes = await keyOfBook('Nine Princes in Amber', 'Roger Zelazny');
       const emma = await keyOfBook('Emma', 'Jane Austen');
+      const given = { [princes]: 2, [emma]: 3 };
+      const starsNow = async () => Object.fromEntries((await opinionsOf()).books.flatMap(({ key, stars }) => (key in given ? [[key, stars]] : [])));
       await keep({ key: princes, isOut: false, stars: 2 }, { key: emma, isOut: false, stars: 3 });
+      expect(await starsNow()).toEqual(given);
+      expect((await finished()).find(({ title }) => title.startsWith('Nine'))?.stars).toBe(2);
+      // What the file says is still what it says, and a book with stars isn't one that was read.
       const { books: there } = await get<SharedHistory>(`shared/histories/${id}`);
-      expect(there.find(({ title }) => title.startsWith('Nine'))?.stars).toBe(2);
-      expect((await get<SharedHistory>('shared/said')).books).toEqual([book('Emma', 'Jane Austen', { stars: 3 })]);
-      // Without stars nothing tells of any.
-      expect(await keep({ key: princes, isOut: false }, { key: emma, isOut: false })).toMatchObject([{ isOut: false }, { isOut: false }]);
+      expect(there.find(({ title }) => title.startsWith('Nine'))?.stars).toBe(4);
+      expect((await finished()).map(({ title }) => title)).not.toContain('Emma');
+      expect((await get<SharedHistory>('shared/said')).books).toEqual([]);
+
+      await ask('DELETE', `history/${id}`);
+      expect(await starsNow()).toEqual(given);
+    });
+
+    it('are none when the reader takes them back, whatever a history says', async () => {
+      await bring();
+      const princes = await keyOfBook('Nine Princes in Amber', 'Roger Zelazny');
+      expect(await keep({ key: princes, isOut: false })).toEqual([{ key: princes, isOut: false }]);
       expect((await opinionsOf()).books.map(({ title }) => title)).toEqual(['Белая гвардия']);
+      expect((await finished()).find(({ title }) => title.startsWith('Nine'))?.stars).toBeUndefined();
+    });
+
+    it('come to a book that a history has and that does not count', async () => {
+      await share([book('Emma', 'Jane Austen', { finished: false, opened: false, counts: false })]);
+      const emma = await keyOfBook('Emma', 'Jane Austen');
+      expect(await keep({ key: emma, isOut: false, stars: 4 })).toMatchObject([{ key: emma, stars: 4 }]);
+    });
+
+    it('are those that were given last, on the website or the phone', async () => {
+      const id = await bring();
+      const princes = await keyOfBook('Nine Princes in Amber', 'Roger Zelazny');
+      const row = (await get<HistoryBooks>(`history/${id}/books`)).books.find(({ title }) => title.startsWith('Nine'))!.id;
+      const starsNow = async () => (await opinionsOf()).books.find(({ key }) => key === princes)?.stars;
+      await keep({ key: princes, isOut: false, stars: 2 });
+      expect((await ask('PUT', `reading/finished/${row}`, { stars: 5 })).status).toBe(204);
+      expect(await starsNow()).toBe(5);
+      await keep({ key: princes, isOut: false, stars: 1 });
+      expect(await starsNow()).toBe(1);
+      expect((await ask('POST', 'reading/finished', { key: princes, stars: 3 })).status).toBe(204);
+      expect(await starsNow()).toBe(3);
+      expect((await ask('PUT', `reading/finished/${row}`, { stars: null })).status).toBe(204);
+      expect(await starsNow()).toBeUndefined();
+    });
+
+    it('may be half a one, as a site has them', async () => {
+      const emma = await keyOfBook('Emma', 'Jane Austen');
+      expect(await keep({ key: emma, isOut: true, stars: 0.5 })).toMatchObject([{ key: emma, stars: 0.5, isOut: true }]);
+      expect((await ask('PUT', 'shared/opinions', { books: [{ key: emma, isOut: false, stars: 0 }] })).status).toBe(400);
+    });
+
+    it('are taken back from every copy in the library', async () => {
+      const [first] = await world.db.select().from(books).where(eq(books.id, owned));
+      const rest = { ...first, id: undefined };
+      const [copy] = await world.db
+        .insert(books)
+        .values({ ...rest, folderPath: randomUUID() })
+        .returning();
+      try {
+        await world.db.insert(bookMetadata).values({ bookId: copy.id, title: 'A Book of the Library' });
+        await world.app.get(LinksService, { strict: false }).everyMinute();
+        for (const bookId of [owned, copy.id]) await world.db.insert(userBookRatings).values({ userId: reader.id, bookId, rating: 3 });
+        const key = await keyOfBook('A Book of the Library', '');
+        expect(await keep({ key, isOut: false, stars: 5 })).toMatchObject([{ stars: 5 }]);
+        expect(await keep({ key, isOut: false })).toEqual([{ key, isOut: false }]);
+      } finally {
+        await world.db.delete(books).where(eq(books.id, copy.id));
+      }
     });
 
     it('take a book out of the taste, and bring it back', async () => {
@@ -401,9 +504,12 @@ describe('What the phone and the website share', () => {
 
   it('forgets who was deleted', async () => {
     await now();
+    await keep({ key: await keyOfBook('Emma', 'Jane Austen'), isOut: false, stars: 4 });
     await world.db.delete(users).where(eq(users.id, reader.id));
     await world.app.get(SharedService, { strict: false }).forgetDeleted();
-    const { rows } = await world.db.execute(sql`select 1 from bookduet_own.shares where user_id = ${reader.id}`);
-    expect(rows).toEqual([]);
+    for (const table of ['shares', 'stars']) {
+      const { rows } = await world.db.execute(sql`select 1 from bookduet_own.${sql.identifier(table)} where user_id = ${reader.id}`);
+      expect(rows).toEqual([]);
+    }
   });
 });

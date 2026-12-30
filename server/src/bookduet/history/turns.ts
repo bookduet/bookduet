@@ -1,4 +1,7 @@
+import { Injectable } from '@nestjs/common';
+
 /** One after the other for each reader: two at once would both begin the same history. */
+@Injectable()
 export class Turns {
   private readonly last = new Map<number, Promise<unknown>>();
 

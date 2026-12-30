@@ -9,6 +9,7 @@ import org.bookduet.library.history.SourceHistory
 import org.bookduet.server.SharedBook
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.Import
+import org.bookduet.store.Match
 import org.bookduet.store.Other
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -192,6 +193,108 @@ class SharedHistoriesTest : WithWebsite() {
         website.said = there("Sanditon", format = Import.Said)
         settle()
         assertThat(titles(imports().single().id)).containsExactly("Sanditon")
+    }
+
+    @Test
+    fun `a server is told only the names that it gave`() = runBlocking<Unit> {
+        val free = "free library/${"x".repeat(60)}"
+        val _ = phone.said.rate(Other(key = free, title = "Emma", author = "Jane Austen"), 4)
+        val _ = phone.said.rate(Other(key = "w2", title = "Persuasion", author = "Jane Austen"), 4)
+        settle()
+        assertThat(website.said.books.map { it.key }).containsExactly(null, "w2")
+    }
+
+    @Test
+    fun `one that the server can't take doesn't keep the others from it`() = runBlocking<Unit> {
+        bring(book("Emma"))
+        settle()
+        bring(book("Emma"), book("Persuasion"))
+        bring(book("Sanditon"), format = "goodreads")
+        website.problems["keep 1"] = SourceProblem.Broken("too large", code = 400)
+        assertThat(share()).containsAtLeast("keep 1", "begin").inOrder()
+        assertThat(there(2)).containsExactly("Sanditon")
+    }
+
+    @Test
+    fun `one that goes there in this very moment stops nothing else`() = runBlocking<Unit> {
+        bring(book("Emma"))
+        settle()
+        website.histories[1] = there("Emma", "Sanditon")
+        home.value = listOf("Week")
+        website.problems["history 1"] = SourceProblem.NotFound()
+        assertThat(share(isDone = false)).containsAtLeast("history 1", "home").inOrder()
+    }
+
+    @Test
+    fun `taken out here while theirs is on its way it is gone on both sides`() = runBlocking<Unit> {
+        val import = bring(book("Emma"))
+        settle()
+        website.histories[1] = there("Emma", "Sanditon")
+        website.meanwhile = { if (it == "history 1") phone.histories.remove(import) }
+        val _ = share(isDone = false)
+        website.meanwhile = {}
+        settle()
+        assertThat(imports()).isEmpty()
+        assertThat(website.histories).isEmpty()
+    }
+
+    @Test
+    fun `one that the reader is still looking through waits, and is then the same as theirs`() = runBlocking<Unit> {
+        val import = phone.histories.bring("kindle", "Kindle.zip", listOf(book("Emma"), book("Persuasion")))
+        website.bring(there("Emma", "Sanditon"))
+        val _ = share()
+        assertThat(imports()).hasSize(1)
+        phone.histories.use(import)
+        settle()
+        assertThat(titles(imports().single().id)).containsExactly("Emma", "Persuasion", "Sanditon")
+        assertThat(there(1)).containsExactly("Emma", "Persuasion", "Sanditon")
+        assertThat(website.histories).hasSize(1)
+    }
+
+    @Test
+    fun `one that took the place of a wrong one doesn't bring that back`() = runBlocking<Unit> {
+        val wrong = bring(book("Emma"), book("Persuasion"))
+        settle()
+        phone.histories.remove(wrong)
+        bring(book("Sanditon"), book("Lady Susan"))
+        settle()
+        assertThat(website.removed).containsExactly(1L)
+        assertThat(there(2)).containsExactly("Lady Susan", "Sanditon")
+        assertThat(titles(imports().single().id)).containsExactly("Lady Susan", "Sanditon")
+    }
+
+    @Test
+    fun `what the server calls a book isn't news to it`() = runBlocking<Unit> {
+        val import = bring(book("Emma"), book("Persuasion"))
+        settle()
+        val changes = phone.database.shared().histories().first()
+        val books = phone.database.pastBooks()
+        books.change(books.all(import).map { it.copy(match = Match.Found, key = "w${it.id}") })
+        assertThat(share()).isEmpty()
+        assertThat(phone.database.shared().histories().first()).isEqualTo(changes)
+    }
+
+    @Test
+    fun `a phone from an old copy goes on where that was, and undoes nothing`() = runBlocking<Unit> {
+        val _ = phone.said.rate(Other(key = "w1", title = "Emma", author = "Jane Austen"), 4)
+        val gone = bring(book("Sanditon"), format = "goodreads")
+        val import = bring(book("Persuasion").copy(stars = 5.0), book("Lady Susan"))
+        settle()
+        val (first, second) = website.histories.keys.sorted()
+        fromCopy()
+        // The histories get other numbers, which were those of others.
+        listOf(gone, import).forEach { phone.histories.remove(it) }
+        bring(book("Persuasion").copy(stars = 5.0), book("Lady Susan"))
+        bring(book("Sanditon"), format = "goodreads")
+        website.takeOut(first)
+        website.histories[second] = there("Persuasion").run { copy(books = books.map { it.copy(stars = 2.0) }) }
+        website.said = website.said.copy(books = emptyList())
+        settle()
+        assertThat(website.histories.values.single().books.map { it.title to it.stars })
+            .containsExactly("Persuasion" to 2.0)
+        assertThat(website.said.books).isEmpty()
+        val left = imports().single { it.format != Import.Said }
+        assertThat(phone.histories.known(left.id).map { it.book.stars }).containsExactly(2.0)
     }
 
     @Test

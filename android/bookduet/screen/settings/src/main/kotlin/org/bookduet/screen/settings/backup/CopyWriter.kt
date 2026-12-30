@@ -24,7 +24,10 @@ class CopyWriter(database: DuetDatabase, private val clock: Clock) {
         val zip = ZipOutputStream(to.buffered())
         zip.one("about", CopiedAbout(version = Format, madeAt = clock.millis()))
         var notes = 0
+        // First: what the reader changes while the copy is made was then not agreed on yet, and isn't lost.
+        val shared = zip.many("shared") { add -> rows.shared().forEach { add(it.copied()) } }
         val counts = CopiedCounts(
+            shared = shared,
             books = zip.many("books") { add ->
                 forEachBook {
                     notes += it.marks.count { mark -> !mark.deleted }

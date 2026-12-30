@@ -26,8 +26,13 @@ internal fun KnownPast.shared() = SharedBook(
     finishedOn = book.finishedOn?.toString(),
     stars = book.stars,
     minutes = book.minutes,
-    key = key
+    key = key?.takeIf { it.isOfServer() }
 )
+
+/** A free library and a shop have names of their own for their books. */
+internal fun String.isOfServer() = ServerKey.matches(this)
+
+private val ServerKey = Regex("w\\d{1,18}")
 
 internal fun SharedBook.known() = KnownPast(
     FoundPast(

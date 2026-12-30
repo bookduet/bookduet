@@ -11,17 +11,18 @@ import { ShelfService } from '../shelf/shelf.service';
 import { idOf } from '../works/work';
 import { WorksService } from '../works/works.service';
 import { ReadingRepository } from './reading.repository';
+import { StarsRepository } from './stars.repository';
 
 /** What a reader says by hand of the books they read elsewhere. */
 @Injectable()
 export class SaidService {
-  private readonly turns = new Turns();
-
   constructor(
     private readonly history: HistoryRepository,
     private readonly works: WorksService,
     private readonly reading: ReadingRepository,
     private readonly shelf: ShelfService,
+    private readonly stars: StarsRepository,
+    private readonly turns: Turns,
   ) {}
 
   /** Adds a book. Saying the same one again changes its day and stars. */
@@ -35,19 +36,25 @@ export class SaidService {
     if (finishedOn && !past.finishedOn) throw new BadRequestException('Nobody finished a book tomorrow');
     const id = await this.turns.alone(user.id, () => this.keep(user.id, past));
     const [workId] = work ? [work.id] : (await this.works.of([past])).map((each) => each?.id);
-    if (workId) await this.history.link([{ id: await this.history.called(id, same), workId }]);
+    if (!workId) return;
+    await this.history.link([{ id: await this.history.called(id, same), workId }]);
+    if (stars) await this.stars.keep(user.id, new Map([[workId, stars]]));
   }
 
   /** Puts right what the histories say of a book. */
   async change(user: RequestUser, past: number, { finishedOn, stars, key, counts }: ReadBookChange): Promise<void> {
     const work = key ? await this.workOf(key) : null;
-    const isThere = await this.history.correct(user.id, past, {
-      ...(finishedOn !== undefined && { finishedOn }),
-      ...(stars !== undefined && { stars }),
-      ...(counts !== undefined && { counts }),
-      ...(work && { workId: work.id, maybeId: null, settled: true }),
-    });
+    const isThere = await this.turns.alone(user.id, () =>
+      this.history.correct(user.id, past, {
+        ...(finishedOn !== undefined && { finishedOn }),
+        ...(stars !== undefined && { stars }),
+        ...(counts !== undefined && { counts }),
+        ...(work && { workId: work.id, maybeId: null, settled: true }),
+      }),
+    );
     if (!isThere) throw new NotFoundException('There is no such book');
+    const of = stars === undefined ? undefined : await this.history.workOf(past);
+    if (of) await this.stars.keep(user.id, new Map([[of, stars]]));
   }
 
   /** All of them, also those that were only ticked as read. */
@@ -55,9 +62,9 @@ export class SaidService {
     return (await this.known(user)).all;
   }
 
-  /** From now on these are all, unless something else is here than what they were made of. */
-  async replace(user: RequestUser, books: readonly Kept[], isBase: (there: readonly Kept[]) => boolean): Promise<void> {
-    const id = await this.turns.alone(user.id, async () => {
+  /** From now on these are all, unless something else is here than what they were made of. Gives what there is then. */
+  async replace(user: RequestUser, books: readonly (Kept & { workId?: number })[], isBase: (there: readonly Kept[]) => boolean): Promise<Kept[]> {
+    const { id, now } = await this.turns.alone(user.id, async () => {
       const { id: there, said, ticked, all: before } = await this.known(user);
       if (!isBase(before)) throw new ConflictException('It was changed here meanwhile');
       const all = new Map(books.map((book) => [book.past.same, book]));
@@ -65,15 +72,18 @@ export class SaidService {
       const kept = [...all.values()].filter((book) => !(ticked.has(book.past.same) && isOnlyTicked(book)));
       const names = new Set(kept.map(({ past }) => past.same));
       const gone = said.map(({ past }) => past.same).filter((same) => !names.has(same));
-      if (kept.length + gone.length === 0) return undefined;
-      const now = await this.history.save({ id: there, userId: user.id, format: SAID, name: '', buys: false }, kept, gone);
-      if (!there) await this.history.use(now);
-      return now;
+      if (kept.length + gone.length === 0) return { now: await this.all(user) };
+      const saved = await this.history.save({ id: there, userId: user.id, format: SAID, name: '', buys: false }, kept, gone);
+      if (!there) await this.history.use(saved);
+      const linked = kept.flatMap(({ past: { same }, workId }) => (workId ? [{ same, workId }] : []));
+      await this.history.linkByName(saved, linked);
+      return { id: saved, now: await this.all(user) };
     });
-    if (id === undefined) return;
+    if (id === undefined) return now;
     const unknown = await this.history.unlinked(id);
     const works = await this.works.of(unknown.map(({ title, author, isbn }) => ({ title, author, isbn })));
     await this.history.link(unknown.map(({ id: past }, at) => ({ id: past, workId: works[at]?.id })));
+    return now;
   }
 
   private async known(user: RequestUser) {

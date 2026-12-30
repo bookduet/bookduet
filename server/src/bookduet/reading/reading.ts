@@ -19,8 +19,8 @@ export interface Book {
   key?: string;
   cover?: string;
   bookId?: number;
-  /** What the reader gave it in the library. */
-  stars?: number;
+  /** What the reader gave it themselves, whatever a history says. Null when they took that back. */
+  stars?: number | null;
 }
 
 /** That a book was finished, as one source tells it. */
@@ -210,7 +210,10 @@ function bestOf(finishes: readonly Finish[], books: Reading['books']): MyReading
     .map(({ finish, stars }) => ({ ...shownOf(books.get(finish.book)!), stars }));
 }
 
-const starsOf = ({ book, stars }: Finish, books: Reading['books']) => books.get(book)?.stars ?? stars ?? undefined;
+const starsOf = ({ book, stars }: { book: string; stars: number | null }, books: Reading['books']) => {
+  const given = books.get(book)?.stars;
+  return (given === undefined ? stars : given) ?? undefined;
+};
 const shownOf = ({ title, author, key, cover, bookId }: Book) => ({ title, author, key, cover, bookId });
 
 /** What the history calls it, when it is shown under another name. */
@@ -219,6 +222,7 @@ const otherName = ({ called }: Finish, { title, author }: Book) =>
 
 /** What a book says of the reader's taste. */
 export interface Signal extends Book {
+  stars?: number;
   finished: boolean;
   /** When it was finished. */
   at?: number;
@@ -232,11 +236,7 @@ export function signalsOf({ books, finishes }: Reading, others: readonly { book:
     ...{ ...books.get(finish.book)!, stars: starsOf(finish, books), finished: true, at: finish.on ? Date.parse(finish.on) : undefined },
   }));
   const rest = [...new Map(others.filter(({ book }) => !last.has(book)).map((each) => [each.book, each])).values()];
-  const begun = rest.map(({ book, stars }): Signal => ({
-    ...books.get(book)!,
-    stars: books.get(book)!.stars ?? stars ?? undefined,
-    finished: false,
-  }));
+  const begun = rest.map((each): Signal => ({ ...books.get(each.book)!, stars: starsOf(each, books), finished: false }));
   return [...done, ...begun].sort((a, b) => Number(!!b.stars) - Number(!!a.stars) || (b.at ?? 0) - (a.at ?? 0));
 }
 

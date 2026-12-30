@@ -16,6 +16,7 @@ import org.bookduet.store.Named
 import org.bookduet.store.Other
 import org.bookduet.store.Reading
 import org.bookduet.store.Setting
+import org.bookduet.store.Shared
 import org.bookduet.store.Taste
 import org.bookduet.store.readable
 
@@ -148,6 +149,11 @@ class Restore(
 
         override suspend fun settings(settings: List<CopiedSetting>) =
             rows.addSettings(settings.map { Setting(it.name, it.value) })
+
+        /** A phone that shares with that server already knows better what they agreed on. */
+        override suspend fun shared(shared: List<CopiedShared>) = shared
+            .filter { database.shared().of(it.server, it.what) == null }
+            .forEach { database.shared().put(Shared(it.server, Shared.copied(it.what), it.value)) }
     }
 
     private companion object {

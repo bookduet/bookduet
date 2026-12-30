@@ -25,8 +25,13 @@ internal data class AgreedOpinions(
     val there: String = "",
     val here: String = "",
     /** What the server calls the books of the phone's library. */
-    val keys: Map<Long, String> = emptyMap()
-)
+    val keys: Map<Long, String> = emptyMap(),
+    /** Those of its names whose stars on the phone were from a history. */
+    val given: Set<String> = emptySet()
+) {
+    /** Another phone's: its works have other numbers, so each is found by its name again, or else is unknown here. */
+    fun here() = copy(there = "", here = "", keys = keys.values.withIndex().associate { (at, key) -> -1L - at to key })
+}
 
 /** What the opinions of the phone are kept in. */
 @Inject
@@ -47,7 +52,7 @@ class SharedOpinions(private val rows: OpinionRows) {
 
     /** [digest] tells whether something is new there. */
     internal suspend fun share(digest: String, there: SharedBooks, ledger: Ledger) {
-        val old = ledger.of<AgreedOpinions>(Area) ?: AgreedOpinions()
+        val old = ledger.of<AgreedOpinions>(Area) { it.here() } ?: AgreedOpinions()
         val asked = here(old)
         if (digest == old.there && signOf(asked) == old.here) return
         val answer = there.opinions(asked.map { it.name })
@@ -56,7 +61,15 @@ class SharedOpinions(private val rows: OpinionRows) {
     }
 
     /** One book that the reader thinks something of: of their own when it has a [work], else one they told of. */
-    private class Mine(val work: Long?, val past: Past?, val name: BookName, val stars: Int?, val isOut: Boolean) {
+    private class Mine(
+        val work: Long?,
+        val past: Past?,
+        val name: BookName,
+        val stars: Int?,
+        val isOut: Boolean,
+        /** The stars are from a history. */
+        val isGiven: Boolean = false
+    ) {
         val id = "${work ?: "said ${past?.id}"}"
         val what = listOf(id, name.title, name.author, "$stars", "$isOut")
     }
@@ -67,14 +80,24 @@ class SharedOpinions(private val rows: OpinionRows) {
     private suspend fun here(old: AgreedOpinions): List<Mine> {
         val own = rows.shared.opinions().first().map {
             val name = BookName(it.title, it.author, it.isbn, it.language, old.keys[it.work])
-            Mine(it.work, null, name, it.stars, it.notMyTaste)
+            Mine(it.work, null, name, it.stars, it.notMyTaste, it.isGiven)
         }
         val import = rows.imports.all().first().find { it.format == Import.Said } ?: return own
         return own + rows.past.all(import.id).filter { it.stars != null || !it.counts }.map {
-            val name = BookName(it.title, it.author, it.isbn, key = it.key)
+            val name = BookName(it.title, it.author, it.isbn, key = it.key?.takeIf(String::isOfServer))
             Mine(null, it, name, it.stars?.inStars().takeIf { _ -> it.counts }, !it.counts)
         }
     }
+
+    /** Those with the stars that count: what the reader said on the phone before what a history told. */
+    private fun List<Mine>.starred() = filter { it.stars != null }.minByOrNull { it.isGiven }
+
+    private fun Collection<Opinion>.said() = flatMap { book ->
+        listOfNotNull(
+            book.stars?.let { "${book.key}$Stars" to "${it.inStars()}" },
+            if (book.isOut) "${book.key}$Out" to Yes else null
+        )
+    }.toMap()
 
     private inner class Exchange(
         private val old: AgreedOpinions,
@@ -86,61 +109,69 @@ class SharedOpinions(private val rows: OpinionRows) {
         private lateinit var mine: Map<String, List<Mine>>
         private lateinit var works: Map<String, Set<Long>>
 
+        /** What both agreed on, but for what the phone has lost since: that it is gone says nothing of the reader. */
+        private lateinit var base: Map<String, String>
+
         suspend fun run(digest: String): AgreedOpinions {
             // Once more: the reader may have changed something while the server was asked.
             val all = here(old)
             mine = all.filter { it.id in keys }.groupBy { keys.getValue(it.id) }
             works = findWorks()
-            val merged = Merged(mine.said(), theirs.values.said(), old.said - ofLostBooks())
+            base = old.said - ofLostBooks() - ofLostHistories()
+            val merged = Merged(mine.said(), theirs.values.said(), base)
             val agreed = merged.all.toMutableMap()
             val isTaken = merged.take.map { (what, value) -> take(what, value, agreed) }.any { it }
-            if (merged.tell.isNotEmpty()) tell(merged, agreed)
-            val isQuiet = !isTaken && merged.tell.isEmpty()
+            val isQuiet = !tell(merged, agreed) && !isTaken
             return AgreedOpinions(
                 agreed,
                 if (isQuiet) digest else "",
                 signOf(all),
                 works.filterKeys { "$it$Stars" in agreed || "$it$Out" in agreed || it in mine }
-                    .flatMap { (key, works) -> works.map { it to key } }.toMap()
+                    .flatMap { (key, works) -> works.map { it to key } }.toMap(),
+                mine.filter { (key, all) -> all.starred()?.isGiven == true && "$key$Stars" in agreed }.keys
             )
         }
 
-        /** The phone's own books by the server's names: with an opinion, with one before, or called the same. */
+        /**
+         * The phone's own books by the server's names: with an opinion, with one before, or called the same. Each has
+         * one name there, and what the server has just said counts most.
+         */
         private suspend fun findWorks(): Map<String, Set<Long>> {
-            val had = old.keys.keys.chunked(AtOnce).flatMap { rows.readings.ofSome(it) }.map { it.work }
-                .groupBy { old.keys.getValue(it) }
+            val had = old.keys.keys.chunked(AtOnce).flatMap { rows.shared.existing(it) }
+                .associateWith { old.keys.getValue(it) }
             val names = theirs.values.mapNotNull { book ->
                 samenessOf(book.title.orEmpty(), book.author.orEmpty())?.let { it to book.key }
             }.toMap()
             val called = names.keys.chunked(AtOnce).flatMap { rows.shared.named(it) }
-                .groupBy({ names.getValue(it.same) }, { it.id })
-            val told = mine.mapValues { (_, all) -> all.mapNotNull { it.work } }
-            return (had.keys + called.keys + told.keys).associateWith { key ->
-                (had[key].orEmpty() + called[key].orEmpty() + told[key].orEmpty()).toSet()
-            }
+                .associate { it.id to names.getValue(it.same) }
+            val told = mine.flatMap { (key, all) -> all.mapNotNull { it.work }.map { it to key } }
+            return (called + had + told).entries.groupBy({ it.value }, { it.key }).mapValues { it.value.toSet() }
         }
 
         private fun Map<String, List<Mine>>.said() = flatMap { (key, all) ->
             listOfNotNull(
-                all.firstNotNullOfOrNull { it.stars }?.let { "$key$Stars" to "$it" },
+                // What an old history told isn't news to a server that knows better.
+                all.starred()?.takeIf { !it.isGiven || "$key$Stars" in base }?.let { "$key$Stars" to "${it.stars}" },
                 if (all.any { it.isOut }) "$key$Out" to Yes else null
             )
         }.toMap()
 
-        private fun Collection<Opinion>.said() = flatMap { book ->
-            listOfNotNull(
-                book.stars?.let { "${book.key}$Stars" to "${it.inStars()}" },
-                if (book.isOut) "${book.key}$Out" to Yes else null
-            )
-        }.toMap()
-
-        /** What was agreed on books that the phone has no more: that they are gone says nothing of their stars. */
+        /** What was agreed on books that the phone has no more. */
         private fun ofLostBooks(): Set<String> {
-            val lost = old.keys.values.toSet() - works.filterValues { it.isNotEmpty() }.keys - mine.keys
+            val lost = old.keys.values.toSet() - works.keys - mine.keys
             return old.said.keys.filter { it.substringBefore(Of) in lost }.toSet()
         }
 
-        private suspend fun tell(merged: Merged, agreed: MutableMap<String, String>) {
+        /** The stars that went with a history. Those of one that is still there were cleared by the reader. */
+        private suspend fun ofLostHistories(): Set<String> {
+            val gone = old.given.filter { mine[it].orEmpty().starred() == null }.ifEmpty { return emptySet() }
+            val cleared = rows.shared.given().toSet()
+            return gone.filter { key -> works[key].orEmpty().none { it in cleared } }.map { "$it$Stars" }.toSet()
+        }
+
+        /** Whether anything has changed by it, here or there. */
+        private suspend fun tell(merged: Merged, agreed: MutableMap<String, String>): Boolean {
+            if (merged.tell.isEmpty()) return false
             val told = merged.tell.keys.map { it.substringBefore(Of) }.distinct().map { key ->
                 // Half a star that was given there stays.
                 val stars =
@@ -151,15 +182,18 @@ class SharedOpinions(private val rows: OpinionRows) {
             val said = now.said()
             val known = now.map { it.key }.toSet()
             merged.tell.forEach { (what, value) ->
+                val kept = said[what]
                 when {
-                    what.substringBefore(Of) !in known -> agreed -= what
-                    // It may be locked there.
-                    said[what] != value -> {
-                        said[what]?.let { agreed[what] = it } ?: agreed.remove(what)
-                        val _ = take(what, said[what], agreed)
+                    // The server doesn't keep it. It stays the reader's word on the phone.
+                    what.substringBefore(Of) !in known || kept == null && value != null -> agreed -= what
+                    // It is locked there.
+                    kept != null && kept != value -> {
+                        agreed[what] = kept
+                        val _ = take(what, kept, agreed)
                     }
                 }
             }
+            return merged.tell.any { (what, value) -> said[what] != null || value == null }
         }
 
         /** False when the phone has no such book. Should it come, it isn't agreed on yet. */

@@ -2,6 +2,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { SiteProblem } from '../info/info-source';
 import { found, HistoryProblem } from './files/found';
 import { HistoryService } from './history.service';
+import { Turns } from './turns';
 import { booksOf } from './past';
 
 const { readApart } = vi.hoisted(() => ({ readApart: vi.fn() }));
@@ -42,7 +43,15 @@ function historyWith(more: Record<string, unknown> = {}, { token, works = {} }: 
     of: vi.fn().mockImplementation((_user: unknown, all: { id: number }[]) => Promise.resolve(all.map(({ id }) => ({ key: `w${id}` })))),
   };
   const shelf = { of: vi.fn().mockResolvedValue(new Map([[1, { bookId: 10 }]])) };
-  const service = new HistoryService(repository as never, known as never, info as never, advice as never, shelf as never, shown as never);
+  const service = new HistoryService(
+    repository as never,
+    known as never,
+    info as never,
+    advice as never,
+    shelf as never,
+    shown as never,
+    new Turns(),
+  );
   return { service, repository, works: known, info, advice, json };
 }
 

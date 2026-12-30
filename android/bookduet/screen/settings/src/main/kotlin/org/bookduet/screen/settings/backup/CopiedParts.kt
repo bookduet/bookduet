@@ -20,6 +20,7 @@ import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 import org.bookduet.store.Reading
 import org.bookduet.store.Setting
+import org.bookduet.store.Shared
 import org.bookduet.store.Sitting
 import org.bookduet.store.Taste
 import org.bookduet.store.TasteKind
@@ -46,7 +47,8 @@ data class CopiedCounts(
     val tastes: Int = 0,
     val hidden: Int = 0,
     val sources: Int = 0,
-    val settings: Int = 0
+    val settings: Int = 0,
+    val shared: Int = 0
 )
 
 /** A book by its name, as its number is only one phone's. */
@@ -261,6 +263,10 @@ data class CopiedSource(
 @Serializable
 data class CopiedSetting(val name: String, val value: String)
 
+/** One of `shared.json`: what the phone and a server had agreed on, in words that only the sharing itself reads. */
+@Serializable
+data class CopiedShared(val server: String, val what: String, val value: String)
+
 internal fun Work.copied() = CopiedName(title, author, isbn, series, seriesNumber, language, year)
 
 internal fun Other.copied() = CopiedName(title, author, null, series, seriesNumber, language)
@@ -300,3 +306,5 @@ internal fun Taste.copied() = CopiedTaste(kind, name, liked)
 internal fun Hidden.copied() = CopiedHidden(kind, key, at)
 
 internal fun Setting.copied() = CopiedSetting(name, value)
+
+internal fun Shared.copied() = CopiedShared(server, what, value)

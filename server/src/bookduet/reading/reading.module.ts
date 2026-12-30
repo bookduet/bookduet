@@ -7,11 +7,12 @@ import { ReadingController } from './reading.controller';
 import { ReadingRepository } from './reading.repository';
 import { ReadingService } from './reading.service';
 import { SaidService } from './said.service';
+import { StarsRepository } from './stars.repository';
 
 @Module({
   imports: [HistoryModule, ShelfModule, WorksModule],
   controllers: [ReadingController],
-  providers: [ReadingService, ReadingRepository, SaidService],
-  exports: [ReadingService, SaidService],
+  providers: [ReadingService, ReadingRepository, SaidService, StarsRepository],
+  exports: [ReadingService, SaidService, StarsRepository],
 })
 export class ReadingModule {}

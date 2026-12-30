@@ -32,6 +32,9 @@ const MEANT = 0.6;
 const MOST_NAMES = 40;
 const MOST_ISBNS = 300;
 
+/** How many books are looked up in one question. */
+const AT_ONCE = 1000;
+
 /** Knows which editions and translations are the same work. */
 @Injectable()
 export class WorksService {
@@ -42,6 +45,12 @@ export class WorksService {
    * Null for a title without a letter or a number in it, which nobody could find again.
    */
   async of(books: readonly Asked[]): Promise<(Work | null)[]> {
+    const all: (Work | null)[] = [];
+    for (let at = 0; at < books.length; at += AT_ONCE) all.push(...(await this.some(books.slice(at, at + AT_ONCE))));
+    return all;
+  }
+
+  private async some(books: readonly Asked[]): Promise<(Work | null)[]> {
     const found = await this.look(books);
     const isMissing = (at: number) => found[at] === null && titleKey(books[at].title) !== '';
     if (books.some((_, at) => isMissing(at))) {

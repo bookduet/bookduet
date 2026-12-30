@@ -339,6 +339,24 @@ export const marks = bookduet.table(
   (t) => [primaryKey({ columns: [t.userId, t.workId] }), index('marks_work_idx').on(t.workId)],
 );
 
+/**
+ * What a reader gave a book that isn't in the libraries, wherever they said so. It counts more than what a history says,
+ * and stays when that is taken out. Null: they took back what one says.
+ */
+export const stars = bookduet.table(
+  'stars',
+  {
+    userId: integer('user_id').notNull(),
+    /** As in {@link marks}. */
+    workId: integer('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    stars: doublePrecision('stars'),
+    at: at('at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.workId] }), index('stars_work_idx').on(t.workId)],
+);
+
 /** How a reader wants our pages of the website. Without a row they are as they come. */
 export const websites = bookduet.table('websites', {
   userId: integer('user_id').primaryKey(),

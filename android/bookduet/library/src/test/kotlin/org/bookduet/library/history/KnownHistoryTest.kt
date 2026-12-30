@@ -35,7 +35,9 @@ class KnownHistoryTest : WithHistories() {
     private val said = SaidOfOthers(database.imports(), books, histories, clock)
 
     private suspend fun taken(vararg all: KnownPast, import: Long? = null) =
-        histories.take(import, "lines", "Lines.zip", all.toList())
+        histories.take(import, "lines", "Lines.zip", all.toList(), knownOf(import))!!.import
+
+    private suspend fun knownOf(import: Long?) = import?.let { histories.known(it) }.orEmpty()
 
     @Test
     fun `comes out as it went in, on the reader's own books and in the statistics`() = runBlocking<Unit> {
@@ -55,10 +57,10 @@ class KnownHistoryTest : WithHistories() {
         val file = books.brought(taken(KnownPast(read))).first()!!
         assertThat(file.from).isEqualTo(context.getString(android.R.string.copy))
         assertThat(histories.nameFor(file)).isEmpty()
-        val table = books.brought(histories.take(null, "any", "mine.csv", listOf(KnownPast(read)))).first()!!
+        val table = books.brought(histories.take(null, "any", "mine.csv", listOf(KnownPast(read)))!!.import).first()!!
         assertThat(table.from to histories.nameFor(table)).isEqualTo("mine.csv" to "mine.csv")
         // A newer server may read what this app can't.
-        val newer = books.brought(histories.take(null, "new", "New", listOf(KnownPast(read)))).first()!!
+        val newer = books.brought(histories.take(null, "new", "New", listOf(KnownPast(read)))!!.import).first()!!
         assertThat(newer.from).isEqualTo("New")
     }
 
@@ -80,13 +82,30 @@ class KnownHistoryTest : WithHistories() {
     }
 
     @Test
+    fun `isn't touched when it is no longer what was merged`() = runBlocking<Unit> {
+        val import = taken(KnownPast(read))
+        val before = knownOf(import)
+        bring(read, opened)
+        assertThat(histories.take(import, "lines", "", listOf(KnownPast(bought)), before)).isNull()
+        assertThat(books.all(import).map { it.title }).containsExactly(read.title, opened.title)
+
+        histories.remove(import)
+        assertThat(histories.take(import, "lines", "", listOf(KnownPast(bought)), before)).isNull()
+        assertThat(database.imports().all().first()).isEmpty()
+
+        said.refuse(Other(key = "w3", title = "Dull", author = "Nobody"))
+        assertThat(histories.take(null, Import.Said, "", listOf(KnownPast(read)))).isNull()
+        assertThat(database.imports().all().first()).hasSize(1)
+    }
+
+    @Test
     fun `has the same days when the reader has gone to the other side of the world`() = runBlocking<Unit> {
         val import = taken(KnownPast(whole.copy(isbn = null)))
         val there = Clock.fixed(clock.instant(), ZoneId.of("America/Los_Angeles"))
         val travelled = Histories(emptySet(), database.imports(), books, database.copying(), context, there)
         assertThat(travelled.known(import).single().book.finishedOn).isEqualTo(whole.finishedOn)
         val before = books.all(import)
-        travelled.take(import, "lines", "", travelled.known(import))
+        val _ = travelled.take(import, "lines", "", travelled.known(import), travelled.known(import))!!
         assertThat(books.all(import)).isEqualTo(before)
         assertThat(books.sittings(import).map { it.utcOffset }.distinct()).containsExactly(3_600_000)
     }
@@ -97,7 +116,8 @@ class KnownHistoryTest : WithHistories() {
         val import = database.imports().all().first().single().id
         val dune = FoundPast("Dune", "Frank Herbert", finishedOn = LocalDate.of(2025, 5, 3), stars = 4.0)
         val emma = FoundPast("Emma", "Jane Austen", finished = true)
-        histories.take(import, Import.Said, "", listOf(KnownPast(dune, key = "w1"), KnownPast(emma)))
+        val both = listOf(KnownPast(dune, key = "w1"), KnownPast(emma))
+        assertThat(histories.take(import, Import.Said, "", both, knownOf(import))!!.all).isEqualTo(knownOf(import))
         // What isn't for the reader stays the phone's own to say.
         assertThat(books.all(import).map { it.title }).containsExactly("Dull", "Dune", "Emma")
         assertThat(database.readings().finished().first().map { it.stars }).containsExactly(4)

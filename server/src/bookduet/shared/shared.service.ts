@@ -4,7 +4,7 @@ import type { Liking } from '@bookorbit/types';
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import { HistoryService } from '../history/history.service';
-import { SAID } from '../history/past';
+import { SAID, type Kept } from '../history/past';
 import { SaidService } from '../reading/said.service';
 import { MineRepository } from '../taste/mine.repository';
 import { nameInApp } from '../works/genres';
@@ -29,10 +29,11 @@ export class SharedService {
   ) {}
 
   async now(user: RequestUser): Promise<SharedNow> {
-    const [{ id, removed }, taste, histories, said, opinions] = await Promise.all([
-      ...([this.repository.of(user.id), this.taste.said(user.id), this.history.digests(user), this.saidNow(user)] as const),
-      this.opinions.digest(user),
+    const [taste, histories, said, opinions] = await Promise.all([
+      ...([this.taste.said(user.id), this.history.digests(user), this.saidNow(user), this.opinions.digest(user)] as const),
     ]);
+    // After the histories: one that goes meanwhile would be in neither, and the app would bring it again.
+    const { id, removed } = await this.repository.of(user.id);
     return { id, removed, taste: { ...taste, likes: toApp(taste.likes), never: toApp(taste.never) }, histories, said: digestOf(said), opinions };
   }
 
@@ -46,12 +47,7 @@ export class SharedService {
 
   /** Without an `id` it is a new one. */
   async keep(user: RequestUser, { books, ...history }: SharedHistory, id?: number): Promise<SharedAs> {
-    const works = await this.works.get(books.flatMap(({ key }) => idOf(key) ?? []));
-    return this.history.take(
-      user,
-      { ...history, id },
-      books.map((book) => ({ ...keptOf(book), workId: works.get(idOf(book.key) ?? 0)?.id })),
-    );
+    return this.history.take(user, { ...history, id }, await this.keptOf(books));
   }
 
   remove(user: RequestUser, id: number): Promise<void> {
@@ -64,8 +60,8 @@ export class SharedService {
   }
 
   async keepSaid(user: RequestUser, { books, based }: SharedHistory): Promise<SharedAs> {
-    await this.said.replace(user, books.map(keptOf), (there) => digestOf(there.map((book) => sharedBookOf(book))) === based);
-    return { digest: digestOf(await this.saidNow(user)) };
+    const digest = (there: readonly Kept[]) => digestOf(there.map((book) => sharedBookOf(book)));
+    return { digest: digest(await this.said.replace(user, await this.keptOf(books), (there) => digest(there) === based)) };
   }
 
   keepHome(user: RequestUser, parts: string[]): Promise<void> {
@@ -75,6 +71,13 @@ export class SharedService {
   @SystemCron('50 4 * * *')
   forgetDeleted(): Promise<void> {
     return this.repository.forgetDeleted();
+  }
+
+  /** With the works that the app knows them as. */
+  private async keptOf(books: readonly SharedBook[]) {
+    const works = await this.works.get(books.flatMap(({ key }) => idOf(key) ?? []));
+    const now = Date.now();
+    return books.map((book) => ({ ...keptOf(book, now), workId: works.get(idOf(book.key) ?? 0)?.id }));
   }
 
   private async saidNow(user: RequestUser): Promise<SharedBook[]> {

@@ -4,7 +4,7 @@ import type { Liking } from '@bookorbit/types';
 import { said } from '../advice/messages';
 import type { Day, FoundSitting } from '../history/files/found';
 import { LIMITS } from '../history/files/limits';
-import type { Kept } from '../history/past';
+import { wasPossible, type Kept } from '../history/past';
 import { sameOf } from '../history/same';
 
 // What the app and the server say to each other so that both have the same history, taste and stars: the other half of
@@ -76,17 +76,17 @@ export function sharedBookOf({ past, counts, sittings }: Kept, key?: string): Sh
 }
 
 /** Taken as it is, as the app has made of a file what we would have. */
-export function keptOf(book: SharedBook): Kept {
+export function keptOf(book: SharedBook, now: number): Kept {
   const [title, author] = [short(book.title), short(book.author)];
   return {
     past: {
-      ...{ same: sameOf(title, author), title, author, isbn: book.isbn ?? null, series: book.series ? short(book.series) : null },
+      ...{ same: sameOf(title, author), title, author, isbn: book.isbn ? short(book.isbn) : null, series: book.series ? short(book.series) : null },
       ...{ genres: book.genres.map(short), startedOn: book.startedOn ?? null, finishedOn: book.finishedOn ?? null },
       ...{ finished: book.finished, opened: book.opened, stars: book.stars ?? null, minutes: book.minutes ?? null },
       forChildren: book.forChildren,
     },
     counts: book.counts,
-    sittings: book.sittings,
+    sittings: book.sittings.filter(wasPossible(now)),
   };
 }
 

@@ -100,16 +100,18 @@ class Sharing(
         try {
             val found = there.find()?.takeIf { settings.of(SourceChoices(it.source).stats).first() }
             found == null || share(found.books)
-        } catch (_: SourceProblem.NotFound) {
-            // An older server, which keeps none of this.
-            true
         } catch (_: SourceProblem) {
             false
         }
     }
 
     private suspend fun share(books: SharedBooks): Boolean {
-        val now = books.now()
+        val now = try {
+            books.now()
+        } catch (_: SourceProblem.NotFound) {
+            // An older server, which keeps none of this.
+            return true
+        }
         val ledger = Ledger(now.id, parts.rows)
         return listOf<suspend () -> Boolean>(
             { parts.tastes.share(now.taste, books, ledger).let { true } },
@@ -120,11 +122,16 @@ class Sharing(
         ).map { part -> unlessBroken(part) }.all { it }
     }
 
-    /** What the server can't take now it can't take a minute later either, and the rest is to go on. */
+    /**
+     * What the server can't take now it can't take a minute later either, and the rest is to go on. What isn't there
+     * any more went in this very moment.
+     */
     private suspend fun unlessBroken(part: suspend () -> Boolean): Boolean = try {
         part()
     } catch (_: SourceProblem.Broken) {
         true
+    } catch (_: SourceProblem.NotFound) {
+        false
     }
 
     private suspend fun arranged(books: SharedBooks, ledger: Ledger) {

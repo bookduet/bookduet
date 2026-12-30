@@ -31,6 +31,7 @@ import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
 import org.bookduet.store.Reading
 import org.bookduet.store.Setting
+import org.bookduet.store.Shared
 import org.bookduet.store.Sitting
 import org.bookduet.store.Taste
 import org.bookduet.store.TasteKind
@@ -196,6 +197,18 @@ class CopyTest {
             assertThat(source.address).isEqualTo("https://home.example/")
             assertThat(new.copying().settings()).containsExactly(Setting("look", "Light"))
         }
+
+    @Test
+    fun `what was agreed on with a server comes marked as another phone's, unless this one has agreed too`() = runTest {
+        old.shared().put(Shared("reader", "taste", "old"))
+        old.shared().put(Shared("reader", Shared.copied("home"), "older"))
+        new.shared().put(Shared("reader", "taste", "new"))
+        bringTo(new, copyOf(old))
+        assertThat(new.copying().shared()).containsExactly(
+            Shared("reader", "taste", "new"),
+            Shared("reader", Shared.copied("home"), "older")
+        )
+    }
 
     @Test
     fun `the newer of two stays, and what only one has is kept`() = runTest {

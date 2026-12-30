@@ -5,7 +5,7 @@ import { DB } from '../../db/db.module';
 import { bookMetadata, books, readingAttempts, readingSessions, userBookRatings, userBookStatus } from '../../db/schema';
 import { isAmong } from '../db/among';
 import type { Db } from '../db/db';
-import { histories, libraryWorks, marks, pastBooks, pastSittings, places, works } from '../db/schema';
+import { histories, libraryWorks, marks, pastBooks, pastSittings, places, stars, works } from '../db/schema';
 import { CALLED } from '../shelf/called';
 import { isSeen, type Owned } from '../shelf/owned';
 
@@ -139,14 +139,21 @@ export class ReadingRepository {
       .where(isAmong(books.id, ids));
   }
 
-  /** The stars that the reader gave to books of the library, by their works. */
-  rated(userId: number) {
-    return this.db
+  /** The stars that the reader gave books themselves, by their works. Those in the library count more, and are last. */
+  async rated(userId: number): Promise<{ workId: number; stars: number | null }[]> {
+    const given = await this.db
+      .select({ workId: REAL, stars: stars.stars })
+      .from(stars)
+      .innerJoin(works, eq(works.id, stars.workId))
+      .where(eq(stars.userId, userId))
+      .orderBy(stars.at);
+    const inLibrary = await this.db
       .select({ workId: REAL, stars: STARS(userBookRatings) })
       .from(userBookRatings)
       .innerJoin(libraryWorks, eq(libraryWorks.bookId, userBookRatings.bookId))
       .innerJoin(works, eq(works.id, libraryWorks.workId))
       .where(and(eq(userBookRatings.userId, userId), isNotNull(userBookRatings.rating)))
       .orderBy(userBookRatings.updatedAt);
+    return [...given, ...inLibrary];
   }
 }

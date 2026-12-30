@@ -62,6 +62,9 @@ abstract class Copying {
     @Query("SELECT * FROM settings")
     abstract suspend fun settings(): List<Setting>
 
+    @Query("SELECT * FROM shared")
+    abstract suspend fun shared(): List<Shared>
+
     @Query("SELECT * FROM tastes")
     abstract suspend fun tastes(): List<Taste>
 

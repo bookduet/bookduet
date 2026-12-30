@@ -3,6 +3,7 @@ import { digestOf, keptOf, sharedBookOf, type SharedBook } from './shared';
 import { SharedService } from './shared.service';
 
 const reader = { id: 7 } as RequestUser;
+const kept = (each: SharedBook) => keptOf(each, Date.now());
 const book = (title: string, more: Partial<SharedBook> = {}): SharedBook => ({
   ...{ title, author: 'Somebody', finished: true, opened: true, forChildren: false, counts: true, genres: [], sittings: [] },
   ...more,
@@ -22,7 +23,7 @@ function sharedWith({ said = [] as SharedBook[], settledAs = null as number | nu
     take: vi.fn().mockResolvedValue({ id: 4, digest: 'e' }),
     remove: vi.fn(),
   };
-  const saidBooks = { all: vi.fn().mockResolvedValue(said.map(keptOf)), replace: vi.fn() };
+  const saidBooks = { all: vi.fn().mockResolvedValue(said.map(kept)), replace: vi.fn().mockResolvedValue(said.map(kept)) };
   const works = {
     get: vi.fn((ids: number[]) => Promise.resolve(new Map(ids.filter((id) => id > 0 && id < 9).map((id) => [id, { id: id === 2 ? 1 : id }])))),
   };
@@ -85,7 +86,7 @@ describe('What a phone tells', () => {
     const { digest } = await service.allSaid(reader);
     expect(await service.keepSaid(reader, { format: 'said', name: '', buys: false, books: [], based: digest })).toEqual({ digest });
     const isBase = (said.replace.mock.calls[0] as [object, object, (there: object[]) => boolean])[2];
-    expect(isBase(there.map(keptOf))).toBe(true);
+    expect(isBase(there.map(kept))).toBe(true);
     expect(isBase([])).toBe(false);
   });
 
@@ -102,10 +103,20 @@ describe('A book on its way', () => {
   it('comes back as it went', () => {
     const sittings = [{ startedAt: 1, endedAt: 2, millis: 1, heard: true }];
     const all = book('Dune', { ...{ isbn: '1', series: 'Dune', startedOn: '2025-05-01', finishedOn: '2025-05-03', stars: 4, minutes: 9 }, sittings });
-    expect(sharedBookOf(keptOf(all))).toEqual(all);
+    expect(sharedBookOf(kept(all))).toEqual(all);
+  });
+
+  it('leaves out hours that never were', () => {
+    const sitting = { startedAt: 1, endedAt: 2, millis: 1, heard: true };
+    const never = [
+      { ...sitting, endedAt: 8.64e15 },
+      { ...sitting, startedAt: 101, endedAt: 102 },
+      { ...sitting, millis: 5 },
+    ];
+    expect(keptOf(book('Dune', { sittings: [...never, sitting] }), 100).sittings).toEqual([sitting]);
   });
 
   it('has no zero character, which the database has no place for', () => {
-    expect(keptOf(book(' Du\0ne ')).past.title).toBe('Dune');
+    expect(kept(book(' Du\0ne ')).past.title).toBe('Dune');
   });
 });
