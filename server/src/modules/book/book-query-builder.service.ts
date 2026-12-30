@@ -1520,9 +1520,7 @@ export class BookQueryBuilder {
           parts.push(`rating ${D} NULLS LAST`);
           break;
         case 'readersScore':
-          parts.push(
-            `(SELECT ls.worth FROM bookduet_own.library_scores ls WHERE ls.book_id = r.id AND ls.user_id = ${safeUserId}) ${D} NULLS LAST`,
-          );
+          parts.push(`(SELECT ls.worth FROM bookduet_own.library_scores ls WHERE ls.book_id = r.id AND ls.user_id = ${safeUserId}) ${D} NULLS LAST`);
           break;
         // Projected from the reader's rating row by both collapsed representatives CTEs.
         case 'cawpileScore':
