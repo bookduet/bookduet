@@ -5,7 +5,7 @@ export class NoWords extends Error {
   readonly durationMs: number;
 
   constructor(
-    readonly why: Exclude<WhyNotMade, 'format'>,
+    readonly why: WhyNotMade,
     { cause, durationMs = 0 }: ErrorOptions & { durationMs?: number } = {},
   ) {
     super(why, { cause });

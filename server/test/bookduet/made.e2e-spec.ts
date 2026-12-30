@@ -2,7 +2,7 @@ import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspect } from 'node:util';
@@ -143,7 +143,7 @@ describe('Books that are read aloud ahead', () => {
       await rm(path, { recursive: true });
     });
 
-    const put = async (files: Record<string, string>, title: string | null = 'Метель', language = 'ru') => {
+    const put = async (files: Record<string, string | Buffer>, title: string | null = 'Метель', language = 'ru') => {
       const [book] = await world.db
         .insert(library.books)
         .values({ ...folder, folderPath: randomUUID(), status: 'present' })
@@ -196,6 +196,15 @@ describe('Books that are read aloud ahead', () => {
       await settled();
       const [{ key }] = await books();
       expect(key).toBe(keyOf('anna', [{ title: 'Глава', sentences: ['Глава', 'Первый.'] }]));
+    });
+
+    it.each(['azw3', 'mobi'])('are read from a Kindle file: %s', async (format) => {
+      const kindle = await readFile(join(__dirname, `../../../android/bookduet/test-resources/samples/alice.${format}`));
+      await add(await put({ pdf: 'no', [format]: kindle }, 'Alice', 'en'), { atNight: true });
+      const [{ key, chapters }] = await books();
+      expect(chapters.map(({ title }) => title)).toEqual(['Down the Rabbit-Hole', 'The Pool of Tears', 'A Caucus-Race and a Long Tale']);
+      const { sentences } = (await world.ask('GET', `made/${key}/chapters/0`)).body as { sentences: string[] };
+      expect(sentences[0]).toBe('Down the Rabbit-Hole');
     });
 
     it('wait for the night when they are to', async () => {

@@ -9,6 +9,7 @@ import type { BookText } from './chapters';
 import { readApart } from './apart';
 import { readEpub } from './epub';
 import { readFb2 } from './fb2';
+import { keyOf } from '../made/names';
 import { readBook } from './file';
 import { withoutNames } from './xml';
 
@@ -16,7 +17,9 @@ type Chapters = (string | null)[][];
 const rules = JSON.parse(readFileSync(join(__dirname, '../../../../docs/bookduet/rules/texts.json'), 'utf8')) as {
   fb2: { of: string; book: string; chapters: Chapters }[];
   epub: { of: string; files: Record<string, string>; chapters: Chapters }[];
+  kindle: { of: string; sample: string; digest: string }[];
 };
+const SAMPLES = join(__dirname, '../../../../android/bookduet/test-resources/samples');
 
 const CONTAINER = '<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>';
 const told = ({ chapters }: BookText) => chapters.map(({ title, sentences }) => [title, ...sentences]);
@@ -49,6 +52,10 @@ describe('The text of a book', () => {
     const read = await readEpub((path) => Promise.resolve(path in all ? Buffer.from(all[path]) : null), null);
     expect(told(read)).toEqual(chapters);
     expect(read.language).toBe('en');
+  });
+
+  it.each(rules.kindle)('of a Kindle book: $of', async ({ sample, digest }) => {
+    expect(keyOf('anna', (await readBook(join(SAMPLES, sample), null)).chapters)).toBe(digest);
   });
 
   it('is found by what a file is, not by its name', async () => {

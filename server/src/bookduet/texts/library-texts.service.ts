@@ -13,7 +13,7 @@ import { NoWords } from './no-words';
 import { languageOf } from './sentences';
 
 /** The one that the app would read comes first. */
-const READABLE = ['epub', 'kepub', 'fb2'];
+const READABLE = ['epub', 'kepub', 'fb2', 'azw3', 'azw', 'mobi'];
 
 export interface LibraryText {
   title: string;

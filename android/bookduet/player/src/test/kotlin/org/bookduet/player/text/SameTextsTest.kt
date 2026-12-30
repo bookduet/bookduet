@@ -10,6 +10,8 @@ import kotlinx.coroutines.runBlocking
 import org.bookduet.file.Opener
 import org.bookduet.player.SavedSentences
 import org.bookduet.player.keyOf
+import org.bookduet.player.text.kindle.readKindle
+import org.bookduet.testing.sample
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Rule
@@ -65,5 +67,12 @@ class SameTextsTest {
         }
         val opener = Opener(ApplicationProvider.getApplicationContext())
         check(rule, runBlocking { opener.open(book.path, "Book") }.use { Epub(it, null).read() })
+    }
+
+    @Test
+    fun `a Kindle book has the same sentences on both`() = each("kindle").forEach {
+        val book = folder.newFile().apply { writeBytes(sample(it.getString("sample"))) }
+        assertWithMessage(it.getString("of")).that(keyOf("anna", readKindle(book, null).chapters))
+            .isEqualTo(it.getString("digest"))
     }
 }

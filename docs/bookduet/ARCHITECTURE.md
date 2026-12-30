@@ -40,7 +40,7 @@ A source, a site with ratings, a history format and an area of screens join the 
 
 Screens name each other only as `To`, in `nav`. Each one there has the code of its drawing in [screens](screens/).
 
-A new book format is added in three places: `Opener` in `file` opens it, `Texts` in `player` reads its text aloud, and `Copies` in `library` says how good it is next to others of the same book. The places of the text must be those that the reader's page gives (EPUB CFIs, as foliate counts them), or the page can't follow the voice. A book that no voice can read says why through `Aloud` in `library`, and every "Listen" is grey then.
+A new book format is added in three places: `Opener` in `file` opens it, `Texts` in `player` reads its text aloud, and `Copies` in `library` says how good it is next to others of the same book. The places of the text must be those that the reader's page gives (EPUB CFIs, as foliate counts them), or the page can't follow the voice. A book that no voice can read says why through `Aloud` in `library`, and every "Listen" is grey then. For the website `texts` on the server has to read it too, sentence by sentence as the app does.
 
 Covers load through one image loader, made in `app` from the shared HTTP client. A cover's address may be a file, one of Android's own addresses or a web address.
 For a web address it first asks the sources (`Source.cover`), so that one that needs a login adds it, and no screen has to know.

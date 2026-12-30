@@ -121,7 +121,7 @@
       "ready": "{title} is ready already.",
       "withVoice": "Make with a voice",
       "why": {
-        "format": "The server can read only EPUB and FB2 files aloud. The app can read some other formats.",
+        "format": "The server can read only EPUB, FB2, AZW3 and MOBI files aloud. The app can read some other formats.",
         "language": "No voice of this server speaks the book's language.",
         "locked": "The file is protected against copying.",
         "damaged": "The file can't be opened.",

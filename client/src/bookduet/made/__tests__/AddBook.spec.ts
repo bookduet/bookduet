@@ -127,15 +127,15 @@ describe('Adding a book on the website', () => {
 
   it('shows those that no voice can read in grey, with the reason', async () => {
     voices = [voice('arthur', 'en')]
-    library = [card(1, 'Book A', 'epub', 'ru'), card(2, 'Book B', 'pdf', 'en'), card(3, 'Book C', 'fb2', null)]
+    library = [card(1, 'Book A', 'epub', 'ru'), card(2, 'Book B', 'pdf', 'en'), card(3, 'Book C', 'azw3', null)]
     await open()
     await press('Add a book')
     await search('Book')
     expect(radios().map(({ disabled }) => disabled)).toEqual([true, true, false])
     const says = [...dialog()!.querySelectorAll('li')].map(({ textContent }) => textContent)
     expect(says[0]).toContain("No voice of this server speaks the book's language.")
-    expect(says[1]).toContain('The server can read only EPUB and FB2 files aloud.')
-    expect(says[2]).toContain('FB2')
+    expect(says[1]).toContain('The server can read only EPUB, FB2, AZW3 and MOBI files aloud.')
+    expect(says[2]).toContain('AZW3')
   })
 
   it.each([
@@ -197,7 +197,7 @@ describe('Adding a book on the website', () => {
     it('is grey with the reason when no voice can read it', async () => {
       const shown = await link(card(4, 'Report', 'pdf', 'en'))
       expect(shown.get('button').attributes()).toHaveProperty('disabled')
-      expect(shown.get('p').text()).toContain('only EPUB and FB2')
+      expect(shown.get('p').text()).toContain('only EPUB, FB2, AZW3 and MOBI')
     })
 
     it('is not there for an audiobook, nor on a server without voices', async () => {

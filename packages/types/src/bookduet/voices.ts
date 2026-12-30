@@ -43,7 +43,7 @@ export interface MadeBook {
   chapters: { title?: string; sentences: number; made: number }[];
 }
 
-/** Why no voice can read a book of the library: another format than EPUB and FB2, or what is wrong with its file. */
+/** Why no voice can read a book of the library: another format than EPUB, FB2 and those of Kindle, or what is wrong with its file. */
 export type WhyNotMade = "format" | "locked" | "damaged" | "pictures";
 
 /** One chapter of a book that is made. */

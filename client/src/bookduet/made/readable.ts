@@ -1,7 +1,7 @@
 import { languageSubtagOf, type ServerVoice, type WhyNotMade } from '@bookorbit/types'
 
 /** The formats that the server takes apart. */
-const FORMATS = ['epub', 'kepub', 'fb2']
+const FORMATS = ['epub', 'kepub', 'fb2', 'azw3', 'azw', 'mobi']
 
 /** What is known of a book before the server opens its file. */
 export interface Unread {

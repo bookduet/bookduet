@@ -36,6 +36,9 @@ export function wordsIn(node: XmlNode): string {
   return (node.children ?? []).map(wordsIn).join('');
 }
 
+/** What [text] says in letters: "&amp;" and "&#38;" are "&". Its tags stay. */
+export const withoutEscapes = (text: string): string => text.replace(/&#?\w+;?/g, (escape) => load(escape, null, false).text());
+
 const NAMED = /&\w+;/g;
 const OF_XML = new Set(['&amp;', '&lt;', '&gt;', '&quot;', '&apos;']);
 

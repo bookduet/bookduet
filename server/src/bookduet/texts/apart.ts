@@ -10,8 +10,8 @@ export interface Question {
 }
 export type Answer = { text: BookText } | { why: NoWords['why']; because?: { name: string; message: string } };
 
-/** The longest books take a few seconds. */
-const MOST_MS = 60_000;
+/** Most books take a few seconds, a collection of a hundred novels a minute when the server has much else to do. */
+const MOST_MS = 180_000;
 /** Who comes after so many is asked to try again, not left waiting for minutes. */
 const MOST_WAITING = 5;
 

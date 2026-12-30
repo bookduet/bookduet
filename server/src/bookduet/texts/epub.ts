@@ -57,7 +57,7 @@ export async function readEpub(files: Files, told: string | null): Promise<BookT
     if (whole) chapters.start(whole.title);
     // The last one with the same id counts.
     const starts = new Map(here.flatMap((entry) => (entry.id === null ? [] : [[entry.id, entry.title]])));
-    hear(chapters, text, language, starts, item.type !== 'text/html');
+    hear(chapters, text, language, new Map([['id', starts]]), item.type !== 'text/html');
   }
   if (!found) throw new NoWords('damaged', { cause: new Error('None of the documents is there') });
   return { language, chapters: chapters.all() };
