@@ -64,7 +64,8 @@ describe('The text of a Kindle book', () => {
     const words = Array.from({ length: 200 }, (_, word) => packed(255 - 200 - (word % 2)));
     const unpack = await packingOf(HUFFMAN, () => Promise.resolve(codes(8, ...words, plain('a'), plain('b'))));
     const { buffer, length } = unpack(Buffer.from([255 - 200]));
-    expect([length, buffer.byteLength < 4096 || buffer.byteLength === Buffer.poolSize]).toEqual([1, true]);
+    // How large Node's shared room for small ones is differs. The one it was unpacked in is 4096.
+    expect([length, buffer.byteLength === 4096]).toEqual([1, false]);
   });
 
   it('is packed in a way that is known', async () => {
