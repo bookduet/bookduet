@@ -241,6 +241,43 @@ describe('Bring my history', () => {
     expect(router.currentRoute.value.fullPath).toBe('/my-history/8')
   })
 
+  it('says in the dialog what is wrong with a table, and forgets it with the dialog', async () => {
+    const guess = { title: 0, author: null, stars: null, outOf: 5, finished: null, dayFirst: true, isbn: null }
+    const table: HistoryTable = { columns: ['Book'], rows: 1, first: ['Dune'], guess, scales: {}, eitherOrder: [] }
+    serverWith({ history: { histories: [] }, 'POST history/files': { table } })
+    const { page } = await open()
+    await drop(file)
+    vi.mocked(api).mockResolvedValueOnce(Response.json({ errorCode: 'empty' }, { status: 422 }))
+    await submit()
+    expect(dialog().get('[role=alert]').text()).toBe('There are no books in it.')
+    expect(page.find('[role=alert]').exists()).toBe(false)
+    await press(dialog(), 'Cancel')
+    expect(body().find('[role=dialog]').exists()).toBe(false)
+    expect(page.find('[role=alert]').exists()).toBe(false)
+  })
+
+  it.each(['PUT sources/hardcover', 'POST history/accounts/hardcover'])('brings no account once it is cancelled: %s', async (waitsFor) => {
+    const { sent } = serverWith({ history: { histories: [] }, 'POST history/accounts/hardcover': { histories: [6] } })
+    const { page, router } = await open()
+    const answers = vi.mocked(api).getMockImplementation()!
+    let answer = () => {}
+    vi.mocked(api).mockImplementation(async (path, init) => {
+      if (`${init?.method} ${String(path).replace('/api/v1/bookduet/', '')}` === waitsFor) await new Promise<void>((done) => (answer = done))
+      return answers(path, init)
+    })
+    await press(page, 'Sign in: Hardcover')
+    await dialog().get('input').setValue('secret-key')
+    await submit()
+    await press(dialog(), 'Cancel')
+    answer()
+    await settled()
+    expect(sent.at(-1)!.path).toBe(waitsFor.split(' ')[1])
+    expect(router.currentRoute.value.fullPath).toBe('/my-history')
+    await press(page, 'Sign in: Hardcover')
+    expect(button(dialog(), 'Bring the books').attributes('disabled')).toBeUndefined()
+    expect(dialog().find('[role=status]').exists()).toBe(false)
+  })
+
   it('lists what is here already', async () => {
     serverWith({ history: { histories: [kindle, { ...kindle, id: 5, format: 'goodreads', name: '', isDone: false }] } })
     const { page } = await open()
@@ -327,6 +364,44 @@ describe('Choosing what counts', () => {
     await page.get('input[aria-label="The Martian counts"]').trigger('change')
     await settled()
     expect(error).toHaveBeenCalledWith("That wasn't saved. Try again.")
+  })
+
+  it('keeps the place in the list, and the keyboard on the box, while it ticks', async () => {
+    const { asked, all } = serverWith({
+      ...answers,
+      'history/4/books?order=date': { books: books.slice(0, 2), count: 3 },
+      'history/4/books?order=date&skip=2': { books: books.slice(2), count: 3 },
+    })
+    const { page } = await open()
+    await press(page, 'Show more (2 of 3)')
+    const box = page.get<HTMLInputElement>('input[aria-label="Not yet counts"]')
+    box.element.focus()
+    box.element.click()
+    expect(box.element.disabled).toBe(false)
+    all['history/4'] = { ...details, counting: 250 }
+    await settled()
+    expect(box.element.checked).toBe(false)
+    expect(document.activeElement).toBe(box.element)
+    expect(page.findAll('tbody tr')).toHaveLength(3)
+    expect(button(page, 'Use 250 books').exists()).toBe(true)
+
+    const started = group(page, 'Started').get<HTMLInputElement>('input')
+    started.element.focus()
+    started.element.click()
+    await settled()
+    expect(box.element.checked).toBe(true)
+    expect(document.activeElement).toBe(started.element)
+    expect(asked.filter((path) => path.startsWith('history/4/books'))).toHaveLength(2)
+
+    // One that wasn't saved goes back.
+    all['PUT history/4/counts'] = 500
+    const first = () => page.get<HTMLInputElement>('input[aria-label="The Martian counts"]')
+    first().element.click()
+    await settled()
+    expect(first().element.checked).toBe(true)
+    started.element.click()
+    await settled()
+    expect([started.element.checked, started.element.indeterminate]).toEqual([false, true])
   })
 
   it('narrows the books to a group, a name and an order', async () => {

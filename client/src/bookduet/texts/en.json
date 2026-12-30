@@ -494,7 +494,7 @@
       "reading": "See my reading",
       "undo": "Undo this import",
       "undoSure": "Undo this import?",
-      "undoHint": "{count, plural, one {# book from {name} leaves} other {# books from {name} leave}} your taste and your statistics. Finished dates and stars that your own books got from it go too, unless you changed them.",
+      "undoHint": "{count, plural, one {# book from {name} leaves} other {# books from {name} leave}} your taste and your statistics.",
       "undoIt": "Undo it",
       "undone": "The import is undone."
     }

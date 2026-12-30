@@ -107,6 +107,14 @@ describe('A history that comes again', () => {
   });
 });
 
+it('compares many sittings at once', () => {
+  const sittings = (from: number) => Array.from({ length: 200_000 }, (_, at) => sitting(from + at * 10, from + at * 10 + 4));
+  const old = [{ ...kept(read)[0], sittings: sittings(1) }];
+  // Every other one of these is at the same time as one that is there.
+  const more = [...sittings(3), ...sittings(2_000_001)].filter((_, at) => at % 2 === 0);
+  expect(again(old, { ...read, sittings: more }).kept[0].sittings).toHaveLength(300_000);
+});
+
 it('tells the same time once, but reading and listening apart', () => {
   expect(apart([sitting(5, 9), sitting(1, 6), sitting(9, 12), sitting(2, 4, true)])).toEqual([sitting(1, 6), sitting(9, 12), sitting(2, 4, true)]);
 });

@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 
-import type { CameHistory, MyReading, ReadBook, ReadBooks, UnsureBook } from '@bookorbit/types';
+import { EMPTY_CONTENT_FILTER_RULES, type CameHistory, type MyReading, type ReadBook, type ReadBooks, type UnsureBook } from '@bookorbit/types';
 import { marks, places, works } from '../../src/bookduet/db/schema';
+import { InfoRepository } from '../../src/bookduet/info/info.repository';
 import { LinksService } from '../../src/bookduet/library/links.service';
+import { ReadingRepository } from '../../src/bookduet/reading/reading.repository';
+import { ShelfService } from '../../src/bookduet/shelf/shelf.service';
+import { WorksService } from '../../src/bookduet/works/works.service';
+import type { RequestUser } from '../../src/common/types/request-user';
 import {
   authors,
   bookAuthors,
@@ -226,6 +231,41 @@ describe('What somebody read', () => {
     expect((await change(past!, { key: 'w999999' })).status).toBe(404);
     expect((await change(past!, { counts: true }, (await newcomer()).token)).status).toBe(404);
     expect((await change(999_999, { counts: true })).status).toBe(404);
+  });
+
+  it('is put right in every history that has the book', async () => {
+    await bring();
+    const storygraph = 'Title,Authors,Read Status,Last Date Read\nThe Guns of Avalon,Roger Zelazny,read,2021/01/02\nEmma,Jane Austen,read,2021/02/02';
+    const { body } = await sendFile(world, 'history/files', 'storygraph.csv', storygraph, reader.token);
+    await world.ask('POST', `history/${(body as { histories: number[] }).histories[0]}/use`, undefined, reader.token);
+    expect((await finished()).count).toBe(4);
+
+    const { past } = await one('The Guns of Avalon');
+    await change(past!, { counts: false });
+    expect((await finished()).count).toBe(3);
+    expect(await one('The Guns of Avalon')).toBeUndefined();
+    await change(past!, { counts: true, stars: 2, finishedOn: '2018-01-01' });
+    expect(await one('The Guns of Avalon')).toMatchObject({ on: '2018-01-01', stars: 2 });
+    expect((await finished()).count).toBe(4);
+  });
+
+  it('has one list of what was said by hand, also when it is said at once', async () => {
+    const titles = ['Emma', 'Persuasion', 'Sanditon'];
+    await Promise.all(titles.map((title) => add({ title, author: 'Jane Austen', finishedOn: '2018-02-03' })));
+    for (const title of titles) await add({ title, author: 'Jane Austen', finishedOn: '2017-02-03' });
+    expect((await rows()).map(([title, , on]) => [title, on]).sort()).toEqual(titles.map((title) => [title, '2017-02-03']));
+  });
+
+  it('may be more books than Postgres takes values', async () => {
+    const ids = Array.from({ length: 70_000 }, (_, at) => at + 1);
+    const user = { id: reader.id, isSuperuser: true, permissions: [], contentFilters: EMPTY_CONTENT_FILTER_RULES } as unknown as RequestUser;
+    const [shelf, known] = [world.app.get(ShelfService, { strict: false }), world.app.get(WorksService, { strict: false })];
+    await expect(shelf.of(user, ids)).resolves.toBeInstanceOf(Map);
+    await expect(known.get(ids)).resolves.toBeInstanceOf(Map);
+    const owned = await shelf.owned(user);
+    await expect(shelf.worksOf(user, ids)).resolves.toBeInstanceOf(Map);
+    await expect(world.app.get(ReadingRepository, { strict: false }).library(reader.id, owned, ids)).resolves.toHaveLength(inLibrary.size);
+    await expect(world.app.get(InfoRepository, { strict: false }).facts(ids)).resolves.toEqual(expect.any(Array));
   });
 
   it('needs a login, a zone and a span', async () => {

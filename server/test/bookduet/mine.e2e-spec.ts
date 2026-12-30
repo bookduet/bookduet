@@ -127,6 +127,13 @@ describe('My taste', () => {
     for (const none of [{ key: 'w999999' }, { past: 999_999 }]) expect((await ask('POST', '/kept-out/back', none)).status).toBe(404);
   });
 
+  it('finds a book that was kept out by any word, however it is written', async () => {
+    await tell('Ёлка и Война', 'Лев Толстой', ['Fantasy']);
+    await world.ask('PUT', `website/books/${keys.get('Ёлка и Война')}/mark`, { mark: 'Never' }, reader.token);
+    for (const text of ['Толстой', 'Ёлка', 'елка', 'война толст']) expect((await keptOut(`?text=${encodeURIComponent(text)}`)).count).toBe(1);
+    expect((await keptOut(`?text=${encodeURIComponent('Чехов')}`)).count).toBe(0);
+  });
+
   it('shapes suggestions, each with its reason', async () => {
     expect((await forYou()).from).toBe(0);
     await bring();

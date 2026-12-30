@@ -11,6 +11,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  OnModuleInit,
   Param,
   ParseIntPipe,
   Post,
@@ -32,7 +33,7 @@ import { HistoryService } from './history.service';
 /** What a reader read elsewhere. The types of the answers are in `history.ts` in `packages/types`. */
 @ApiTags('bookduet')
 @Controller('bookduet/history')
-export class HistoryController {
+export class HistoryController implements OnModuleInit {
   private readonly folder: string;
 
   constructor(
@@ -40,6 +41,11 @@ export class HistoryController {
     @Inject(storageConfig.KEY) storage: ConfigType<typeof storageConfig>,
   ) {
     this.folder = join(storage.appDataPath, 'bookduet-history');
+  }
+
+  /** What is here now was being read when the server was stopped. */
+  async onModuleInit(): Promise<void> {
+    await rm(this.folder, { recursive: true, force: true });
   }
 
   @Get()

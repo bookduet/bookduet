@@ -44,6 +44,9 @@ export function serverWith(answers: Record<string, unknown>) {
 const Other = { template: '<p>Another page</p>' }
 const OTHERS = { 'book-detail': '/book/:bookId', 'settings-maintenance': '/settings/maintenance' }
 
+// The browser of the tests shows nothing, so it has nothing to scroll either.
+Element.prototype.scrollIntoView ??= () => {}
+
 export async function openAt(path: string) {
   const { routes } = await import('@/router')
   const every = routes.flatMap((route) => [route, ...(route.children ?? [])])

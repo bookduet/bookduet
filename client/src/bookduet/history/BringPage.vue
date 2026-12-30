@@ -58,6 +58,11 @@ async function read(file: File, columns?: HistoryColumns) {
   take(file, brought)
 }
 
+function handleUnasked() {
+  asked.value = null
+  wrong.value = ''
+}
+
 function handlePicked() {
   const file = picker.value?.files?.[0]
   if (file) void read(file)
@@ -108,7 +113,7 @@ useEventListener(window, 'drop', (event) => {
       />
       <Button type="button" :disabled="!!reading" @click="picker?.click()">{{ t('bookduet.history.choose') }}</Button>
       <p v-if="reading" role="status" class="text-sm text-muted-foreground">{{ t('bookduet.history.reading', { name: reading }) }}</p>
-      <p v-if="wrong" role="alert" class="text-sm text-destructive">{{ wrong }}</p>
+      <p v-if="wrong && !asked" role="alert" class="text-sm text-destructive">{{ wrong }}</p>
     </section>
 
     <ul class="grid gap-3 md:grid-cols-2">
@@ -175,7 +180,8 @@ useEventListener(window, 'drop', (event) => {
       :table="asked?.table ?? null"
       :name="asked?.file.name ?? ''"
       :busy="!!reading"
-      @close="asked = null"
+      :wrong="wrong"
+      @close="handleUnasked"
       @right="asked && read(asked.file, $event)"
     />
   </div>

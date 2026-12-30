@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { ChartNoAxesColumn } from '@lucide/vue'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
+import PageTabs from '../PageTabs.vue'
 
 const { t } = useI18n()
 const TABS = ['week', 'month', 'year', 'all', 'finished'] as const
@@ -14,17 +15,12 @@ const year = String(new Date().getFullYear())
       <!-- What a tab puts there itself. -->
       <template #actions><div id="bookduet-reading-actions" class="empty:hidden" /></template>
     </PageTitleRow>
-    <nav :aria-label="t('bookduet.reading.title')" class="flex gap-6 overflow-x-auto border-b border-border">
-      <RouterLink
-        v-for="tab in TABS"
-        :key="tab"
-        :to="{ name: `bookduet-reading-${tab}` }"
-        class="-mb-px shrink-0 border-b-2 border-transparent py-2 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:rounded-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        active-class="border-primary! text-primary!"
-      >
-        {{ tab === 'year' ? year : t(`bookduet.reading.tabs.${tab}`) }}
-      </RouterLink>
-    </nav>
+    <PageTabs
+      :label="t('bookduet.reading.title')"
+      :tabs="TABS"
+      prefix="bookduet-reading-"
+      :name="(tab) => (tab === 'year' ? year : t(`bookduet.reading.tabs.${tab}`))"
+    />
     <RouterView v-slot="{ Component, route }">
       <component :is="Component" :key="route.name" />
     </RouterView>

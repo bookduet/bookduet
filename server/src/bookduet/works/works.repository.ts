@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, arrayOverlaps, asc, count, desc, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 
 import { DB } from '../../db/db.module';
+import { isAmong } from '../db/among';
 import type { Db, Tx } from '../db/db';
 import { authorNames, authors, facts, isbns, narrations, workIds, workNames, works } from '../db/schema';
 import { authorKey, authorSound, tellingWords, titleKey, type Name, type SoughtWord } from './names';
@@ -61,17 +62,14 @@ export class WorksRepository {
   /** The works with these ids, by the id that was asked: one that turned out to be another gives that other. */
   async byId(ids: readonly number[], db: Tx = this.db): Promise<Map<number, Work>> {
     if (ids.length === 0) return new Map();
-    const asked = await db
-      .select({ id: works.id, sameAs: works.sameAs })
-      .from(works)
-      .where(inArray(works.id, [...new Set(ids)]));
+    const asked = await db.select({ id: works.id, sameAs: works.sameAs }).from(works).where(isAmong(works.id, ids));
     const real = [...new Set(asked.map((row) => row.sameAs ?? row.id))];
     if (real.length === 0) return new Map();
     // One after the other, as a transaction has only one connection.
-    const rows = await db.select().from(works).where(inArray(works.id, real));
-    const names = await db.select().from(workNames).where(inArray(workNames.workId, real));
-    const numbers = await db.select().from(isbns).where(inArray(isbns.workId, real));
-    const sites = await db.select().from(workIds).where(inArray(workIds.workId, real));
+    const rows = await db.select().from(works).where(isAmong(works.id, real));
+    const names = await db.select().from(workNames).where(isAmong(workNames.workId, real));
+    const numbers = await db.select().from(isbns).where(isAmong(isbns.workId, real));
+    const sites = await db.select().from(workIds).where(isAmong(workIds.workId, real));
     const [namesOf, isbnsOf, idsOf] = [grouped(names), grouped(numbers), grouped(sites)];
     const found = new Map(
       rows.map((row): [number, Work] => [

@@ -12,13 +12,10 @@ function mineWith({ signals = [] as Signal[], out = [] as number[], rows = [] as
     say: vi.fn().mockResolvedValue(undefined),
     countOut: vi.fn().mockResolvedValue(3),
     worksOut: vi.fn().mockResolvedValue(out),
-    keptOut: vi.fn().mockResolvedValue({
-      rows: [
-        { workId: 1, past: null, title: 'Dull', author: 'A' },
-        { workId: null, past: 12, title: 'The Gruffalo', author: 'B' },
-      ],
-      count: 2,
-    }),
+    keptOut: vi.fn().mockResolvedValue([
+      { workId: 1, past: null, title: 'Dull', author: 'A' },
+      { workId: null, past: 12, title: 'The Gruffalo', author: 'B' },
+    ]),
   };
   const taste = { suggestions: vi.fn().mockResolvedValue({ rows }) };
   const history = {
@@ -26,8 +23,7 @@ function mineWith({ signals = [] as Signal[], out = [] as number[], rows = [] as
       { id: 1, isDone: true },
       { id: 2, isDone: false },
     ]),
-    historyOf: vi.fn().mockResolvedValue(4),
-    change: vi.fn().mockResolvedValue(1),
+    correct: vi.fn().mockResolvedValue(true),
   };
   const shelf = {
     of: vi.fn().mockResolvedValue(
@@ -79,12 +75,14 @@ describe('My taste', () => {
       ],
       count: 2,
     });
+    expect(await service.keptOut(reader, { text: 'gruffalo b', skip: 0 })).toMatchObject({ books: [{ past: 12 }], count: 1 });
+    expect(await service.keptOut(reader, { skip: 1 })).toMatchObject({ books: [{ past: 12 }], count: 2 });
     await service.bringBack(reader, { key: 'w1' });
     expect(shelf.mark).toHaveBeenCalledWith(7, 1, null);
     await service.bringBack(reader, { past: 12 });
-    expect(history.change).toHaveBeenCalledWith(4, { books: [12] }, { counts: true });
+    expect(history.correct).toHaveBeenCalledWith(7, 12, { counts: true });
     await expect(service.bringBack(reader, { key: 'w9' })).rejects.toThrow('There is no such book');
-    history.historyOf.mockResolvedValue(null);
+    history.correct.mockResolvedValue(false);
     await expect(service.bringBack(reader, { past: 13 })).rejects.toThrow('There is no such book');
   });
 });

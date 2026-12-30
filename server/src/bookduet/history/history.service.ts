@@ -28,6 +28,7 @@ import { readApart } from './apart';
 import { HistoryProblem, type FoundPast } from './files/found';
 import { HistoryRepository, type PastRow, type Wish } from './history.repository';
 import { booksOf, isSameHistory, renewed } from './past';
+import { Turns } from './turns';
 
 const PAGE = 100;
 /** How many books are recognised at once. */
@@ -38,7 +39,7 @@ const ASKED = 50;
 /** Brings what a reader read elsewhere, says what is in it, and takes it out again. */
 @Injectable()
 export class HistoryService {
-  private readonly turns = new Map<number, Promise<unknown>>();
+  private readonly turns = new Turns();
 
   constructor(
     private readonly repository: HistoryRepository,
@@ -144,7 +145,7 @@ export class HistoryService {
 
   /** Adds these books, or brings the same history up to date when it was brought before. */
   private bring(user: RequestUser, from: { format: string; name: string; buys: boolean }, found: readonly FoundPast[]): Promise<number> {
-    return this.alone(user.id, async () => {
+    return this.turns.alone(user.id, async () => {
       const books = booksOf(found);
       if (books.size === 0) throw refused('empty');
       for (const { id } of await this.repository.all(user.id, { format: from.format })) {
@@ -193,17 +194,6 @@ export class HistoryService {
     if (!account || !ask) throw new NotFoundException('No such site');
     if (!account.isPublic && !ask.token) throw refused('wrong-key');
     return { account, ask };
-  }
-
-  /** One after the other for each reader: two at once would both begin the same history. */
-  private async alone<T>(userId: number, run: () => Promise<T>): Promise<T> {
-    const turn = (this.turns.get(userId) ?? Promise.resolve()).then(run, run);
-    this.turns.set(userId, turn);
-    try {
-      return await turn;
-    } finally {
-      if (this.turns.get(userId) === turn) this.turns.delete(userId);
-    }
   }
 }
 

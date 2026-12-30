@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import { DB } from '../../db/db.module';
 import { bookMetadata, books, readingAttempts, readingSessions, userBookRatings, userBookStatus } from '../../db/schema';
+import { isAmong } from '../db/among';
 import type { Db } from '../db/db';
 import { histories, libraryWorks, marks, pastBooks, pastSittings, places, works } from '../db/schema';
 import { isSeen, type Owned } from '../shelf/owned';
@@ -136,7 +137,7 @@ export class ReadingRepository {
       .from(books)
       .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
       .leftJoin(userBookRatings, and(eq(userBookRatings.bookId, books.id), eq(userBookRatings.userId, userId)))
-      .where(inArray(books.id, [...ids]));
+      .where(isAmong(books.id, ids));
   }
 
   /** The stars that the reader gave to books of the library, by their works. */

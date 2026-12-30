@@ -1,6 +1,7 @@
 import type { MyReading, ReadBook, ReadBooks, ReadingBar, ReadingSource, ReadingSpan } from '@bookorbit/types';
 import type { Day } from '../history/files/found';
 import { grouped } from '../history/files/grouped';
+import { apart, besides } from '../history/past';
 import { plainText } from '../history/same';
 import { byDay, dayAt, numberOf, streakIn, type Part, type Sitting, type Zone } from './days';
 
@@ -53,7 +54,7 @@ export interface Told {
 export function readingOf({ books, own, past }: Told, zone: Zone, now = Date.now()): Reading {
   const wasRead = new Set(own.sittings.map(({ book }) => book));
   const finishes = [...grouped([...own.finishes, ...past.finishes], ({ book }) => book).values()].flatMap((all) => once(all, wasRead));
-  const parts = byDay([...own.sittings, ...notTwice(own.sittings, past.sittings)], zone);
+  const parts = byDay([...own.sittings, ...apart(besides(own.sittings, past.sittings))], zone);
   return { books, finishes, parts, today: zone.dayOf(now) };
 }
 
@@ -77,23 +78,6 @@ function once(all: readonly Finish[], wasRead: ReadonlySet<string>): Finish[] {
 }
 
 const apartByDay = (all: readonly Finish[]) => [...new Map(all.map((each) => [each.on, each])).values()];
-
-/** The sittings of histories that no other source told already. */
-function notTwice(own: readonly Sitting[], past: readonly Sitting[]): Sitting[] {
-  const inOrder = (all: readonly Sitting[], heard: boolean) => all.filter((each) => each.heard === heard).sort((a, b) => a.startedAt - b.startedAt);
-  return [false, true].flatMap((heard) => {
-    const mine = inOrder(own, heard);
-    const kept: Sitting[] = [];
-    let [at, end] = [0, 0];
-    for (const each of inOrder(past, heard)) {
-      while (at < mine.length && mine[at].endedAt <= each.startedAt) at++;
-      if ((mine[at]?.startedAt ?? Infinity) < each.endedAt || each.startedAt < end) continue;
-      kept.push(each);
-      end = each.endedAt;
-    }
-    return kept;
-  });
-}
 
 /** From how many stars a book is one of the best, and how many of each are shown. */
 const GOOD = 4;

@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { DB } from '../../db/db.module';
+import { isAmong } from '../db/among';
 import type { Db } from '../db/db';
 import { asked, facts, lists, narrations } from '../db/schema';
 import type { Found } from './info-source';
@@ -16,12 +17,7 @@ export class InfoRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async facts(works: readonly number[]): Promise<Fact[]> {
-    return works.length === 0
-      ? []
-      : this.db
-          .select()
-          .from(facts)
-          .where(inArray(facts.workId, [...works]));
+    return works.length === 0 ? [] : this.db.select().from(facts).where(isAmong(facts.workId, works));
   }
 
   narrations(work: number): Promise<FactNarration[]> {

@@ -4,6 +4,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { BookMark } from '@bookorbit/types';
 import { DB } from '../../db/db.module';
 import { books, userBookStatus } from '../../db/schema';
+import { isAmong } from '../db/among';
 import type { Db } from '../db/db';
 import { forgetDeleted } from '../db/forget';
 import { libraryScores, libraryWorks, marks, places, scoredLibraries, websites, works } from '../db/schema';
@@ -13,7 +14,7 @@ import { isSeen, type Owned } from './owned';
 /** The work that this one turned out to be, if it did. */
 const real = sql<number>`coalesce(${works.sameAs}, ${works.id})`;
 /** These works, and those that turned out to be one of them. */
-const among = (ids: readonly number[]) => sql`(${inArray(works.id, [...ids])} or ${inArray(works.sameAs, [...ids])})`;
+const among = (ids: readonly number[]) => sql`(${isAmong(works.id, ids)} or ${isAmong(works.sameAs, ids)})`;
 
 /** Which works are in the libraries, and what the reader did with them. */
 @Injectable()
@@ -80,7 +81,7 @@ export class ShelfRepository {
       .from(libraryWorks)
       .innerJoin(works, eq(works.id, libraryWorks.workId))
       .innerJoin(books, eq(books.id, libraryWorks.bookId))
-      .where(and(inArray(books.id, [...bookIds]), isSeen(owned, this.db)));
+      .where(and(isAmong(books.id, bookIds), isSeen(owned, this.db)));
     return new Map(rows.map((row) => [row.bookId, row.workId]));
   }
 

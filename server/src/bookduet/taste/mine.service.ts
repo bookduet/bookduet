@@ -42,23 +42,24 @@ export class MineService {
     return this.repository.say(user.id, change);
   }
 
-  async keptOut(user: RequestUser, wish: { text?: string; skip: number }): Promise<KeptOutBooks> {
-    const { rows, count } = await this.repository.keptOut(user.id, wish, PAGE);
+  async keptOut(user: RequestUser, { text, skip }: { text?: string; skip: number }): Promise<KeptOutBooks> {
+    const words = plainText(text ?? '').split(' ');
+    const out = await this.repository.keptOut(user.id);
+    const found = out.filter(({ title, author }) => words.every((word) => plainText(`${title} ${author}`).includes(word)));
+    const rows = found.slice(skip, skip + PAGE);
     const ids = rows.flatMap(({ workId }) => workId ?? []);
     const [works, shelf] = await Promise.all([this.works.get(ids), this.shelf.of(user, ids)]);
     const books = rows.map(({ workId, past, title, author }) => ({
       ...{ title, author, past: past ?? undefined, key: workId ? keyOf(workId) : undefined },
       ...{ cover: works.get(workId ?? 0)?.cover ?? undefined, bookId: shelf.get(workId ?? 0)?.bookId },
     }));
-    return { books, count };
+    return { books, count: found.length };
   }
 
   /** The reader likes it after all, or read it themselves. */
   async bringBack(user: RequestUser, { key, past }: { key?: string; past?: number }): Promise<void> {
     if (past !== undefined) {
-      const history = await this.history.historyOf(user.id, past);
-      if (history === null) throw new NotFoundException('There is no such book');
-      await this.history.change(history, { books: [past] }, { counts: true });
+      if (!(await this.history.correct(user.id, past, { counts: true }))) throw new NotFoundException('There is no such book');
       return;
     }
     const work = (await this.works.get([idOf(key) ?? 0])).values().next().value;

@@ -4,15 +4,14 @@ import { SaidService } from './said.service';
 const reader = { id: 7 } as RequestUser;
 const dune = { id: 1, title: 'Dune', author: 'Frank Herbert' };
 
-function saidWith({ there = false, known = true, historyOf = 4 as number | null } = {}) {
+function saidWith({ there = false, known = true, theirs = true } = {}) {
   const history = {
     all: vi.fn().mockResolvedValue(there ? [{ id: 4 }] : []),
     save: vi.fn().mockResolvedValue(4),
     use: vi.fn().mockResolvedValue(undefined),
     called: vi.fn().mockResolvedValue(55),
     link: vi.fn().mockResolvedValue(undefined),
-    historyOf: vi.fn().mockResolvedValue(historyOf),
-    change: vi.fn().mockResolvedValue(1),
+    correct: vi.fn().mockResolvedValue(theirs),
   };
   const works = {
     get: vi.fn().mockImplementation(([id]: number[]) => Promise.resolve(new Map(id === 1 ? [[1, dune]] : []))),
@@ -60,18 +59,18 @@ describe('Putting right what a history says', () => {
     await said.change(reader, 55, { finishedOn: null });
     await said.change(reader, 55, { stars: 3, counts: false });
     await said.change(reader, 55, { key: 'w1' });
-    expect(history.change.mock.calls).toEqual([
-      [4, { books: [55] }, { finishedOn: null }],
-      [4, { books: [55] }, { stars: 3, counts: false }],
-      [4, { books: [55] }, { workId: 1, maybeId: null, settled: true }],
+    expect(history.correct.mock.calls).toEqual([
+      [7, 55, { finishedOn: null }],
+      [7, 55, { stars: 3, counts: false }],
+      [7, 55, { workId: 1, maybeId: null, settled: true }],
     ]);
   });
 
   it('is only for the reader whose book it is, and with a book there is', async () => {
-    const other = saidWith({ historyOf: null });
+    const other = saidWith({ theirs: false });
     await expect(other.said.change(reader, 55, { stars: 1 })).rejects.toThrow('There is no such book');
     const { said, history } = saidWith();
     await expect(said.change(reader, 55, { key: 'w9' })).rejects.toThrow('There is no such book');
-    expect(history.change).not.toHaveBeenCalled();
+    expect(history.correct).not.toHaveBeenCalled();
   });
 });

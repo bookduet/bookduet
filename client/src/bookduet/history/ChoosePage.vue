@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, shallowRef } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -44,8 +44,14 @@ const name = computed(() => (history.value ? nameOfSource(history.value.format) 
 
 /** What came after the first page, as long as that is the same. */
 const more = shallowRef<{ of: HistoryBooks | null; books: HistoryBook[] }>({ of: null, books: [] })
-const books = computed(() => [...(page.value?.books ?? []), ...(more.value.of === page.value ? more.value.books : [])])
+const listed = computed(() => [...(page.value?.books ?? []), ...(more.value.of === page.value ? more.value.books : [])])
+/** What was ticked since the list came. It isn't asked for again, so that nobody loses their place in it. */
+const ticked = shallowRef(new Map<number, boolean>())
+watch(page, () => (ticked.value = new Map()))
+const books = computed(() => listed.value.map((book) => ({ ...book, counts: ticked.value.get(book.id) ?? book.counts })))
 const isBusy = ref(false)
+/** Ticks are saved in their order. */
+let saved = Promise.resolve()
 
 let waiting: ReturnType<typeof setTimeout> | undefined
 onScopeDispose(() => clearTimeout(waiting))
@@ -55,8 +61,10 @@ function handleSearch(text: string | number) {
 }
 
 async function handleMore() {
+  if (isBusy.value) return
   const of = page.value
   isBusy.value = true
+  await saved
   const response = await api(`${at.value}/books?${query.value}&skip=${books.value.length}`).catch(() => null)
   const next = response?.ok ? ((await response.json().catch(() => null)) as HistoryBooks | null) : null
   isBusy.value = false
@@ -65,17 +73,19 @@ async function handleMore() {
   more.value = { of, books: [...(more.value.of === of ? more.value.books : []), ...next.books] }
 }
 
-async function count(which: { books?: number[]; group?: HistoryGroup }, counts: boolean) {
-  isBusy.value = true
-  const isDone = await send(`${at.value}/counts`, 'PUT', { ...which, counts })
-  if (!isDone) toast.error(t('bookduet.discover.notSaved'))
-  // A box that was pressed goes back when nothing was saved.
-  await Promise.all([load(), loadBooks()])
-  isBusy.value = false
+function count(which: { books?: number[]; group?: HistoryGroup }, counts: boolean) {
+  const meant = listed.value.filter(({ id, group }) => which.books?.includes(id) ?? group === which.group)
+  ticked.value = new Map([...ticked.value, ...meant.map(({ id }): [number, boolean] => [id, counts])])
+  saved = saved.then(async () => {
+    const isDone = await send(`${at.value}/counts`, 'PUT', { ...which, counts })
+    if (!isDone) toast.error(t('bookduet.discover.notSaved'))
+    await Promise.all([load(), ...(isDone ? [] : [loadBooks()])])
+  })
 }
 
 async function handleUse() {
   isBusy.value = true
+  await saved
   const isDone = await send(`${at.value}/use`, 'POST', {})
   isBusy.value = false
   if (!isDone) return void toast.error(t('bookduet.discover.notSaved'))
@@ -105,7 +115,6 @@ async function handleUse() {
               :books="each.books"
               :counting="each.counting"
               :is-shown="wish.group === each.group"
-              :busy="isBusy"
               @count="count({ group: each.group }, $event)"
               @show="choose('group', wish.group === each.group ? '' : each.group)"
             />
@@ -158,7 +167,6 @@ async function handleUse() {
                     type="checkbox"
                     class="size-4 accent-primary"
                     :checked="book.counts"
-                    :disabled="isBusy"
                     :aria-label="t('bookduet.history.countsOne', { title: book.title })"
                     @change="count({ books: [book.id] }, !book.counts)"
                   />
@@ -180,7 +188,7 @@ async function handleUse() {
             type="button"
             variant="outline"
             class="mx-auto mt-3 flex"
-            :disabled="isBusy"
+            :aria-busy="isBusy"
             @click="handleMore"
           >
             {{ t('bookduet.discover.more', { shown: formatNumber(books.length), all: formatNumber(page.count) }) }}

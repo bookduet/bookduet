@@ -41,15 +41,19 @@ const brought = computed(() => {
 
 async function change(what: TasteChange): Promise<void> {
   isBusy.value = true
-  const isDone = await send('/api/v1/bookduet/taste', 'PUT', what)
-  if (isDone) await load()
-  else toast.error(t('bookduet.discover.notSaved'))
+  await save(what)
   isBusy.value = false
+}
+
+async function save(what: TasteChange): Promise<void> {
+  if (await send('/api/v1/bookduet/taste', 'PUT', what)) await load()
+  else toast.error(t('bookduet.discover.notSaved'))
 }
 
 async function handleWords() {
   if (!taste.value || words.value.trim() === taste.value.words) return
-  await change({ words: words.value.trim() })
+  // They are saved as the reader leaves them, and that may be to press something else.
+  await save({ words: words.value.trim() })
   isSaved.value = taste.value?.words === words.value.trim()
 }
 </script>

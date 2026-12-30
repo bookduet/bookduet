@@ -7,7 +7,7 @@ import { Select } from '@/components/ui/select'
 import FormDialog from '../FormDialog.vue'
 
 /** Asks what is in a table that no service makes. The server has made a guess. */
-const props = defineProps<{ table: HistoryTable | null; name: string; busy: boolean }>()
+const props = defineProps<{ table: HistoryTable | null; name: string; busy: boolean; wrong: string }>()
 const emit = defineEmits<{ close: []; right: [columns: HistoryColumns] }>()
 const { t } = useI18n()
 const id = useId()
@@ -75,6 +75,7 @@ function handleColumn(field: (typeof FIELDS)[number], value: string | number) {
         </Select>
       </template>
     </div>
+    <p v-if="wrong" role="alert" class="text-sm text-destructive">{{ wrong }}</p>
     <template #buttons>
       <Button type="button" variant="outline" @click="emit('close')">{{ t('common.cancel') }}</Button>
       <Button type="submit" :disabled="busy">{{ t('bookduet.history.columns.right') }}</Button>

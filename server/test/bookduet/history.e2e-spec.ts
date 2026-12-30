@@ -173,6 +173,22 @@ describe('Bringing a reading history', () => {
     expect(await get(`/${id}/outcome`)).toMatchObject({ hours: 1, since: 2025 });
   });
 
+  it('keeps when the books were read that a smaller file leaves out', async () => {
+    const session = (asin: string, title: string, day: string) => `${asin},${day}T21:00:00Z,,${title},UK,${day}T20:00:00Z,3600000`;
+    const [name, head] = [Object.keys(KINDLE)[0], Object.values(KINDLE)[0].split('\n')[0]];
+    const sessions = [session('B1', 'Dune', '2025-04-21'), session('B2', 'Emma', '2025-04-22'), session('B3', 'Persuasion', '2025-04-23')];
+    const [id] = await bring(await zipOf({ [name]: [head, ...sessions].join('\n') }), 'Kindle.zip');
+    const more = session('B2', 'Emma', '2025-05-22');
+    expect(await bring(await zipOf({ [name]: [head, more].join('\n') }), 'Kindle.zip')).toEqual([id]);
+    const minutes = (await booksOf(id, '?order=title')).map((book) => [book.title, book.minutes]);
+    expect(minutes).toEqual([
+      ['Dune', 60],
+      ['Emma', 120],
+      ['Persuasion', 60],
+    ]);
+    expect(await get(`/${id}/outcome`)).toMatchObject({ hours: 4 });
+  });
+
   it('asks what is in a table that no site writes', async () => {
     const table = 'Книга,Кто,Балл,Когда\nБелая гвардия,Булгаков,9,3/5/2025\nЧёрный маг,Булгаков,7,4/5/2025';
     const { body } = await send(table, 'mine.csv');

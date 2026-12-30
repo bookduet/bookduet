@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 import type { BroughtHistory, HistoryGroup, HistoryOrder } from '@bookorbit/types';
 import { DB } from '../../db/db.module';
+import { isAmong } from '../db/among';
 import type { Db, Tx } from '../db/db';
 import { forgetDeleted } from '../db/forget';
 import { histories, libraryWorks, pastBooks, pastSittings, tastes, works } from '../db/schema';
@@ -135,7 +136,8 @@ export class HistoryRepository {
         : await tx.insert(histories).values(now).returning({ id: histories.id });
       for (const some of chunks(gone)) await tx.delete(pastBooks).where(and(eq(pastBooks.historyId, id), inArray(pastBooks.same, some)));
       const ids = await this.write(tx, id, books);
-      await tx.execute(sql`delete from ${pastSittings} where past_id in (select id from ${pastBooks} where history_id = ${id})`);
+      // Only of these: a smaller file says nothing of the others.
+      await tx.delete(pastSittings).where(isAmong(pastSittings.pastId, [...ids.values()]));
       const sittings = books.flatMap(({ past, sittings: all }) => all.map((each) => ({ ...sittingOf(each), pastId: ids.get(past.same)! })));
       for (const some of chunks(sittings)) await tx.insert(pastSittings).values(some).onConflictDoNothing();
       return id;
@@ -187,14 +189,19 @@ export class HistoryRepository {
         )}) v(id, work, maybe) where p.id = v.id`);
   }
 
-  /** The history of this reader that has the book, if it is one of theirs. */
-  async historyOf(userId: number, book: number): Promise<number | null> {
-    const [row] = await this.db
-      .select({ id: histories.id })
-      .from(pastBooks)
-      .innerJoin(histories, eq(histories.id, pastBooks.historyId))
-      .where(and(eq(pastBooks.id, book), eq(histories.userId, userId)));
-    return row?.id ?? null;
+  /** What the reader says of this book, in each of their histories that has it as read. Whether there is such a book of theirs. */
+  async correct(userId: number, book: number, change: PastChange): Promise<boolean> {
+    const real = (work: string) => sql`(select coalesce(w.same_as, w.id) from ${works} w where w.id = ${sql.raw(work)})`;
+    const same = sql`(
+      select b.id from ${pastBooks} a join ${histories} h on h.id = a.history_id
+        join ${histories} i on i.user_id = h.user_id join ${pastBooks} b on b.history_id = i.id
+      where a.id = ${book} and h.user_id = ${userId}
+        and (b.id = a.id or b.finished and (b.same = a.same or ${real('b.work_id')} = ${real('a.work_id')})))`;
+    const { rowCount } = await this.db
+      .update(pastBooks)
+      .set(change)
+      .where(sql`${pastBooks.id} in ${same}`);
+    return (rowCount ?? 0) > 0;
   }
 
   async called(historyId: number, same: string): Promise<number> {

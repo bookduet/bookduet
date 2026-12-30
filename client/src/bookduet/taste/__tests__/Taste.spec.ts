@@ -66,6 +66,19 @@ describe('My taste', () => {
     expect(texts(page, '[role=group] button')).toEqual(['Add', 'Add'])
   })
 
+  it('leaves everything within reach while the words are saved', async () => {
+    const { sent } = serverWith(answers)
+    const { page } = await open()
+    await press(page, 'Add to "You like"')
+    const words = page.get('textarea')
+    await words.setValue('Something short')
+    void words.trigger('blur')
+    expect(sent.map(({ body }) => body)).toEqual([{ words: 'Something short' }])
+    await page.vm.$nextTick()
+    await press(group(page, 'You like'), 'Poetry')
+    expect(sent.at(-1)!.body).toEqual({ likes: [...taste.likes, { kind: 'Genre', name: 'poetry' }] })
+  })
+
   it('takes genres, authors and themes', async () => {
     const { sent } = serverWith(answers)
     const { page } = await open()

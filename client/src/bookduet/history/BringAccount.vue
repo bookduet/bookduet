@@ -21,9 +21,13 @@ const isBusy = ref(false)
 const isPublic = computed(() => props.site === 'fantlab')
 const label = computed(() => t(isPublic.value ? 'bookduet.history.profile' : 'bookduet.history.key'))
 
+/** Which question the dialog waits for. One that was cancelled says nothing more. */
+let asked = 0
 watch(
   () => props.site,
   () => {
+    asked++
+    isBusy.value = false
     typed.value = ''
     profile.value = null
     wrong.value = ''
@@ -31,35 +35,41 @@ watch(
 )
 watch(typed, () => (profile.value = null))
 
-async function find(site: string) {
+async function find(site: string, isCancelled: () => boolean) {
   const found = await findProfile(site, typed.value.trim())
+  if (isCancelled()) return
   if ('why' in found) wrong.value = t(`bookduet.history.why.${found.why}`)
   else if (found.came) profile.value = found.came
   else wrong.value = t('bookduet.history.nobody')
 }
 
-async function bring(site: string, whose: { id?: string; name: string }) {
+async function bring(site: string, whose: { id?: string; name: string }, isCancelled: () => boolean) {
   const brought = await bringAccount(site, whose)
+  if (isCancelled()) return
   if ('why' in brought) wrong.value = t(`bookduet.history.why.${brought.why}`)
   else if ('histories' in brought.came) emit('came', brought.came)
 }
 
-async function signIn(site: string) {
+async function signIn(site: string, name: string, isCancelled: () => boolean) {
   // One who gave a key before needn't give it again.
   const token = typed.value.trim()
-  if (token && !(await send(`/api/v1/bookduet/sources/${site}`, 'PUT', { token }))) return void (wrong.value = t('bookduet.discover.notSaved'))
-  await bring(site, { name: t(`bookduet.history.from.${props.site!}.name`) })
+  const isSaved = !token || (await send(`/api/v1/bookduet/sources/${site}`, 'PUT', { token }))
+  if (isCancelled()) return
+  if (isSaved) await bring(site, { name }, isCancelled)
+  else wrong.value = t('bookduet.discover.notSaved')
 }
 
 async function handleSubmit() {
   const { site } = props
   if (!site || isBusy.value) return
+  const mine = ++asked
+  const isCancelled = () => mine !== asked
   isBusy.value = true
   wrong.value = ''
-  if (!isPublic.value) await signIn(site)
-  else if (profile.value) await bring(site, { id: profile.value.id, name: profile.value.name })
-  else if (typed.value.trim()) await find(site)
-  isBusy.value = false
+  if (!isPublic.value) await signIn(site, t(`bookduet.history.from.${site}.name`), isCancelled)
+  else if (profile.value) await bring(site, { id: profile.value.id, name: profile.value.name }, isCancelled)
+  else if (typed.value.trim()) await find(site, isCancelled)
+  if (!isCancelled()) isBusy.value = false
 }
 </script>
 

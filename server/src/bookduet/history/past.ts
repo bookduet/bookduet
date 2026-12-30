@@ -36,6 +36,8 @@ export interface Kept extends Brought {
   counts: boolean;
 }
 
+type When = Pick<FoundSitting, 'heard' | 'startedAt' | 'endedAt'>;
+
 const DAY = 86_400_000;
 /** With so many of the old books a file is the whole history. */
 const ALMOST_WHOLE = 0.9;
@@ -103,9 +105,11 @@ export function renewed(old: readonly Kept[], books: ReadonlyMap<string, Brought
     const there = before.get(same);
     if (!there) return { ...book, counts: countsAtFirst(book.past) };
     const past = whole ? { ...both(there.past, book.past), ...only(book.past, hasStars) } : both(there.past, book.past);
+    // What is there stays, also when a new one began earlier and was at the same time.
+    const sittings = whole ? book.sittings : [...there.sittings, ...besides(there.sittings, book.sittings)];
     // Unless the reader decided, it goes by what is known of the book now.
     const counts = there.counts === countsAtFirst(there.past) ? countsAtFirst(past) : there.counts;
-    return { past, counts, sittings: whole ? book.sittings : withMore(there.sittings, book.sittings) };
+    return { past, counts, sittings };
   });
   return { kept, gone: whole ? [...before.keys()].filter((same) => !books.has(same)) : [] };
 }
@@ -134,15 +138,22 @@ function both(old: Past, now: Past): Past {
   };
 }
 
-/** What is there stays, also when a new one began earlier and was at the same time. */
-function withMore(there: readonly FoundSitting[], more: readonly FoundSitting[]): FoundSitting[] {
-  const isThere = (one: FoundSitting) =>
-    there.some((other) => other.heard === one.heard && other.startedAt < one.endedAt && one.startedAt < other.endedAt);
-  return [...there, ...more.filter((one) => !isThere(one))];
+/** Those of `more` that were at another time than all that are `there`, in their order. Reading and listening are apart. */
+export function besides<T extends When>(there: readonly When[], more: readonly T[]): T[] {
+  const inOrder = <S extends When>(all: readonly S[], heard: boolean) =>
+    all.filter((each) => each.heard === heard).sort((a, b) => a.startedAt - b.startedAt);
+  return [false, true].flatMap((heard) => {
+    const old = inOrder(there, heard);
+    let at = 0;
+    return inOrder(more, heard).filter((each) => {
+      while (at < old.length && old[at].endedAt <= each.startedAt) at++;
+      return at === old.length || old[at].startedAt >= each.endedAt;
+    });
+  });
 }
 
 /** Without those that were at the same time as one that began earlier: they are the same reading, told twice. */
-export function apart<T extends FoundSitting>(sittings: readonly T[]): T[] {
+export function apart<T extends When>(sittings: readonly T[]): T[] {
   return [...grouped(sittings, ({ heard }) => heard).values()].flatMap((all) => {
     const kept: T[] = [];
     for (const each of [...all].sort((a, b) => a.startedAt - b.startedAt)) if (each.startedAt >= (kept.at(-1)?.endedAt ?? 0)) kept.push(each);
