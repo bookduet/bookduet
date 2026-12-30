@@ -464,6 +464,20 @@ describe('What the phone and the website share', () => {
       await keep({ key, isOut: false, stars: 2 });
       expect((await now()).said).not.toBe(digest);
       expect((await get<SharedHistory>('shared/said')).books).toMatchObject([{ title: 'Dune', stars: 2 }]);
+
+      // The other way round too, before the phone tells its stars.
+      const { books: said } = await get<SharedHistory>('shared/said');
+      const based = (await now()).said;
+      const told = await ask('PUT', 'shared/said', {
+        format: 'said',
+        name: '',
+        buys: false,
+        based,
+        books: said.map((each) => ({ ...each, stars: 5 })),
+      });
+      expect(told.status).toBe(200);
+      expect((await get<SharedHistory>('shared/said')).books).toMatchObject([{ stars: 5 }]);
+      expect((await opinionsOf()).books.find((each) => each.key === key)?.stars).toBe(5);
     });
 
     it('may be half a one, as a site has them', async () => {

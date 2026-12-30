@@ -77,6 +77,7 @@ export class SaidService {
       if (!there) await this.history.use(saved);
       const linked = kept.flatMap(({ past: { same }, workId }) => (workId ? [{ same, workId }] : []));
       await this.history.linkByName(saved, linked);
+      await this.rate(user.id, saved, changedStars(said, kept));
       return { id: saved, now: await this.all(user) };
     });
     if (id === undefined) return now;
@@ -111,6 +112,14 @@ export class SaidService {
     });
   }
 
+  /** Else those that were given before would still count. */
+  private async rate(userId: number, historyId: number, changed: ReadonlyMap<string, number | null>): Promise<void> {
+    if (changed.size === 0) return;
+    const works = await this.history.worksIn(historyId);
+    const given = [...changed].flatMap(([same, stars]) => (works.has(same) ? [[works.get(same)!, stars] as const] : []));
+    await this.stars.keep(userId, new Map(given));
+  }
+
   /** Adds it to the one history of what this reader says, and begins that when it is the first. */
   private async keep(userId: number, past: Past): Promise<number> {
     const [there] = await this.history.all(userId, { format: SAID });
@@ -125,6 +134,12 @@ export class SaidService {
     if (!work) throw new NotFoundException('There is no such book');
     return work;
   }
+}
+
+/** By the names of the books that were there before. */
+function changedStars(before: readonly Kept[], now: readonly Kept[]): Map<string, number | null> {
+  const old = new Map(before.map(({ past }) => [past.same, past.stars]));
+  return new Map(now.flatMap(({ past: { same, stars } }) => (old.has(same) && old.get(same) !== stars ? [[same, stars] as const] : [])));
 }
 
 const NOTHING = { isbn: null, series: null, genres: [], startedOn: null, finishedOn: null, stars: null, minutes: null, forChildren: false };

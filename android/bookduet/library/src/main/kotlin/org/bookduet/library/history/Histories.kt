@@ -261,9 +261,27 @@ class Histories(
         one.withLock { withContext(on) { what() } }
 
     suspend fun remove(import: Long) = alone(Dispatchers.IO) {
+        books.deleteMarks(import)
+        delete(import)
+    }
+
+    /** Both are the same history, and [into] has all books of [copied]. What only the phone knows of these stays. */
+    suspend fun join(copied: Long, into: Long) = alone(Dispatchers.IO) {
+        books.passNotes(copied, into)
+        val known = books.all(copied).filter { it.match == Match.Found && it.work != null || it.match == Match.Refused }
+            .associateBy { it.same }
+        books.change(
+            books.all(into).filter { it.work == null && it.match != Match.Refused }.mapNotNull { one ->
+                known[one.same]?.let { one.copy(match = it.match, work = it.work, key = one.key ?: it.key) }
+            }
+        )
+        delete(copied)
+        books.moveNotes(into)
+    }
+
+    private suspend fun delete(import: Long) {
         val gave = books.gave(import)
         val free = gifts.takeBack(import)
-        books.deleteMarks(import)
         waiting.forget(import)
         imports.delete(import)
         // Another history may know the same books, and gave nothing because this one had.

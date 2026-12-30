@@ -92,7 +92,7 @@ class SharedHistories(private val imports: Imports, private val histories: Histo
             val import = checkNotNull(shared.import)
             val isJoined = all.toSet() == shared.books.toSet() ||
                 histories.take(import.id, import.format, "", all.map { it.known() }, shared.known) != null
-            if (isJoined) histories.remove(checkNotNull(copied.import).id)
+            if (isJoined) histories.join(checkNotNull(copied.import).id, into = import.id)
             return isJoined
         }
 

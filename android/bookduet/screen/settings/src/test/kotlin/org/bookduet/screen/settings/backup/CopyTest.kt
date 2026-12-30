@@ -226,6 +226,20 @@ class CopyTest {
     }
 
     @Test
+    fun `a mark that a history made isn't lost with another history of that number`() = runTest {
+        old.books().add("s", listOf(emma), 1)
+        old.marks().put(mark("past:1:n", old.books().search("emma").single().id, "a note", changedAt = 5))
+        val copy = copyOf(old)
+        repeat(2) { bringTo(new, copy) }
+        new.pastBooks().deleteMarks(1)
+        assertThat(new.marks().of(new.copying().touched(0, 9).single().id).first().map { it.note })
+            .containsExactly("a note")
+        // On the phone that made it, it is still its own.
+        bringTo(old, copy)
+        assertThat(old.marks().of(1).first().map { it.id }).containsExactly("past:1:n")
+    }
+
+    @Test
     fun `the newer of two stays, and what only one has is kept`() = runTest {
         suspend fun DuetDatabase.emma() = books().search("emma").single().id
         listOf(old, new).forEach { it.books().add("s", listOf(emma), 1) }

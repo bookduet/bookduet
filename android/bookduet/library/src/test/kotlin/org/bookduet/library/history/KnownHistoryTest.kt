@@ -8,8 +8,11 @@ import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bookduet.store.Import
+import org.bookduet.store.Mark
+import org.bookduet.store.MarkKind
 import org.bookduet.store.Match
 import org.bookduet.store.Other
+import org.bookduet.store.PastNote
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -96,6 +99,23 @@ class KnownHistoryTest : WithHistories() {
         said.refuse(Other(key = "w3", title = "Dull", author = "Nobody"))
         assertThat(histories.take(null, Import.Said, "", listOf(KnownPast(read)))).isNull()
         assertThat(database.imports().all().first()).hasSize(1)
+    }
+
+    @Test
+    fun `joined with the same one from a copy it has the notes and matches of that`() = runBlocking<Unit> {
+        own("Чайка" to "Антон Чехов", "Renamed" to "Nobody")
+        val import = taken(KnownPast(read), KnownPast(opened))
+        val copied = taken(KnownPast(read), KnownPast(opened))
+        books.change(listOf(row(copied, opened.title).copy(match = Match.Found, work = work("Renamed"))))
+        books.addNotes(listOf(PastNote(copied, "n1", row(copied, opened.title).same, "words", null, 3)))
+        val mark = Mark("past:$copied:n2", work("Чайка"), MarkKind.Highlight, false, "", 0.0, madeAt = 3, changedAt = 3)
+        database.marks().put(mark)
+        histories.join(copied, into = import)
+        assertThat(database.imports().all().first().map { it.id }).containsExactly(import)
+        assertThat(row(import, opened.title).work).isEqualTo(work("Renamed"))
+        assertThat(database.marks().of(work("Renamed")).first().map { it.text }).containsExactly("words")
+        assertThat(database.marks().of(work("Чайка")).first()).containsExactly(mark)
+        assertThat(reading("Чайка")!!.stars).isEqualTo(5)
     }
 
     @Test

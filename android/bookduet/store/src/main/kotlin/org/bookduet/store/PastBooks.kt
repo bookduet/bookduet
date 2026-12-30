@@ -447,6 +447,10 @@ abstract class PastBooks {
     @Query("DELETE FROM marks WHERE id LIKE '$MarkOfPast' || :import || ':%' AND changedAt = madeAt")
     abstract suspend fun deleteMarks(import: Long)
 
+    /** Both are the same history, and the notes that [from] has more go to [into]. */
+    @Query("UPDATE OR IGNORE past_notes SET import = :into WHERE import = :from")
+    abstract suspend fun passNotes(from: Long, into: Long)
+
     // What the phone knows of the books of a source, for a history from there
 
     /** The books of [source] that were opened, then with [all] the newest of the others. */
@@ -607,6 +611,11 @@ data class SourceBook(
 )
 
 private const val MarkOfPast = "past:"
+private const val MarkOfCopy = "${MarkOfPast}copy:"
+
+/** For a mark of another phone: an import of that number is another one here, and must not take the mark with it. */
+fun markOfCopy(id: String): String =
+    if (id.startsWith(MarkOfPast)) MarkOfCopy + id.removePrefix(MarkOfPast).removePrefix("copy:") else id
 
 /** How the id of a [Sitting] begins that a history gave. */
 internal const val OfPast = "past:"

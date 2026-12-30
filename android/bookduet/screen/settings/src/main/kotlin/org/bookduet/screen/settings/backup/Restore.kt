@@ -18,6 +18,7 @@ import org.bookduet.store.Reading
 import org.bookduet.store.Setting
 import org.bookduet.store.Shared
 import org.bookduet.store.Taste
+import org.bookduet.store.markOfCopy
 import org.bookduet.store.readable
 
 /**
@@ -68,7 +69,9 @@ class Restore(
                 both.flatMap { (book, work) -> book.places.map { it.of(work) } }
                     .newest({ Triple(it.work, it.device, it.kind) }, places) { it.seenAt }
             )
+            val sameHere = rows.marksNamed(both.flatMap { (book, _) -> book.marks.map { it.id } }).map { it.id }.toSet()
             val marks = both.flatMap { (book, work) -> book.marks.map { it.of(work) } }
+                .map { if (it.id in sameHere) it else it.copy(id = markOfCopy(it.id)) }
             val marksHere = rows.marksNamed(marks.map { it.id }).associateBy { it.id }
             rows.putMarks(marks.newest({ it.id }, marksHere) { it.changedAt })
             val sittings = both.flatMap { (book, work) -> book.sittings.map { it.of(work) } }
