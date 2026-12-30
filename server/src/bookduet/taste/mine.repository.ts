@@ -45,17 +45,18 @@ export class MineRepository {
     return rows.map(({ id }) => id);
   }
 
-  /** The reader's "Not for me", and what they left out of their histories. A book that is both is there once. */
+  /** The reader's "Not for me", and what they left out of their histories. A book is there once, in however many it is. */
   private out(userId: number): SQL {
     const real = sql`coalesce(w.same_as, w.id)`;
     return sql`
       select distinct on (${real}) ${real} as work_id, null::int as past, w.title, w.author, m.at::date as at
       from ${marks} m join ${works} w on w.id = m.work_id where m.user_id = ${userId} and m.mark = 'Never'
       union all
-      select ${real}, p.id, p.title, p.author, coalesce(p.finished_on, p.started_on)
+      (select distinct on (coalesce(${real}::text, p.same)) ${real}, p.id, p.title, p.author, coalesce(p.finished_on, p.started_on)
       from ${pastBooks} p join ${histories} h on h.id = p.history_id left join ${works} w on w.id = p.work_id
       where h.user_id = ${userId} and h.done and not p.counts and not exists (
         select 1 from ${marks} n join ${works} v on v.id = n.work_id
-        where n.user_id = ${userId} and n.mark = 'Never' and coalesce(v.same_as, v.id) = ${real})`;
+        where n.user_id = ${userId} and n.mark = 'Never' and coalesce(v.same_as, v.id) = ${real})
+      order by coalesce(${real}::text, p.same), p.id)`;
   }
 }

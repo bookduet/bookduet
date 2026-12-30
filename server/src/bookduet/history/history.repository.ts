@@ -189,14 +189,18 @@ export class HistoryRepository {
         )}) v(id, work, maybe) where p.id = v.id`);
   }
 
-  /** What the reader says of this book, in each of their histories that has it as read. Whether there is such a book of theirs. */
+  /**
+   * What the reader says of this book, in each of their histories that has it as read. When it is another work than was
+   * thought, the others of that work are still right. Whether there is such a book of theirs.
+   */
   async correct(userId: number, book: number, change: PastChange): Promise<boolean> {
     const real = (work: string) => sql`(select coalesce(w.same_as, w.id) from ${works} w where w.id = ${sql.raw(work)})`;
+    const isSame = change.workId ? sql`b.same = a.same` : sql`(b.same = a.same or ${real('b.work_id')} = ${real('a.work_id')})`;
     const same = sql`(
       select b.id from ${pastBooks} a join ${histories} h on h.id = a.history_id
         join ${histories} i on i.user_id = h.user_id join ${pastBooks} b on b.history_id = i.id
       where a.id = ${book} and h.user_id = ${userId}
-        and (b.id = a.id or b.finished and (b.same = a.same or ${real('b.work_id')} = ${real('a.work_id')})))`;
+        and (b.id = a.id or b.finished and ${isSame}))`;
     const { rowCount } = await this.db
       .update(pastBooks)
       .set(change)

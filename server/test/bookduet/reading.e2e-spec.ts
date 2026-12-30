@@ -249,6 +249,19 @@ describe('What somebody read', () => {
     expect((await finished()).count).toBe(4);
   });
 
+  it('moves only the book that is another one', async () => {
+    for (const title of ['Nine Princes in Amber', 'Princes of Nowhere']) await add({ title, author: 'Roger Zelazny' });
+    const { key } = await one('Nine Princes in Amber');
+    const { past } = await one('Princes of Nowhere');
+    // They were taken for one work, which the reader puts right.
+    await change(past!, { key });
+    expect((await finished()).count).toBe(1);
+    await add({ title: 'Sign of the Unicorn', author: 'Roger Zelazny' });
+    const unicorn = await one('Sign of the Unicorn');
+    await change(past!, { key: unicorn.key });
+    expect(new Set((await finished()).books.map((book) => book.key))).toEqual(new Set([key, unicorn.key]));
+  });
+
   it('has one list of what was said by hand, also when it is said at once', async () => {
     const titles = ['Emma', 'Persuasion', 'Sanditon'];
     await Promise.all(titles.map((title) => add({ title, author: 'Jane Austen', finishedOn: '2018-02-03' })));

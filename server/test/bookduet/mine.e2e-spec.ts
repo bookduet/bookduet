@@ -127,6 +127,18 @@ describe('My taste', () => {
     for (const none of [{ key: 'w999999' }, { past: 999_999 }]) expect((await ask('POST', '/kept-out/back', none)).status).toBe(404);
   });
 
+  it('keeps out a book once, also when two histories have it', async () => {
+    await bring();
+    const storygraph = 'Title,Authors,Read Status,Last Date Read\nThe Gruffalo,Julia Donaldson,read,2021/01/02\nEmma,Jane Austen,read,2021/02/02';
+    const { body } = await sendFile(world, 'history/files', 'storygraph.csv', storygraph, reader.token);
+    await world.ask('POST', `history/${(body as { histories: number[] }).histories[0]}/use`, undefined, reader.token);
+    const { books: out, count } = await keptOut();
+    expect(out.map(({ title }) => title)).toEqual(['The Gruffalo', 'Horror One']);
+    expect([count, (await taste()).keptOut]).toEqual([2, 2]);
+    await ask('POST', '/kept-out/back', { past: out[0].past });
+    expect((await keptOut()).count).toBe(1);
+  });
+
   it('finds a book that was kept out by any word, however it is written', async () => {
     await tell('Ёлка и Война', 'Лев Толстой', ['Fantasy']);
     await world.ask('PUT', `website/books/${keys.get('Ёлка и Война')}/mark`, { mark: 'Never' }, reader.token);

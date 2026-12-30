@@ -52,6 +52,7 @@ const books = computed(() => listed.value.map((book) => ({ ...book, counts: tick
 const isBusy = ref(false)
 /** Ticks are saved in their order. */
 let saved = Promise.resolve()
+let unsaved = 0
 
 let waiting: ReturnType<typeof setTimeout> | undefined
 onScopeDispose(() => clearTimeout(waiting))
@@ -74,18 +75,26 @@ async function handleMore() {
 }
 
 function count(which: { books?: number[]; group?: HistoryGroup }, counts: boolean) {
+  const of = page.value
   const meant = listed.value.filter(({ id, group }) => which.books?.includes(id) ?? group === which.group)
   ticked.value = new Map([...ticked.value, ...meant.map(({ id }): [number, boolean] => [id, counts])])
   saved = saved.then(async () => {
     const isDone = await send(`${at.value}/counts`, 'PUT', { ...which, counts })
-    if (!isDone) toast.error(t('bookduet.discover.notSaved'))
-    await Promise.all([load(), ...(isDone ? [] : [loadBooks()])])
+    if (!isDone) {
+      unsaved++
+      toast.error(t('bookduet.discover.notSaved'))
+    }
+    // Another list may have come before this was saved.
+    const isOld = !isDone || page.value !== of || areBooksLoading.value
+    await Promise.all([load(), ...(isOld ? [loadBooks()] : [])])
   })
 }
 
 async function handleUse() {
   isBusy.value = true
+  const before = unsaved
   await saved
+  if (unsaved !== before) return void (isBusy.value = false)
   const isDone = await send(`${at.value}/use`, 'POST', {})
   isBusy.value = false
   if (!isDone) return void toast.error(t('bookduet.discover.notSaved'))

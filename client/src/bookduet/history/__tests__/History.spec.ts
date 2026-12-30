@@ -404,6 +404,47 @@ describe('Choosing what counts', () => {
     expect([started.element.checked, started.element.indeterminate]).toEqual([false, true])
   })
 
+  /** The server takes its time to save, until it is let go on. */
+  function slowly() {
+    const answers = vi.mocked(api).getMockImplementation()!
+    let goOn = () => {}
+    vi.mocked(api).mockImplementation(async (path, init) => {
+      if (String(path).endsWith('/counts')) await new Promise<void>((done) => (goOn = done))
+      return answers(path, init)
+    })
+    return async () => {
+      goOn()
+      await settled()
+    }
+  }
+
+  it('shows what was ticked in a list that came before it was saved', async () => {
+    const { all } = serverWith(answers)
+    const { page } = await open()
+    const save = slowly()
+    await group(page, 'Started').get('input').trigger('change')
+    all['history/4/books'] = { books: [{ ...books[2], counts: false }], count: 1 }
+    await group(page, 'Started').get('button').trigger('click')
+    await settled()
+    all['history/4/books'] = { books: [{ ...books[2], counts: true }], count: 1 }
+    await save()
+    expect(page.get<HTMLInputElement>('input[aria-label="Not yet counts"]').element.checked).toBe(true)
+  })
+
+  it('does not go on when the last tick could not be saved', async () => {
+    const { sent } = serverWith({ ...answers, 'PUT history/4/counts': 500 })
+    const { page, router } = await open()
+    const save = slowly()
+    await page.get('input[aria-label="The Gruffalo counts"]').trigger('change')
+    await press(page, 'Use 251 books')
+    await save()
+    expect(sent.map(({ path }) => path)).toEqual(['history/4/counts'])
+    expect(router.currentRoute.value.fullPath).toBe('/my-history/4')
+    // Now that this was said, it is the reader's word.
+    await press(page, 'Use 251 books')
+    expect(router.currentRoute.value.fullPath).toBe('/my-history/4/done')
+  })
+
   it('narrows the books to a group, a name and an order', async () => {
     const { asked } = serverWith(answers)
     const { page } = await open()
