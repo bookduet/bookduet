@@ -19,6 +19,8 @@ services:
       - ssh
       - -NTL
       - 0.0.0.0:8090:127.0.0.1:8090
+      # And to a language model there, when the key may open it too.
+      - -L0.0.0.0:8091:127.0.0.1:${STRESS_JUDGE_PORT:-11434}
       - -oBatchMode=yes
       - -oConnectTimeout=10
       - -oExitOnForwardFailure=yes
@@ -30,6 +32,7 @@ services:
       - ${VOICES_MAC:?the name and address you log in to the Mac with, as in me@192.168.1.20}
     expose:
       - "8090"
+      - "8091"
     volumes:
       # The server's key, and the Mac's own.
       - ./voices-mac:/mac:ro

@@ -44,6 +44,8 @@ export interface MadeBook {
   atNight: boolean;
   /** Of all that wait on this server it comes first. Only the website looks at this. */
   isNext?: true;
+  /** It is Russian, and the server settles the words with two readings. Only the website looks at this too. */
+  hasWords?: true;
   state: "Waiting" | "Making" | "Stopped" | "Ready";
   chapters: { title?: string; sentences: number; made: number }[];
 }
@@ -56,6 +58,27 @@ export interface MadeText {
   /** The app's name for the book, for the words that are corrected in it. */
   book?: string;
   sentences: string[];
+}
+
+/** Russian words with two readings that nobody is sure about, in the order of the book. */
+export interface WordsToCheck {
+  /** The name that the reader's corrections for this book go by. */
+  book?: string;
+  /** So many were settled by what they mean. */
+  settled: number;
+  words: {
+    /** Both counted from 0. */
+    chapter: number;
+    sentence: number;
+    /** The sentence, and where in it the word begins. */
+    text: string;
+    at: number;
+    word: string;
+    /** An acute accent after a vowel is the stress. */
+    readings: string[];
+    /** What a reader chose. Until then the voice settles it by itself. */
+    said?: string;
+  }[];
 }
 
 /** A word that this reader wants to hear said otherwise. */

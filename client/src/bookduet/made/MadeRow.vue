@@ -64,6 +64,11 @@ const says = computed(() => {
         <Headphones class="size-4" aria-hidden="true" />
         {{ t('bookduet.made.listening.start') }}
       </Button>
+      <Button v-if="book.hasWords" as-child variant="outline" size="sm">
+        <RouterLink :to="{ name: 'bookduet-words', params: { key: book.key } }" :aria-label="t('bookduet.made.check.openOne', { title: book.title })">
+          {{ t('bookduet.made.check.open') }}
+        </RouterLink>
+      </Button>
       <Button
         v-if="book.state !== 'Ready'"
         type="button"

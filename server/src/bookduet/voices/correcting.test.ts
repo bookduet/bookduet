@@ -52,6 +52,17 @@ describe('A corrected word', () => {
     expect(['В БЕЛЕВЕ.', 'Белевец', 'Белеве', 'в Белев'].map(has)).toEqual([true, false, true, false]);
   });
 
+  it('goes before a stress that is known, and leaves the others', () => {
+    const stresses = [
+      { at: 0, word: 'Воды', said: `Воды${A}` },
+      { at: 5, word: 'замка', said: `за${A}мка` },
+      { at: 12, word: 'все', said: 'всё' },
+    ];
+    expect(correct('Воды замка: все.', stresses)).toBe(`Во${A}ды за${A}мка: всё.`);
+    expect(correcting([])('Воды замка: все.', stresses)).toBe(`Воды${A} за${A}мка: всё.`);
+    expect(said(correcting([])('Воды замка: все.', stresses))).toEqual(['Вод+ы з+амка: всё']);
+  });
+
   it('leaves everything as it is when there is none', () => {
     expect(correct('и\u0306од')).toBe('и\u0306од');
     expect(correcting([])('и\u0306од')).toBe('и\u0306од');

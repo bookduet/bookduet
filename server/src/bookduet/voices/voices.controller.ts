@@ -70,6 +70,6 @@ export class VoicesController {
   @HttpCode(HttpStatus.OK)
   async say(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() { text, book, tried }: SayDto) {
     const correct = await this.corrections.of(user.id, book, tried);
-    return new StreamableFile(await this.voices.say(id, text, correct), { type: SOUND });
+    return new StreamableFile(await this.voices.heard(id, text, correct), { type: SOUND });
   }
 }

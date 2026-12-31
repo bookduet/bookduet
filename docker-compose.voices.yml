@@ -8,6 +8,10 @@ services:
       VOICES_URL: http://voices:8080
       # Where the better ones are, for example http://voices-gpu:8080,http://voices-mac:8090. The first that can is asked.
       VOICES_GPU_URL: ${VOICES_GPU_URL:-}
+      # A language model that settles Russian stresses, and its name: "Russian stresses" in docs/bookduet/GUIDE.md.
+      STRESS_JUDGE_URL: ${STRESS_JUDGE_URL:-}
+      STRESS_JUDGE_MODEL: ${STRESS_JUDGE_MODEL:-}
+      STRESS_JUDGE_PRIORITY: ${STRESS_JUDGE_PRIORITY:-}
 
   voices:
     # audio.cpp, Apache-2.0: https://github.com/0xShug0/audio.cpp

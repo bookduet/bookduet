@@ -1,7 +1,10 @@
 import ffmpeg from '@ffmpeg-installer/ffmpeg';
 
+import { ServiceUnavailableException } from '@nestjs/common';
+
 import type { VoiceSettingsUpdate } from '@bookorbit/types';
 import { tone } from '../../../test/bookduet/wav';
+import type { Change } from '../stresses/words';
 import { SPEAKERS, type Speaker } from './catalogue';
 import { Engine, type Models } from './engine';
 import { secondsOf, type Sound } from './sound';
@@ -38,9 +41,15 @@ function world() {
     findByKey: () => Promise.resolve(row),
     upsert: (_: string, value: string) => Promise.resolve(void (row = { value })),
   } as never);
-  const service = new VoicesService(engine as never, said as never, settings, { ffmpegPath: ffmpeg.path } as never);
+  /** What is known of a sentence, and what somebody could still find out. */
+  const stresses = { known: new Map<string, Change[]>(), soon: new Map<string, Change[]>() };
+  const told = {
+    soon: (text: string) => Promise.resolve(stresses.known.get(text) ?? stresses.soon.get(text) ?? []),
+    known: (texts: string[]) => Promise.resolve(texts.map((text) => stresses.known.get(text) ?? null)),
+  };
+  const service = new VoicesService(engine as never, said as never, settings, told as never, { ffmpegPath: ffmpeg.path } as never);
   const store = (value: object) => (row = { value: JSON.stringify(value) });
-  return { service, engine, asked, store, how, kept };
+  return { service, engine, asked, store, how, kept, stresses };
 }
 
 const CHOSEN: VoiceSettingsUpdate = { isOn: true, onlyAtNight: true, gigabytes: 20, voices: ['anna'] };
@@ -119,6 +128,38 @@ describe('VoicesService', () => {
     expect(await service.kept('sam', ['Hello.'])).toEqual([false]);
     await service.say('sam', 'Hello.');
     expect(asked).toHaveLength(2);
+  });
+
+  it('says a word as it is meant, and finds and forgets its sound by that', async () => {
+    const { service, asked, kept, stresses } = world();
+    const text = 'Старый замок.';
+    await service.say('anna', text);
+    stresses.known.set(text, [{ at: 7, word: 'замок', said: 'за\u0301мок' }]);
+    expect(await service.kept('anna', [text])).toEqual([false]);
+    await service.say('anna', text);
+    expect(asked.map((one) => one.text)).toEqual(['Старый замок', 'Старый з+амок']);
+    expect(await service.kept('anna', [text])).toEqual([true]);
+    expect(service.isStressed('anna')).toBe(true);
+
+    await service.forget('anna', [text]);
+    expect(kept.size).toBe(0);
+    await service.say('sam', text);
+    expect(asked.at(-1)?.text).toBe(text);
+    expect(service.isStressed('sam')).toBe(false);
+  });
+
+  it('says a word rather as it was said before than not at all', async () => {
+    const { service, engine, stresses } = world();
+    const text = 'Старый замок.';
+    const before = await service.say('anna', text);
+    stresses.known.set(text, [{ at: 7, word: 'замок', said: 'за\u0301мок' }]);
+    const say = vi.spyOn(engine, 'say').mockRejectedValue(new ServiceUnavailableException());
+    expect(await service.heard('anna', text, (as) => as)).toEqual(before);
+    await expect(service.say('anna', text)).rejects.toThrow(ServiceUnavailableException);
+    await expect(service.heard('anna', 'Новый замок.', (as) => as)).rejects.toThrow(ServiceUnavailableException);
+    await expect(service.heard('sam', text, (as) => as)).rejects.toThrow(ServiceUnavailableException);
+    say.mockRestore();
+    expect(await service.heard('anna', text, (as) => as)).toEqual(before);
   });
 
   it('lets nobody who listens wait for what is made ahead', async () => {

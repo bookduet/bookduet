@@ -1,3 +1,5 @@
+import type { Change } from '../stresses/words';
+
 /** A word, or a few in a row, that this reader wants to hear said otherwise. */
 export interface Correction {
   /** As the book writes it. */
@@ -9,8 +11,8 @@ export interface Correction {
 const ACUTE = '\u0301';
 const LETTER = String.raw`[\p{L}\p{N}_\p{M}]`;
 
-/** Changes the text of a sentence into what is to be said. */
-export type Correct = (text: string) => string;
+/** Changes the text of a sentence into what is to be said. What the reader corrected goes before the [stresses] that are known. */
+export type Correct = (text: string, stresses?: Change[]) => string;
 
 /** Books write one apostrophe or the other. */
 const APOSTROPHE = /['’ʼ]/g;
@@ -52,19 +54,34 @@ export function having(word: string): (text: string) => boolean {
 
 /** Puts what is said in the place of each word. Of two for the same word the first one counts. */
 export function correcting(corrections: Correction[]): Correct {
-  if (corrections.length === 0) return (text) => text;
   const said = new Map<string, string>();
   for (const { word, said: as } of corrections) if (!said.has(wordOf(word))) said.set(wordOf(word), as);
   // All at once, so that none changes what another has put there, and the longest first.
   const words = [...said.keys()].sort((one, other) => other.length - one.length);
-  const pattern = anyOf(words, 'giu');
-  return (text) => {
+  const pattern = words.length ? anyOf(words, 'giu') : null;
+  return (text, stresses = []) => {
     const written = text.normalize('NFC');
-    const spoken = written.replace(pattern, (word) => startingLike(word, said.get(wordOf(word)) ?? word));
+    const corrected = [...(pattern ? written.matchAll(pattern) : [])].map(({ 0: word, index: at }) => {
+      return { at, word, said: startingLike(word, said.get(wordOf(word)) ?? word) };
+    });
+    const isCorrected = ({ at }: Change) => corrected.some((one) => at >= one.at && at < one.at + one.word.length);
+    const spoken = changed(written, [...corrected, ...stresses.filter((one) => !isCorrected(one))]);
     if (spoken.length > longest(written)) return text;
     // Untouched to the last bit, or it would be another sentence to whoever keeps its sound.
     return spoken === written ? text : spoken;
   };
+}
+
+function changed(text: string, changes: Change[]): string {
+  let end = 0;
+  const parts = changes
+    .toSorted((one, other) => one.at - other.at)
+    .map(({ at, word, said }) => {
+      const before = text.slice(end, at);
+      end = at + word.length;
+      return before + said;
+    });
+  return parts.join('') + text.slice(end);
 }
 
 /** The ways to read [word] that one can choose from, besides writing it down: each stress there can be, and "ё" where "е" is written. */

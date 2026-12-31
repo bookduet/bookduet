@@ -113,6 +113,13 @@
       "when": 1798650108258,
       "tag": "0015_stars",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798757695551,
+      "tag": "0016_stresses",
+      "breakpoints": true
     }
   ]
 }

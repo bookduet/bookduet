@@ -1,15 +1,16 @@
 import { Injectable, Logger, NotFoundException, type OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 
-import type { MadeBook, MadeText } from '@bookorbit/types';
+import type { MadeBook, MadeText, WordsToCheck } from '@bookorbit/types';
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { StressesService } from '../stresses/stresses.service';
 import { LibraryTexts } from '../texts/library-texts.service';
 import { having } from '../voices/correcting';
 import { CorrectionsService } from '../voices/corrections.service';
 import { CannotSay } from '../voices/engine';
 import { VoicesService } from '../voices/voices.service';
 import { VoicesSettings } from '../voices/voices.settings';
-import type { AddDto, MakeDto } from './made.dto';
+import type { AddDto, MakeDto, SettleDto } from './made.dto';
 import { MadeRepository, type Row } from './made.repository';
 import { bookNameOf, keyOf } from './names';
 
@@ -44,6 +45,7 @@ export class MadeService implements OnModuleDestroy {
     private readonly chosen: VoicesSettings,
     private readonly corrections: CorrectionsService,
     private readonly library: LibraryTexts,
+    private readonly stresses: StressesService,
   ) {
     corrections.onChange((...what) => void this.again(...what));
   }
@@ -65,6 +67,7 @@ export class MadeService implements OnModuleDestroy {
         voice,
         atNight: isDay && (atNight || onlyAtNight),
         ...(id === next?.id ? { isNext: true } : {}),
+        ...(this.stresses.canAsk && this.voices.isStressed(voice) ? { hasWords: true } : {}),
         state: state === 'Waiting' && id === this.making ? 'Making' : state,
         chapters: chapters.map(({ title, ...rest }) => ({ ...(title === null ? {} : { title }), ...rest })),
       })),
@@ -85,6 +88,32 @@ export class MadeService implements OnModuleDestroy {
     const row = (await this.repository.of(userId)).find((one) => one.key === key);
     if (!row?.chapters[number]) throw new NotFoundException('There is no such chapter');
     return { ...(row.book ? { book: row.book } : {}), sentences: await this.repository.textOf(row.id, number) };
+  }
+
+  /** The words of a book that nobody is sure how to say, and those that a reader has settled. */
+  async wordsOf(userId: number, key: string): Promise<WordsToCheck> {
+    const row = (await this.repository.of(userId)).find((one) => one.key === key);
+    if (!row) throw new NotFoundException('There is no such book');
+    const all: WordsToCheck = { ...(row.book ? { book: row.book } : {}), settled: 0, words: [] };
+    if (!this.voices.isStressed(row.voice)) return all;
+    for (const chapter of row.chapters.keys()) {
+      const texts = (await this.repository.textOf(row.id, chapter)).map((text) => text.normalize('NFC'));
+      const { settled, words } = await this.stresses.unsure(texts);
+      all.settled += settled;
+      for (const [sentence, unsure] of words.entries())
+        for (const { readings, ...word } of unsure)
+          all.words.push({ chapter, sentence, text: texts[sentence], ...word, readings: readings.map((one) => one.said) });
+    }
+    return all;
+  }
+
+  /** For everybody who reads this sentence: how it is said is no matter of taste. */
+  async settle(userId: number, key: string, { chapter, sentence, at, said }: SettleDto): Promise<void> {
+    const row = (await this.repository.of(userId)).find((one) => one.key === key);
+    const text = row && (await this.repository.textOf(row.id, chapter))[sentence];
+    if (!row || !text || !(await this.stresses.settle(text, at, said))) throw new NotFoundException('There is no such word to settle');
+    await this.alone(() => this.repository.lost(row.id, chapter, sentence, 'Waiting'));
+    void this.everyMinute();
   }
 
   async ask(userId: number, key: string, { title, author, voice, atNight, chapters, book }: MakeDto): Promise<void> {
@@ -133,11 +162,15 @@ export class MadeService implements OnModuleDestroy {
     if (this.busy) return;
     this.busy = true;
     try {
-      const silent: string[] = [];
-      for (let book = await this.next(); book; book = await this.next(null, silent)) {
-        if (await this.isMade(book)) silent.length = 0;
-        else silent.push(book.voice);
-      }
+      do {
+        const silent: string[] = [];
+        for (let book = await this.next(); book; book = await this.next(null, silent)) {
+          if (await this.isMade(book)) silent.length = 0;
+          else silent.push(book.voice);
+        }
+        this.making = null;
+        if (silent.length) return;
+      } while (await this.lookAgain());
     } catch (error) {
       // Not its message: it may have a sentence of the book in it.
       if (!this.closed)
@@ -155,6 +188,49 @@ export class MadeService implements OnModuleDestroy {
 
   isNight(now = new Date()): boolean {
     return now.getHours() >= NIGHT[0] && now.getHours() < NIGHT[1];
+  }
+
+  /** Asks about the words of ready books that nobody was asked about, because there was no judge then. True when there is something to make now. */
+  private async lookAgain(): Promise<boolean> {
+    if (!this.stresses.canAsk) return false;
+    for (const book of await this.repository.unlooked()) {
+      if (!(await this.mayMake(book.atNight))) continue;
+      const isStressed = this.voices.isStressed(book.voice);
+      const isWhole = !isStressed || (await this.isLookedAt(book));
+      if (isWhole)
+        await this.alone(async () => {
+          if (isStressed) await this.changed(book);
+          await this.repository.looked(book.id);
+        });
+      if (this.closed) return false;
+      if (await this.next()) return true;
+      if (!isWhole) return false;
+    }
+    return false;
+  }
+
+  /** False when it was interrupted. */
+  private async isLookedAt({ id, chapters }: Row): Promise<boolean> {
+    for (const at of chapters.keys()) {
+      const text = await this.repository.textOf(id, at);
+      const known = await this.stresses.known(text);
+      for (const [number, sentence] of text.entries()) {
+        if (known[number]) continue;
+        if (this.closed || (await this.next()) || !(await this.stresses.ask(sentence))) return false;
+      }
+    }
+    return true;
+  }
+
+  /** What is said otherwise than when it was made is made again, whoever asked about it first. */
+  private async changed({ id, userId, voice, book, chapters }: Row): Promise<void> {
+    const correct = await this.corrections.of(userId, book);
+    for (const at of chapters.keys()) {
+      const text = await this.repository.textOf(id, at);
+      const [changes, kept] = [await this.stresses.known(text), await this.voices.kept(voice, text, correct)];
+      const first = text.findIndex((_, number) => changes[number]?.length && !kept[number]);
+      if (first >= 0) await this.repository.lost(id, at, first, 'Waiting');
+    }
   }
 
   /** False when its voice is silent. Then it waits, and books for other voices don't. */
@@ -192,6 +268,8 @@ export class MadeService implements OnModuleDestroy {
       for (let done = made; done < text.length; done++) {
         if (this.closed) return;
         if (together > 1) while (begun < Math.min(done + together, text.length)) this.begin(book, text[begun++]);
+        // Before its turn, for which others wait too.
+        await this.settled(book.voice, text[done]);
         const now = await this.alone(async () =>
           (await this.say(book, text[done])) ? this.repository.made(book.id, at, done + 1, book.book) : null,
         );
@@ -203,10 +281,16 @@ export class MadeService implements OnModuleDestroy {
 
   /** Its sound is waiting, or on its way, when it is the turn of this [sentence]. What goes wrong here goes wrong then as well. */
   private begin(book: Making, sentence: string): void {
-    const sound = this.spoken(book, sentence)
+    const sound = this.settled(book.voice, sentence)
+      .then(() => this.spoken(book, sentence))
       .catch(() => undefined)
       .finally(() => this.begun.delete(sound));
     this.begun.add(sound);
+  }
+
+  /** Nobody waits for the [sentence], so there is time to ask about its words. */
+  private async settled(voice: string, sentence: string): Promise<void> {
+    if (this.voices.isStressed(voice)) await this.stresses.ask(sentence);
   }
 
   private async spoken({ voice, userId, book, ahead }: Making, sentence: string): Promise<void> {

@@ -32,10 +32,7 @@
       "compositePrimaryKeys": {
         "asked_source_question_pk": {
           "name": "asked_source_question_pk",
-          "columns": [
-            "source",
-            "question"
-          ]
+          "columns": ["source", "question"]
         }
       },
       "uniqueConstraints": {},
@@ -108,14 +105,10 @@
         "author_names_author_id_authors_id_fk": {
           "name": "author_names_author_id_authors_id_fk",
           "tableFrom": "author_names",
-          "columnsFrom": [
-            "author_id"
-          ],
+          "columnsFrom": ["author_id"],
           "tableTo": "authors",
           "schemaTo": "bookduet_own",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -197,10 +190,7 @@
       "compositePrimaryKeys": {
         "choices_user_id_source_pk": {
           "name": "choices_user_id_source_pk",
-          "columns": [
-            "user_id",
-            "source"
-          ]
+          "columns": ["user_id", "source"]
         }
       },
       "uniqueConstraints": {},
@@ -261,10 +251,7 @@
       "compositePrimaryKeys": {
         "copies_user_id_older_pk": {
           "name": "copies_user_id_older_pk",
-          "columns": [
-            "user_id",
-            "older"
-          ]
+          "columns": ["user_id", "older"]
         }
       },
       "uniqueConstraints": {},
@@ -373,14 +360,10 @@
         "facts_work_id_works_id_fk": {
           "name": "facts_work_id_works_id_fk",
           "tableFrom": "facts",
-          "columnsFrom": [
-            "work_id"
-          ],
+          "columnsFrom": ["work_id"],
           "tableTo": "works",
           "schemaTo": "bookduet_own",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -388,11 +371,7 @@
       "compositePrimaryKeys": {
         "facts_work_id_source_country_pk": {
           "name": "facts_work_id_source_country_pk",
-          "columns": [
-            "work_id",
-            "source",
-            "country"
-          ]
+          "columns": ["work_id", "source", "country"]
         }
       },
       "uniqueConstraints": {},
@@ -438,14 +417,10 @@
         "isbns_work_id_works_id_fk": {
           "name": "isbns_work_id_works_id_fk",
           "tableFrom": "isbns",
-          "columnsFrom": [
-            "work_id"
-          ],
+          "columnsFrom": ["work_id"],
           "tableTo": "works",
           "schemaTo": "bookduet_own",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -534,11 +509,7 @@
       "compositePrimaryKeys": {
         "lists_source_country_id_pk": {
           "name": "lists_source_country_id_pk",
-          "columns": [
-            "source",
-            "country",
-            "id"
-          ]
+          "columns": ["source", "country", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -642,14 +613,10 @@
         "narrations_work_id_works_id_fk": {
           "name": "narrations_work_id_works_id_fk",
           "tableFrom": "narrations",
-          "columnsFrom": [
-            "work_id"
-          ],
+          "columnsFrom": ["work_id"],
           "tableTo": "works",
           "schemaTo": "bookduet_own",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -657,12 +624,7 @@
       "compositePrimaryKeys": {
         "narrations_work_id_source_country_id_pk": {
           "name": "narrations_work_id_source_country_id_pk",
-          "columns": [
-            "work_id",
-            "source",
-            "country",
-            "id"
-          ]
+          "columns": ["work_id", "source", "country", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -793,14 +755,10 @@
         "places_work_id_works_id_fk": {
           "name": "places_work_id_works_id_fk",
           "tableFrom": "places",
-          "columnsFrom": [
-            "work_id"
-          ],
+          "columnsFrom": ["work_id"],
           "tableTo": "works",
           "schemaTo": "bookduet_own",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -808,12 +766,7 @@
       "compositePrimaryKeys": {
         "places_user_id_work_id_device_kind_pk": {
           "name": "places_user_id_work_id_device_kind_pk",
-          "columns": [
-            "user_id",
-            "work_id",
-            "device",
-            "kind"
-          ]
+          "columns": ["user_id", "work_id", "device", "kind"]
         }
       },
       "uniqueConstraints": {},
@@ -915,14 +868,10 @@
         "work_ids_work_id_works_id_fk": {
           "name": "work_ids_work_id_works_id_fk",
           "tableFrom": "work_ids",
-          "columnsFrom": [
-            "work_id"
-          ],
+          "columnsFrom": ["work_id"],
           "tableTo": "works",
           "schemaTo": "bookduet_own",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -930,10 +879,7 @@
       "compositePrimaryKeys": {
         "work_ids_source_id_pk": {
           "name": "work_ids_source_id_pk",
-          "columns": [
-            "source",
-            "id"
-          ]
+          "columns": ["source", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -1013,14 +959,10 @@
         "work_names_work_id_works_id_fk": {
           "name": "work_names_work_id_works_id_fk",
           "tableFrom": "work_names",
-          "columnsFrom": [
-            "work_id"
-          ],
+          "columnsFrom": ["work_id"],
           "tableTo": "works",
           "schemaTo": "bookduet_own",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -1028,10 +970,7 @@
       "compositePrimaryKeys": {
         "work_names_work_id_key_pk": {
           "name": "work_names_work_id_key_pk",
-          "columns": [
-            "work_id",
-            "key"
-          ]
+          "columns": ["work_id", "key"]
         }
       },
       "uniqueConstraints": {},
@@ -1231,14 +1170,10 @@
         "works_author_id_authors_id_fk": {
           "name": "works_author_id_authors_id_fk",
           "tableFrom": "works",
-          "columnsFrom": [
-            "author_id"
-          ],
+          "columnsFrom": ["author_id"],
           "tableTo": "authors",
           "schemaTo": "bookduet_own",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "set null"
         }

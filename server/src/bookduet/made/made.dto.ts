@@ -33,6 +33,32 @@ export class AddDto {
   atNight: boolean;
 }
 
+const A_NUMBER = 2 ** 31 - 1;
+
+/** How a word is said where it stands. */
+export class SettleDto {
+  @IsInt()
+  @Min(0)
+  @Max(A_NUMBER)
+  chapter: number;
+
+  @IsInt()
+  @Min(0)
+  @Max(A_NUMBER)
+  sentence: number;
+
+  /** Where in the sentence it begins. */
+  @IsInt()
+  @Min(0)
+  @Max(A_NUMBER)
+  at: number;
+
+  /** One of its readings. */
+  @IsString()
+  @MaxLength(100)
+  said: string;
+}
+
 export class ChapterDto {
   @IsOptional()
   @IsString()

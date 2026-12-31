@@ -143,6 +143,16 @@
       "numbered": "Chapter {number}",
       "failed": "This can't be heard now. Try again."
     },
+    "check": {
+      "title": "Words to check",
+      "open": "Words",
+      "openOne": "Words to check in {title}",
+      "settled": "Many Russian words are written the same and read in two ways. {count, plural, one {# of them was} other {# of them were}} settled here by what the sentence means.",
+      "intro": "These could be either. You don't have to do anything: the voice chooses by itself. Press a reading to use it, and hear the sentence.",
+      "nothing": "None is left to check.",
+      "more": "Show more ({count})",
+      "gone": "This book is no longer made with a voice."
+    },
     "words": {
       "title": "Your corrections",
       "intro": "Words that the voices say as you chose. You correct one in the app: hold it while it is read, and choose \"Said wrong\".",

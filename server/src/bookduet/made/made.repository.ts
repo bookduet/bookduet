@@ -109,6 +109,19 @@ export class MadeRepository {
       .where(and(eq(madeBooks.id, id), eq(madeBooks.state, 'Waiting'), isWhole));
   }
 
+  /** Those that are ready, though nobody was asked about all their words. */
+  unlooked(): Promise<Row[]> {
+    return this.db
+      .select(ABOUT)
+      .from(madeBooks)
+      .where(and(eq(madeBooks.state, 'Ready'), eq(madeBooks.looked, false)))
+      .orderBy(asc(madeBooks.id));
+  }
+
+  async looked(id: number): Promise<void> {
+    await this.db.update(madeBooks).set({ looked: true }).where(eq(madeBooks.id, id));
+  }
+
   all(): Promise<Row[]> {
     return this.db.select(ABOUT).from(madeBooks);
   }

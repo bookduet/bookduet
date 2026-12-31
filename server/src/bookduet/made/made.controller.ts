@@ -4,7 +4,7 @@ import { ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { AddDto, MakeDto } from './made.dto';
+import { AddDto, MakeDto, SettleDto } from './made.dto';
 import { MadeService } from './made.service';
 
 /** The longest books there are have about ten megabytes of text. */
@@ -31,6 +31,17 @@ export class MadeController {
   @Get(':key/chapters/:number')
   textOf(@CurrentUser() user: RequestUser, @Param('key') key: string, @Param('number', ParseIntPipe) number: number) {
     return this.made.textOf(user.id, key, number);
+  }
+
+  @Get(':key/words')
+  wordsOf(@CurrentUser() user: RequestUser, @Param('key') key: string) {
+    return this.made.wordsOf(user.id, key);
+  }
+
+  @Put(':key/words')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  settle(@CurrentUser() user: RequestUser, @Param('key') key: string, @Body() word: SettleDto) {
+    return this.made.settle(user.id, key, word);
   }
 
   /** Begins, or goes on with one that was stopped. */

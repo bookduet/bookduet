@@ -5,8 +5,9 @@ import type { ConfigType } from '@nestjs/config';
 
 import type { ServerVoice, VoiceSettings, VoiceSettingsUpdate } from '@bookorbit/types';
 import { audioToolsConfig } from '../../config/config';
+import { StressesService } from '../stresses/stresses.service';
 import { SPEAKERS, type Speaker } from './catalogue';
-import { type Correct, readingsOf } from './correcting';
+import { type Correct, correcting, readingsOf } from './correcting';
 import { Engine, needsCard } from './engine';
 import type { Piece } from './piece';
 import { Said } from './said';
@@ -27,6 +28,7 @@ export class VoicesService {
     private readonly engine: Engine,
     private readonly said: Said,
     private readonly chosen: VoicesSettings,
+    private readonly stresses: StressesService,
     @Inject(audioToolsConfig.KEY) private readonly tools: ConfigType<typeof audioToolsConfig>,
   ) {}
 
@@ -77,7 +79,21 @@ export class VoicesService {
 
   /** Also with a voice that is no longer offered: somebody is in the middle of a book with it. What is made [ahead], for nobody who waits, goes last where several are read at once. */
   async say(id: string, text: string, correct: Correct = asWritten, ahead = false): Promise<Buffer> {
-    return this.soundOf(await this.speaker(id), correct(text), ahead);
+    const speaker = await this.speaker(id);
+    return this.soundOf(speaker, correct(text, isStressed(speaker) ? await this.stresses.soon(text) : []), ahead);
+  }
+
+  /** For somebody who listens: rather with the wrong stress than not at all, when it can't be made again now. */
+  async heard(id: string, text: string, correct: Correct): Promise<Buffer> {
+    try {
+      return await this.say(id, text, correct);
+    } catch (error) {
+      if (!(error instanceof ServiceUnavailableException) || !this.isStressed(id)) throw error;
+      const speaker = await this.speaker(id);
+      const kept = await this.said.find(nameOf(speaker, speaker.pieces(correct(text))));
+      if (!kept) throw error;
+      return kept;
+    }
   }
 
   /** How a word can be said, for the reader to choose from. */
@@ -97,15 +113,30 @@ export class VoicesService {
   /** Throws the sound of [texts] away. */
   async forget(id: string, texts: string[], correct: Correct = asWritten): Promise<void> {
     const speaker = SPEAKERS.find((one) => one.id === id);
-    if (speaker) for (const text of texts) await this.said.forget(nameOf(speaker, speaker.pieces(correct(text))));
+    if (!speaker) return;
+    const names = new Set(await this.namesOf(speaker, texts, correct));
+    // What was said before its stresses were known.
+    for (const text of texts) names.add(nameOf(speaker, speaker.pieces(correct(text))));
+    for (const name of names) await this.said.forget(name);
   }
 
   /** Of each of [texts], whether its sound is there. */
   async kept(id: string, texts: string[], correct: Correct = asWritten): Promise<boolean[]> {
     const speaker = SPEAKERS.find((one) => one.id === id);
+    if (!speaker) return texts.map(() => false);
     const kept: boolean[] = [];
-    for (const text of texts) kept.push(!!speaker && (await this.said.has(nameOf(speaker, speaker.pieces(correct(text))))));
+    for (const name of await this.namesOf(speaker, texts, correct)) kept.push(await this.said.has(name));
     return kept;
+  }
+
+  /** Whether the voice with this [id] reads a language whose stresses aren't written. */
+  isStressed(id: string): boolean {
+    return SPEAKERS.some((one) => one.id === id && isStressed(one));
+  }
+
+  private async namesOf(speaker: Speaker, texts: string[], correct: Correct): Promise<string[]> {
+    const stresses = isStressed(speaker) ? await this.stresses.known(texts) : [];
+    return texts.map((text, at) => nameOf(speaker, speaker.pieces(correct(text, stresses[at] ?? []))));
   }
 
   private async find(id: string): Promise<Speaker | undefined> {
@@ -148,7 +179,9 @@ export class VoicesService {
   }
 }
 
-const asWritten: Correct = (text) => text;
+const asWritten = correcting([]);
+
+const isStressed = ({ language }: Speaker): boolean => language === 'ru';
 
 const about = ({ id, name, language, about }: Speaker): ServerVoice => ({ id, name, language, about });
 

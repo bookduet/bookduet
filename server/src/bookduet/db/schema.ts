@@ -428,9 +428,19 @@ export const madeBooks = bookduet.table(
     texts: jsonb('texts').$type<string[][]>().notNull(),
     /** The app's own name for this text, whoever reads it. None from an app that knows of no corrections. */
     book: text('book'),
+    /** Whether somebody was asked about all its words with two readings. */
+    looked: boolean('looked').notNull().default(false),
   },
   (t) => [uniqueIndex('made_books_key').on(t.userId, t.key)],
 );
+
+/** How the words with two readings are said in a sentence. Only of sentences that have any. */
+export const stresses = bookduet.table('stresses', {
+  /** A digest of the sentence. */
+  sentence: text('sentence').primaryKey(),
+  /** Each word by where it begins. Null: nobody is sure. */
+  told: jsonb('told').$type<{ at: number; said: string | null; byReader?: true }[]>().notNull(),
+});
 
 /** Words that a reader wants to hear said otherwise. */
 export const corrections = bookduet.table(

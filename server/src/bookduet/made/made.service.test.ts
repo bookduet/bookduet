@@ -1,5 +1,6 @@
 import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 
+import type { Change } from '../stresses/words';
 import type { Correct } from '../voices/correcting';
 import type { Changed } from '../voices/corrections.service';
 import { CannotSay } from '../voices/engine';
@@ -45,9 +46,12 @@ function world() {
       if (one.state === 'Ready') one.state = then;
       return Promise.resolve();
     },
+    unlooked: () => Promise.resolve(structuredClone(rows.filter(({ state, looked }) => state === 'Ready' && !looked))),
+    looked: (id: number) => Promise.resolve(void (rows.find((each) => each.id === id)!.looked = true)),
     stop: (_: number, key: string) => Promise.resolve(void (rows.find((each) => each.key === key)!.state = 'Stopped')),
   };
   const said: string[] = [];
+  const asMeant = (text: string) => (stresses.told.get(text)?.length ? text.replace('two', 'TWO') : text);
   const voices = {
     isOn: true,
     known: ['arthur', 'anna'],
@@ -56,13 +60,14 @@ function world() {
     silent: [] as string[],
     answers: (id: string) => (voices.silent.includes(id) ? Promise.reject(new ServiceUnavailableException()) : Promise.resolve()),
     knows: (id: string) => voices.known.includes(id),
+    isStressed: (id: string) => id === 'anna',
     has: (id: string) => Promise.resolve(voices.isOn && voices.known.includes(id)),
-    kept: (_: string, texts: string[], correct: Correct) => Promise.resolve(texts.map((text) => said.includes(correct(text)))),
+    kept: (_: string, texts: string[], correct: Correct) => Promise.resolve(texts.map((text) => said.includes(asMeant(correct(text))))),
     many: 1,
     together: () => Promise.resolve(voices.many),
     asked: [] as [string, boolean][],
     say: (_: string, written: string, correct: Correct, ahead = false) => {
-      const text = correct(written);
+      const text = asMeant(correct(written));
       voices.asked.push([text, ahead]);
       const problem = voices.problem?.(text);
       if (problem) return Promise.reject(problem);
@@ -76,10 +81,28 @@ function world() {
     onChange: (listener: Changed) => void (corrections.listener = listener),
     of: (_: number, book: string | null) => Promise.resolve((text: string) => (book ? text.replace('two', 'second') : text)),
   };
-  const service = new MadeService(repository as unknown as MadeRepository, voices as never, chosen as never, corrections as never);
+  /** Whoever is asked finds a stress in every "two". */
+  const stresses = {
+    canAsk: false,
+    isSilent: false,
+    told: new Map<string, Change[]>(),
+    known: (texts: string[]) => Promise.resolve(texts.map((text) => stresses.told.get(text) ?? null)),
+    ask: vi.fn((text: string) => {
+      if (stresses.canAsk && !stresses.isSilent) stresses.told.set(text, text.endsWith('two') ? [{ at: 2, word: 'two', said: 'TWO' }] : []);
+      return Promise.resolve(stresses.told.get(text) ?? null);
+    }),
+  };
+  const service = new MadeService(
+    repository as unknown as MadeRepository,
+    voices as never,
+    chosen as never,
+    corrections as never,
+    null as never,
+    stresses as never,
+  );
   const night = vi.spyOn(service, 'isNight').mockReturnValue(false);
   const states = () => rows.map(({ state, chapters }) => [state, chapters[0].made]);
-  return { rows, repository, corrections, service, voices, chosen, said, night, states };
+  return { rows, repository, corrections, service, voices, chosen, said, night, states, stresses };
 }
 
 describe('MadeService', () => {
@@ -91,6 +114,76 @@ describe('MadeService', () => {
       ['Ready', 2],
       ['Ready', 2],
     ]);
+  });
+
+  it('asks about the words of a book before it is read, and never again', async () => {
+    const { service, stresses, said, rows } = world();
+    stresses.canAsk = true;
+    await service.everyMinute();
+    expect(stresses.ask.mock.calls).toEqual([['2 one'], ['2 two']]);
+    expect(said).toEqual(['1 one', '1 two', '2 one', '2 TWO']);
+    expect(rows.map(({ state, looked }) => [state, looked])).toEqual([
+      ['Ready', true],
+      ['Ready', true],
+    ]);
+  });
+
+  it('makes again what a judge says of a book that was read without one', async () => {
+    const { service, stresses, said, rows, states } = world();
+    await service.everyMinute();
+    said.length = 0;
+    Object.assign(stresses, { canAsk: true, isSilent: true });
+    await service.everyMinute();
+    expect([said, rows[1].looked]).toEqual([[], undefined]);
+
+    stresses.isSilent = false;
+    await service.everyMinute();
+    expect(said).toEqual(['2 TWO']);
+    expect(rows[1].looked).toBe(true);
+    expect(states()[1]).toEqual(['Ready', 2]);
+  });
+
+  it('makes again also what somebody else has asked about since', async () => {
+    const { service, stresses, said, rows } = world();
+    await service.everyMinute();
+    said.splice(0, 2);
+    stresses.canAsk = true;
+    for (const text of ['2 one', '2 two']) await stresses.ask(text);
+    stresses.ask.mockClear();
+    await service.everyMinute();
+    expect(stresses.ask).toHaveBeenCalledTimes(1);
+    expect(said).toEqual(['2 one', '2 two', '2 TWO']);
+    expect(rows[1].looked).toBe(true);
+  });
+
+  it('keeps nobody waiting while it asks about a word', async () => {
+    const { service, stresses, rows } = world();
+    rows[0].state = 'Ready';
+    let answer: (told: Change[]) => void = () => undefined;
+    stresses.canAsk = true;
+    stresses.ask.mockImplementationOnce(() => new Promise((done) => (answer = done)));
+    const making = service.everyMinute();
+    await vi.waitFor(() => expect(stresses.ask).toHaveBeenCalled());
+    await expect(service['alone'](() => Promise.resolve('my turn'))).resolves.toBe('my turn');
+    answer([]);
+    await making;
+    expect(rows[1].state).toBe('Ready');
+  });
+
+  it('leaves an old book for a new one, and comes back to it', async () => {
+    const { service, stresses, said, rows } = world();
+    await service.everyMinute();
+    said.length = 0;
+    stresses.canAsk = true;
+    const { ask } = stresses;
+    const asksWell = ask.getMockImplementation()!;
+    ask.mockImplementationOnce((text) => {
+      Object.assign(rows[0], { state: 'Waiting', chapters: [{ title: null, sentences: 2, made: 0 }] });
+      return asksWell(text);
+    });
+    await service.everyMinute();
+    expect(said).toEqual(['1 one', '1 two', '2 TWO']);
+    expect(rows[1].looked).toBe(true);
   });
 
   it('begins as many sentences as the engine reads at once, and counts them one after the other', async () => {

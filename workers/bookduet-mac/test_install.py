@@ -51,6 +51,17 @@ class InstallTest(unittest.TestCase):
                 self.assertNotEqual(self.run_it("allow", wrong).returncode, 0)
                 self.assertEqual(self.keys.read_text(), "ssh-ed25519 BBBB one\n")
 
+    def test_a_port_opens_the_language_model_too(self):
+        self.assertEqual(self.run_it("allow", "ssh-ed25519 AAAA", "11434").returncode, 0)
+        both = OURS.replace(":8090\"", ":8090\",permitopen=\"127.0.0.1:11434\"")
+        self.assertEqual(self.keys.read_text().splitlines(), [both.format("AAAA")])
+
+    def test_what_is_no_port_changes_nothing(self):
+        for wrong in ("*", '1",permitopen="*', "-1", "0", "65536"):
+            with self.subTest(wrong):
+                self.assertNotEqual(self.run_it("allow", "ssh-ed25519 AAAA", wrong).returncode, 0)
+                self.assertFalse(self.keys.exists())
+
     def test_removing_takes_only_our_key_away(self):
         self.had("ssh-ed25519 BBBB one\n")
         self.run_it("allow", "ssh-ed25519 AAAA")

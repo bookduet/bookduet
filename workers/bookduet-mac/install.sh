@@ -2,6 +2,7 @@
 # BookDuet's English voices on a Mac with an Apple chip: installs them, or a newer version of them.
 #   bash install.sh                       the voices, started now and whenever you log in
 #   bash install.sh allow '<public key>'  lets the server with this key reach the voices, and nothing else on this Mac
+#   bash install.sh allow '<public key>' <port>   and the language model that answers on this port of the Mac
 #   bash install.sh remove                takes all of it away again
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -28,10 +29,13 @@ write_keys() {
 
 allow() {
   [[ "$1" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+(\ .*)?$ ]] || fail "that is no public key: it begins with ssh-ed25519"
-  local kind key
+  # With a wrong one the whole key would be refused.
+  [[ -z "$2" || "$2" =~ ^[1-9][0-9]{0,4}$ && "$2" -le 65535 ]] || fail "that is no port: it is a number up to 65535"
+  local kind key model=""
+  if [ -n "$2" ]; then model=",permitopen=\"127.0.0.1:$2\""; fi
   read -r kind key _ <<< "$1"
-  write_keys "restrict,port-forwarding,permitopen=\"127.0.0.1:$port\",permitlisten=\"127.0.0.1:1\",command=\"/usr/bin/false\" $kind $key $name"
-  echo "The server with this key can reach the voices now."
+  write_keys "restrict,port-forwarding,permitopen=\"127.0.0.1:$port\"$model,permitlisten=\"127.0.0.1:1\",command=\"/usr/bin/false\" $kind $key $name"
+  echo "The server with this key can reach the voices now${2:+, and port $2}."
 }
 
 stop() {
@@ -104,7 +108,7 @@ END
 
 case "${1-}" in
   "") install ;;
-  allow) allow "${2-}" ;;
+  allow) allow "${2-}" "${3-}" ;;
   remove) remove ;;
-  *) fail "there is only: install.sh, install.sh allow '<public key>', install.sh remove" ;;
+  *) fail "there is only: install.sh, install.sh allow '<public key>' [port], install.sh remove" ;;
 esac

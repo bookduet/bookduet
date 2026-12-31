@@ -6,7 +6,7 @@
     "deleteOutDir": true,
     "builder": "swc",
     "typeCheck": true,
-    "assets": ["bookduet/db/migrations/**/*", "bookduet/voices/recordings/*"],
+    "assets": ["bookduet/db/migrations/**/*", "bookduet/voices/recordings/*", "bookduet/stresses/*.tsv"],
     "plugins": []
   }
 }

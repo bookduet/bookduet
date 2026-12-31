@@ -118,6 +118,21 @@ The voices start when you log in to the Mac, so after a restart somebody has to.
 
 With both a card and a Mac, add both files and say in `.env` which is asked first: `VOICES_GPU_URL=http://voices-gpu:8080,http://voices-mac:8090`. The other one is asked when the first can't.
 
+#### Russian stresses
+
+Some Russian words are said in two ways, as за́мок and замо́к. A language model on your network can choose by the meaning of the sentence. It takes a program that answers as OpenAI's API does and can answer without thinking first (`reasoning_effort`). We tried Qwen4 35B in Splash, which needs a computer with 32 GB of memory or more; there `STRESS_JUDGE_PRIORITY=background` lets others ask first. In `.env`:
+
+```
+STRESS_JUDGE_URL=http://192.168.1.30:11434
+STRESS_JUDGE_MODEL=the name of the model
+```
+
+It gets the sentences with such words, so use a computer of your own. For a model on the Mac with the voices, add its port to the key, `install.sh allow 'ssh-ed25519 AAAA...' 11434`, and write `STRESS_JUDGE_URL=http://voices-mac:8091`, and `STRESS_JUDGE_PORT` when the port isn't 11434.
+
+What the model is sure of is right from the start. For the rest, press "Words" beside a book on the page "Made with a voice": choose how a word is said, and the sentence is made again. Without a model the voice chooses every stress itself.
+
+#### The voices on the website
+
 On the server's website, Settings, AI voices, you can hear them, choose which ones the app offers, add more English ones, leave whole books to the night and say how much sound is kept.
 
 A chapter is made while you listen. To have all of a book made ahead, open "AI voice" from "Listen with" and choose "Make the whole book". It goes on without your phone, and can come to it on Wi-Fi. On the server's website, "Made with a voice" shows how far each book is, and lets you stop it or take its sound away. "Add a book" there, or "Make with a voice" on a book's own page, has any EPUB, FB2, AZW3 or MOBI of the library made; the app shows it as ready too, once it has the same file. "Listen" plays a book that is ready in the browser, which keeps its own place in it. "Only at night" means 1:00 to 7:00 by the server's clock: set `TZ` in `.env`.

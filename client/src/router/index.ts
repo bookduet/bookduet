@@ -696,6 +696,12 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/bookduet/made/MadePage.vue'),
         meta: { titleRow: true, title: () => t('bookduet.made.title') },
       },
+      {
+        path: '/made/:key/words',
+        name: 'bookduet-words',
+        component: () => import('@/bookduet/made/WordsPage.vue'),
+        meta: { titleRow: true, title: () => t('bookduet.made.check.title') },
+      },
       // A request opens as a drawer over the list rather than as its own page, but it keeps its
       // own URL: these are children so a hard load of /requests/:id renders the list underneath.
       {
