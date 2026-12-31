@@ -1,0 +1,48 @@
+# Better English voices from a Mac with an Apple chip in the same network. How to prepare it: "Give the server voices" in
+# docs/bookduet/GUIDE.md.
+#   docker compose -f docker-compose.yml -f docker-compose.voices.yml -f docker-compose.voices-mac.yml up -d
+# The voices have no password, so the Mac opens them to nobody. This is the server's way to them, through SSH.
+services:
+  app:
+    environment:
+      VOICES_GPU_URL: ${VOICES_GPU_URL:-http://voices-mac:8090}
+
+  voices-mac:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+        RUN apk add --no-cache openssh-client-default
+    restart: unless-stopped
+    init: true
+    command:
+      - ssh
+      - -NTL
+      - 0.0.0.0:8090:127.0.0.1:8090
+      - -oBatchMode=yes
+      - -oConnectTimeout=10
+      - -oExitOnForwardFailure=yes
+      - -oServerAliveInterval=15
+      - -oStrictHostKeyChecking=yes
+      - -oUserKnownHostsFile=/mac/known_hosts
+      - -oIdentitiesOnly=yes
+      - -i/mac/key
+      - ${VOICES_MAC:?the name and address you log in to the Mac with, as in me@192.168.1.20}
+    expose:
+      - "8090"
+    volumes:
+      # The server's key, and the Mac's own.
+      - ./voices-mac:/mac:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      # The key belongs to whoever made it.
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8090/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

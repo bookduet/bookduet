@@ -19,6 +19,9 @@ const NIGHT = [1, 7];
 /** So often may the engine be gone after the same sentence, before that sentence is to blame. */
 const MOST_FAILURES = 3;
 
+/** Whoever listens goes before it, where several sentences are read at once. */
+type Making = Row & { ahead: boolean };
+
 /** Reads whole books aloud ahead, one after the other, so that nobody waits for a sentence later. */
 @Injectable()
 export class MadeService implements OnModuleDestroy {
@@ -28,6 +31,9 @@ export class MadeService implements OnModuleDestroy {
   private closed = false;
   /** Of each voice, the last sentence after which its engine was gone. */
   private readonly failing = new Map<string, { sentence: string; times: number }>();
+
+  /** The sentences on their way before their turn. */
+  private readonly begun = new Set<Promise<void>>();
 
   /** Sound is made or thrown away, one at a time: else what was counted could be gone. */
   private turn: Promise<unknown> = Promise.resolve();
@@ -114,7 +120,11 @@ export class MadeService implements OnModuleDestroy {
   /** Its sound goes too. What is listened to again is made again. */
   async remove(userId: number, key: string): Promise<void> {
     const gone = await this.repository.remove(userId, key);
-    if (gone) await this.alone(async () => this.voices.forget(gone.voice, gone.texts.flat(), await this.corrections.of(userId, gone.book)));
+    if (!gone) return;
+    await this.alone(async () => {
+      await Promise.all(this.begun);
+      await this.voices.forget(gone.voice, gone.texts.flat(), await this.corrections.of(userId, gone.book));
+    });
   }
 
   /** Goes on with what waits: after a restart, at night, and when the engine is back. */
@@ -172,12 +182,16 @@ export class MadeService implements OnModuleDestroy {
     return this.isNight() || !(atNight || (await this.chosen.get()).onlyAtNight);
   }
 
-  private async make(book: Row): Promise<void> {
+  private async make(row: Row): Promise<void> {
+    const together = await this.voices.together(row.voice);
+    const book = { ...row, ahead: together > 1 };
     for (const [at, { sentences, made }] of book.chapters.entries()) {
       if (made >= sentences) continue;
       const text = await this.repository.textOf(book.id, at);
+      let begun = made;
       for (let done = made; done < text.length; done++) {
         if (this.closed) return;
+        if (together > 1) while (begun < Math.min(done + together, text.length)) this.begin(book, text[begun++]);
         const now = await this.alone(async () =>
           (await this.say(book, text[done])) ? this.repository.made(book.id, at, done + 1, book.book) : null,
         );
@@ -185,6 +199,18 @@ export class MadeService implements OnModuleDestroy {
       }
     }
     await this.repository.end(book.id);
+  }
+
+  /** Its sound is waiting, or on its way, when it is the turn of this [sentence]. What goes wrong here goes wrong then as well. */
+  private begin(book: Making, sentence: string): void {
+    const sound = this.spoken(book, sentence)
+      .catch(() => undefined)
+      .finally(() => this.begun.delete(sound));
+    this.begun.add(sound);
+  }
+
+  private async spoken({ voice, userId, book, ahead }: Making, sentence: string): Promise<void> {
+    await this.voices.say(voice, sentence, await this.corrections.of(userId, book), ahead);
   }
 
   /** An older app gave the book no [name]: what is corrected in this book alone isn't in its sound yet. */
@@ -217,17 +243,20 @@ export class MadeService implements OnModuleDestroy {
   }
 
   /** False when the voices are off, or there is no such voice any more: then the book stops. */
-  private async say(book: Row, sentence: string): Promise<boolean> {
+  private async say(book: Making, sentence: string, isAgain = false): Promise<boolean> {
     try {
-      await this.voices.say(book.voice, sentence, await this.corrections.of(book.userId, book.book));
+      await this.spoken(book, sentence);
     } catch (error) {
       if (error instanceof NotFoundException) {
         if (!this.voices.knows(book.voice)) await this.repository.stop(book.userId, book.key);
         return false;
       }
       // Throws when it is the engine that can say nothing any more.
-      if (error instanceof CannotSay) await this.voices.answers(book.voice);
-      else if (!(error instanceof ServiceUnavailableException && this.isToBlame(book.voice, sentence))) throw error;
+      if (error instanceof CannotSay) {
+        await this.voices.answers(book.voice);
+        // It may have failed for another one that was read with it.
+        if (!isAgain) return this.say(book, sentence, true);
+      } else if (!(error instanceof ServiceUnavailableException && this.isToBlame(book.voice, sentence))) throw error;
       // One sentence that the engine can't say mustn't keep the book, and all after it, waiting.
       this.logger.warn(`[bookduet.made] [skip] book=${book.id} - a sentence can't be said`);
     }

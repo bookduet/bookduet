@@ -81,7 +81,7 @@ Nothing is deleted or written over. The library must keep a folder for each book
 
 ### Give the server voices
 
-BookDuet's own server has six Russian and nine English voices, and seven better English ones for a server with a graphics card. Start it together with `docker-compose.voices.yml`:
+BookDuet's own server has six Russian and nine English voices, and seven better English ones that need a graphics card or a Mac. Start it together with `docker-compose.voices.yml`:
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.voices.yml up -d
@@ -90,6 +90,33 @@ docker compose -f docker-compose.yml -f docker-compose.voices.yml up -d
 The first start downloads 1 GB. The voices need 4.5 GB of memory and no graphics card, and no text leaves your server. The app sends it one sentence after another, so the voices also read books that are only on your phone.
 
 With an NVIDIA card and its [Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), add `-f docker-compose.voices-gpu.yml` before `up`. That downloads 5.2 GB more, and takes 7 GB of the card's memory while a voice reads.
+
+A Mac with an Apple chip in the same network can read them instead. It needs 10 GB of free memory while a voice reads, and 6 GB of disk. The server reaches it through SSH, with a key that opens the voices and nothing else:
+
+1. On the Mac, turn on System Settings, General, Sharing, Remote Login.
+
+2. On the server, in BookDuet's folder, make the key and note who the Mac is. Compare what the last line shows with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the Mac.
+
+   ```sh
+   mkdir voices-mac
+   ssh-keygen -t ed25519 -N '' -C '' -f voices-mac/key
+   ssh-keyscan -t ed25519 192.168.1.20 > voices-mac/known_hosts
+   ssh-keygen -lf voices-mac/known_hosts
+   ```
+
+3. On the Mac, in Terminal, with what is in `voices-mac/key.pub`:
+
+   ```sh
+   curl -L https://github.com/bookduet/bookduet/archive/refs/heads/main.tar.gz | tar -xz --strip-components 2 bookduet-main/workers/bookduet-mac
+   bash bookduet-mac/install.sh
+   bash bookduet-mac/install.sh allow 'ssh-ed25519 AAAA...'
+   ```
+
+4. In the server's `.env` say how to log in to the Mac, `VOICES_MAC=me@192.168.1.20`, and add `-f docker-compose.voices-mac.yml` before `up`.
+
+The voices start when you log in to the Mac, so after a restart somebody has to. They run only while it is awake. `install.sh` run again installs a newer version, and `install.sh remove` takes everything away.
+
+With both a card and a Mac, add both files and say in `.env` which is asked first: `VOICES_GPU_URL=http://voices-gpu:8080,http://voices-mac:8090`. The other one is asked when the first can't.
 
 On the server's website, Settings, AI voices, you can hear them, choose which ones the app offers, add more English ones, leave whole books to the night and say how much sound is kept.
 

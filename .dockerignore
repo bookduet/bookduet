@@ -16,3 +16,6 @@ docker/postgres/data
 
 # BookDuet: the Android app is not part of the server image
 /android
+
+# BookDuet: the server's key to a Mac
+/voices-mac

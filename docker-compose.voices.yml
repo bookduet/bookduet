@@ -1,11 +1,13 @@
 # BookDuet's voices: a program that reads books aloud for the server. It needs 4.5 GB of memory and no graphics card.
-# docker-compose.voices-gpu.yml adds better English ones, for a server that has one.
+# Better English ones need a graphics card, docker-compose.voices-gpu.yml, or a Mac, docker-compose.voices-mac.yml.
 #   docker compose -f docker-compose.yml -f docker-compose.voices.yml up -d
 # The first start downloads 1 GB of models from huggingface.co. After that nothing leaves the server.
 services:
   app:
     environment:
       VOICES_URL: http://voices:8080
+      # Where the better ones are, for example http://voices-gpu:8080,http://voices-mac:8090. The first that can is asked.
+      VOICES_GPU_URL: ${VOICES_GPU_URL:-}
 
   voices:
     # audio.cpp, Apache-2.0: https://github.com/0xShug0/audio.cpp

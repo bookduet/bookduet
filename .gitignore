@@ -49,5 +49,8 @@ koreader-plugin/bookorbit.koplugin/l10n/*.mo
 !/android/**/src/**/data/**
 !/android/reader-tests/package-lock.json
 
+# BookDuet: the server's key to a Mac that reads books aloud (docker-compose.voices-mac.yml)
+/voices-mac/
+
 # Python
 __pycache__/

@@ -18,6 +18,8 @@ part_docs() {
   python3 scripts/bookduet/check_docs.py
   python3 scripts/bookduet/check_structure.py
   python3 -m unittest discover -s scripts/bookduet -p 'test_*.py'
+  # Without test_reader.py, which needs a Mac and the model.
+  (cd workers/bookduet-mac && python3 -m unittest test_turns test_voices test_install)
   python3 docs/bookduet/screens/build.py --check
 }
 

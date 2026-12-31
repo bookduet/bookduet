@@ -55,7 +55,7 @@ The server stays at the root so upstream updates merge without moving files. Kee
   - Links to our guide, source, releases and Android app in the sidebar and the "Get Started" card. The link to support BookOrbit's developer moved to "About BookDuet".
   - The name in texts that BookOrbit's code holds, in user agents, mails, OPDS and the API's pages. The search `git grep "BookDuet" -- client server packages` finds them.
   - Still BookOrbit's: the KOReader plugin, the texts about it and about BookOrbit's own apps, and every name that a file, a device or another program reads.
-- `docker-compose.voices.yml` and `docker-compose.voices-gpu.yml`: ours, start the programs that read books aloud. `server/nest-cli.json` and `nest-cli.dev.json` copy our voices' recordings.
+- `docker-compose.voices.yml`, `docker-compose.voices-gpu.yml` and `docker-compose.voices-mac.yml`: ours, start the programs that read books aloud, or reach the one in `workers/bookduet-mac`, ours too. `server/nest-cli.json` and `nest-cli.dev.json` copy our voices' recordings.
 - `.github/README.md`: BookDuet's front page. GitHub shows it instead of the root `README.md`, which stays BookOrbit's so updates merge cleanly.
 
 Add every change here, with its date once released.

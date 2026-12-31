@@ -24,10 +24,10 @@ export const ONLY_ASKING = 0;
 /** The engine is there and fine, and doesn't manage this text. */
 export class CannotSay extends Error {}
 
-/** The models by the address of their engine: null when it is silent, for nobody knows them then. */
-export type Models = Record<string, Set<string> | null>;
+/** The models by the address of their engine, each with how many texts it reads at once. Null when the engine is silent, for nobody knows them then. */
+export type Models = Record<string, Map<string, number> | null>;
 
-/** audio.cpp, a program that runs next to the server and holds the models. A second one may run on a graphics card. */
+/** audio.cpp, a program that runs next to the server and holds the models. Others may run on a graphics card, or on a Mac our own that answers as it does. */
 @Injectable()
 export class Engine {
   private readonly around = new Map<string, Promise<Sound>>();
@@ -42,7 +42,7 @@ export class Engine {
   }
 
   get hasCard(): boolean {
-    return !!this.config.cardUrl;
+    return this.config.cardUrls.length > 0;
   }
 
   /** Throws when [speaker] can't be heard now: it says something that it surely can. */
@@ -57,11 +57,18 @@ export class Engine {
 
   /** What there is. Throws when the engine beside the server is silent. */
   async models(): Promise<Models> {
-    const { engineUrl, cardUrl } = this.config;
-    return {
-      ...(cardUrl ? { [cardUrl]: await this.modelsAt(cardUrl).catch(() => null) } : {}),
-      ...(engineUrl ? { [engineUrl]: await this.modelsAt(engineUrl) } : {}),
-    };
+    const { engineUrl, cardUrls } = this.config;
+    const cards = await Promise.all(cardUrls.map(async (url) => [url, await this.known(url)] as const));
+    return { ...Object.fromEntries(cards), ...(engineUrl ? { [engineUrl]: await this.modelsAt(engineUrl) } : {}) };
+  }
+
+  /** How many texts [speaker] reads in not much more time than one. */
+  async together({ request }: Speaker): Promise<number> {
+    for (const place of this.placesOf(request.model)) {
+      const many = (await this.known(place))?.get(request.model);
+      if (many) return many;
+    }
+    return 1;
   }
 
   /** Whether [speaker] can read here. The voices of a silent engine are not gone. */
@@ -69,11 +76,11 @@ export class Engine {
     return modelsOf(speaker).every((model) => this.placesOf(model).some((place) => models?.[place]?.has(model) ?? true));
   }
 
-  /** The same [seed] makes the same sound. */
-  async say(text: string, speaker: Speaker, seed: number): Promise<Sound> {
+  /** The same [seed] makes the same sound. What is made [ahead], for nobody who waits, lets others go first. */
+  async say(text: string, speaker: Speaker, seed: number, ahead = false): Promise<Sound> {
     const { request, recording } = speaker;
     const imitated = recording && needsCard(speaker) ? { voice_ref: await this.like(recording) } : {};
-    return this.speech(text, { ...request, ...imitated }, seed);
+    return this.speech(text, { ...request, ...imitated, ...(ahead ? { ahead } : {}) }, seed);
   }
 
   /** What [say] has [read], a whole sentence, as [speaker] says it. */
@@ -89,7 +96,7 @@ export class Engine {
     return partOf(whole, secondsOf(around) + PAUSE_MS / 1000, secondsOf(read));
   }
 
-  private async speech(input: string, request: Speaker['request'] & { voice_ref?: object }, seed: number): Promise<Sound> {
+  private async speech(input: string, request: Speaker['request'] & { voice_ref?: object; ahead?: boolean }, seed: number): Promise<Sound> {
     const body = { ...request, input, seed, response_format: 'wav' };
     return asSound(await this.firstOf(request.model, (place) => this.ask(place, 'v1/audio/speech', posted(body))));
   }
@@ -108,15 +115,18 @@ export class Engine {
 
   /** [TURNS] runs without a graphics card too, twenty times slower. */
   private placesOf(model: string): string[] {
-    const { engineUrl, cardUrl } = this.config;
-    const places = model === IMITATES ? [cardUrl] : model === TURNS ? [cardUrl, engineUrl] : [engineUrl];
-    return places.filter((place) => place !== undefined);
+    const { engineUrl, cardUrls } = this.config;
+    const beside = engineUrl ? [engineUrl] : [];
+    return model === IMITATES ? cardUrls : model === TURNS ? [...cardUrls, ...beside] : beside;
   }
 
   /** What the first place for [model] says to [question] that can. */
   private async firstOf<T>(model: string, question: (place: string) => Promise<T>): Promise<T> {
     let problem: unknown = new ServiceUnavailableException('What this voice needs runs nowhere beside the server');
-    for (const place of this.placesOf(model)) {
+    const places = this.placesOf(model);
+    for (const [at, place] of places.entries()) {
+      // The last one is asked in any case: then its answer says what is wrong.
+      if (at < places.length - 1 && !(await this.known(place))?.has(model)) continue;
       try {
         return await question(place);
       } catch (error) {
@@ -126,10 +136,15 @@ export class Engine {
     throw problem;
   }
 
-  private async modelsAt(place: string): Promise<Set<string>> {
+  /** Null when nobody answers there. */
+  private known(place: string): Promise<Map<string, number> | null> {
+    return this.modelsAt(place).catch(() => null);
+  }
+
+  private async modelsAt(place: string): Promise<Map<string, number>> {
     const answer = await this.ask(place, 'v1/models', { signal: AbortSignal.timeout(HEALTH_MS) });
-    const { data } = JSON.parse(answer.toString()) as { data: { id: string }[] };
-    return new Set(data.map(({ id }) => id));
+    const { data } = JSON.parse(answer.toString()) as { data: { id: string; together?: number }[] };
+    return new Map(data.map(({ id, together = 1 }) => [id, together]));
   }
 
   private async ask(url: string, path: string, init: RequestInit): Promise<Buffer> {

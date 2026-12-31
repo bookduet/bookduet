@@ -58,8 +58,12 @@ function world() {
     knows: (id: string) => voices.known.includes(id),
     has: (id: string) => Promise.resolve(voices.isOn && voices.known.includes(id)),
     kept: (_: string, texts: string[], correct: Correct) => Promise.resolve(texts.map((text) => said.includes(correct(text)))),
-    say: (_: string, written: string, correct: Correct) => {
+    many: 1,
+    together: () => Promise.resolve(voices.many),
+    asked: [] as [string, boolean][],
+    say: (_: string, written: string, correct: Correct, ahead = false) => {
       const text = correct(written);
+      voices.asked.push([text, ahead]);
       const problem = voices.problem?.(text);
       if (problem) return Promise.reject(problem);
       said.push(text);
@@ -87,6 +91,97 @@ describe('MadeService', () => {
       ['Ready', 2],
       ['Ready', 2],
     ]);
+  });
+
+  it('begins as many sentences as the engine reads at once, and counts them one after the other', async () => {
+    const { rows, repository, service, voices, states } = world();
+    const text = ['a', 'b', 'c', 'd', 'e'];
+    rows[0].chapters[0].sentences = text.length;
+    rows.pop();
+    repository.textOf = () => Promise.resolve(text);
+    voices.many = 3;
+    const begun: [string, () => void][] = [];
+    const kept = new Set<string>();
+    const making = new Map<string, Promise<Buffer>>();
+    voices.say = (_, sentence) => {
+      if (kept.has(sentence)) return Promise.resolve(Buffer.alloc(0));
+      const now = making.get(sentence) ?? new Promise<Buffer>((done) => begun.push([sentence, () => (kept.add(sentence), done(Buffer.alloc(0)))]));
+      making.set(sentence, now);
+      return now;
+    };
+    const names = () => begun.map(([sentence]) => sentence).join('');
+    const all = service.everyMinute();
+    await vi.waitFor(() => expect(names()).toBe('abc'));
+    begun[1][1]();
+    await new Promise((done) => setTimeout(done, 20));
+    expect([names(), states()[0]]).toEqual(['abc', ['Waiting', 0]]);
+    begun[0][1]();
+    await vi.waitFor(() => expect(names()).toBe('abcde'));
+    expect(states()[0]).toEqual(['Waiting', 2]);
+    for (const at of [2, 3, 4]) begun[at][1]();
+    await all;
+    expect(states()[0]).toEqual(['Ready', 5]);
+  });
+
+  it('leaves out only the sentence that cannot be said, also when several are begun at once', async () => {
+    const { service, voices, said, states } = world();
+    voices.many = 8;
+    voices.problem = (text) => (text === '1 one' ? new CannotSay('it goes on and on') : undefined);
+    await service.everyMinute();
+    expect(states()).toEqual([
+      ['Ready', 2],
+      ['Ready', 2],
+    ]);
+    expect(new Set(said)).toEqual(new Set(['1 two', '2 one', '2 two']));
+  });
+
+  it('leaves out nothing when all that is read at once fails for one of them', async () => {
+    const { service, voices, said, states } = world();
+    voices.many = 8;
+    // Both when they are begun, and the first at its turn.
+    let broken = 3;
+    voices.problem = () => (broken-- > 0 ? new CannotSay('out of memory') : undefined);
+    await service.everyMinute();
+    expect(states()).toEqual([
+      ['Ready', 2],
+      ['Ready', 2],
+    ]);
+    expect(new Set(said)).toEqual(new Set(['1 one', '1 two', '2 one', '2 two']));
+  });
+
+  it('throws the sound of a removed book away only when nothing of it is on its way any more', async () => {
+    const { rows, repository, service, voices } = world();
+    rows.pop();
+    voices.many = 2;
+    const [ends, happened]: [(() => void)[], string[]] = [[], []];
+    voices.say = (_, sentence) => new Promise((done) => ends.push(() => (happened.push(sentence), done(Buffer.alloc(0)))));
+    Object.assign(voices, { forget: () => Promise.resolve(happened.push('forgotten')) });
+    Object.assign(repository, {
+      remove: () => {
+        const [gone] = rows.splice(0);
+        return Promise.resolve({ ...gone, texts: [['1 one', '1 two']] });
+      },
+      made: () => Promise.resolve(null),
+    });
+    const making = service.everyMinute();
+    await vi.waitFor(() => expect(ends).toHaveLength(3));
+    const removing = service.remove(1, 'book1');
+    const [first, second, turn] = ends;
+    first();
+    turn();
+    await making;
+    second();
+    await removing;
+    expect(happened).toEqual(['1 one', '1 one', '1 two', 'forgotten']);
+  });
+
+  it('says that nobody waits for it, where several are read at once', async () => {
+    for (const many of [1, 8]) {
+      const { service, voices } = world();
+      voices.many = many;
+      await service.everyMinute();
+      expect(new Set(voices.asked.map(([, ahead]) => ahead))).toEqual(new Set([many > 1]));
+    }
   });
 
   it('goes on with other voices while one is silent, and with that one when it is back', async () => {

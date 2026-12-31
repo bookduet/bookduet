@@ -1,0 +1,11 @@
+[project]
+name = "bookduet-voices"
+version = "0"
+description = "BookDuet's English voices on a Mac with an Apple chip"
+requires-python = "==3.12.*"
+# reader.py reaches into this one, so another version has to be tried first: test_reader.py.
+dependencies = ["mlx-audio[tts]==0.6.13"]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]

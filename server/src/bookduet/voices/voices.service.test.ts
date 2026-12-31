@@ -22,10 +22,12 @@ function world() {
   const engine = {
     isSetUp: true,
     answers: vi.fn(() => Promise.resolve()),
-    models: () => (how.models ? Promise.resolve({ here: new Set(how.models), there: null }) : Promise.reject(new Error('silent'))),
+    models: () =>
+      how.models ? Promise.resolve({ here: new Map(how.models.map((id) => [id, 1])), there: null }) : Promise.reject(new Error('silent')),
     hasCard: false,
-    has: (speaker: Speaker, models: Models | null) => new Engine({ engineUrl: 'here', cardUrl: how.cardUrl }, null as never).has(speaker, models),
-    say: (text: string, _: unknown, seed: number) => {
+    has: (speaker: Speaker, models: Models | null) =>
+      new Engine({ engineUrl: 'here', cardUrls: how.cardUrl ? [how.cardUrl] : [] }, null as never).has(speaker, models),
+    say: (text: string, _: unknown, seed: number): Promise<Sound> => {
       asked.push({ text, seed });
       return Promise.resolve({ samples: tone(100), rate: 24_000 });
     },
@@ -117,6 +119,27 @@ describe('VoicesService', () => {
     expect(await service.kept('sam', ['Hello.'])).toEqual([false]);
     await service.say('sam', 'Hello.');
     expect(asked).toHaveLength(2);
+  });
+
+  it('lets nobody who listens wait for what is made ahead', async () => {
+    const { service, engine } = world();
+    const asked: [boolean, () => void][] = [];
+    const reads = (_: string, __: unknown, ___: number, ahead = false) =>
+      new Promise<Sound>((done) => asked.push([ahead, () => done({ samples: tone(100), rate: 24_000 })]));
+    Object.assign(engine, { say: reads });
+    const say = (ahead: boolean) => service.say('arthur', 'Good evening.', undefined, ahead);
+
+    const sounds = [say(true)];
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    const listeners = [say(false), say(false)];
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    sounds.push(say(true));
+    expect(asked.map(([ahead]) => ahead)).toEqual([true, false]);
+    asked[1][1]();
+    await Promise.all([...listeners, sounds[1]]);
+    expect(asked).toHaveLength(2);
+    asked[0][1]();
+    await sounds[0];
   });
 
   it('gives a whole sentence to the speaker at once, pauses and all', async () => {

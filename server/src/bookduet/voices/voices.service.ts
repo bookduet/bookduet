@@ -21,7 +21,7 @@ const SOUNDS_LIKE = 1;
 
 @Injectable()
 export class VoicesService {
-  private readonly making = new Map<string, Promise<Buffer>>();
+  private readonly making = new Map<string, { sound: Promise<Buffer>; ahead: boolean }>();
 
   constructor(
     private readonly engine: Engine,
@@ -69,9 +69,15 @@ export class VoicesService {
     return this.soundOf(speaker, speaker.sample);
   }
 
-  /** Also with a voice that is no longer offered: somebody is in the middle of a book with it. */
-  async say(id: string, text: string, correct: Correct = asWritten): Promise<Buffer> {
-    return this.soundOf(await this.speaker(id), correct(text));
+  /** How many sentences the voice with this [id] reads in not much more time than one. */
+  async together(id: string): Promise<number> {
+    const speaker = SPEAKERS.find((one) => one.id === id);
+    return speaker ? this.engine.together(speaker) : 1;
+  }
+
+  /** Also with a voice that is no longer offered: somebody is in the middle of a book with it. What is made [ahead], for nobody who waits, goes last where several are read at once. */
+  async say(id: string, text: string, correct: Correct = asWritten, ahead = false): Promise<Buffer> {
+    return this.soundOf(await this.speaker(id), correct(text), ahead);
   }
 
   /** How a word can be said, for the reader to choose from. */
@@ -112,21 +118,26 @@ export class VoicesService {
     return speaker;
   }
 
-  private async soundOf(speaker: Speaker, text: string): Promise<Buffer> {
+  private async soundOf(speaker: Speaker, text: string, ahead = false): Promise<Buffer> {
     const pieces = speaker.pieces(text);
     const name = nameOf(speaker, pieces);
     const kept = await this.said.find(name);
     if (kept) return kept;
-    const making = this.making.get(name) ?? this.make(speaker, pieces, name).finally(() => this.making.delete(name));
-    this.making.set(name, making);
-    return making;
+    const before = this.making.get(name);
+    if (before && (ahead || !before.ahead)) return before.sound;
+    const sound = this.make(speaker, pieces, name, ahead).finally(() => {
+      if (this.making.get(name)?.sound === sound) this.making.delete(name);
+    });
+    this.making.set(name, { sound, ahead });
+    // What is made ahead goes last there, but may be all but done.
+    return before ? Promise.any([before.sound, sound]).catch(() => sound) : sound;
   }
 
-  private async make(speaker: Speaker, pieces: Piece[], name: string): Promise<Buffer> {
+  private async make(speaker: Speaker, pieces: Piece[], name: string, ahead: boolean): Promise<Buffer> {
     const parts: Buffer[] = [];
     let { rate } = NOTHING_TO_SAY;
     for (const [at, { text, pause }] of pieces.entries()) {
-      const said = trimmed(await this.engine.say(text, speaker, 1234 + 2 * at));
+      const said = trimmed(await this.engine.say(text, speaker, 1234 + 2 * at, ahead));
       rate = said.rate;
       parts.push(said.samples, silence(pause, rate));
     }

@@ -5,7 +5,7 @@
 services:
   app:
     environment:
-      VOICES_GPU_URL: http://voices-gpu:8080
+      VOICES_GPU_URL: ${VOICES_GPU_URL:-http://voices-gpu:8080}
 
   voices-gpu:
     # audio.cpp, Apache-2.0: https://github.com/0xShug0/audio.cpp

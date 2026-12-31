@@ -105,7 +105,7 @@ describe('The voices in the settings', () => {
       { ...voice('sonya', 'Соня', 'ru', true), missing: 'model' },
     ]
     const page = await open()
-    expect(page.text()).toContain('About Edmund. It needs a graphics card in the server')
+    expect(page.text()).toContain('About Edmund. It needs a graphics card or a Mac')
     expect(page.text()).toContain('About Соня. It needs the newer docker-compose files of the voices')
     expect(page.text()).toContain('About Arthur. Used at first')
     expect(page.findAll('li').map((one) => one.get('p').text())).toEqual(['Arthur', 'Eleanor', 'Edmund', 'Анна', 'Соня'])
@@ -196,7 +196,7 @@ describe('The voices in the settings', () => {
     const page = await open()
     const release = hold()
     await press(page, 'Whole books only at night')
-    for (const name of ['Whole books only at night', 'Voices are made on this server', 'Offer Arthur'])
+    for (const name of ['Whole books only at night', 'This server reads books aloud', 'Offer Arthur'])
       expect(button(page, name)?.attributes('disabled')).toBeDefined()
     expect(page.get('select').attributes('disabled')).toBeDefined()
     await release()
@@ -217,11 +217,11 @@ describe('The voices in the settings', () => {
 
   it('turns the voices off as a whole', async () => {
     const page = await open()
-    await press(page, 'Voices are made on this server')
+    await press(page, 'This server reads books aloud')
     expect(sent.at(-1)?.isOn).toBe(false)
     expect(button(page, 'Offer Arthur')?.attributes('disabled')).toBeDefined()
     expect(button(page, 'Listen to Arthur')?.attributes('disabled')).toBeDefined()
-    expect(button(page, 'Voices are made on this server')?.attributes('disabled')).toBeUndefined()
+    expect(button(page, 'This server reads books aloud')?.attributes('disabled')).toBeUndefined()
   })
 
   it('leaves whole books to the night, and gives them more space', async () => {

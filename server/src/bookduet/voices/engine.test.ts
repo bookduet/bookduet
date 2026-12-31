@@ -20,7 +20,8 @@ describe('The engines of the voices', () => {
   const recordings = new Recordings({ ffmpegPath: ffmpeg.path } as never);
   /** As the service does it, for a sentence of one piece. */
   const whole = async (all: Engine, text: string) => all.given(await all.say(text, speaker('sonya'), 1234), speaker('sonya'));
-  const engine = (cardUrl?: string, engineUrl: string | undefined = beside.url) => new Engine({ engineUrl, cardUrl }, recordings);
+  const engine = (cards: string | string[] = [], engineUrl: string | undefined = beside.url) =>
+    new Engine({ engineUrl, cardUrls: [cards].flat() }, recordings);
 
   it('imitate a recording on the graphics card', async () => {
     const sound = await engine(card.url).say('Come in.', speaker('edmund'), 7);
@@ -36,7 +37,7 @@ describe('The engines of the voices', () => {
     ['beside the server', false],
     ['on the graphics card, when there is one', true],
   ])('give what one voice has read to another speaker %s', async (_, isOnCard) => {
-    const all = engine(isOnCard ? card.url : undefined);
+    const all = engine(isOnCard ? card.url : []);
     // Something longer was put before and after it. That is gone again, to the sample.
     expect((await whole(all, 'Входите')).samples.equals(ramp())).toBe(true);
     const [asked, around] = beside.asked;
@@ -94,6 +95,42 @@ describe('The engines of the voices', () => {
     card.how.cannotTurn = true;
     expect((await whole(engine(card.url), 'Входите')).samples.equals(ramp())).toBe(true);
     expect([card.turned, beside.turned]).toEqual([['miocodec'], ['miocodec']]);
+  });
+
+  it('ask the first place that has the model, and the next one when it is silent or fails', async () => {
+    const mac = await fakeEngine(['voxcpm2']);
+    try {
+      const both = engine([card.url, mac.url]);
+      await both.say('One.', speaker('edmund'), 1);
+      expect([card.asked.length, mac.asked.length]).toEqual([1, 0]);
+      await engine(['http://127.0.0.1:9', mac.url]).say('Two.', speaker('edmund'), 1);
+      card.how.isBroken = true;
+      await both.say('Three.', speaker('edmund'), 1);
+      card.how.models = ['miocodec'];
+      await both.say('Four.', speaker('edmund'), 1);
+      expect(mac.asked.map(({ input }) => input)).toEqual(['Two.', 'Three.', 'Four.']);
+      expect(card.asked).toHaveLength(2);
+      // The Mac has no model for other Russian speakers, and isn't asked.
+      await whole(engine(mac.url), 'Входите');
+      expect([mac.turned, beside.turned]).toEqual([[], ['miocodec']]);
+    } finally {
+      await mac.close();
+    }
+  });
+
+  it('say how many texts they read at once', async () => {
+    expect(await engine(card.url).together(speaker('edmund'))).toBe(1);
+    card.how.together = 8;
+    expect(await engine(card.url).together(speaker('edmund'))).toBe(8);
+    expect(await engine(card.url).together(speaker('arthur'))).toBe(1);
+    expect(await engine(['http://127.0.0.1:9', card.url]).together(speaker('edmund'))).toBe(8);
+    expect(await engine('http://127.0.0.1:9').together(speaker('edmund'))).toBe(1);
+  });
+
+  it('are told what nobody waits for', async () => {
+    await engine(card.url).say('Come in.', speaker('edmund'), 1);
+    await engine(card.url).say('Come in.', speaker('edmund'), 1, true);
+    expect(card.asked.map(({ ahead }) => ahead)).toEqual([undefined, true]);
   });
 
   it('refuse what they do not manage, and what is no sound', async () => {

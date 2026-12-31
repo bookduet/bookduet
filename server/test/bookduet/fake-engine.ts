@@ -13,6 +13,7 @@ export interface Asked {
   seed: number;
   reference_text?: string;
   voice_ref?: { data: string };
+  ahead?: boolean;
 }
 
 interface Turn {
@@ -28,6 +29,7 @@ export async function fakeEngine(models = ['kokoro', 'gigaedge', 'miocodec']) {
   const turned: string[] = [];
   const how: {
     models: string[];
+    /** So many texts at once, if it says so. */ together: number | null;
     /** With it, nothing else goes wrong. */ only: string | null;
     isBroken: boolean;
     isBusy: boolean;
@@ -37,6 +39,7 @@ export async function fakeEngine(models = ['kokoro', 'gigaedge', 'miocodec']) {
     waits: ((input: string) => Promise<void> | undefined) | null;
   } = {
     models,
+    together: null,
     only: null,
     isBroken: false,
     isBusy: false,
@@ -47,7 +50,8 @@ export async function fakeEngine(models = ['kokoro', 'gigaedge', 'miocodec']) {
   };
   const server = createServer((request, response) => {
     if (request.url === '/health') return void response.end('{"status":"ok"}');
-    if (request.url === '/v1/models') return void response.end(JSON.stringify({ data: how.models.map((id) => ({ id })) }));
+    if (request.url === '/v1/models')
+      return void response.end(JSON.stringify({ data: how.models.map((id) => ({ id, ...(how.together ? { together: how.together } : {}) })) }));
     const parts: Buffer[] = [];
     request.on('data', (part: Buffer) => parts.push(part));
     request.on('end', () => {
