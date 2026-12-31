@@ -15,6 +15,7 @@ import { useProviderLinkSettings } from '@/features/book/composables/useProvider
 const mocks = vi.hoisted(() => ({
   api: vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(),
   push: vi.fn<(to: unknown) => void>(),
+  toastError: vi.fn<(message: string) => void>(),
   hasPermission: vi.fn<(...args: unknown[]) => boolean>(),
   user: { value: { settings: { timezone: 'UTC' } as { timezone: string; cawpileRatings?: boolean } } },
 }))
@@ -30,6 +31,8 @@ vi.mock('vue-router', async (importOriginal) => {
 vi.mock('@/lib/api', () => ({
   api: mocks.api,
 }))
+
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: mocks.toastError } }))
 
 vi.mock('@/features/library/composables/useLibraries', () => ({
   useLibraries: () => ({
@@ -960,6 +963,43 @@ describe('DetailsTab cover surface', () => {
     await flushPromises()
 
     expect(wrapper.findComponent({ name: 'KoreaderResetHoldNotice' }).exists()).toBe(false)
+  })
+
+  it('marks a book as read from the overflow menu, without any permission', async () => {
+    mocks.hasPermission.mockReturnValue(false)
+    const readStatus = { status: 'read', source: 'manual', startedAt: null, finishedAt: null, updatedAt: '2026-07-09T12:00:00.000Z' }
+    const baseRoute = mocks.api.getMockImplementation()!
+    mocks.api.mockImplementation(async (input, init) => (String(input).endsWith('/books/12/status') ? response(readStatus) : baseRoute(input, init)))
+    const wrapper = mountDetails(makeBook())
+    await flushPromises()
+
+    await wrapper.get('[data-testid="detail-mark-read"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.api).toHaveBeenCalledWith(
+      '/api/v1/books/12/status',
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ status: 'read' }) }),
+    )
+    expect(wrapper.emitted('saved')).toEqual([[expect.objectContaining({ readStatus })]])
+    expect(wrapper.find('[data-testid="detail-mark-read"]').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label="More actions"]').exists()).toBe(false)
+  })
+
+  it('says so when a reading status could not be saved, and keeps the old one', async () => {
+    mocks.toastError.mockClear()
+    const baseRoute = mocks.api.getMockImplementation()!
+    mocks.api.mockImplementation(async (input, init) =>
+      String(input).endsWith('/books/12/status') ? ({ ok: false, status: 500, json: async () => ({}) } as Response) : baseRoute(input, init),
+    )
+    const wrapper = mountDetails(makeBook())
+    await flushPromises()
+
+    await wrapper.get('[data-testid="detail-mark-read"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.toastError).toHaveBeenCalledExactlyOnceWith("The reading status couldn't be saved. Try again in a moment.")
+    expect(wrapper.emitted('saved')).toBeUndefined()
+    expect(wrapper.find('[data-testid="detail-mark-read"]').exists()).toBe(true)
   })
 
   it('hides reset reading state when the user cannot edit metadata', async () => {

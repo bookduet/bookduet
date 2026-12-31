@@ -5,6 +5,7 @@ import { formatDate as formatLocaleDate, formatNumber } from '@/i18n/formatters'
 import { formatBytes as formatFileSize } from '@/lib/formatting'
 import { useRouter } from 'vue-router'
 import {
+  BookCheck,
   BookOpen,
   Check,
   ChevronDown,
@@ -850,7 +851,15 @@ async function handleSetReadStatus(status: ReadStatus) {
     refreshEditionProgress()
   } catch {
     localReadStatus.value = prev
+    toast.error(t('bookduet.book.statusNotSaved'))
   }
+}
+
+const canMarkRead = computed(() => localReadStatus.value !== 'read')
+
+function handleMarkReadFromMenu() {
+  moreMenuOpen.value = false
+  void handleSetReadStatus('read')
 }
 
 /** Saves the reading dates edited on the Your reading card; only the dates that changed are sent. */
@@ -1666,7 +1675,7 @@ watch(
               <Send class="size-3.5" />
             </button>
             <Popover
-              v-if="canManageReadingState || canEditMetadata || canMergeBook || canLinkBook || canUnlinkBook || canDeleteBook"
+              v-if="canMarkRead || canManageReadingState || canEditMetadata || canMergeBook || canLinkBook || canUnlinkBook || canDeleteBook"
               v-model:open="moreMenuOpen"
             >
               <PopoverTrigger as-child>
@@ -1678,6 +1687,15 @@ watch(
                 </button>
               </PopoverTrigger>
               <PopoverContent class="w-max min-w-44 max-w-[min(18rem,calc(100vw-2rem))] p-1" align="end">
+                <button
+                  v-if="canMarkRead"
+                  class="flex w-full items-center gap-2 px-2 py-1.5 text-start rounded-xs text-sm text-foreground hover:bg-muted transition-colors"
+                  data-testid="detail-mark-read"
+                  @click="handleMarkReadFromMenu"
+                >
+                  <BookCheck class="size-3.5 shrink-0" aria-hidden="true" />
+                  {{ t('bookduet.book.markRead') }}
+                </button>
                 <button
                   v-if="canManageReadingState"
                   class="flex w-full items-center gap-2 px-2 py-1.5 text-start rounded-xs text-sm text-foreground hover:bg-muted transition-colors"

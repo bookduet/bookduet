@@ -282,6 +282,10 @@
     "progress": "{done} of {all}, about {count, plural, one {# day} other {# days}} left",
     "allDone": "All {all} are looked up"
   },
+  "book": {
+    "markRead": "Mark as read",
+    "statusNotSaved": "The reading status couldn't be saved. Try again in a moment."
+  },
   "readersScore": "Readers' score",
   "find": {
     "label": "Title or author",
