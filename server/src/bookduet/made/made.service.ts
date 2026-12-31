@@ -6,7 +6,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { LibraryTexts } from '../texts/library-texts.service';
 import { having } from '../voices/correcting';
 import { CorrectionsService } from '../voices/corrections.service';
-import { CannotSay, NotNow } from '../voices/engine';
+import { CannotSay } from '../voices/engine';
 import { VoicesService } from '../voices/voices.service';
 import { VoicesSettings } from '../voices/voices.settings';
 import type { AddDto, MakeDto } from './made.dto';
@@ -26,7 +26,8 @@ export class MadeService implements OnModuleDestroy {
   private making: number | null = null;
   private busy = false;
   private closed = false;
-  private failing = { sentence: '', times: 0 };
+  /** Of each voice, the last sentence after which its engine was gone. */
+  private readonly failing = new Map<string, { sentence: string; times: number }>();
 
   /** Sound is made or thrown away, one at a time: else what was counted could be gone. */
   private turn: Promise<unknown> = Promise.resolve();
@@ -124,7 +125,8 @@ export class MadeService implements OnModuleDestroy {
     try {
       const silent: string[] = [];
       for (let book = await this.next(); book; book = await this.next(null, silent)) {
-        if (!(await this.isMade(book))) silent.push(book.voice);
+        if (await this.isMade(book)) silent.length = 0;
+        else silent.push(book.voice);
       }
     } catch (error) {
       // Not its message: it may have a sentence of the book in it.
@@ -147,6 +149,7 @@ export class MadeService implements OnModuleDestroy {
 
   /** False when its voice is silent. Then it waits, and books for other voices don't. */
   private async isMade(book: Row): Promise<boolean> {
+    this.making = book.id;
     try {
       await this.voices.answers(book.voice);
       await this.make(book);
@@ -170,7 +173,6 @@ export class MadeService implements OnModuleDestroy {
   }
 
   private async make(book: Row): Promise<void> {
-    this.making = book.id;
     for (const [at, { sentences, made }] of book.chapters.entries()) {
       if (made >= sentences) continue;
       const text = await this.repository.textOf(book.id, at);
@@ -223,7 +225,9 @@ export class MadeService implements OnModuleDestroy {
         if (!this.voices.knows(book.voice)) await this.repository.stop(book.userId, book.key);
         return false;
       }
-      if (!(error instanceof CannotSay || (isGone(error) && this.isToBlame(sentence)))) throw error;
+      // Throws when it is the engine that can say nothing any more.
+      if (error instanceof CannotSay) await this.voices.answers(book.voice);
+      else if (!(error instanceof ServiceUnavailableException && this.isToBlame(book.voice, sentence))) throw error;
       // One sentence that the engine can't say mustn't keep the book, and all after it, waiting.
       this.logger.warn(`[bookduet.made] [skip] book=${book.id} - a sentence can't be said`);
     }
@@ -231,9 +235,11 @@ export class MadeService implements OnModuleDestroy {
   }
 
   /** The engine was there a moment ago. Has it gone after this [sentence] again and again? */
-  private isToBlame(sentence: string): boolean {
-    this.failing = { sentence, times: this.failing.sentence === sentence ? this.failing.times + 1 : 1 };
-    return this.failing.times >= MOST_FAILURES;
+  private isToBlame(voice: string, sentence: string): boolean {
+    const before = this.failing.get(voice);
+    const times = before?.sentence === sentence ? before.times + 1 : 1;
+    this.failing.set(voice, { sentence, times });
+    return times >= MOST_FAILURES;
   }
 
   private alone<T>(what: () => Promise<T>): Promise<T> {
@@ -242,8 +248,6 @@ export class MadeService implements OnModuleDestroy {
     return done;
   }
 }
-
-const isGone = (error: unknown): boolean => error instanceof ServiceUnavailableException && !(error instanceof NotNow);
 
 /** Postgres keeps no text with this character in it. */
 const clean = (text: string) => text.replaceAll('\0', ' ');

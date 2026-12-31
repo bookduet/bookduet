@@ -1,9 +1,10 @@
 import ffmpeg from '@ffmpeg-installer/ffmpeg';
+import { ServiceUnavailableException } from '@nestjs/common';
 
 import { fakeEngine } from '../../../test/bookduet/fake-engine';
 import { ramp } from '../../../test/bookduet/wav';
 import { SPEAKERS } from './catalogue';
-import { CannotSay, Engine, NotNow } from './engine';
+import { CannotSay, Engine } from './engine';
 import { Recordings } from './recordings';
 
 const speaker = (id: string) => SPEAKERS.find((one) => one.id === id)!;
@@ -76,14 +77,23 @@ describe('The engines of the voices', () => {
     await expect(engine(card.url, 'http://127.0.0.1:9').models()).rejects.toThrow('do not answer');
   });
 
-  it('answer for a voice when all that it needs is there', async () => {
+  it('answer for a voice when it can say something', async () => {
     const all = engine('http://127.0.0.1:9');
-    await expect(all.answers(speaker('anna'))).resolves.toBeUndefined();
-    await expect(all.answers(speaker('sonya'))).resolves.toBeUndefined();
-    await expect(all.answers(speaker('edmund'))).rejects.toThrow('do not answer');
-    await expect(engine().answers(speaker('edmund'))).rejects.toThrow('nowhere');
-    beside.how.models = ['kokoro', 'gigaedge'];
-    await expect(engine().answers(speaker('sonya'))).rejects.toThrow('nowhere');
+    for (const id of ['arthur', 'anna', 'sonya']) await expect(all.answers(speaker(id))).resolves.toBeUndefined();
+    await expect(all.answers(speaker('edmund'))).rejects.toThrow(ServiceUnavailableException);
+    await expect(engine().answers(speaker('edmund'))).rejects.toThrow(ServiceUnavailableException);
+    await expect(engine(card.url).answers(speaker('edmund'))).resolves.toBeUndefined();
+    // Its card is gone: it still names its models, and says nothing.
+    card.how.isBroken = true;
+    await expect(engine(card.url).answers(speaker('edmund'))).rejects.toThrow(ServiceUnavailableException);
+    beside.how.cannotTurn = true;
+    await expect(engine().answers(speaker('sonya'))).rejects.toThrow(ServiceUnavailableException);
+  });
+
+  it('turn to the processor when the graphics card fails', async () => {
+    card.how.cannotTurn = true;
+    expect((await whole(engine(card.url), 'Входите')).samples.equals(ramp())).toBe(true);
+    expect([card.turned, beside.turned]).toEqual([['miocodec'], ['miocodec']]);
   });
 
   it('refuse what they do not manage, and what is no sound', async () => {
@@ -94,9 +104,9 @@ describe('The engines of the voices', () => {
     await expect(all.say('Hello.', speaker('arthur'), 1)).rejects.toThrow('something else than sound');
   });
 
-  it('are only busy when they say so: the sentence is not to blame', async () => {
+  it('are only busy when they say so', async () => {
     beside.how.isBusy = true;
-    await expect(engine().say('Hello.', speaker('arthur'), 1)).rejects.toThrow(NotNow);
+    await expect(engine().say('Hello.', speaker('arthur'), 1)).rejects.toThrow('busy');
   });
 
   it('are asked again for what is said around it when that went wrong', async () => {

@@ -21,6 +21,8 @@ describe('What VoxCPM2 is given to say', () => {
     ['The (un)known man.', 'The unknown man.'],
     ['He left [12].', 'He left.'],
     ['He left (at last)—and slept.', 'He left, at last—and slept.'],
+    ['He came (late)-and left.', 'He came, late-and left.'],
+    ['One (two (three)) four.', 'One, two, three, four.'],
     ['He left (at last)...', 'He left, at last...'],
     ['Nothing to change here.', 'Nothing to change here.'],
   ])('has no brackets, for it is silent on what is in them: %s', (text, spoken) => {

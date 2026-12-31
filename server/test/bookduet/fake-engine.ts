@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { ONLY_ASKING } from '../../src/bookduet/voices/engine';
 import { soundIn } from '../../src/bookduet/voices/sound';
 import { ramp, tone, wavOf } from './wav';
 
@@ -21,11 +22,13 @@ interface Turn {
 
 /** audio.cpp as the server sees it: it says every text in half a second. */
 export async function fakeEngine(models = ['kokoro', 'gigaedge', 'miocodec']) {
+  /** What somebody wants to hear. */
   const asked: Asked[] = [];
   /** What was given to another speaker. It comes back as it was. */
   const turned: string[] = [];
   const how: {
     models: string[];
+    /** With it, nothing else goes wrong. */ only: string | null;
     isBroken: boolean;
     isBusy: boolean;
     cannotTurn: boolean;
@@ -34,6 +37,7 @@ export async function fakeEngine(models = ['kokoro', 'gigaedge', 'miocodec']) {
     waits: ((input: string) => Promise<void> | undefined) | null;
   } = {
     models,
+    only: null,
     isBroken: false,
     isBusy: false,
     cannotTurn: false,
@@ -58,9 +62,10 @@ export async function fakeEngine(models = ['kokoro', 'gigaedge', 'miocodec']) {
       else response.end(JSON.stringify({ audio: wavOf(samples, rate).toString('base64') }));
     };
     const answer = async (what: Asked) => {
-      asked.push(what);
+      if (what.seed !== ONLY_ASKING) asked.push(what);
       await how.waits?.(what.input);
       if (what.input === how.crashesOn) return void response.destroy();
+      if (how.only && what.input !== how.only) return void response.end(wavOf(tone(500)));
       if (how.isBusy) response.writeHead(503).end('{"error":{"message":"server_busy"}}');
       else if (how.isBroken) response.writeHead(500).end('{"error":{"message":"unknown voice"}}');
       else if (how.isMute) response.end();

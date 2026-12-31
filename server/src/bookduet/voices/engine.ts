@@ -18,11 +18,11 @@ const TURNS = 'miocodec';
 const AROUND = 'Дверь была открыта, и в передней горел свет';
 const PAUSE_MS = 300;
 
+/** The seed when nobody listens. */
+export const ONLY_ASKING = 0;
+
 /** The engine is there and fine, and doesn't manage this text. */
 export class CannotSay extends Error {}
-
-/** The engine is there, and busy or without the memory for the model. The text is not to blame. */
-export class NotNow extends ServiceUnavailableException {}
 
 /** The models by the address of their engine: null when it is silent, for nobody knows them then. */
 export type Models = Record<string, Set<string> | null>;
@@ -45,12 +45,14 @@ export class Engine {
     return !!this.config.cardUrl;
   }
 
-  /** Throws when [speaker] can't be heard now. */
+  /** Throws when [speaker] can't be heard now: it says something that it surely can. */
   async answers(speaker: Speaker): Promise<void> {
-    for (const model of modelsOf(speaker))
-      await this.firstOf(model, async (place) => {
-        if (!(await this.modelsAt(place)).has(model)) throw nowhere();
-      });
+    const [{ text }] = speaker.pieces(speaker.sample);
+    try {
+      await this.given(await this.say(text, speaker, ONLY_ASKING), speaker);
+    } catch (cause) {
+      throw new ServiceUnavailableException('This voice can say nothing now', { cause });
+    }
   }
 
   /** What there is. Throws when the engine beside the server is silent. */
@@ -111,14 +113,13 @@ export class Engine {
     return places.filter((place) => place !== undefined);
   }
 
-  /** What the first place that is there for [model] says to [question]. */
+  /** What the first place for [model] says to [question] that can. */
   private async firstOf<T>(model: string, question: (place: string) => Promise<T>): Promise<T> {
-    let problem = nowhere();
+    let problem: unknown = new ServiceUnavailableException('What this voice needs runs nowhere beside the server');
     for (const place of this.placesOf(model)) {
       try {
         return await question(place);
       } catch (error) {
-        if (!(error instanceof ServiceUnavailableException)) throw error;
         problem = error;
       }
     }
@@ -140,18 +141,15 @@ export class Engine {
     } catch (cause) {
       throw new ServiceUnavailableException('The voices of the server do not answer', { cause });
     }
-    if (answer.ok) return body;
-    const problem = `The engine of the voices answered ${answer.status}: ${body.toString().slice(0, 500)}`;
-    if (answer.status === 503 || /memory|allocat/i.test(problem)) throw new NotNow(problem);
-    throw new CannotSay(problem);
+    if (answer.status === 503) throw new ServiceUnavailableException('The voices of the server are busy');
+    if (!answer.ok) throw new CannotSay(`The engine of the voices answered ${answer.status}: ${body.toString().slice(0, 500)}`);
+    return body;
   }
 }
 
 export const needsCard = ({ request }: Speaker): boolean => request.model === IMITATES;
 
 const modelsOf = (speaker: Speaker): string[] => [speaker.request.model, ...(speaker.recording && !needsCard(speaker) ? [TURNS] : [])];
-
-const nowhere = () => new ServiceUnavailableException('What this voice needs runs nowhere beside the server');
 
 const posted = (body: object): RequestInit => ({
   method: 'POST',

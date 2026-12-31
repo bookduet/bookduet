@@ -22,12 +22,12 @@ function unbracketed(text: string): string {
     .replace(/(^|\s)\((\p{L}{1,4})\)(?=\p{L})/gu, '$1$2')
     .replace(/(\s*)[([{]\s*/g, (_, space: string, at: number, all: string) => {
       const before = all.slice(0, at);
-      if (!before || (!space && /([“‘«—–]|(^|\s)["'])$/.test(before))) return '';
+      if (!before || (!space && /([“‘«—–-]|(^|\s)["'])$/.test(before))) return '';
       return /[.,;:!?…—–]$/.test(before) ? ' ' : ', ';
     })
-    .replace(/([.,;:!?…]?)\s*[)\]}](\.{3}|[.,;:!?…]?)(\s*)/g, (found, inside: string, after: string, space: string, at: number, all: string) => {
+    .replace(/([.,;:!?…]?)\s*[)\]}]+(\.{3}|[.,;:!?…]?)(\s*)/g, (found, inside: string, after: string, space: string, at: number, all: string) => {
       const rest = all.slice(at + found.length);
-      const isLast = !rest || (!space && /^[”’"'»—–]/.test(rest));
+      const isLast = !rest || (!space && /^[”’"'»—–-]/.test(rest));
       return (/[.!?…]/.test(inside) ? inside : after || inside || (isLast ? '' : ',')) + (isLast ? '' : ' ');
     })
     .trim();

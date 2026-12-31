@@ -43,7 +43,7 @@ describe('Books that are read aloud ahead', () => {
 
   beforeEach(() => {
     config.engineUrl = engine.url;
-    Object.assign(engine.how, { isBroken: false, isMute: false, crashesOn: null, waits: null });
+    Object.assign(engine.how, { only: null, isBroken: false, isMute: false, crashesOn: null, waits: null });
     engine.asked.length = 0;
     vi.spyOn(service, 'isNight').mockImplementation(() => now === NIGHT);
     now = NOON;
@@ -288,6 +288,9 @@ describe('Books that are read aloud ahead', () => {
     config.engineUrl = engine.url;
     engine.how.isBroken = true;
     await service.everyMinute();
+    expect(await states()).toEqual([['a', 'Waiting', [0]]]);
+    engine.how.only = 'Hello?';
+    await service.everyMinute();
     expect(await states()).toEqual([['a', 'Ready', [2]]]);
   });
 
@@ -307,7 +310,7 @@ describe('Books that are read aloud ahead', () => {
   });
 
   it('go on without a sentence that the engine answers with nothing', async () => {
-    engine.how.isMute = true;
+    Object.assign(engine.how, { isMute: true, only: 'Silence.' });
     await ask('a', book(['Silence.']));
     await settled();
     await service.everyMinute();

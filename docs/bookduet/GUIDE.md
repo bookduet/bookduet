@@ -87,7 +87,7 @@ BookDuet's own server has six Russian and nine English voices, and seven better 
 docker compose -f docker-compose.yml -f docker-compose.voices.yml up -d
 ```
 
-The first start downloads 1 GB. The voices need 3.5 GB of memory and no graphics card, and no text leaves your server. The app sends it one sentence after another, so the voices also read books that are only on your phone.
+The first start downloads 1 GB. The voices need 4.5 GB of memory and no graphics card, and no text leaves your server. The app sends it one sentence after another, so the voices also read books that are only on your phone.
 
 With an NVIDIA card and its [Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), add `-f docker-compose.voices-gpu.yml` before `up`. That downloads 5.2 GB more, and takes 7 GB of the card's memory while a voice reads.
 

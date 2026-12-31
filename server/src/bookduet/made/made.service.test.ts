@@ -2,7 +2,7 @@ import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 
 import type { Correct } from '../voices/correcting';
 import type { Changed } from '../voices/corrections.service';
-import { CannotSay, NotNow } from '../voices/engine';
+import { CannotSay } from '../voices/engine';
 import type { MadeRepository, New, Row } from './made.repository';
 import { MadeService } from './made.service';
 
@@ -102,17 +102,43 @@ describe('MadeService', () => {
     expect(states()[0]).toEqual(['Ready', 2]);
   });
 
-  it('leaves nothing out of a book while its engine has no room for the model, and goes on with other voices', async () => {
+  it('leaves nothing out of a book when it is the engine that fails, whatever it says', async () => {
     const { service, voices, said, states } = world();
-    voices.problem = (text) => (text.startsWith('1') ? new NotNow('no memory') : undefined);
+    voices.problem = (text) => {
+      if (text.startsWith('2')) return undefined;
+      voices.silent = ['arthur'];
+      return new CannotSay('graph execution failed');
+    };
     for (let minute = 0; minute < 5; minute++) await service.everyMinute();
     expect(states()).toEqual([
       ['Waiting', 0],
       ['Ready', 2],
     ]);
-    voices.problem = null;
+    [voices.problem, voices.silent] = [null, []];
     await service.everyMinute();
     expect(said).toEqual(['2 one', '2 two', '1 one', '1 two']);
+  });
+
+  it('asks a silent voice again after each book of another', async () => {
+    const { service, rows, voices, said } = world();
+    rows.push({ ...structuredClone(rows[1]), id: 3, key: 'book3' });
+    voices.silent = ['arthur'];
+    voices.problem = (text) => {
+      if (text === '2 two') voices.silent = [];
+      return undefined;
+    };
+    await service.everyMinute();
+    expect(said).toEqual(['2 one', '2 two', '1 one', '1 two', '3 one', '3 two']);
+  });
+
+  it('finds the sentences that no engine gets past in two books at once', async () => {
+    const { service, voices, states } = world();
+    voices.problem = (text) => (text.endsWith('one') ? new ServiceUnavailableException() : undefined);
+    for (let minute = 0; minute < 3; minute++) await service.everyMinute();
+    expect(states()).toEqual([
+      ['Ready', 2],
+      ['Ready', 2],
+    ]);
   });
 
   it('keeps a book waiting when the voices were off for that one sentence only', async () => {
@@ -182,7 +208,7 @@ describe('MadeService', () => {
     expect((await service.list(1)).books.map(({ atNight }) => atNight)).toEqual([false, false]);
     rows[0].chapters[0].made = 1;
     voices.problem = null;
-    await service['make'](rows[0]);
+    await service['isMade'](rows[0]);
     expect(during).toEqual([false, true]);
   });
 
