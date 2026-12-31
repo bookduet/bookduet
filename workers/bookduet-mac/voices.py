@@ -27,6 +27,11 @@ class Refused(Exception):
         self.status = status
 
 
+class Server(ThreadingHTTPServer):
+    # A Mac turns away whoever comes when so many wait at the door already. The usual 5 are too few for a book.
+    request_queue_size = 128
+
+
 def serve(turns: Turns, host: str, port: int) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -82,7 +87,7 @@ def serve(turns: Turns, host: str, port: int) -> ThreadingHTTPServer:
         def log_message(self, *_) -> None:
             pass
 
-    return ThreadingHTTPServer((host, port), Handler)
+    return Server((host, port), Handler)
 
 
 def asked(body: bytes) -> tuple[str, bytes, str, int, bool]:

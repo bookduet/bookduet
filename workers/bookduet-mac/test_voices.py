@@ -1,5 +1,6 @@
 import base64
 import json
+import socket
 import threading
 import unittest
 from http.client import HTTPConnection
@@ -71,6 +72,13 @@ class VoicesTest(unittest.TestCase):
             with self.assertLogs("voices", "WARNING") as log:
                 self.assertEqual(self.ask("/v1/audio/speech", self.speech())[0], status)
             self.assertNotIn("Come in", " ".join(log.output))
+
+    def test_keeps_all_who_come_at_once_waiting_and_turns_nobody_away(self):
+        server = voices.serve(self.turns, "127.0.0.1", 0)
+        self.addCleanup(server.server_close)
+        # Nobody opens the door yet.
+        for _ in range(40):
+            self.addCleanup(socket.create_connection(server.server_address, timeout=0.5).close)
 
 
 if __name__ == "__main__":
