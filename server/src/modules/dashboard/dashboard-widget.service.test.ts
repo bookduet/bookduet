@@ -556,7 +556,8 @@ describe('DashboardWidgetService', () => {
 
       const result = await service.getYearProjection(makeUser());
       expect(result.projectedBooks).toBeGreaterThanOrEqual(10);
-      expect(result.daysRemaining).toBeGreaterThan(0);
+      // None on the last day of the year.
+      expect(result.daysRemaining).toBeGreaterThanOrEqual(0);
     });
   });
 
