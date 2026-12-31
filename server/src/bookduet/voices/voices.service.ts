@@ -7,14 +7,14 @@ import type { ServerVoice, VoiceSettings, VoiceSettingsUpdate } from '@bookorbit
 import { audioToolsConfig } from '../../config/config';
 import { SPEAKERS, type Speaker } from './catalogue';
 import { type Correct, readingsOf } from './correcting';
-import { Engine } from './engine';
+import { Engine, needsCard } from './engine';
 import type { Piece } from './piece';
 import { Said } from './said';
-import { packed, silence, trimmed } from './sound';
+import { packed, silence, type Sound, trimmed } from './sound';
 import { VoicesSettings } from './voices.settings';
 
 /** Where the text has a line of stars, or nothing to say. */
-const NOTHING_TO_SAY = 500;
+const NOTHING_TO_SAY: Sound = { samples: silence(500, 24_000), rate: 24_000 };
 
 /** Raise it when the same pieces are to sound otherwise: another model, another way to trim or to pack them. */
 const SOUNDS_LIKE = 1;
@@ -33,14 +33,18 @@ export class VoicesService {
   /** None when the server has no engine, or its owner wants none. An engine that is silent is a problem to tell the reader about. */
   async list(): Promise<{ voices: ServerVoice[]; learns: true }> {
     if (!(await this.areOn())) return { voices: [], learns: true };
-    await this.answers();
+    const models = await this.engine.models();
     const { voices } = await this.chosen.get();
-    return { voices: SPEAKERS.filter(({ id }) => voices.includes(id)).map(about), learns: true };
+    return { voices: SPEAKERS.filter((one) => voices.includes(one.id) && this.engine.has(one, models)).map(about), learns: true };
   }
 
   async settings(): Promise<VoiceSettings> {
     const { voices, ...chosen } = await this.chosen.get();
-    const all = SPEAKERS.map((one) => ({ ...about(one), isUsual: one.isUsual, isOffered: voices.includes(one.id) }));
+    const models = this.engine.isSetUp ? await this.engine.models().catch(() => null) : null;
+    const all = SPEAKERS.map((one) => ({
+      ...{ ...about(one), isUsual: one.isUsual, isOffered: voices.includes(one.id) },
+      ...(this.engine.has(one, models) ? {} : { missing: needsCard(one) ? ('card' as const) : ('model' as const) }),
+    }));
     return { ...chosen, isSetUp: this.engine.isSetUp, usedBytes: await this.said.usedBytes(), voices: all };
   }
 
@@ -53,10 +57,11 @@ export class VoicesService {
     return this.engine.isSetUp && (await this.chosen.get()).isOn;
   }
 
-  /** Throws when nothing can be said now. */
-  async answers(): Promise<void> {
+  /** Throws when the voice with this [id] can say nothing now. */
+  async answers(id: string): Promise<void> {
     if (!this.engine.isSetUp) throw new ServiceUnavailableException('This server has no engine for voices');
-    await this.engine.answers();
+    const speaker = SPEAKERS.find((one) => one.id === id);
+    if (speaker) await this.engine.answers(speaker);
   }
 
   async sample(id: string): Promise<Buffer> {
@@ -119,9 +124,13 @@ export class VoicesService {
 
   private async make(speaker: Speaker, pieces: Piece[], name: string): Promise<Buffer> {
     const parts: Buffer[] = [];
-    for (const [at, { text, pause }] of pieces.entries())
-      parts.push(trimmed(await this.engine.say(text, speaker.request, 1234 + 2 * at)), silence(pause));
-    const sound = await packed(parts.length ? Buffer.concat(parts) : silence(NOTHING_TO_SAY), this.tools.ffmpegPath);
+    let { samples, rate } = NOTHING_TO_SAY;
+    for (const [at, { text, pause }] of pieces.entries()) {
+      ({ samples, rate } = trimmed(await this.engine.say(text, speaker, 1234 + 2 * at)));
+      parts.push(samples, silence(pause, rate));
+    }
+    const all = parts.length ? Buffer.concat(parts) : samples;
+    const sound = await packed({ samples: all, rate }, this.tools.ffmpegPath, speaker.gain);
     await this.said.keep(name, sound);
     return sound;
   }
@@ -132,7 +141,7 @@ const asWritten: Correct = (text) => text;
 const about = ({ id, name, language, about }: Speaker): ServerVoice => ({ id, name, language, about });
 
 /** By what is said and how: when a rule changes, what it changes is made again, and nothing else. */
-const nameOf = ({ request }: Speaker, pieces: Piece[]) =>
+const nameOf = ({ request, recording, gain }: Speaker, pieces: Piece[]) =>
   createHash('sha256')
-    .update(JSON.stringify([SOUNDS_LIKE, request, pieces]))
+    .update(JSON.stringify([SOUNDS_LIKE, request, pieces, ...(recording ? [recording, gain] : [])]))
     .digest('hex');

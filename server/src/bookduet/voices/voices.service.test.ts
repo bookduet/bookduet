@@ -2,7 +2,8 @@ import ffmpeg from '@ffmpeg-installer/ffmpeg';
 
 import type { VoiceSettingsUpdate } from '@bookorbit/types';
 import { tone } from '../../../test/bookduet/wav';
-import { SPEAKERS } from './catalogue';
+import { SPEAKERS, type Speaker } from './catalogue';
+import { Engine } from './engine';
 import { VoicesService } from './voices.service';
 import { VoicesSettings } from './voices.settings';
 
@@ -16,12 +17,16 @@ function world() {
     usedBytes: () => Promise.resolve([...kept.values()].reduce((all, { length }) => all + length, 0)),
   };
   const asked: { text: string; seed: number }[] = [];
+  const how: { cardUrl?: string; models: string[] | null } = { models: ['kokoro', 'gigaedge', 'miocodec'] };
   const engine = {
     isSetUp: true,
-    answers: () => Promise.resolve(),
+    answers: vi.fn(() => Promise.resolve()),
+    models: () => (how.models ? Promise.resolve(new Set(how.models)) : Promise.reject(new Error('silent'))),
+    has: (speaker: Speaker, models: Set<string> | null) =>
+      new Engine({ engineUrl: 'here', cardUrl: how.cardUrl }, null as never).has(speaker, models),
     say: (text: string, _: unknown, seed: number) => {
       asked.push({ text, seed });
-      return Promise.resolve(tone(100));
+      return Promise.resolve({ samples: tone(100), rate: 24_000 });
     },
   };
   let row: { value: string } | undefined;
@@ -31,15 +36,17 @@ function world() {
   } as never);
   const service = new VoicesService(engine as never, said as never, settings, { ffmpegPath: ffmpeg.path } as never);
   const store = (value: object) => (row = { value: JSON.stringify(value) });
-  return { service, engine, asked, store };
+  return { service, engine, asked, store, how, kept };
 }
 
 const CHOSEN: VoiceSettingsUpdate = { isOn: true, onlyAtNight: true, gigabytes: 20, voices: ['anna'] };
 
+const offered = async (service: VoicesService) => (await service.list()).voices.map(({ id }) => id);
+
 describe('VoicesService', () => {
   it('offers what was chosen, and speaks with every voice it knows', async () => {
     const { service } = world();
-    expect((await service.list()).voices.map(({ id }) => id)).toEqual(SPEAKERS.filter(({ isUsual }) => isUsual).map(({ id }) => id));
+    expect(await offered(service)).toEqual(['arthur', 'eleanor', 'sam', 'anna', 'dmitry', 'sonya', 'vera', 'maxim', 'nikolai']);
     expect(await service.choose(CHOSEN)).toMatchObject({ isSetUp: true, isOn: true, onlyAtNight: true, gigabytes: 20, usedBytes: 0 });
     expect((await service.list()).voices).toEqual([{ id: 'anna', name: 'Анна', language: 'ru', about: 'Calm' }]);
     expect(await service.has('arthur')).toBe(true);
@@ -59,6 +66,42 @@ describe('VoicesService', () => {
     store({ isOn: true, voices: ['sam'] });
     expect(await service.settings()).toMatchObject({ gigabytes: 50, onlyAtNight: false });
     expect((await service.list()).voices.map(({ id }) => id)).toEqual(['sam']);
+  });
+
+  it('offers only what can be heard here, and tells the owner why the others are not', async () => {
+    const { service, how } = world();
+    const missing = async () => Object.fromEntries((await service.settings()).voices.map(({ id, missing }) => [id, missing]));
+    expect(await missing()).toMatchObject({ edmund: 'card', arthur: undefined, sonya: undefined });
+
+    how.models = ['kokoro', 'gigaedge'];
+    expect(await offered(service)).toEqual(['arthur', 'eleanor', 'sam', 'anna', 'dmitry']);
+    expect(await missing()).toMatchObject({ edmund: 'card', arthur: undefined, sonya: 'model' });
+
+    how.cardUrl = 'there';
+    how.models = ['kokoro', 'gigaedge', 'miocodec', 'voxcpm2'];
+    expect((await offered(service))[0]).toBe('edmund');
+    expect(await missing()).toMatchObject({ edmund: undefined, sonya: undefined });
+  });
+
+  it('does not take a silent engine for one without voices', async () => {
+    const { service, how } = world();
+    how.models = null;
+    await expect(service.list()).rejects.toThrow('silent');
+    expect((await service.settings()).voices.find(({ id }) => id === 'sonya')).not.toHaveProperty('missing');
+  });
+
+  it('asks only the engine that a voice needs whether it is there', async () => {
+    const { service, engine } = world();
+    await service.answers('anna');
+    expect(engine.answers).toHaveBeenCalledWith(SPEAKERS.find(({ id }) => id === 'anna'));
+    engine.isSetUp = false;
+    await expect(service.answers('anna')).rejects.toThrow('no engine');
+  });
+
+  it('finds what an older version has made', async () => {
+    const { service, kept } = world();
+    await service.say('sam', 'Hello.');
+    expect([...kept.keys()]).toEqual(['9b913c7979502f89acc9cf9dbf5135f1fcc71858186d41c24ab2fd085c6f0cb7']);
   });
 
   it('says a sentence once, and again when it was forgotten', async () => {

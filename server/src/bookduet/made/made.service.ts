@@ -123,7 +123,7 @@ export class MadeService implements OnModuleDestroy {
     this.busy = true;
     try {
       for (let book = await this.next(); book; book = await this.next()) {
-        await this.voices.answers();
+        await this.voices.answers(book.voice);
         await this.make(book);
       }
     } catch (error) {

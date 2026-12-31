@@ -44,7 +44,7 @@ describe('What the owner chooses about the voices', () => {
     await engine?.close();
   });
 
-  const USUAL = ['arthur', 'eleanor', 'sam', 'anna', 'dmitry'];
+  const USUAL = ['arthur', 'eleanor', 'sam', 'anna', 'dmitry', 'sonya', 'vera', 'maxim', 'nikolai'];
   const settings = async () => (await world.ask('GET', 'voices/settings')).body as VoiceSettings;
   const choose = (what: object) => world.ask('PUT', 'voices/settings', { isOn: true, onlyAtNight: false, gigabytes: 50, voices: USUAL, ...what });
   const offered = async () => ((await world.ask('GET', 'voices')).body as { voices: { id: string }[] }).voices.map(({ id }) => id);
@@ -59,7 +59,8 @@ describe('What the owner chooses about the voices', () => {
   it('begins with the usual voices, and has more to add', async () => {
     const { voices, ...rest } = await settings();
     expect(rest).toEqual({ isSetUp: true, isOn: true, onlyAtNight: false, gigabytes: 50, usedBytes: expect.any(Number) as number });
-    expect(voices.filter(({ isOffered }) => isOffered).map(({ id }) => id)).toEqual(USUAL);
+    expect(voices.filter(({ isOffered, missing }) => isOffered && !missing).map(({ id }) => id)).toEqual(USUAL);
+    expect(voices.find(({ id }) => id === 'edmund')).toMatchObject({ isUsual: true, missing: 'card' });
     expect(voices.filter(({ isUsual }) => !isUsual).map(({ id }) => id)).toContain('grace');
     expect(await offered()).toEqual(USUAL);
   });

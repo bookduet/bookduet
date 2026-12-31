@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AppSettingsModule } from '../../modules/app-settings/app-settings.module';
 import { CorrectionsService } from './corrections.service';
 import { Engine } from './engine';
+import { Recordings } from './recordings';
 import { Said } from './said';
 import { voicesConfig } from './voices.config';
 import { VoicesController } from './voices.controller';
@@ -13,7 +14,7 @@ import { VoicesSettings } from './voices.settings';
 @Module({
   imports: [AppSettingsModule, ConfigModule.forFeature(voicesConfig)],
   controllers: [VoicesController],
-  providers: [VoicesService, CorrectionsService, VoicesSettings, Engine, Said],
+  providers: [VoicesService, CorrectionsService, VoicesSettings, Engine, Recordings, Said],
   exports: [VoicesService, CorrectionsService, VoicesSettings, Said],
 })
 export class VoicesModule {}

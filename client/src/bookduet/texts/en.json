@@ -64,6 +64,8 @@
     "nightHint": "From 1:00 to 7:00 by the server's clock. What somebody listens to now is always made at once.",
     "space": "Space for made books",
     "spaceHint": "{used} of {all} used. When it is full, what nobody listened to for longest goes first.",
+    "needsCard": "{about}. It needs a graphics card in the server",
+    "needsModel": "{about}. It needs the newer docker-compose.voices.yml",
     "none": "No voices run beside this server yet",
     "noneHint": "They read any book aloud, on the phone too, and need no graphics card.",
     "how": "How to add them",

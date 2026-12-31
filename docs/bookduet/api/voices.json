@@ -4,7 +4,11 @@
     { "id": "eleanor", "name": "Eleanor", "language": "en", "about": "British, warm" },
     { "id": "sam", "name": "Sam", "language": "en", "about": "American, lively" },
     { "id": "anna", "name": "Анна", "language": "ru", "about": "Calm" },
-    { "id": "dmitry", "name": "Дмитрий", "language": "ru", "about": "Deep" }
+    { "id": "dmitry", "name": "Дмитрий", "language": "ru", "about": "Deep" },
+    { "id": "sonya", "name": "Соня", "language": "ru", "about": "Young, soft" },
+    { "id": "vera", "name": "Вера", "language": "ru", "about": "Older, refined" },
+    { "id": "maxim", "name": "Максим", "language": "ru", "about": "Young, friendly" },
+    { "id": "nikolai", "name": "Николай", "language": "ru", "about": "Velvety baritone" }
   ],
   "learns": true
 }

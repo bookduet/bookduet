@@ -8,17 +8,20 @@ import { createWorld, type World } from './world';
 describe('The voices of the server', () => {
   let world: World;
   let engine: Awaited<ReturnType<typeof fakeEngine>>;
-  let config: { engineUrl?: string };
+  let card: Awaited<ReturnType<typeof fakeEngine>>;
+  let config: { engineUrl?: string; cardUrl?: string };
 
   beforeAll(async () => {
     process.env.FFMPEG_PATH = ffmpeg.path;
     world = await createWorld();
     engine = await fakeEngine();
+    card = await fakeEngine(['voxcpm2', 'miocodec']);
     config = world.app.get(voicesConfig.KEY, { strict: false });
   }, 60_000);
 
   beforeEach(() => {
     config.engineUrl = engine.url;
+    config.cardUrl = undefined;
     engine.how.isBroken = false;
     engine.asked.length = 0;
   });
@@ -26,6 +29,7 @@ describe('The voices of the server', () => {
   afterAll(async () => {
     await world?.close();
     await engine?.close();
+    await card?.close();
   });
 
   const listen = async (method: 'GET' | 'POST', path: string, text?: string, token = world.adminToken) => {
@@ -55,6 +59,22 @@ describe('The voices of the server', () => {
     config.engineUrl = 'http://127.0.0.1:9';
     expect((await world.ask('GET', 'voices')).status).toBe(503);
     expect((await listen('POST', 'arthur/say', 'Is anybody there?')).status).toBe(503);
+  });
+
+  it('are more with a graphics card, and those come first', async () => {
+    const names = async () => ((await world.ask('GET', 'voices')).body as { voices: { id: string }[] }).voices.map(({ id }) => id);
+    config.cardUrl = card.url;
+    expect((await names()).slice(0, 8)).toEqual(['edmund', 'lily', 'harriet', 'ruth', 'toby', 'julian', 'walter', 'arthur']);
+    expect(await listen('POST', 'edmund/say', 'I went back (at last).')).toMatchObject({ status: 200, type: 'audio/ogg' });
+    expect(card.asked.map(({ model, input }) => [model, input])).toEqual([['voxcpm2', 'I went back, at last.']]);
+    config.cardUrl = undefined;
+    expect((await listen('POST', 'edmund/say', 'And without it?')).status).toBe(503);
+  });
+
+  it('can be another speaker with the reading of one of them', async () => {
+    expect(await listen('POST', 'sonya/say', 'Кто там?')).toMatchObject({ status: 200, type: 'audio/ogg' });
+    expect(engine.asked.at(-1)).toMatchObject({ model: 'gigaedge', voice: 'voice_1' });
+    expect(engine.turned).toHaveLength(1);
   });
 
   it('can be heard before one chooses', async () => {

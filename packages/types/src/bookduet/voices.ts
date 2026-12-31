@@ -19,7 +19,12 @@ export interface VoiceSettings extends VoiceChoice {
   isSetUp: boolean;
   usedBytes: number;
   /** All there are. The usual ones are offered until the owner chooses. */
-  voices: (ServerVoice & { isUsual: boolean; isOffered: boolean })[];
+  voices: (ServerVoice & {
+    isUsual: boolean;
+    isOffered: boolean;
+    /** Why it can't be heard on this server, whatever was chosen: it needs a graphics card, or a model that isn't there. */
+    missing?: "card" | "model";
+  })[];
 }
 
 export interface VoiceSettingsUpdate extends VoiceChoice {

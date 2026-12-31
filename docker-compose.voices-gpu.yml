@@ -1,0 +1,67 @@
+# Better English voices, for a server with an NVIDIA card: they need 7 GB of its memory while they read, and the
+# NVIDIA Container Toolkit (https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+#   docker compose -f docker-compose.yml -f docker-compose.voices.yml -f docker-compose.voices-gpu.yml up -d
+# The first start downloads 5.2 GB of models from huggingface.co. After that nothing leaves the server.
+services:
+  app:
+    environment:
+      VOICES_GPU_URL: http://voices-gpu:8080
+
+  voices-gpu:
+    # audio.cpp, Apache-2.0: https://github.com/0xShug0/audio.cpp
+    image: ghcr.io/0xshug0/audio.cpp:full-cuda12-espeak@sha256:dcf6cd2810a58675455bdc1221ff06a5c40c95cbd458a494add3708ae72b9e28
+    restart: unless-stopped
+    init: true
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        cd /app/models
+        get() { # <sha256> <address of a file on huggingface.co>
+          local file="$${2##*/}"
+          if [ -f "$$file" ]; then return; fi
+          echo "Downloading $$file"
+          curl -fsSL --retry 5 -o "$$file.part" "https://huggingface.co/$$2"
+          echo "$$1  $$file.part" | sha256sum -c -
+          mv "$$file.part" "$$file"
+        }
+        # VoxCPM2, Apache-2.0. MioCodec, MIT.
+        get dc48028ebf08b9fd2456cbf5fa1ab52568d16660e34d0fa418c35e251ca1ecab audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/VoxCPM2-GGUF/voxcpm2-bf16.gguf
+        get 6b921c62f66839ca6849e53252987a76b44950f1f3e2e0c03bcd34526a4558f4 audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/MioCodec-25Hz-44.1kHz-v2-GGUF/miocodec-25hz-44khz-v2-f16.gguf
+        # The models leave the card ten minutes after the last sentence.
+        cat > /tmp/server.json <<END
+        {
+          "host": "0.0.0.0", "port": 8080, "backend": "cuda", "threads": 4, "lazy_load": true, "idle_unload_ms": 600000, "ui": false,
+          "models": [
+            { "id": "voxcpm2", "family": "voxcpm2", "path": "/app/models/voxcpm2-bf16.gguf", "task": "tts", "mode": "offline" },
+            { "id": "miocodec", "family": "miocodec", "path": "/app/models/miocodec-25hz-44khz-v2-f16.gguf", "task": "vc", "mode": "offline" }
+          ]
+        }
+        END
+        cd /app
+        exec ./entrypoint.sh server --config /tmp/server.json
+    expose:
+      - "8080"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - { driver: nvidia, count: 1, capabilities: [gpu] }
+    volumes:
+      - voices-gpu:/app/models
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60m
+
+volumes:
+  voices-gpu:

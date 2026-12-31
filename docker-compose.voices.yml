@@ -1,13 +1,14 @@
-# BookDuet's voices: a program that reads books aloud for the server. It needs 1.5 GB of memory and no graphics card.
+# BookDuet's voices: a program that reads books aloud for the server. It needs 3.5 GB of memory and no graphics card.
+# docker-compose.voices-gpu.yml adds better English ones, for a server that has one.
 #   docker compose -f docker-compose.yml -f docker-compose.voices.yml up -d
-# The first start downloads 500 MB of models from huggingface.co. After that nothing leaves the server.
+# The first start downloads 1 GB of models from huggingface.co. After that nothing leaves the server.
 services:
   app:
     environment:
       VOICES_URL: http://voices:8080
 
   voices:
-    # audio.cpp, MIT: https://github.com/0xShug0/audio.cpp
+    # audio.cpp, Apache-2.0: https://github.com/0xShug0/audio.cpp
     image: ghcr.io/0xshug0/audio.cpp:full-cpu-espeak@sha256:0ad10dc986c51705a7d5175ccdded1aa5f11a0ae733d6e156bc3a7d727337325
     restart: unless-stopped
     init: true
@@ -24,11 +25,12 @@ services:
           echo "$$1  $$file.part" | sha256sum -c -
           mv "$$file.part" "$$file"
         }
-        # Kokoro, Apache-2.0. GigaEdge, MIT, and its lists of words, CC BY-SA 4.0.
+        # Kokoro, Apache-2.0. GigaEdge, MIT, and its lists of words, CC BY-SA 4.0. MioCodec, MIT, for other Russian speakers.
         get 9a4ca6176460cdc8c7845b804c0bbe85a4791ee3ffff568a3fdadbb708c63f47 audio-cpp/audio.cpp-gguf/resolve/b0cc520b36ebcf0434a97184224a670677379895/Kokoro-82M-GGUF/kokoro-82m-q8_0.gguf
         get ff250ee4c1ab6f22404e5d7ad2edf949c991bb1819bca7f1adef4bdf7e911ab1 amx-community/GigaEdge-TTS-GGUF/resolve/77a0cda3c61825fd146e2903a2590476188381ff/gigaedge-tts-f32.gguf
         get 2d7af547e7d30393cb85fee248e75b350638d384bba34a4afdd4880bf430c52e ai-sage/GigaEdge-Models/resolve/d73a095e41605a0c943b3058d37b63e62c77fb5f/tts/model/text/ru/yo.dict
         get 20aa9dcf1d0d7fe0c6df78287933f0bdc577e50e01a021e43823e1bd79a04380 ai-sage/GigaEdge-Models/resolve/d73a095e41605a0c943b3058d37b63e62c77fb5f/tts/model/text/ru/morph.dict
+        get 6b921c62f66839ca6849e53252987a76b44950f1f3e2e0c03bcd34526a4558f4 audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/MioCodec-25Hz-44.1kHz-v2-GGUF/miocodec-25hz-44khz-v2-f16.gguf
         # The models leave the memory ten minutes after the last sentence.
         cat > /tmp/server.json <<END
         {
@@ -36,7 +38,8 @@ services:
           "models": [
             { "id": "kokoro", "family": "kokoro_tts", "path": "/app/models/kokoro-82m-q8_0.gguf", "task": "tts", "mode": "offline" },
             { "id": "gigaedge", "family": "gigaedge_tts", "path": "/app/models/gigaedge-tts-f32.gguf", "task": "tts", "mode": "offline",
-              "session_options": { "gigaedge_tts.text_data_path": "/app/models" } }
+              "session_options": { "gigaedge_tts.text_data_path": "/app/models" } },
+            { "id": "miocodec", "family": "miocodec", "path": "/app/models/miocodec-25hz-44khz-v2-f16.gguf", "task": "vc", "mode": "offline" }
           ]
         }
         END

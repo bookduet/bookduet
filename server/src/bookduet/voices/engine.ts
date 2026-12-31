@@ -2,54 +2,135 @@ import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
 import type { ConfigType } from '@nestjs/config';
 
 import type { Speaker } from './catalogue';
-import { samplesOf } from './sound';
+import { Recordings } from './recordings';
+import { partOf, secondsOf, silence, type Sound, soundIn, trimmed, wavOf } from './sound';
 import { voicesConfig } from './voices.config';
 
 /** The first sentence after a rest waits until the model is loaded, and others may be before it. */
 const SAY_MS = 120_000;
 const HEALTH_MS = 3_000;
 
+/** It reads as whoever is in a recording. Without a graphics card it takes longer to say something than to hear it. */
+const IMITATES = 'voxcpm2';
+/** It gives what one voice has read to another speaker, with every stress and pause where it was. */
+const TURNS = 'miocodec';
+/** It blurs what is as short as one word. So something longer goes before it, and is cut off again. */
+const BEFORE = 'Дверь была открыта, и в передней горел свет';
+const PAUSE_BEFORE_MS = 300;
+const PAUSE_AFTER_MS = 500;
+
 /** The engine is there and fine, and doesn't manage this text. */
 export class CannotSay extends Error {}
 
-/** audio.cpp, a program that runs next to the server and holds the models. */
+/** audio.cpp, a program that runs next to the server and holds the models. A second one may run on a graphics card. */
 @Injectable()
 export class Engine {
-  constructor(@Inject(voicesConfig.KEY) private readonly config: ConfigType<typeof voicesConfig>) {}
+  private readonly before = new Map<string, Promise<Sound>>();
+
+  constructor(
+    @Inject(voicesConfig.KEY) private readonly config: ConfigType<typeof voicesConfig>,
+    private readonly recordings: Recordings,
+  ) {}
 
   get isSetUp(): boolean {
     return !!this.config.engineUrl;
   }
 
-  async answers(): Promise<void> {
-    await this.ask('health', { signal: AbortSignal.timeout(HEALTH_MS) });
+  /** Throws when [speaker] can't be heard now. */
+  async answers(speaker: Speaker): Promise<void> {
+    for (const url of new Set(modelsOf(speaker).map((model) => this.placeOf(model)))) await this.ask(url, 'health', soon());
   }
 
-  /** The samples of [text]. The same [seed] makes the same sound. */
-  async say(text: string, request: Speaker['request'], seed: number): Promise<Buffer> {
-    const wav = await this.ask('v1/audio/speech', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...request, input: text, seed, response_format: 'wav' }),
-      signal: AbortSignal.timeout(SAY_MS),
-    });
-    try {
-      return samplesOf(wav);
-    } catch (cause) {
-      throw new ServiceUnavailableException('The voices of the server answer with something else than sound', { cause });
+  /** What there is. Throws when an engine is silent: its voices are not gone. */
+  async models(): Promise<Set<string>> {
+    const found = new Set<string>();
+    for (const url of [this.config.engineUrl, this.config.cardUrl]) {
+      if (!url) continue;
+      const { data } = JSON.parse((await this.ask(url, 'v1/models', soon())).toString()) as { data: { id: string }[] };
+      for (const { id } of data) found.add(id);
     }
+    return found;
   }
 
-  private async ask(path: string, init: RequestInit): Promise<Buffer> {
+  /** Whether [speaker] can read here. When an engine is silent, nobody knows its [models]. */
+  has(speaker: Speaker, models: Set<string> | null): boolean {
+    return (!needsCard(speaker) || !!this.config.cardUrl) && (!models || modelsOf(speaker).every((model) => models.has(model)));
+  }
+
+  /** The same [seed] makes the same sound. */
+  async say(text: string, speaker: Speaker, seed: number): Promise<Sound> {
+    const { request, recording } = speaker;
+    if (!recording) return this.speech(text, request, seed);
+    if (needsCard(speaker)) return this.speech(text, { ...request, voice_ref: await this.like(recording) }, seed);
+    return this.turned(await this.speech(text, request, seed), await this.spokenBefore(speaker), recording);
+  }
+
+  private async speech(input: string, request: Speaker['request'] & { voice_ref?: object }, seed: number): Promise<Sound> {
+    const body = { ...request, input, seed, response_format: 'wav' };
+    return asSound(await this.ask(this.placeOf(request.model), 'v1/audio/speech', posted(body)));
+  }
+
+  private async turned(read: Sound, before: Sound, recording: string): Promise<Sound> {
+    const { rate } = read;
+    const first = Buffer.concat([before.samples, silence(PAUSE_BEFORE_MS, rate)]);
+    const all = Buffer.concat([first, read.samples, silence(PAUSE_AFTER_MS, rate)]);
+    const request = { audio_base64: wavOf({ samples: all, rate }).toString('base64'), voice_ref: await this.like(recording) };
+    const answer = await this.ask(this.placeOf(TURNS), 'v1/tasks/run', posted({ model: TURNS, request }));
+    const whole = asSound(answer, (body) => Buffer.from((JSON.parse(body.toString()) as { audio: string }).audio, 'base64'));
+    return partOf(whole, secondsOf({ samples: first, rate }), secondsOf(read));
+  }
+
+  private spokenBefore({ request }: Speaker): Promise<Sound> {
+    const key = JSON.stringify(request);
+    const sound = this.before.get(key) ?? this.speech(BEFORE, request, 1234).then(trimmed);
+    this.before.set(key, sound);
+    sound.catch(() => this.before.delete(key));
+    return sound;
+  }
+
+  private async like(recording: string): Promise<object> {
+    return { type: 'base64', data: await this.recordings.of(recording) };
+  }
+
+  /** [TURNS] runs without a graphics card too, twenty times slower. */
+  private placeOf(model: string): string {
+    const { engineUrl, cardUrl } = this.config;
+    const url = model === IMITATES ? cardUrl : model === TURNS ? (cardUrl ?? engineUrl) : engineUrl;
+    if (!url) throw new ServiceUnavailableException('This voice needs a graphics card, and the server has none');
+    return url;
+  }
+
+  private async ask(url: string, path: string, init: RequestInit): Promise<Buffer> {
     let answer: Response;
     let body: Buffer;
     try {
-      answer = await fetch(`${this.config.engineUrl}/${path}`, init);
+      answer = await fetch(`${url}/${path}`, init);
       body = Buffer.from(await answer.arrayBuffer());
     } catch (cause) {
       throw new ServiceUnavailableException('The voices of the server do not answer', { cause });
     }
     if (!answer.ok) throw new CannotSay(`The engine of the voices answered ${answer.status}: ${body.toString().slice(0, 500)}`);
     return body;
+  }
+}
+
+export const needsCard = ({ request }: Speaker): boolean => request.model === IMITATES;
+
+const modelsOf = (speaker: Speaker): string[] => [speaker.request.model, ...(speaker.recording && !needsCard(speaker) ? [TURNS] : [])];
+
+const soon = (): RequestInit => ({ signal: AbortSignal.timeout(HEALTH_MS) });
+
+const posted = (body: object): RequestInit => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+  signal: AbortSignal.timeout(SAY_MS),
+});
+
+function asSound(answer: Buffer, wavIn: (body: Buffer) => Buffer = (body) => body): Sound {
+  try {
+    return soundIn(wavIn(answer));
+  } catch (cause) {
+    throw new ServiceUnavailableException('The voices of the server answer with something else than sound', { cause });
   }
 }

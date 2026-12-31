@@ -98,6 +98,24 @@ describe('The voices in the settings', () => {
     expect(page.text()).toContain('3.8 GB of 50 GB used')
   })
 
+  it('says what a voice needs that this server cannot have speak, and still keeps what was chosen', async () => {
+    server.voices = [
+      { ...voice('edmund', 'Edmund', 'en', true), missing: 'card' },
+      ...server.voices,
+      { ...voice('sonya', 'Соня', 'ru', true), missing: 'model' },
+    ]
+    const page = await open()
+    expect(page.text()).toContain('About Edmund. It needs a graphics card in the server')
+    expect(page.text()).toContain('About Соня. It needs the newer docker-compose.voices.yml')
+    expect(page.text()).toContain('About Arthur. Used at first')
+    expect(page.findAll('li').map((one) => one.get('p').text())).toEqual(['Arthur', 'Eleanor', 'Edmund', 'Анна', 'Соня'])
+    expect(button(page, 'Listen to Edmund')?.attributes('disabled')).toBeDefined()
+    expect(button(page, 'Offer Edmund')).toBeUndefined()
+    expect(page.findAll('li a').map((one) => one.attributes('href'))).toEqual(Array(2).fill(expect.stringContaining('#give-the-server-voices')))
+    await press(page, 'Offer Arthur')
+    expect(sent.at(-1)?.voices).toEqual(['edmund', 'eleanor', 'anna', 'sonya'])
+  })
+
   it('no longer offers a voice, and the next one is used at first', async () => {
     const page = await open()
     await press(page, 'Offer Arthur')

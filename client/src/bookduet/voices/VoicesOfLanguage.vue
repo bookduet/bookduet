@@ -13,10 +13,13 @@ const props = defineProps<{ language: string; voices: Voice[]; speaking: string 
 const emit = defineEmits<{ sample: [voice: Voice]; offer: [voice: Voice, isOffered: boolean] }>()
 const { t } = useI18n()
 
-/** The usual ones stay in the list when they are off, so that they are easy to find again. */
-const listed = computed(() => props.voices.filter(({ isUsual, isOffered }) => isUsual || isOffered))
+/** The usual ones stay in the list when they are off, so that they are easy to find again. What can't be heard here is last. */
+const listed = computed(() => {
+  const all = props.voices.filter(({ isUsual, isOffered }) => isUsual || isOffered)
+  return [...all.filter(({ missing }) => !missing), ...all.filter(({ missing }) => missing)]
+})
 const more = computed(() => props.voices.filter((voice) => !listed.value.includes(voice)))
-const first = computed(() => props.voices.find(({ isOffered }) => isOffered))
+const first = computed(() => props.voices.find(({ isOffered, missing }) => isOffered && !missing))
 const isAdding = ref(false)
 
 /** A language calls itself by its own name. */

@@ -6,7 +6,7 @@
     "deleteOutDir": true,
     "builder": "swc",
     "typeCheck": true,
-    "assets": ["bookduet/db/migrations/**/*"],
+    "assets": ["bookduet/db/migrations/**/*", "bookduet/voices/recordings/*"],
     "plugins": [
       {
         "name": "@nestjs/swagger",
