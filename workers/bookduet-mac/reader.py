@@ -31,6 +31,8 @@ MOST_PER_TOKEN, MOST_MORE, TRIES = 6, 10, 3
 # One patch is 0.16 seconds, so this is over ten minutes with the recording.
 POSITIONS = 4096
 SAMPLES_KEPT = 16
+# Memory that MLX keeps to use again. Without a limit the peak is 18 GB instead of 12, and it is no faster.
+MOST_KEPT = 3 * 2**30
 
 
 def fetch() -> str:
@@ -54,6 +56,7 @@ class Reader:
         self._samples: OrderedDict[str, tuple] = OrderedDict()
 
     def load(self) -> None:
+        mx.set_cache_limit(MOST_KEPT)
         self.model = load_model(fetch())
         self._cos, self._sin = self.model.base_lm.rope(mx.arange(POSITIONS))
         times = mx.linspace(1, 0, FLOW_STEPS + 1)

@@ -91,7 +91,7 @@ The first start downloads 1 GB. The voices need 4.5 GB of memory and no graphics
 
 With an NVIDIA card and its [Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), add `-f docker-compose.voices-gpu.yml` before `up`. That downloads 5.2 GB more, and takes 7 GB of the card's memory while a voice reads.
 
-A Mac with an Apple chip in the same network can read them instead. It needs 10 GB of free memory while a voice reads, and 6 GB of disk. The server reaches it through SSH, with a key that opens the voices and nothing else:
+A Mac with an Apple chip in the same network can read them instead. It needs 12 GB of free memory while a voice reads, and 6 GB of disk. The server reaches it through SSH, with a key that opens the voices and nothing else:
 
 1. On the Mac, turn on System Settings, General, Sharing, Remote Login.
 
