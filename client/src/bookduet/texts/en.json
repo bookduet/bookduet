@@ -65,7 +65,7 @@
     "space": "Space for made books",
     "spaceHint": "{used} of {all} used. When it is full, what nobody listened to for longest goes first.",
     "needsCard": "{about}. It needs a graphics card in the server",
-    "needsModel": "{about}. It needs the newer docker-compose.voices.yml",
+    "needsModel": "{about}. It needs the newer docker-compose files of the voices",
     "none": "No voices run beside this server yet",
     "noneHint": "They read any book aloud, on the phone too, and need no graphics card.",
     "how": "How to add them",

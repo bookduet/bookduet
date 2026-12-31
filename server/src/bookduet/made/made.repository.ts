@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, getTableColumns, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, ne, notInArray, sql } from 'drizzle-orm';
 
 import { DB } from '../../db/db.module';
 import type { Db } from '../db/db';
@@ -57,13 +57,18 @@ export class MadeRepository {
     return gone && !same ? gone : null;
   }
 
-  /** The one that waits longest, but not the one with the id [but]. */
-  async next(isNight: boolean, but: number | null): Promise<Row | undefined> {
+  /** The one that waits longest, but not the one with the id [but], nor one for a voice that is [silent]. */
+  async next(isNight: boolean, but: number | null, silent: string[]): Promise<Row | undefined> {
     const [row] = await this.db
       .select(ABOUT)
       .from(madeBooks)
       .where(
-        and(eq(madeBooks.state, 'Waiting'), isNight ? undefined : eq(madeBooks.atNight, false), but === null ? undefined : ne(madeBooks.id, but)),
+        and(
+          eq(madeBooks.state, 'Waiting'),
+          isNight ? undefined : eq(madeBooks.atNight, false),
+          but === null ? undefined : ne(madeBooks.id, but),
+          notInArray(madeBooks.voice, silent),
+        ),
       )
       .orderBy(asc(madeBooks.askedAt), asc(madeBooks.id))
       .limit(1);

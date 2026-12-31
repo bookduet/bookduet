@@ -3,7 +3,7 @@ import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import type { VoiceSettingsUpdate } from '@bookorbit/types';
 import { tone } from '../../../test/bookduet/wav';
 import { SPEAKERS, type Speaker } from './catalogue';
-import { Engine } from './engine';
+import { Engine, type Models } from './engine';
 import { VoicesService } from './voices.service';
 import { VoicesSettings } from './voices.settings';
 
@@ -21,9 +21,9 @@ function world() {
   const engine = {
     isSetUp: true,
     answers: vi.fn(() => Promise.resolve()),
-    models: () => (how.models ? Promise.resolve(new Set(how.models)) : Promise.reject(new Error('silent'))),
-    has: (speaker: Speaker, models: Set<string> | null) =>
-      new Engine({ engineUrl: 'here', cardUrl: how.cardUrl }, null as never).has(speaker, models),
+    models: () => (how.models ? Promise.resolve({ here: new Set(how.models), there: null }) : Promise.reject(new Error('silent'))),
+    hasCard: false,
+    has: (speaker: Speaker, models: Models | null) => new Engine({ engineUrl: 'here', cardUrl: how.cardUrl }, null as never).has(speaker, models),
     say: (text: string, _: unknown, seed: number) => {
       asked.push({ text, seed });
       return Promise.resolve({ samples: tone(100), rate: 24_000 });
@@ -78,7 +78,6 @@ describe('VoicesService', () => {
     expect(await missing()).toMatchObject({ edmund: 'card', arthur: undefined, sonya: 'model' });
 
     how.cardUrl = 'there';
-    how.models = ['kokoro', 'gigaedge', 'miocodec', 'voxcpm2'];
     expect((await offered(service))[0]).toBe('edmund');
     expect(await missing()).toMatchObject({ edmund: undefined, sonya: undefined });
   });

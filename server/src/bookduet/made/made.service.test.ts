@@ -22,7 +22,8 @@ function world() {
   const rows = [row(1, 'arthur'), row(2, 'anna')];
   const repository = {
     of: () => Promise.resolve(structuredClone(rows)),
-    next: (_: boolean, but: number | null) => Promise.resolve(structuredClone(rows.find(({ id, state }) => state === 'Waiting' && id !== but))),
+    next: (_: boolean, but: number | null, silent: string[]) =>
+      Promise.resolve(structuredClone(rows.find(({ id, state, voice }) => state === 'Waiting' && id !== but && !silent.includes(voice)))),
     goOn: (_: number, key: string) => Promise.resolve(void (rows.find((each) => each.key === key)!.state = 'Waiting')),
     textOf: (id: number) => Promise.resolve([`${id} one`, `${id} two`]),
     ask: ({ key, book }: New) =>
@@ -52,7 +53,8 @@ function world() {
     known: ['arthur', 'anna'],
     problem: null as ((text: string) => Error | undefined) | null,
     areOn: () => Promise.resolve(voices.isOn),
-    answers: () => Promise.resolve(),
+    silent: [] as string[],
+    answers: (id: string) => (voices.silent.includes(id) ? Promise.reject(new ServiceUnavailableException()) : Promise.resolve()),
     knows: (id: string) => voices.known.includes(id),
     has: (id: string) => Promise.resolve(voices.isOn && voices.known.includes(id)),
     kept: (_: string, texts: string[], correct: Correct) => Promise.resolve(texts.map((text) => said.includes(correct(text)))),
@@ -85,6 +87,19 @@ describe('MadeService', () => {
       ['Ready', 2],
       ['Ready', 2],
     ]);
+  });
+
+  it('goes on with other voices while one is silent, and with that one when it is back', async () => {
+    const { service, voices, states } = world();
+    voices.silent = ['arthur'];
+    await service.everyMinute();
+    expect(states()).toEqual([
+      ['Waiting', 0],
+      ['Ready', 2],
+    ]);
+    voices.silent = [];
+    await service.everyMinute();
+    expect(states()[0]).toEqual(['Ready', 2]);
   });
 
   it('keeps a book waiting when the voices were off for that one sentence only', async () => {

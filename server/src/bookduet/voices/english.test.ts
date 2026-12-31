@@ -13,14 +13,25 @@ describe('What VoxCPM2 is given to say', () => {
     ['[Illustration: a door]', 'Illustration: a door'],
     ['Take the book(s) back.', 'Take the books back.'],
     ['A bracket that (never ends.', 'A bracket that, never ends.'],
+    ['He said "no" (quietly) and left.', 'He said "no", quietly, and left.'],
+    ['He whispered (quietly) "no" and left.', 'He whispered, quietly, "no" and left.'],
+    ["The dogs' (all of them) barked.", "The dogs', all of them, barked."],
+    ['"(Softly) Come in," he said.', '"Softly, Come in," he said.'],
+    ['He said "come in (softly)" and left.', 'He said "come in, softly" and left.'],
+    ['The (un)known man.', 'The unknown man.'],
+    ['He left [12].', 'He left.'],
+    ['He left (at last)—and slept.', 'He left, at last—and slept.'],
+    ['He left (at last)...', 'He left, at last...'],
     ['Nothing to change here.', 'Nothing to change here.'],
   ])('has no brackets, for it is silent on what is in them: %s', (text, spoken) => {
     expect(said(text)).toEqual([spoken]);
   });
 
   it.each([
-    ['III', '3'],
-    ['XIV.', '14'],
+    ['III', 'Three'],
+    ['XIV.', 'Fourteen'],
+    ['XX', 'Twenty'],
+    ['LXXIII', 'Seventy-three'],
     ['I', 'I'],
     ['Chapter IV', 'Chapter IV'],
     ['MIX', 'MIX'],
@@ -30,7 +41,7 @@ describe('What VoxCPM2 is given to say', () => {
 
   it('pauses as Kokoro does, which reads the text as it is', () => {
     expect(voxPieces('Yes, * * *,')[0].pause).toBe(englishPieces('Yes,')[0].pause);
-    expect(voxPieces('(...)')).toEqual([]);
+    for (const nothing of ['(...)', '[12]', '[12].', '([1])']) expect(voxPieces(nothing)).toEqual([]);
     expect(englishPieces('(He laughed.)')).toEqual([{ text: '(He laughed.)', pause: 400 }]);
   });
 });

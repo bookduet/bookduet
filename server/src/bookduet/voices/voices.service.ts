@@ -43,7 +43,7 @@ export class VoicesService {
     const models = this.engine.isSetUp ? await this.engine.models().catch(() => null) : null;
     const all = SPEAKERS.map((one) => ({
       ...{ ...about(one), isUsual: one.isUsual, isOffered: voices.includes(one.id) },
-      ...(this.engine.has(one, models) ? {} : { missing: needsCard(one) ? ('card' as const) : ('model' as const) }),
+      ...(this.engine.has(one, models) ? {} : { missing: needsCard(one) && !this.engine.hasCard ? ('card' as const) : ('model' as const) }),
     }));
     return { ...chosen, isSetUp: this.engine.isSetUp, usedBytes: await this.said.usedBytes(), voices: all };
   }

@@ -122,9 +122,10 @@ export class MadeService implements OnModuleDestroy {
     if (this.busy) return;
     this.busy = true;
     try {
-      for (let book = await this.next(); book; book = await this.next()) {
-        await this.voices.answers(book.voice);
-        await this.make(book);
+      const silent: string[] = [];
+      for (let book = await this.next(); book; book = await this.next(null, silent)) {
+        if (await this.isSilent(book.voice)) silent.push(book.voice);
+        else await this.make(book);
       }
     } catch (error) {
       // Not its message: it may have a sentence of the book in it.
@@ -145,10 +146,22 @@ export class MadeService implements OnModuleDestroy {
     return now.getHours() >= NIGHT[0] && now.getHours() < NIGHT[1];
   }
 
-  /** The one to make now, or after the one with the id [now]. */
-  private async next(now: number | null = null): Promise<Row | undefined> {
+  /** Its book waits, but not those for other voices. */
+  private async isSilent(voice: string): Promise<boolean> {
+    try {
+      await this.voices.answers(voice);
+      return false;
+    } catch (error) {
+      if (!(error instanceof ServiceUnavailableException)) throw error;
+      this.logger.warn(`[bookduet.made] [wait] voice=${voice} - it is silent, and tried again in a minute`);
+      return true;
+    }
+  }
+
+  /** The one to make now, or after the one with the id [now], with a voice that is not [silent]. */
+  private async next(now: number | null = null, silent: string[] = []): Promise<Row | undefined> {
     if (this.closed || !(await this.voices.areOn()) || !(await this.mayMake(false))) return undefined;
-    return this.repository.next(this.isNight(), now);
+    return this.repository.next(this.isNight(), now, silent);
   }
 
   /** Whether it is time for a book that is to be made [atNight], or for any. */

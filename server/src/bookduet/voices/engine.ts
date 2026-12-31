@@ -22,6 +22,9 @@ const PAUSE_AFTER_MS = 500;
 /** The engine is there and fine, and doesn't manage this text. */
 export class CannotSay extends Error {}
 
+/** The models by the address of their engine: null when it is silent, for nobody knows them then. */
+export type Models = Record<string, Set<string> | null>;
+
 /** audio.cpp, a program that runs next to the server and holds the models. A second one may run on a graphics card. */
 @Injectable()
 export class Engine {
@@ -36,25 +39,30 @@ export class Engine {
     return !!this.config.engineUrl;
   }
 
+  get hasCard(): boolean {
+    return !!this.config.cardUrl;
+  }
+
   /** Throws when [speaker] can't be heard now. */
   async answers(speaker: Speaker): Promise<void> {
-    for (const url of new Set(modelsOf(speaker).map((model) => this.placeOf(model)))) await this.ask(url, 'health', soon());
+    for (const model of modelsOf(speaker))
+      await this.firstOf(model, async (place) => {
+        if (!(await this.modelsAt(place)).has(model)) throw nowhere();
+      });
   }
 
-  /** What there is. Throws when an engine is silent: its voices are not gone. */
-  async models(): Promise<Set<string>> {
-    const found = new Set<string>();
-    for (const url of [this.config.engineUrl, this.config.cardUrl]) {
-      if (!url) continue;
-      const { data } = JSON.parse((await this.ask(url, 'v1/models', soon())).toString()) as { data: { id: string }[] };
-      for (const { id } of data) found.add(id);
-    }
-    return found;
+  /** What there is. Throws when the engine beside the server is silent. */
+  async models(): Promise<Models> {
+    const { engineUrl, cardUrl } = this.config;
+    return {
+      ...(cardUrl ? { [cardUrl]: await this.modelsAt(cardUrl).catch(() => null) } : {}),
+      ...(engineUrl ? { [engineUrl]: await this.modelsAt(engineUrl) } : {}),
+    };
   }
 
-  /** Whether [speaker] can read here. When an engine is silent, nobody knows its [models]. */
-  has(speaker: Speaker, models: Set<string> | null): boolean {
-    return (!needsCard(speaker) || !!this.config.cardUrl) && (!models || modelsOf(speaker).every((model) => models.has(model)));
+  /** Whether [speaker] can read here. The voices of a silent engine are not gone. */
+  has(speaker: Speaker, models: Models | null): boolean {
+    return modelsOf(speaker).every((model) => this.placesOf(model).some((place) => models?.[place]?.has(model) ?? true));
   }
 
   /** The same [seed] makes the same sound. */
@@ -67,7 +75,7 @@ export class Engine {
 
   private async speech(input: string, request: Speaker['request'] & { voice_ref?: object }, seed: number): Promise<Sound> {
     const body = { ...request, input, seed, response_format: 'wav' };
-    return asSound(await this.ask(this.placeOf(request.model), 'v1/audio/speech', posted(body)));
+    return asSound(await this.firstOf(request.model, (place) => this.ask(place, 'v1/audio/speech', posted(body))));
   }
 
   private async turned(read: Sound, before: Sound, recording: string): Promise<Sound> {
@@ -75,7 +83,7 @@ export class Engine {
     const first = Buffer.concat([before.samples, silence(PAUSE_BEFORE_MS, rate)]);
     const all = Buffer.concat([first, read.samples, silence(PAUSE_AFTER_MS, rate)]);
     const request = { audio_base64: wavOf({ samples: all, rate }).toString('base64'), voice_ref: await this.like(recording) };
-    const answer = await this.ask(this.placeOf(TURNS), 'v1/tasks/run', posted({ model: TURNS, request }));
+    const answer = await this.firstOf(TURNS, (place) => this.ask(place, 'v1/tasks/run', posted({ model: TURNS, request })));
     const whole = asSound(answer, (body) => Buffer.from((JSON.parse(body.toString()) as { audio: string }).audio, 'base64'));
     return partOf(whole, secondsOf({ samples: first, rate }), secondsOf(read));
   }
@@ -93,11 +101,30 @@ export class Engine {
   }
 
   /** [TURNS] runs without a graphics card too, twenty times slower. */
-  private placeOf(model: string): string {
+  private placesOf(model: string): string[] {
     const { engineUrl, cardUrl } = this.config;
-    const url = model === IMITATES ? cardUrl : model === TURNS ? (cardUrl ?? engineUrl) : engineUrl;
-    if (!url) throw new ServiceUnavailableException('This voice needs a graphics card, and the server has none');
-    return url;
+    const places = model === IMITATES ? [cardUrl] : model === TURNS ? [cardUrl, engineUrl] : [engineUrl];
+    return places.filter((place) => place !== undefined);
+  }
+
+  /** What the first place that is there for [model] says to [question]. */
+  private async firstOf<T>(model: string, question: (place: string) => Promise<T>): Promise<T> {
+    let problem = nowhere();
+    for (const place of this.placesOf(model)) {
+      try {
+        return await question(place);
+      } catch (error) {
+        if (!(error instanceof ServiceUnavailableException)) throw error;
+        problem = error;
+      }
+    }
+    throw problem;
+  }
+
+  private async modelsAt(place: string): Promise<Set<string>> {
+    const answer = await this.ask(place, 'v1/models', { signal: AbortSignal.timeout(HEALTH_MS) });
+    const { data } = JSON.parse(answer.toString()) as { data: { id: string }[] };
+    return new Set(data.map(({ id }) => id));
   }
 
   private async ask(url: string, path: string, init: RequestInit): Promise<Buffer> {
@@ -109,8 +136,11 @@ export class Engine {
     } catch (cause) {
       throw new ServiceUnavailableException('The voices of the server do not answer', { cause });
     }
-    if (!answer.ok) throw new CannotSay(`The engine of the voices answered ${answer.status}: ${body.toString().slice(0, 500)}`);
-    return body;
+    if (answer.ok) return body;
+    const problem = `The engine of the voices answered ${answer.status}: ${body.toString().slice(0, 500)}`;
+    // Busy, or no memory left: the text is not to blame.
+    if (answer.status === 503 || /memory|allocat/i.test(problem)) throw new ServiceUnavailableException(problem);
+    throw new CannotSay(problem);
   }
 }
 
@@ -118,7 +148,7 @@ export const needsCard = ({ request }: Speaker): boolean => request.model === IM
 
 const modelsOf = (speaker: Speaker): string[] => [speaker.request.model, ...(speaker.recording && !needsCard(speaker) ? [TURNS] : [])];
 
-const soon = (): RequestInit => ({ signal: AbortSignal.timeout(HEALTH_MS) });
+const nowhere = () => new ServiceUnavailableException('What this voice needs runs nowhere beside the server');
 
 const posted = (body: object): RequestInit => ({
   method: 'POST',

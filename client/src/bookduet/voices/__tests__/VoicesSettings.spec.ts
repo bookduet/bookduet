@@ -106,7 +106,7 @@ describe('The voices in the settings', () => {
     ]
     const page = await open()
     expect(page.text()).toContain('About Edmund. It needs a graphics card in the server')
-    expect(page.text()).toContain('About Соня. It needs the newer docker-compose.voices.yml')
+    expect(page.text()).toContain('About Соня. It needs the newer docker-compose files of the voices')
     expect(page.text()).toContain('About Arthur. Used at first')
     expect(page.findAll('li').map((one) => one.get('p').text())).toEqual(['Arthur', 'Eleanor', 'Edmund', 'Анна', 'Соня'])
     expect(button(page, 'Listen to Edmund')?.attributes('disabled')).toBeDefined()

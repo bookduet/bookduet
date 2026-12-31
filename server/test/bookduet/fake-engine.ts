@@ -1,8 +1,8 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { secondsOf, soundIn } from '../../src/bookduet/voices/sound';
-import { tone, wavOf } from './wav';
+import { soundIn } from '../../src/bookduet/voices/sound';
+import { ramp, tone, wavOf } from './wav';
 
 export interface Asked {
   model: string;
@@ -22,17 +22,21 @@ interface Turn {
 /** audio.cpp as the server sees it: it says every text in half a second. */
 export async function fakeEngine(models = ['kokoro', 'gigaedge', 'miocodec']) {
   const asked: Asked[] = [];
-  /** What was given to another speaker. It comes back as long as it was. */
-  const turned: { model: string; seconds: number }[] = [];
+  /** What was given to another speaker. It comes back as it was. */
+  const turned: string[] = [];
   const how: {
     models: string[];
     isBroken: boolean;
+    isBusy: boolean;
+    cannotTurn: boolean;
     isMute: boolean;
     crashesOn: string | null;
     waits: ((input: string) => Promise<void> | undefined) | null;
   } = {
     models,
     isBroken: false,
+    isBusy: false,
+    cannotTurn: false,
     isMute: false,
     crashesOn: null,
     waits: null,
@@ -48,17 +52,19 @@ export async function fakeEngine(models = ['kokoro', 'gigaedge', 'miocodec']) {
       else void answer(what);
     });
     const turn = ({ model, request }: Turn) => {
-      const seconds = secondsOf(soundIn(Buffer.from(request.audio_base64, 'base64')));
-      turned.push({ model, seconds });
-      response.end(JSON.stringify({ audio: wavOf(tone(seconds * 1000, 44_100), 44_100).toString('base64') }));
+      turned.push(model);
+      const { samples, rate } = soundIn(Buffer.from(request.audio_base64, 'base64'));
+      if (how.cannotTurn) response.writeHead(500).end('{"error":{"message":"no such model"}}');
+      else response.end(JSON.stringify({ audio: wavOf(samples, rate).toString('base64') }));
     };
     const answer = async (what: Asked) => {
       asked.push(what);
       await how.waits?.(what.input);
       if (what.input === how.crashesOn) return void response.destroy();
-      if (how.isBroken) response.writeHead(500).end('{"error":{"message":"unknown voice"}}');
+      if (how.isBusy) response.writeHead(503).end('{"error":{"message":"server_busy"}}');
+      else if (how.isBroken) response.writeHead(500).end('{"error":{"message":"unknown voice"}}');
       else if (how.isMute) response.end();
-      else response.end(what.model === 'voxcpm2' ? wavOf(tone(500, 48_000), 48_000) : wavOf(tone(500)));
+      else response.end(what.model === 'voxcpm2' ? wavOf(tone(500, 48_000), 48_000) : wavOf(what.input.length > 30 ? tone(1500) : ramp()));
     };
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
