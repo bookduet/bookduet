@@ -124,13 +124,14 @@ export class VoicesService {
 
   private async make(speaker: Speaker, pieces: Piece[], name: string): Promise<Buffer> {
     const parts: Buffer[] = [];
-    let { samples, rate } = NOTHING_TO_SAY;
+    let { rate } = NOTHING_TO_SAY;
     for (const [at, { text, pause }] of pieces.entries()) {
-      ({ samples, rate } = trimmed(await this.engine.say(text, speaker, 1234 + 2 * at)));
-      parts.push(samples, silence(pause, rate));
+      const said = trimmed(await this.engine.say(text, speaker, 1234 + 2 * at));
+      rate = said.rate;
+      parts.push(said.samples, silence(pause, rate));
     }
-    const all = parts.length ? Buffer.concat(parts) : samples;
-    const sound = await packed({ samples: all, rate }, this.tools.ffmpegPath, speaker.gain);
+    const all = parts.length ? await this.engine.given({ samples: Buffer.concat(parts), rate }, speaker) : NOTHING_TO_SAY;
+    const sound = await packed(all, this.tools.ffmpegPath, speaker.gain);
     await this.said.keep(name, sound);
     return sound;
   }

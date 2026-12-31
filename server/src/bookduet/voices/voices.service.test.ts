@@ -4,6 +4,7 @@ import type { VoiceSettingsUpdate } from '@bookorbit/types';
 import { tone } from '../../../test/bookduet/wav';
 import { SPEAKERS, type Speaker } from './catalogue';
 import { Engine, type Models } from './engine';
+import { secondsOf, type Sound } from './sound';
 import { VoicesService } from './voices.service';
 import { VoicesSettings } from './voices.settings';
 
@@ -28,6 +29,7 @@ function world() {
       asked.push({ text, seed });
       return Promise.resolve({ samples: tone(100), rate: 24_000 });
     },
+    given: vi.fn((read: Sound) => Promise.resolve(read)),
   };
   let row: { value: string } | undefined;
   const settings = new VoicesSettings({
@@ -115,6 +117,16 @@ describe('VoicesService', () => {
     expect(await service.kept('sam', ['Hello.'])).toEqual([false]);
     await service.say('sam', 'Hello.');
     expect(asked).toHaveLength(2);
+  });
+
+  it('gives a whole sentence to the speaker at once, pauses and all', async () => {
+    const { service, engine, asked } = world();
+    await service.say('sonya', 'Ты где? — спросил он.');
+    expect(asked).toHaveLength(2);
+    expect(engine.given).toHaveBeenCalledOnce();
+    expect(secondsOf(engine.given.mock.calls[0][0])).toBeGreaterThan(0.4);
+    await service.say('sonya', '* * *');
+    expect(engine.given).toHaveBeenCalledOnce();
   });
 
   it('has a sample of every voice', async () => {

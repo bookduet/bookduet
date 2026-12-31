@@ -14,13 +14,15 @@ const HEALTH_MS = 3_000;
 const IMITATES = 'voxcpm2';
 /** It gives what one voice has read to another speaker, with every stress and pause where it was. */
 const TURNS = 'miocodec';
-/** It blurs what is as short as one word. So something longer goes before it, and is cut off again. */
-const BEFORE = 'Дверь была открыта, и в передней горел свет';
-const PAUSE_BEFORE_MS = 300;
-const PAUSE_AFTER_MS = 500;
+/** It blurs the words near an end, and what is short. So this is said before and after, and cut off again. */
+const AROUND = 'Дверь была открыта, и в передней горел свет';
+const PAUSE_MS = 300;
 
 /** The engine is there and fine, and doesn't manage this text. */
 export class CannotSay extends Error {}
+
+/** The engine is there, and busy or without the memory for the model. The text is not to blame. */
+export class NotNow extends ServiceUnavailableException {}
 
 /** The models by the address of their engine: null when it is silent, for nobody knows them then. */
 export type Models = Record<string, Set<string> | null>;
@@ -28,7 +30,7 @@ export type Models = Record<string, Set<string> | null>;
 /** audio.cpp, a program that runs next to the server and holds the models. A second one may run on a graphics card. */
 @Injectable()
 export class Engine {
-  private readonly before = new Map<string, Promise<Sound>>();
+  private readonly around = new Map<string, Promise<Sound>>();
 
   constructor(
     @Inject(voicesConfig.KEY) private readonly config: ConfigType<typeof voicesConfig>,
@@ -68,9 +70,21 @@ export class Engine {
   /** The same [seed] makes the same sound. */
   async say(text: string, speaker: Speaker, seed: number): Promise<Sound> {
     const { request, recording } = speaker;
-    if (!recording) return this.speech(text, request, seed);
-    if (needsCard(speaker)) return this.speech(text, { ...request, voice_ref: await this.like(recording) }, seed);
-    return this.turned(await this.speech(text, request, seed), await this.spokenBefore(speaker), recording);
+    const imitated = recording && needsCard(speaker) ? { voice_ref: await this.like(recording) } : {};
+    return this.speech(text, { ...request, ...imitated }, seed);
+  }
+
+  /** What [say] has [read], a whole sentence, as [speaker] says it. */
+  async given(read: Sound, speaker: Speaker): Promise<Sound> {
+    const { recording } = speaker;
+    if (!recording || needsCard(speaker)) return read;
+    const { rate } = read;
+    const [around, pause] = [await this.spokenAround(speaker), silence(PAUSE_MS, rate)];
+    const all = Buffer.concat([around.samples, pause, read.samples, pause, around.samples]);
+    const request = { audio_base64: wavOf({ samples: all, rate }).toString('base64'), voice_ref: await this.like(recording) };
+    const answer = await this.firstOf(TURNS, (place) => this.ask(place, 'v1/tasks/run', posted({ model: TURNS, request })));
+    const whole = asSound(answer, (body) => Buffer.from((JSON.parse(body.toString()) as { audio: string }).audio, 'base64'));
+    return partOf(whole, secondsOf(around) + PAUSE_MS / 1000, secondsOf(read));
   }
 
   private async speech(input: string, request: Speaker['request'] & { voice_ref?: object }, seed: number): Promise<Sound> {
@@ -78,21 +92,11 @@ export class Engine {
     return asSound(await this.firstOf(request.model, (place) => this.ask(place, 'v1/audio/speech', posted(body))));
   }
 
-  private async turned(read: Sound, before: Sound, recording: string): Promise<Sound> {
-    const { rate } = read;
-    const first = Buffer.concat([before.samples, silence(PAUSE_BEFORE_MS, rate)]);
-    const all = Buffer.concat([first, read.samples, silence(PAUSE_AFTER_MS, rate)]);
-    const request = { audio_base64: wavOf({ samples: all, rate }).toString('base64'), voice_ref: await this.like(recording) };
-    const answer = await this.firstOf(TURNS, (place) => this.ask(place, 'v1/tasks/run', posted({ model: TURNS, request })));
-    const whole = asSound(answer, (body) => Buffer.from((JSON.parse(body.toString()) as { audio: string }).audio, 'base64'));
-    return partOf(whole, secondsOf({ samples: first, rate }), secondsOf(read));
-  }
-
-  private spokenBefore({ request }: Speaker): Promise<Sound> {
+  private spokenAround({ request }: Speaker): Promise<Sound> {
     const key = JSON.stringify(request);
-    const sound = this.before.get(key) ?? this.speech(BEFORE, request, 1234).then(trimmed);
-    this.before.set(key, sound);
-    sound.catch(() => this.before.delete(key));
+    const sound = this.around.get(key) ?? this.speech(AROUND, request, 1234).then(trimmed);
+    this.around.set(key, sound);
+    sound.catch(() => this.around.delete(key));
     return sound;
   }
 
@@ -138,8 +142,7 @@ export class Engine {
     }
     if (answer.ok) return body;
     const problem = `The engine of the voices answered ${answer.status}: ${body.toString().slice(0, 500)}`;
-    // Busy, or no memory left: the text is not to blame.
-    if (answer.status === 503 || /memory|allocat/i.test(problem)) throw new ServiceUnavailableException(problem);
+    if (answer.status === 503 || /memory|allocat/i.test(problem)) throw new NotNow(problem);
     throw new CannotSay(problem);
   }
 }

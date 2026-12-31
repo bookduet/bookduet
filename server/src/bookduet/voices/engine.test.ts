@@ -1,10 +1,9 @@
 import ffmpeg from '@ffmpeg-installer/ffmpeg';
-import { ServiceUnavailableException } from '@nestjs/common';
 
 import { fakeEngine } from '../../../test/bookduet/fake-engine';
 import { ramp } from '../../../test/bookduet/wav';
 import { SPEAKERS } from './catalogue';
-import { CannotSay, Engine } from './engine';
+import { CannotSay, Engine, NotNow } from './engine';
 import { Recordings } from './recordings';
 
 const speaker = (id: string) => SPEAKERS.find((one) => one.id === id)!;
@@ -18,6 +17,8 @@ describe('The engines of the voices', () => {
   afterEach(() => Promise.all([beside.close(), card.close()]));
 
   const recordings = new Recordings({ ffmpegPath: ffmpeg.path } as never);
+  /** As the service does it, for a sentence of one piece. */
+  const whole = async (all: Engine, text: string) => all.given(await all.say(text, speaker('sonya'), 1234), speaker('sonya'));
   const engine = (cardUrl?: string, engineUrl: string | undefined = beside.url) => new Engine({ engineUrl, cardUrl }, recordings);
 
   it('imitate a recording on the graphics card', async () => {
@@ -35,20 +36,26 @@ describe('The engines of the voices', () => {
     ['on the graphics card, when there is one', true],
   ])('give what one voice has read to another speaker %s', async (_, isOnCard) => {
     const all = engine(isOnCard ? card.url : undefined);
-    // Something longer was put before it. That is gone again, to the sample.
-    expect((await all.say('Входите', speaker('sonya'), 1234)).samples.equals(ramp())).toBe(true);
-    const [asked, before] = beside.asked;
-    expect(before.input.length).toBeGreaterThan(30);
+    // Something longer was put before and after it. That is gone again, to the sample.
+    expect((await whole(all, 'Входите')).samples.equals(ramp())).toBe(true);
+    const [asked, around] = beside.asked;
+    expect(around.input.length).toBeGreaterThan(30);
     expect(asked).toMatchObject({ model: 'gigaedge', voice: 'voice_1', input: 'Входите', seed: 1234 });
     expect((isOnCard ? card : beside).turned).toEqual(['miocodec']);
 
-    await all.say('Кто там?', speaker('sonya'), 1234);
+    await whole(all, 'Кто там?');
     expect(beside.asked).toHaveLength(3);
+  });
+
+  it('leave every other voice as it is', async () => {
+    const read = { samples: ramp(), rate: 24_000 };
+    for (const id of ['arthur', 'edmund', 'anna']) expect(await engine(card.url).given(read, speaker(id))).toBe(read);
+    expect([...beside.turned, ...card.turned]).toEqual([]);
   });
 
   it('do without the graphics card what they can', async () => {
     const all = engine('http://127.0.0.1:9');
-    expect((await all.say('Входите', speaker('sonya'), 1)).samples.length).toBeGreaterThan(0);
+    expect((await whole(all, 'Входите')).samples.length).toBeGreaterThan(0);
     await expect(all.say('Come in.', speaker('edmund'), 1)).rejects.toThrow('do not answer');
     await expect(engine().say('Come in.', speaker('edmund'), 1)).rejects.toThrow('nowhere');
   });
@@ -82,26 +89,26 @@ describe('The engines of the voices', () => {
   it('refuse what they do not manage, and what is no sound', async () => {
     const all = engine();
     beside.how.cannotTurn = true;
-    await expect(all.say('Входите', speaker('sonya'), 1)).rejects.toThrow(CannotSay);
+    await expect(whole(all, 'Входите')).rejects.toThrow(CannotSay);
     beside.how.isMute = true;
     await expect(all.say('Hello.', speaker('arthur'), 1)).rejects.toThrow('something else than sound');
   });
 
   it('are only busy when they say so: the sentence is not to blame', async () => {
     beside.how.isBusy = true;
-    await expect(engine().say('Hello.', speaker('arthur'), 1)).rejects.toThrow(ServiceUnavailableException);
+    await expect(engine().say('Hello.', speaker('arthur'), 1)).rejects.toThrow(NotNow);
   });
 
-  it('are asked again for what goes before when that went wrong', async () => {
+  it('are asked again for what is said around it when that went wrong', async () => {
     const all = engine();
     beside.how.waits = (input) => {
       beside.how.isBroken = input.length > 30;
       return undefined;
     };
-    await expect(all.say('Входите', speaker('sonya'), 1)).rejects.toThrow(CannotSay);
+    await expect(whole(all, 'Входите')).rejects.toThrow(CannotSay);
     beside.how.waits = null;
     beside.how.isBroken = false;
-    expect((await all.say('Входите', speaker('sonya'), 1)).samples.length).toBeGreaterThan(0);
+    expect((await whole(all, 'Входите')).samples.length).toBeGreaterThan(0);
   });
 });
 

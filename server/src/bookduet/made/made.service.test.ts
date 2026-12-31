@@ -2,7 +2,7 @@ import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 
 import type { Correct } from '../voices/correcting';
 import type { Changed } from '../voices/corrections.service';
-import { CannotSay } from '../voices/engine';
+import { CannotSay, NotNow } from '../voices/engine';
 import type { MadeRepository, New, Row } from './made.repository';
 import { MadeService } from './made.service';
 
@@ -100,6 +100,19 @@ describe('MadeService', () => {
     voices.silent = [];
     await service.everyMinute();
     expect(states()[0]).toEqual(['Ready', 2]);
+  });
+
+  it('leaves nothing out of a book while its engine has no room for the model, and goes on with other voices', async () => {
+    const { service, voices, said, states } = world();
+    voices.problem = (text) => (text.startsWith('1') ? new NotNow('no memory') : undefined);
+    for (let minute = 0; minute < 5; minute++) await service.everyMinute();
+    expect(states()).toEqual([
+      ['Waiting', 0],
+      ['Ready', 2],
+    ]);
+    voices.problem = null;
+    await service.everyMinute();
+    expect(said).toEqual(['2 one', '2 two', '1 one', '1 two']);
   });
 
   it('keeps a book waiting when the voices were off for that one sentence only', async () => {
