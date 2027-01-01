@@ -57,7 +57,9 @@ export class MadeController {
     @Headers() headers: IncomingHttpHeaders,
     @Res() reply: FastifyReply,
   ) {
-    const { sound, version } = await this.chapters.sound(user.id, key, number);
+    const there = await this.chapters.sound(user.id, key, number);
+    if (!there) return reply.status(204).send();
+    const { sound, version } = there;
     const etag = `"${version}"`;
     const { range, 'if-range': ifRange, 'if-none-match': ifNoneMatch } = headers;
     const plan = planFileResponse(sound.length, { etag, lastModified: '' }, { range, ifRange: ifRange as string, ifNoneMatch });

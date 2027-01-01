@@ -8,9 +8,12 @@ import { A_SECOND, joined, lengthOf, skippedIn } from '../voices/ogg';
 import { placed } from '../voices/told';
 import { VoicesService } from '../voices/voices.service';
 import { MadeRepository, type Row } from './made.repository';
-import { mostGaps } from './room.service';
+import { MadeService } from './made.service';
 
 const MS = A_SECOND / 1000;
+
+/** Raise it when the same sentences are joined otherwise. */
+const JOINED_LIKE = 1;
 
 /** The sound of a chapter, sentence by sentence. One that nobody can say has none. */
 interface Chapter {
@@ -23,32 +26,35 @@ interface Chapter {
 export class ChaptersService {
   constructor(
     private readonly repository: MadeRepository,
+    private readonly made: MadeService,
     private readonly voices: VoicesService,
     private readonly corrections: CorrectionsService,
   ) {}
 
   async index(userId: number, key: string): Promise<MadeIndex> {
     const row = await this.row(userId, key);
-    const { title, author, voice, state } = row;
-    const begins = beginningsOf(await this.repository.lettersOf(row.id));
+    const { title, author, voice } = row;
+    const begins = await this.beginnings(row);
     const chapters: MadeChapter[] = [];
     for (const [number, { title }] of row.chapters.entries()) {
       const chapter = await this.chapterOf(row, number, false);
       const about = { number, ...(title === null ? {} : { title }), fraction: begins.of(number) };
       chapters.push(chapter ? { ...about, isWhole: true, ms: startsIn(chapter).ms, version: versionOf(chapter) } : { ...about, isWhole: false });
     }
-    return { key, title, author, voice, language: this.voices.languageOf(voice), state, chapters };
+    return { key, title, author, voice, language: this.voices.languageOf(voice), state: this.made.stateOf(row), chapters };
   }
 
-  async sound(userId: number, key: string, number: number): Promise<{ sound: Buffer; version: string }> {
+  /** Null when there is nothing to hear in it. */
+  async sound(userId: number, key: string, number: number): Promise<{ sound: Buffer; version: string } | null> {
     const chapter = await this.whole(await this.row(userId, key), number, true);
-    return { sound: joined(soundsIn(chapter)), version: versionOf(chapter) };
+    const sounds = soundsIn(chapter);
+    return sounds.length ? { sound: joined(sounds), version: versionOf(chapter) } : null;
   }
 
   async times(userId: number, key: string, number: number): Promise<MadeTimes> {
     const row = await this.row(userId, key);
     const chapter = await this.whole(row, number, false);
-    const begins = beginningsOf(await this.repository.lettersOf(row.id));
+    const begins = await this.beginnings(row);
     const { starts, ms } = startsIn(chapter);
     let letters = 0;
     const sentences = chapter.sentences.map((text, at) => {
@@ -65,6 +71,13 @@ export class ChaptersService {
     return row;
   }
 
+  private async beginnings({ id, chapters }: Row) {
+    const letters = await this.repository.lettersOf(id);
+    // Somebody has just removed it.
+    if (letters.length !== chapters.length) throw new NotFoundException('There is no such book');
+    return beginningsOf(letters);
+  }
+
   private async whole(row: Row, number: number, isHeard: boolean): Promise<Chapter> {
     if (!row.chapters[number]) throw new NotFoundException('There is no such chapter');
     const chapter = await this.chapterOf(row, number, isHeard);
@@ -74,11 +87,14 @@ export class ChaptersService {
 
   /** Null while some of it is still to be made, or is gone. */
   private async chapterOf({ id, userId, voice, book, chapters }: Row, number: number, isHeard: boolean): Promise<Chapter | null> {
-    if (chapters[number].made < chapters[number].sentences) return null;
+    const { made, sentences: all, mute = [] } = chapters[number];
+    if (made < all) return null;
     const { sentences, paragraphs } = await this.repository.chapterOf(id, number);
     const sounds = await this.voices.there(voice, placed(sentences, paragraphs), await this.corrections.of(userId, book), isHeard);
-    const some = sounds.filter(Boolean).length;
-    return some && sentences.length - some <= mostGaps(sentences.length) ? { sentences, sounds } : null;
+    const missing = sounds.findIndex((sound, at) => !sound && !mute.includes(at));
+    if (missing < 0) return { sentences, sounds };
+    this.made.lost(id, number, missing);
+    return null;
   }
 }
 
@@ -92,13 +108,15 @@ function startsIn(chapter: Chapter): { starts: number[]; ms: number } {
     starts.push(Math.round(samples / MS));
     if (sound) samples += lengthOf(sound);
   }
-  return { starts, ms: Math.round((samples - skippedIn(soundsIn(chapter)[0])) / MS) };
+  const [first] = soundsIn(chapter);
+  const ms = first ? Math.round((samples - skippedIn(first)) / MS) : 0;
+  return { starts: starts.map((start) => Math.min(start, ms)), ms };
 }
 
 const digestOf = (text: string): string => createHash('sha256').update(text).digest('hex');
 
 function versionOf({ sounds }: Chapter): string {
-  const digest = createHash('sha256');
+  const digest = createHash('sha256').update(`${JOINED_LIKE}`);
   for (const sound of sounds) digest.update(sound ?? '-');
   return digest.digest('hex').slice(0, 32);
 }

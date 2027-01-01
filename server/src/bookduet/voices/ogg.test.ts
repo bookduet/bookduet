@@ -38,7 +38,87 @@ function pagesOf(ogg: Buffer) {
   return pages;
 }
 
+/** Bit by bit, as the format describes it. */
+function sumOf(page: Buffer): number {
+  let sum = 0n;
+  for (const byte of page)
+    for (let bit = 7; bit >= 0; bit--) {
+      const isOut = (sum >> 31n) & 1n;
+      sum = ((sum << 1n) & 0xffffffffn) ^ ((isOut ^ BigInt((byte >> bit) & 1)) * 0x04c11db7n);
+    }
+  return Number(sum);
+}
+
+const sizesOf = (packet: Buffer): number[] => [...Array<number>(Math.floor(packet.length / 255)).fill(255), packet.length % 255];
+
+/** A file with these packets whose pages end after so many [parts], also in the middle of a packet. */
+function oggOf(packets: Buffer[], parts = 255): Buffer {
+  const [sizes, bytes] = [packets.flatMap(sizesOf), Buffer.concat(packets)];
+  const pages: Buffer[] = [];
+  let sent = 0;
+  for (let from = 0; from < sizes.length; from += parts) {
+    const some = sizes.slice(from, from + parts);
+    const long = some.reduce((sum, one) => sum + one, 0);
+    pages.push(Buffer.concat([Buffer.from('OggS'), Buffer.alloc(22), Buffer.from([some.length, ...some]), bytes.subarray(sent, sent + long)]));
+    sent += long;
+  }
+  return Buffer.concat(pages);
+}
+
+/** The packets of a joined file, and that its pages are as they have to be. */
+function checked(ogg: Buffer): Buffer[] {
+  const packets: Buffer[] = [Buffer.alloc(0)];
+  let at = 0;
+  for (const { size } of pagesOf(ogg)) {
+    const page = Buffer.from(ogg.subarray(at, at + size));
+    const sum = page.readUInt32LE(22);
+    page.writeUInt32LE(0, 22);
+    expect(sum).toBe(sumOf(page));
+    let from = 27 + page[26];
+    for (const long of page.subarray(27, from)) {
+      packets[packets.length - 1] = Buffer.concat([packets.at(-1)!, page.subarray(from, (from += long))]);
+      if (long < 255) packets.push(Buffer.alloc(0));
+    }
+    // Every page has whole packets.
+    expect(packets.at(-1)).toHaveLength(0);
+    at += size;
+  }
+  return packets.slice(0, -1);
+}
+
 describe('Sentences joined to one sound', () => {
+  const ABOUT = Buffer.from('OpusHead\x01\x01\x38\x01\0\0\0\0\0\0\0', 'latin1');
+  const NOTES = Buffer.from('OpusTags');
+  /** That begins as Opus says how long it is, and is [long] bytes. */
+  const packet = (long: number, ...begins: number[]) => Buffer.from(Array.from({ length: long }, (_, at) => begins[at] ?? (at * 7 + long) % 251));
+  const A_FRAME = 9 << 3;
+
+  it.each([255, 3])('have packets of any size, in files whose pages have %i parts', (parts) => {
+    const first = [1, 254, 255, 256, 509, 510, 511, 1275].map((long) => packet(long, A_FRAME));
+    const second = Array.from({ length: 300 }, (_, at) => packet(200 + at, A_FRAME));
+    const whole = joined([oggOf([ABOUT, NOTES, ...first], parts), oggOf([ABOUT, NOTES, ...second], parts)]);
+    expect(checked(whole)).toEqual([ABOUT, NOTES, ...first, ...second]);
+    expect(lengthOf(whole)).toBe(308 * 960);
+  });
+
+  it('may have packets that fill a page before its second is over', () => {
+    const all = Array.from({ length: 50 }, () => packet(60_000, 16 << 3));
+    expect(checked(joined([oggOf([ABOUT, NOTES, ...all])]))).toEqual([ABOUT, NOTES, ...all]);
+  });
+
+  it.each([
+    ['10 ms of speech', [0 << 3], 480],
+    ['60 ms of speech', [3 << 3], 2880],
+    ['20 ms of both', [13 << 3], 960],
+    ['2.5 ms of music', [16 << 3], 120],
+    ['two frames', [(9 << 3) | 1], 1920],
+    ['two frames of two sizes', [(9 << 3) | 2], 1920],
+    ['five frames', [(9 << 3) | 3, 5], 4800],
+    ['six frames with more bits set', [(9 << 3) | 3, 0xc6], 5760],
+  ])('count %s', (_, begins, samples) => {
+    expect(lengthOf(oggOf([ABOUT, NOTES, packet(40, ...begins)]))).toBe(samples);
+  });
+
   it('are one stream whose last page tells how long it is', async () => {
     const sounds = await Promise.all([sentence(1_000, 300), sentence(2_345, 500), sentence(333, 700)].map(packedAs));
     const whole = joined(sounds);

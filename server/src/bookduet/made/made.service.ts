@@ -71,10 +71,21 @@ export class MadeService implements OnModuleDestroy {
         atNight: isDay && (atNight || onlyAtNight),
         ...(id === next?.id ? { isNext: true } : {}),
         ...(this.stresses.canAsk && this.voices.isStressed(voice) ? { hasWords: true } : {}),
-        state: state === 'Waiting' && id === this.making ? 'Making' : state,
-        chapters: chapters.map(({ title, ...rest }) => ({ ...(title === null ? {} : { title }), ...rest })),
+        state: this.stateOf({ id, state }),
+        chapters: chapters.map(({ title, sentences, made }) => ({ ...(title === null ? {} : { title }), sentences, made })),
       })),
     };
+  }
+
+  stateOf({ id, state }: Pick<Row, 'id' | 'state'>): MadeBook['state'] {
+    return state === 'Waiting' && id === this.making ? 'Making' : state;
+  }
+
+  /** The sound of a chapter has gone from the sentence [first] on. It is made again. */
+  lost(id: number, chapter: number, first: number): void {
+    void this.alone(() => this.repository.lost(id, chapter, first, 'Waiting'))
+      .then(() => this.everyMinute())
+      .catch((error: unknown) => this.logger.warn(`[bookduet.made] [fail] errorClass=${nameOf(error)} - lost sound waits`));
   }
 
   /** As the app would ask for it, so that it is one and the same book on the phone. */
@@ -188,8 +199,7 @@ export class MadeService implements OnModuleDestroy {
       } while (await this.lookAgain());
     } catch (error) {
       // Not its message: it may have a sentence of the book in it.
-      if (!this.closed)
-        this.logger.warn(`[bookduet.made] [fail] errorClass=${error instanceof Error ? error.name : 'UnknownError'} - goes on in a minute`);
+      if (!this.closed) this.logger.warn(`[bookduet.made] [fail] errorClass=${nameOf(error)} - goes on in a minute`);
     } finally {
       this.making = null;
       this.busy = false;
@@ -293,7 +303,10 @@ export class MadeService implements OnModuleDestroy {
         }
         // Before its turn, for which others wait too.
         await this.settled(book.voice, told[done]);
-        const now = await this.alone(async () => ((await this.say(book, told[done])) ? this.repository.made(book, at, done + 1) : null));
+        const now = await this.alone(async () => {
+          const said = await this.say(book, told[done]);
+          return said && this.repository.made(book, at, done + 1, said === 'mute');
+        });
         if (!now || !(await this.mayMake(now.atNight))) return;
       }
     }
@@ -346,19 +359,19 @@ export class MadeService implements OnModuleDestroy {
       });
     } catch (error) {
       // Not made ahead then: whoever listens still hears the word as it is to be said.
-      this.logger.warn(`[bookduet.made] [fail] errorClass=${error instanceof Error ? error.name : 'UnknownError'} - a correction waits`);
+      this.logger.warn(`[bookduet.made] [fail] errorClass=${nameOf(error)} - a correction waits`);
     }
     void this.everyMinute();
   }
 
-  /** False when the voices are off, or there is no such voice any more: then the book stops. */
-  private async say(book: Making, sentence: Told, isAgain = false): Promise<boolean> {
+  /** Null when the voices are off, or there is no such voice any more: then the book stops. */
+  private async say(book: Making, sentence: Told, isAgain = false): Promise<'said' | 'mute' | null> {
     try {
       await this.spoken(book, sentence);
     } catch (error) {
       if (error instanceof NotFoundException) {
         if (!this.voices.knows(book.voice)) await this.repository.stop(book.userId, book.key);
-        return false;
+        return null;
       }
       // Throws when it is the engine that can say nothing any more.
       if (error instanceof CannotSay) {
@@ -368,8 +381,9 @@ export class MadeService implements OnModuleDestroy {
       } else if (!(error instanceof ServiceUnavailableException && this.isToBlame(book.voice, textOf(sentence)))) throw error;
       // One sentence that the engine can't say mustn't keep the book, and all after it, waiting.
       this.logger.warn(`[bookduet.made] [skip] book=${book.id} - a sentence can't be said`);
+      return 'mute';
     }
-    return true;
+    return 'said';
   }
 
   /** The engine was there a moment ago. Has it gone after this [sentence] again and again? */
@@ -386,6 +400,8 @@ export class MadeService implements OnModuleDestroy {
     return done;
   }
 }
+
+const nameOf = (error: unknown): string => (error instanceof Error ? error.name : 'UnknownError');
 
 /** None when they can't be true. */
 const paragraphsIn = ({ sentences, paragraphs }: MakeDto['chapters'][number]): number[] | null =>

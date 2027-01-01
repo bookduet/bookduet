@@ -45,7 +45,7 @@ describe('Chapters of a made book', () => {
   }, 60_000);
 
   beforeEach(async () => {
-    engine.how.isBroken = false;
+    Object.assign(engine.how, { only: null, isBroken: false, waits: null });
     await ask();
   });
 
@@ -140,25 +140,45 @@ describe('Chapters of a made book', () => {
 
   it('are refused until they are whole, but the list says where they will begin', async () => {
     await world.db.delete(madeBooks);
-    engine.how.isBroken = true;
-    await ask({ chapters: [{ sentences: ['Nobody says this yet.'] }, ...chapters] });
+    let goOn = () => {};
+    engine.how.waits = (input) => (input === 'Nobody says this yet.' ? new Promise<void>((done) => (goOn = done)) : undefined);
+    const more = [{ sentences: ['Nobody says this yet.'] }, ...chapters];
+    await world.ask('PUT', 'made/rain', { title: 'Rain', author: 'Ann Other', voice: 'arthur', atNight: false, chapters: more });
+    await vi.waitFor(async () => expect((await index()).state).toBe('Making'), 10_000);
     const about = await index();
     expect(about.chapters[0]).toEqual({ number: 0, isWhole: false, fraction: 0 });
     for (const what of ['sound', 'times']) expect((await get(`rain/chapters/0/${what}`)).statusCode).toBe(409);
     for (const path of ['rain/chapters/9/sound', 'rain/chapters/9/times', 'rain/chapters/-1/sound', 'snow', 'snow/chapters/0/sound'])
       expect((await get(path)).statusCode).toBe(404);
+    await vi.waitFor(() => (goOn(), expect(service['busy']).toBe(false)), 10_000);
   });
 
-  it('leave out one sentence that nobody can say', async () => {
-    const { ms, sentences } = await times(2);
+  it('leave out only what nobody can say', async () => {
+    const heard = await times(2);
+    await world.db.delete(madeBooks);
+    const voices = world.app.get(VoicesService, { strict: false });
+    await voices.forget('arthur', ['It was late.']);
+    engine.how.isBroken = true;
+    engine.how.only = 'It was late.';
+    const mute = { sentences: ['It was late.'] };
+    await ask({ chapters: [{ ...chapters[2], sentences: ['It was late.', 'She stayed.'] }, mute, { sentences: [] }] });
+    const [first, second, third] = (await index()).chapters;
+    expect(first).toMatchObject({ isWhole: true });
+    const left = await times(0);
+    expect(left.sentences.map(({ ms }) => ms)).toEqual([0, 0]);
+    expect(left.ms).toBeLessThan(heard.ms);
+    expect((await get('rain/chapters/0/sound')).statusCode).toBe(200);
+    for (const nothing of [second, third]) expect(nothing).toMatchObject({ isWhole: true, ms: 0 });
+    expect((await get('rain/chapters/1/sound')).statusCode).toBe(204);
+    expect((await times(1)).sentences).toMatchObject([{ ms: 0 }]);
+  });
+
+  it('are made again when some of their sound is gone', async () => {
+    const before = await times(2);
     await world.app.get(VoicesService, { strict: false }).forget('arthur', ['It was late.']);
-    const left = await times(2);
-    expect(left.sentences.map((one) => one.ms)).toEqual(sentences.map((one) => one.ms));
-    expect(left.ms).toBeLessThan(ms);
-    expect((await get('rain/chapters/2/sound')).statusCode).toBe(200);
-    // Two are too many: that is no chapter any more.
-    await world.app.get(VoicesService, { strict: false }).forget('arthur', ['She stayed.']);
     expect((await get('rain/chapters/2/sound')).statusCode).toBe(409);
+    await vi.waitFor(async () => expect((await get('rain/chapters/2/sound')).statusCode).toBe(200), 10_000);
+    expect(await times(2)).toMatchObject({ ms: before.ms });
   });
 
   it('are for the one who asked for them, and only to be read with a key that may only read', async () => {

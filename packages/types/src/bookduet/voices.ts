@@ -81,9 +81,16 @@ export type MadeChapter = {
   title?: string;
   /** Where in the book it begins, from 0 to 1, by the length of its text. */
   fraction: number;
-} & ({ isWhole: false } | { isWhole: true; /** How long it is. */ ms: number; /** Another one when it sounds otherwise. */ version: string });
+} & (
+  | { isWhole: false }
+  | {
+      isWhole: true;
+      /** How long it is: 0 when there is nothing to hear. */ ms: number;
+      /** Another one when it sounds otherwise. */ version: string;
+    }
+);
 
-/** Where each sentence of a chapter is. */
+/** Where each sentence of a chapter is. One that nobody can say begins where the next one does. */
 export interface MadeTimes {
   version: string;
   ms: number;

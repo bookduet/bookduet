@@ -423,7 +423,9 @@ export const madeBooks = bookduet.table(
     state: text('state').$type<'Waiting' | 'Stopped' | 'Ready'>().notNull(),
     askedAt: at('asked_at').notNull().defaultNow(),
     /** How many sentences each has, and how many of them are made. */
-    chapters: jsonb('chapters').$type<{ title: string | null; sentences: number; made: number }[]>().notNull(),
+    chapters: jsonb('chapters')
+      .$type<{ title: string | null; sentences: number; made: number; /** The numbers of those that nobody can say. */ mute?: number[] }[]>()
+      .notNull(),
     /** The sentences themselves, chapter by chapter. Apart, as they are long and seldom read. */
     texts: jsonb('texts').$type<string[][]>().notNull(),
     /** How many sentences each paragraph has, chapter by chapter. None from an app that doesn't say. */

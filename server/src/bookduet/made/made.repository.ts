@@ -129,15 +129,18 @@ export class MadeRepository {
     return placed(sentences, paragraphs);
   }
 
-  /** Counts one more of a book, that was said as it was then. Gives what the reader wants of the book by now: null when nobody waits for it, it has another name or other paragraphs now, or its sound was thrown away meanwhile. */
+  /** Counts one more of a book, that was said as it was then, or that nobody can say: then it [isMute]. Gives what the reader wants of the book by now: null when nobody waits for it, it has another name or other paragraphs now, or its sound was thrown away meanwhile. */
   async made(
     { id, book, paragraphsAre }: Pick<Row, 'id' | 'book' | 'paragraphsAre'>,
     chapter: number,
     sentences: number,
+    isMute = false,
   ): Promise<{ atNight: boolean } | null> {
+    const counted = sql`jsonb_set(${madeBooks.chapters}, array[${chapter}::text, 'made'], to_jsonb(${sentences}::int))`;
+    const mute = sql`coalesce(${madeBooks.chapters} #> array[${chapter}::text, 'mute'], '[]') || to_jsonb(${sentences - 1}::int)`;
     const [now] = await this.db
       .update(madeBooks)
-      .set({ chapters: sql`jsonb_set(${madeBooks.chapters}, array[${chapter}::text, 'made'], to_jsonb(${sentences}::int))` })
+      .set({ chapters: isMute ? sql`jsonb_set(${counted}, array[${chapter}::text, 'mute'], ${mute})` : counted })
       .where(
         and(
           eq(madeBooks.id, id),
@@ -179,10 +182,12 @@ export class MadeRepository {
 
   /** Only the first [left] sentences of a chapter have their sound still. One that was ready is [then] in another state. */
   async lost(id: number, chapter: number, left: number, then: 'Stopped' | 'Waiting' = 'Stopped'): Promise<void> {
+    const counted = sql`jsonb_set(${madeBooks.chapters}, array[${chapter}::text, 'made'], to_jsonb(${left}::int))`;
+    const mute = sql`coalesce((select jsonb_agg(number) from jsonb_array_elements(${madeBooks.chapters} #> array[${chapter}::text, 'mute']) number where number::int < ${left}), '[]')`;
     await this.db
       .update(madeBooks)
       .set({
-        chapters: sql`jsonb_set(${madeBooks.chapters}, array[${chapter}::text, 'made'], to_jsonb(${left}::int))`,
+        chapters: sql`jsonb_set(${counted}, array[${chapter}::text, 'mute'], ${mute}, false)`,
         state: sql`case when ${madeBooks.state} = 'Ready' then ${then} else ${madeBooks.state} end`,
       })
       .where(and(eq(madeBooks.id, id), sql`${countOf(chapter)} > ${left}`));
