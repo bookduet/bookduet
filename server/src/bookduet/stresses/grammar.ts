@@ -35,7 +35,7 @@ const MANY_THESE =
 const PART_BEGINS = /(?:^|[,;:—–«„"(!?…])[\s«„"—–-]*(?:(?:его|её|ее|их)\s+)?$/i;
 const THEIR = set('его её ее их');
 /** "Коснулась губами его": only one thing is written so after it. */
-const TOUCHED = /(?<![а-яё])(?:косн|каса|прикосн|прикаса|дотрон|дотраг)[а-яё]+\s(?:[а-яё-]+\s){0,2}$/;
+const TOUCHED = /(?<![а-яё])(?:косн|каса|прикосн|прикаса|дотрон|дотраг)(?!(?:ове)?нием\s)[а-яё]+\s(?:[а-яё-]+\s){0,2}$/;
 /** What many do: "дрожали", "не поднялись", "блестят". */
 const THEY_DO = /^\s(?:не\s)?(?!если(?![а-яё]))[а-яё]+(?:[аеиоуыюяё]ли|[аеиоуыюяё]лись|[аую]ют|утся|ются|ятся|атся)(?![а-яё-])/i;
 const SENTENCE_BEGINS = /(?:^|[.!?…]\s|(?:^|\s)[–—-]\s)[\s«„"(–—-]*$/;
@@ -87,7 +87,7 @@ function numberOf(word: string, before: string, after: string): 'one' | 'many' |
     A_FEW_SUCH.exec(lower)?.[1]
       .trim()
       .split(/\s/)
-      .every((one) => MANY_THESE.test(one))
+      .every((one) => MANY_THESE.test(one) || THEIR.has(one) || one === 'очень')
   )
     return 'one';
   if (THEIR.has(next) && (ONE.has(last) || TOUCHED.test(lower))) return 'one';

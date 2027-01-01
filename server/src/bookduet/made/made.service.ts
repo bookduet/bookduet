@@ -81,7 +81,7 @@ export class MadeService implements OnModuleDestroy {
     return state === 'Waiting' && id === this.making ? 'Making' : state;
   }
 
-  /** The sound of a chapter has gone from the sentence [first] on. It is made again, unless a reader has stopped the book. */
+  /** The sound of a chapter has gone from the sentence [first] on. It is made again, unless the book is stopped. */
   lost(id: number, chapter: number, first: number): void {
     void this.alone(() => this.repository.lost(id, chapter, first, 'Waiting'))
       .then(() => this.everyMinute())
