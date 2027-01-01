@@ -19,8 +19,8 @@ android {
     defaultConfig {
         applicationId = "org.bookduet"
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = changes.get()
-        versionName = "0.1.11"
+        versionCode = 1changes.get()
+        versionName = "0.1.12"
         testInstrumentationRunner = "org.bookduet.app.EndToEndRunner"
     }
     buildTypes {
