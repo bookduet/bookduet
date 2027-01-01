@@ -60,10 +60,13 @@ class SamplesTest {
         "voices" to serializer<Voices>()
     )
 
+    /** What programs without the text of a book read. The app never asks for it. */
+    private val forOthers = setOf("made.index", "made.times")
+
     @Test
     fun `every sample is a message the app knows, to the last field`() {
         val samples = File(checkNotNull(javaClass.getResource("/scores.json")).toURI()).parentFile!!
-            .listFiles { file -> file.extension == "json" }!!
+            .listFiles { file -> file.extension == "json" && file.nameWithoutExtension !in forOthers }!!
         assertThat(samples.map { it.nameWithoutExtension }).containsExactlyElementsIn(messages.keys)
         samples.forEach { sample ->
             val read = strict.decodeFromString(messages.getValue(sample.nameWithoutExtension), sample.readText())
