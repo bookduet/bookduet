@@ -23,11 +23,12 @@ export class Said {
     this.folder = join(storage.appDataPath, 'bookduet', 'voices');
   }
 
-  async find(name: string): Promise<Buffer | null> {
+  /** Unless it [isHeard] its date stays. */
+  async find(name: string, isHeard = true): Promise<Buffer | null> {
     try {
       await using file = await open(this.pathOf(name));
       const now = Date.now();
-      if ((await file.stat()).mtimeMs < now - DAY) await file.utimes(now / 1000, now / 1000);
+      if (isHeard && (await file.stat()).mtimeMs < now - DAY) await file.utimes(now / 1000, now / 1000);
       return await file.readFile();
     } catch (problem) {
       if (isMissing(problem)) return null;

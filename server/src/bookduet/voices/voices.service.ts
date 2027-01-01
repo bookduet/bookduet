@@ -110,11 +110,8 @@ export class VoicesService {
     } catch (error) {
       if (!(error instanceof ServiceUnavailableException)) throw error;
       const speaker = await this.speaker(id);
-      const all = [told, textOf(told)];
-      for (const name of [...(await this.namesOf(speaker, all, correct)), ...unstressedNamesOf(speaker, all, correct)]) {
-        const kept = await this.said.find(name);
-        if (kept) return kept;
-      }
+      const [kept] = await this.there(speaker.id, [told], correct, true);
+      if (kept) return kept;
       throw error;
     }
   }
@@ -143,14 +140,7 @@ export class VoicesService {
   async forget(id: string, all: Told[], correct: Correct = asWritten): Promise<void> {
     const speaker = SPEAKERS.find((one) => one.id === id);
     if (!speaker) return;
-    // Also what was said before its stresses were known, and before anybody told of paragraphs.
-    const texts = all.map(textOf);
-    const names = [
-      ...(await this.namesOf(speaker, all, correct)),
-      ...(await this.namesOf(speaker, texts, correct)),
-      ...unstressedNamesOf(speaker, all, correct),
-      ...unstressedNamesOf(speaker, texts, correct),
-    ];
+    const names = (await this.allNamesOf(speaker, all, correct)).flat();
     for (const name of new Set(names)) await this.said.forget(name);
   }
 
@@ -163,6 +153,24 @@ export class VoicesService {
     return kept;
   }
 
+  /** The sound of each of [all] that is there, if only as it was made before. Nothing is made for it. */
+  async there(id: string, all: Told[], correct: Correct, isHeard: boolean): Promise<(Buffer | null)[]> {
+    const speaker = SPEAKERS.find((one) => one.id === id);
+    if (!speaker) return all.map(() => null);
+    const names = await this.allNamesOf(speaker, all, correct);
+    return inTurn(all, async (_, at) => {
+      for (const some of names) {
+        const sound = await this.said.find(some[at], isHeard);
+        if (sound) return sound;
+      }
+      return null;
+    });
+  }
+
+  languageOf(id: string): string {
+    return SPEAKERS.find((one) => one.id === id)?.language ?? '';
+  }
+
   /** Whether the voice with this [id] reads a language whose stresses aren't written. */
   isStressed(id: string): boolean {
     return SPEAKERS.some((one) => one.id === id && isStressed(one));
@@ -171,6 +179,15 @@ export class VoicesService {
   private async namesOf(speaker: Speaker, all: Told[], correct: Correct): Promise<string[]> {
     const stresses = isStressed(speaker) ? await this.stresses.known(all.map(textOf)) : [];
     return namesWith(speaker, all, correct, stresses);
+  }
+
+  /** And what they were kept under before anybody told of paragraphs, and before their stresses were known. */
+  private async allNamesOf(speaker: Speaker, all: Told[], correct: Correct): Promise<string[][]> {
+    const texts = all.map(textOf);
+    return [
+      ...[await this.namesOf(speaker, all, correct), await this.namesOf(speaker, texts, correct)],
+      ...[all, texts].map((some) => namesWith(speaker, some, correct, [])),
+    ];
   }
 
   private async find(id: string): Promise<Speaker | undefined> {
@@ -287,7 +304,15 @@ const isStressed = ({ language }: Speaker): boolean => language === 'ru';
 
 const about = ({ id, name, language, about }: Speaker): ServerVoice => ({ id, name, language, about });
 
-const unstressedNamesOf = (speaker: Speaker, all: Told[], correct: Correct): string[] => namesWith(speaker, all, correct, []);
+/** So many files are read at once. */
+const AT_ONCE = 32;
+
+async function inTurn<T, R>(all: T[], what: (one: T, at: number) => Promise<R>): Promise<R[]> {
+  const done: R[] = [];
+  for (let from = 0; from < all.length; from += AT_ONCE)
+    done.push(...(await Promise.all(all.slice(from, from + AT_ONCE).map((one, at) => what(one, from + at)))));
+  return done;
+}
 
 /** What the sound of each of [all] is kept under. Those that are read in one go are looked at only once. */
 function namesWith(speaker: Speaker, all: Told[], correct: Correct, stresses: (Change[] | null)[]): string[] {

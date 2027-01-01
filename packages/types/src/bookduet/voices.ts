@@ -62,6 +62,41 @@ export interface MadeText {
   paragraphs?: number[];
 }
 
+/** A made book for programs that don't have its text: each chapter is one sound. */
+export interface MadeIndex {
+  key: string;
+  title: string;
+  author: string;
+  voice: string;
+  /** Such as "en". */
+  language: string;
+  state: MadeBook["state"];
+  chapters: MadeChapter[];
+}
+
+/** Its sound can be fetched only when all of it is made. */
+export type MadeChapter = {
+  /** Counted from 0. */
+  number: number;
+  title?: string;
+  /** Where in the book it begins, from 0 to 1, by the length of its text. */
+  fraction: number;
+} & ({ isWhole: false } | { isWhole: true; /** How long it is. */ ms: number; /** Another one when it sounds otherwise. */ version: string });
+
+/** Where each sentence of a chapter is. */
+export interface MadeTimes {
+  version: string;
+  ms: number;
+  sentences: {
+    /** The place, as the places of a book have it. Only the app knows what it means. */
+    at: string;
+    /** When it begins in the sound of the chapter. */
+    ms: number;
+    /** Where in the book it is, as a chapter's. */
+    fraction: number;
+  }[];
+}
+
 /** Russian words with two readings that nobody is sure about, in the order of the book. */
 export interface WordsToCheck {
   /** The name that the reader's corrections for this book go by. */

@@ -9,7 +9,7 @@ import { CorrectionsService } from './corrections.service';
 import { CorrectionDto, CorrectionNumberDto, ReadingsDto, SayDto, VoiceSettingsDto } from './voices.dto';
 import { VoicesService } from './voices.service';
 
-const SOUND = 'audio/ogg';
+export const SOUND = 'audio/ogg';
 
 /** The app takes a book of any format apart, and asks for one sentence after another. */
 @ApiTags('bookduet')

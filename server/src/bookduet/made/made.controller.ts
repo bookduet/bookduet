@@ -1,9 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import type { IncomingHttpHeaders } from 'node:http';
+
+import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put, Res } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { ApiTags } from '@nestjs/swagger';
+import type { FastifyReply } from 'fastify';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { planFileResponse } from '../../common/utils/file-range.utils';
+import { SOUND } from '../voices/voices.controller';
+import { ChaptersService } from './chapters.service';
 import { AddDto, MakeDto, SettleDto } from './made.dto';
 import { MadeService } from './made.service';
 
@@ -14,7 +20,10 @@ const MOST_BYTES = 32 * 1024 * 1024;
 @ApiTags('bookduet')
 @Controller('bookduet/made')
 export class MadeController {
-  constructor(private readonly made: MadeService) {}
+  constructor(
+    private readonly made: MadeService,
+    private readonly chapters: ChaptersService,
+  ) {}
 
   @Get()
   list(@CurrentUser() user: RequestUser) {
@@ -26,6 +35,42 @@ export class MadeController {
   @HttpCode(HttpStatus.OK)
   add(@CurrentUser() user: RequestUser, @Body() book: AddDto) {
     return this.made.add(user, book);
+  }
+
+  /** A book for programs that don't have its text. Each of its chapters is one sound. */
+  @Get(':key')
+  indexOf(@CurrentUser() user: RequestUser, @Param('key') key: string) {
+    return this.chapters.index(user.id, key);
+  }
+
+  @Get(':key/chapters/:number/times')
+  timesOf(@CurrentUser() user: RequestUser, @Param('key') key: string, @Param('number', ParseIntPipe) number: number) {
+    return this.chapters.times(user.id, key, number);
+  }
+
+  /** Any part of it, so that a player can begin anywhere. */
+  @Get(':key/chapters/:number/sound')
+  async soundOf(
+    @CurrentUser() user: RequestUser,
+    @Param('key') key: string,
+    @Param('number', ParseIntPipe) number: number,
+    @Headers() headers: IncomingHttpHeaders,
+    @Res() reply: FastifyReply,
+  ) {
+    const { sound, version } = await this.chapters.sound(user.id, key, number);
+    const etag = `"${version}"`;
+    const { range, 'if-range': ifRange, 'if-none-match': ifNoneMatch } = headers;
+    const plan = planFileResponse(sound.length, { etag, lastModified: '' }, { range, ifRange: ifRange as string, ifNoneMatch });
+    reply.headers({ 'accept-ranges': 'bytes', etag, 'cache-control': 'private, no-cache' });
+    if (plan.kind === 'not-modified') return reply.status(304).send();
+    if (plan.kind === 'unsatisfiable') return reply.status(416).header('content-range', `bytes */${sound.length}`).send();
+    reply.type(SOUND);
+    if (plan.kind === 'full') return reply.send(sound);
+    const { start, end } = plan;
+    return reply
+      .status(206)
+      .header('content-range', `bytes ${start}-${end}/${sound.length}`)
+      .send(sound.subarray(start, end + 1));
   }
 
   @Get(':key/chapters/:number')

@@ -11,7 +11,7 @@ import { MadeRepository } from './made.repository';
 const GIGABYTE = 1e9;
 
 /** Fewer gaps than that are filled while somebody listens. The engine can't say every sentence, so one is always fine. */
-const mostGaps = (sentences: number) => Math.max(1, sentences * 0.1);
+export const mostGaps = (sentences: number) => Math.max(1, sentences * 0.1);
 
 /** Keeps the sound within the space that the owner of the server gives it. */
 @Injectable()

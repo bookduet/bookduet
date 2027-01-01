@@ -108,6 +108,16 @@ export class MadeRepository {
     return { sentences: row?.sentences ?? [], paragraphs: row?.paragraphs ?? null };
   }
 
+  /** How many letters each chapter has. */
+  async lettersOf(id: number): Promise<number[]> {
+    const letters = sql<number>`(select coalesce(sum(length(sentence)), 0)::int from jsonb_array_elements_text(chapter) sentence)`;
+    const { rows } = await this.db.execute<{ letters: number }>(
+      sql`select ${letters} as letters from ${madeBooks}, jsonb_array_elements(${texts}) with ordinality as all_chapters(chapter, number)
+          where ${madeBooks.id} = ${id} order by number`,
+    );
+    return rows.map((row) => row.letters);
+  }
+
   async paragraphsOf(id: number): Promise<(number[] | null)[] | null> {
     const [row] = await this.db.select({ paragraphs }).from(madeBooks).where(eq(madeBooks.id, id));
     return row?.paragraphs ?? null;
