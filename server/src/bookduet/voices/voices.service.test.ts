@@ -44,10 +44,11 @@ function world() {
     upsert: (_: string, value: string) => Promise.resolve(void (row = { value })),
   } as never);
   /** What is known of a sentence, and what somebody could still find out. */
-  const stresses = { known: new Map<string, Change[]>(), soon: new Map<string, Change[]>() };
+  const stresses = { known: new Map<string, Change[]>(), soon: new Map<string, Change[]>(), grammar: new Map<string, Change[]>() };
   const told = {
     soon: (text: string) => Promise.resolve(stresses.known.get(text) ?? stresses.soon.get(text) ?? []),
     sofar: (texts: string[]) => Promise.resolve(texts.map((text) => stresses.known.get(text) ?? [])),
+    byGrammar: (texts: string[]) => texts.map((text) => stresses.grammar.get(text) ?? []),
   };
   const service = new VoicesService(engine as never, said as never, settings, told as never, { ffmpegPath: ffmpeg.path } as never);
   const store = (value: object) => (row = { value: JSON.stringify(value) });
@@ -162,6 +163,20 @@ describe('VoicesService', () => {
     await expect(service.heard('sam', text, (as) => as)).rejects.toThrow(ServiceUnavailableException);
     say.mockRestore();
     expect(await service.heard('anna', text, (as) => as)).toEqual(before);
+  });
+
+  it('finds and forgets what was said by grammar alone, before the rest was known', async () => {
+    const { service, engine, kept, stresses } = world();
+    const text = 'Старый замок и руки.';
+    const hands = { at: 15, word: 'руки', said: 'ру\u0301ки' };
+    stresses.grammar.set(text, [hands]);
+    stresses.soon.set(text, [hands]);
+    const before = await service.say('anna', text);
+    stresses.known.set(text, [{ at: 7, word: 'замок', said: 'за\u0301мок' }, hands]);
+    vi.spyOn(engine, 'say').mockRejectedValue(new ServiceUnavailableException());
+    expect(await service.heard('anna', text, correcting([]))).toEqual(before);
+    await service.forget('anna', [text]);
+    expect(kept.size).toBe(0);
   });
 
   it('lets nobody who listens wait for what is made ahead', async () => {

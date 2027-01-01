@@ -181,11 +181,12 @@ export class VoicesService {
     return namesWith(speaker, all, correct, stresses);
   }
 
-  /** And what they were kept under before anybody told of paragraphs, and before their stresses were known. */
+  /** And what they were kept under before anybody told of paragraphs, and before all their stresses were known. */
   private async allNamesOf(speaker: Speaker, all: Told[], correct: Correct): Promise<string[][]> {
     const texts = all.map(textOf);
     return [
       ...[await this.namesOf(speaker, all, correct), await this.namesOf(speaker, texts, correct)],
+      ...(isStressed(speaker) ? [namesWith(speaker, all, correct, this.stresses.byGrammar(texts))] : []),
       ...[all, texts].map((some) => namesWith(speaker, some, correct, [])),
     ];
   }

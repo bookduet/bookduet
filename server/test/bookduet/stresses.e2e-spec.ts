@@ -1,10 +1,15 @@
+import { createHash } from 'node:crypto';
+
 import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import { SchedulerRegistry } from '@nestjs/schedule';
+import { eq } from 'drizzle-orm';
 
 import type { MadeBook, WordsToCheck } from '@bookorbit/types';
 
 import { MadeService } from '../../src/bookduet/made/made.service';
+import { stresses } from '../../src/bookduet/db/schema';
 import { stressesConfig } from '../../src/bookduet/stresses/stresses.config';
+import { StressesService } from '../../src/bookduet/stresses/stresses.service';
 import { placed } from '../../src/bookduet/voices/told';
 import { voicesConfig } from '../../src/bookduet/voices/voices.config';
 import { VoicesService } from '../../src/bookduet/voices/voices.service';
@@ -15,6 +20,7 @@ import { sample } from './messages';
 import { createWorld, type World } from './world';
 
 const A = '\u0301';
+const digestOf = (text: string) => createHash('sha256').update(text).digest('hex');
 const CASTLE = 'Старый замок стоял на горе.';
 const HANDS = 'Он взял письмо в руки.';
 const ALL = 'Все молчали.';
@@ -101,6 +107,23 @@ describe('Russian words with two readings', () => {
     await service.everyMinute();
     expect(said()).toEqual(['Новый з+амок']);
     await world.ask('DELETE', 'made/other');
+  });
+
+  it('are remembered also where only some of a sentence was settled before', async () => {
+    const text = 'Белый замок стоял на горе.';
+    await world.db.insert(stresses).values({ sentence: digestOf(text), told: [{ at: 6, said: `замо${A}к`, byReader: true }] });
+    const service = world.app.get(StressesService, { strict: false });
+    const told = await service.ask(text);
+    expect(told?.map(({ said }) => said)).toEqual([`замо${A}к`, `горе${A}`]);
+    expect(await service.known([text])).toEqual([told]);
+    // What grammar settles isn't kept, so that a better rule is heard everywhere.
+    const both = 'Белый замок и в руки.';
+    await service.ask(both);
+    const [kept] = await world.db
+      .select()
+      .from(stresses)
+      .where(eq(stresses.sentence, digestOf(both)));
+    expect(kept.told.map(({ at }) => at)).toEqual([6]);
   });
 
   it('are both settled when two readers settle them at once', async () => {

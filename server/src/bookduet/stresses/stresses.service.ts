@@ -60,6 +60,11 @@ export class StressesService {
     return (await this.told(texts)).map(({ doubts, told }) => changesOf(doubts, told));
   }
 
+  /** Of each of [texts] only what grammar settles. */
+  byGrammar(texts: string[]): Change[][] {
+    return texts.map((text) => changesOf(...inGrammar(text.normalize('NFC'))));
+  }
+
   /** What a reader may want to check in each of [texts], and how many words are settled without them. */
   async unsure(texts: string[]): Promise<{ settled: number; words: Unsure[][] }> {
     let settled = 0;
@@ -77,18 +82,22 @@ export class StressesService {
   async settle(text: string, at: number, said: string): Promise<boolean> {
     const [{ doubts, isWhole }] = await this.told([text]);
     if (!isWhole || !doubts.some((doubt) => doubt.at === at && doubt.readings.some((reading) => reading.said === said))) return false;
+    await this.remember(text, (told) => [...told.filter((one) => one.at !== at), { at, said, byReader: true }]);
+    return true;
+  }
+
+  /** Somebody else may settle another word of [text] now. */
+  private async remember(text: string, more: (told: Told) => Told): Promise<void> {
     const sentence = keyOf(text);
     await this.db.transaction(async (db) => {
-      // Somebody else may settle another word of it now.
       await db.insert(stresses).values({ sentence, told: [] }).onConflictDoNothing();
       const isIt = eq(stresses.sentence, sentence);
       const [now] = await db.select().from(stresses).where(isIt).for('update');
       await db
         .update(stresses)
-        .set({ told: [...now.told.filter((one) => one.at !== at), { at, said, byReader: true }] })
+        .set({ told: more(now.told) })
         .where(isIt);
     });
-    return true;
   }
 
   private async find(text: string): Promise<Change[] | null> {
@@ -98,16 +107,14 @@ export class StressesService {
     const answers: Told = [];
     try {
       for (const doubt of doubts)
-        answers.push(told.find(({ at }) => at === doubt.at) ?? { at: doubt.at, said: await this.judge.settle(text.normalize('NFC'), doubt) });
+        if (!told.some(({ at }) => at === doubt.at)) answers.push({ at: doubt.at, said: await this.judge.settle(text.normalize('NFC'), doubt) });
     } catch (error) {
       if (error instanceof Silent) return null;
       throw error;
     }
-    await this.db
-      .insert(stresses)
-      .values({ sentence: keyOf(text), told: answers })
-      .onConflictDoNothing();
-    return changesOf(doubts, answers);
+    await this.remember(text, (told) => [...told, ...answers.filter(({ at }) => !told.some((one) => one.at === at))]);
+    // As everybody has it from now on: a reader may have settled a word meanwhile.
+    return (await this.sofar([text]))[0];
   }
 
   /** Of each of [texts] its words with two readings, and what is [told] of them: all of it unless somebody has still to be asked. A reader knows best, then grammar. */
@@ -135,6 +142,11 @@ export class StressesService {
 }
 
 const keyOf = (text: string): string => createHash('sha256').update(text.normalize('NFC')).digest('hex');
+
+function inGrammar(text: string): [Doubt[], Told] {
+  const doubts = doubtsIn(text);
+  return [doubts, doubts.map((doubt) => ({ at: doubt.at, said: ruled(text, doubt) }))];
+}
 
 const changesOf = (doubts: Doubt[], told: Told): Change[] =>
   doubts.flatMap(({ at, word }) => {
