@@ -1,4 +1,5 @@
 import { isCutShort, type Piece } from './piece';
+import { falls } from './questions';
 
 // GigaEdge reads a sentence best at its natural length, and pauses at every comma, where a person often doesn't. These
 // rules were tuned by ear on two chapters of Chekhov. An acute accent after a letter is its stress.
@@ -6,6 +7,8 @@ import { isCutShort, type Piece } from './piece';
 /** What fits, in the engine's own counting. Longer sentences lose their melody. */
 const LONGEST = 180;
 const AFTER_SENTENCE = 500;
+/** Before "— сказал он". */
+const AFTER_SPEECH = 300;
 const AFTER_CLAUSE = 150;
 
 // JavaScript's own \w and \b know only Latin letters.
@@ -108,6 +111,21 @@ function cut(sentence: string): string[] {
 
 const BETWEEN_SENTENCES = /(?<=[.!?…;])\s+(?=[«—\p{L}\p{N}_+])|(?<=[.!?…]»)\s+(?=[«—А-ЯЁ+])/u;
 
+const WHO_SAID_IT = /^—\s+\p{Ll}/u;
+
+const marked = (question: string, mark: string): string => question.replace(/\?[?!.…]*(?=[»"”]?$)/, mark);
+
+/** The sentences of [text], without the question marks that would lift the voice where it falls. */
+function sentencesOf(text: string): string[] {
+  const all: string[] = [];
+  for (const sentence of text.split(BETWEEN_SENTENCES)) {
+    const before = all.at(-1);
+    if (before && WHO_SAID_IT.test(sentence) && falls(before)) all[all.length - 1] = `${marked(before, ',')} ${sentence}`;
+    else all.push(sentence);
+  }
+  return all.map((sentence) => (falls(sentence) ? marked(sentence, /![.…]*[»"”]?$/.test(sentence) ? '!' : '') : sentence));
+}
+
 /** Whether there is anything GigaEdge can say. It refuses a text in other letters, and what else is asked with it. */
 const canBeSaid = (text: string): boolean => /[а-яёa-z0-9]/i.test(text);
 
@@ -117,13 +135,12 @@ const stressed = (text: string): string => text.replace(/([аеёиоуыэюя]
 /** [text], a sentence or a paragraph, as GigaEdge is to be given it. */
 export function russianPieces(text: string): Piece[] {
   const atEnd = isCutShort(text) ? AFTER_CLAUSE : AFTER_SENTENCE;
-  return flowing(text.trim())
-    .split(BETWEEN_SENTENCES)
+  return sentencesOf(flowing(text.trim()))
     .filter(canBeSaid)
     .flatMap((sentence, number, all) => {
       // Before a full stop "им" is taken for "имени". The engine puts one there itself.
       const pieces = cut(sentence.replace(/(?<=[\p{L}\p{N}_\p{M}])\.$/u, '')).filter(canBeSaid);
-      const after = number === all.length - 1 ? atEnd : AFTER_SENTENCE;
+      const after = number === all.length - 1 ? atEnd : WHO_SAID_IT.test(all[number + 1]) ? AFTER_SPEECH : AFTER_SENTENCE;
       return pieces.map((piece, at) => ({ text: stressed(piece), pause: at === pieces.length - 1 ? after : AFTER_CLAUSE }));
     });
 }

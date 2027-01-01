@@ -6,7 +6,7 @@ describe('What GigaEdge is given to say', () => {
   it('is one piece for each sentence, without its full stop, which it reads into the last word', () => {
     expect(russianPieces('Он сел у окна. Кто там? Никто!')).toEqual([
       { text: 'Он сел у окна', pause: 500 },
-      { text: 'Кто там?', pause: 500 },
+      { text: 'Кто там', pause: 500 },
       { text: 'Никто!', pause: 500 },
     ]);
   });
@@ -39,6 +39,19 @@ describe('What GigaEdge is given to say', () => {
       'и думал о том, что завтра утром нужно будет уехать, что поезд уходит рано, а вещи ещё не собраны и письма не написаны',
     ]);
     expect(pieces.map((piece) => piece.pause)).toEqual([150, 500]);
+  });
+
+  it.each([
+    ['— Отчего бы я мог перестать уважать тебя? — спросил Гуров.', ['— Отчего бы я мог перестать уважать тебя, — спросил Гуров']],
+    ['«Не видел ли кто?»', ['«Не видел ли кто»']],
+    ['Зачем ты здесь?! Уходи!', ['Зачем ты здесь!', 'Уходи!']],
+    ['Твой муж немец? Где он?', ['Твой муж немец?', 'Где он']],
+  ])('has no question mark where the voice falls: %s', (written, spoken) => {
+    expect(said(written)).toEqual(spoken);
+  });
+
+  it('goes on sooner with who said it', () => {
+    expect(russianPieces('— Твой муж немец? — спросил он. — Да! — Вот как.').map((piece) => piece.pause)).toEqual([300, 500, 500, 500]);
   });
 
   it('leaves a long sentence whole when there is nowhere to cut it', () => {
