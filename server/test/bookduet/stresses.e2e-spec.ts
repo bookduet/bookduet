@@ -63,15 +63,16 @@ describe('Russian words with two readings', () => {
   it('are said as the voice likes while nobody can be asked', async () => {
     await make('book', 'anna', CASTLE, HANDS, ALL);
     await settled();
-    expect(said()).toEqual(['Глава', 'Старый замок стоял на горе', 'Он взял письмо в руки', 'Все молчали']);
-    expect(await wordsOf('book')).toMatchObject({ settled: 0, words: [] });
+    // But for what grammar settles.
+    expect(said()).toEqual(['Глава', 'Старый замок стоял на горе', 'Он взял письмо в р+уки', 'Все молчали']);
+    expect(await wordsOf('book')).toMatchObject({ settled: 1, words: [] });
     expect((await books())[0]).not.toHaveProperty('hasWords');
   });
 
   it('are said as they are meant once somebody can, also in a book that was ready', async () => {
     config.judgeUrl = judge.url;
     await service.everyMinute();
-    expect(said()).toEqual([`Старый з+амок стоял на гор+е`, 'Он взял письмо в р+уки']);
+    expect(said()).toEqual([`Старый з+амок стоял на гор+е`]);
     expect(await states()).toEqual(['Ready']);
     const asked = judge.asked.length;
     await service.everyMinute();
@@ -134,6 +135,8 @@ describe('Russian words with two readings', () => {
     judge.how.waits = () => new Promise((done) => (answer = done));
     await say('Там замок.');
     expect(said()).toEqual(['Там замок']);
+    await say('Там замок и белые стены.');
+    expect(said()).toEqual(['Там замок и белые ст+ены']);
     judge.how.waits = null;
     answer();
     await vi.waitFor(async () => {

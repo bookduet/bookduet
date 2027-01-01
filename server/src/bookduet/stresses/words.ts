@@ -73,27 +73,6 @@ export const doubtsIn = (sentence: string): Doubt[] =>
     return readings ? [{ at, word, readings }] : [];
   });
 
-/** After these there is always one thing, in the genitive. */
-const ONE = new Set(
-  (
-    'ни два две три четыре оба обе полтора полторы из изо из-за из-под от ото до без безо для у около после возле вокруг ' +
-    'кроме против среди мимо вдоль ради вместо насчёт насчет внутри вне нет с со'
-  ).split(' '),
-);
-/** And after these many: with one thing the word would be written otherwise. */
-const MANY = new Set('в во на за через сквозь про под'.split(' '));
-
-/** But "через года два" are two years. */
-const A_FEW = /^\s(?:два|две|три|четыре|полтора)(?![а-яё])/i;
-
-/** What the word before settles. */
-export function ruled(sentence: string, { at, word, readings }: Doubt): string | null {
-  const [, before = ''] = /([а-яё-]+)\s$/i.exec(sentence.slice(0, at)) ?? [];
-  const isMany = MANY.has(before.toLowerCase()) && !A_FEW.test(sentence.slice(at + word.length));
-  const number = ONE.has(before.toLowerCase()) ? 'one' : isMany ? 'many' : null;
-  return (number && readings.find((reading) => reading.number === number)?.said) ?? null;
-}
-
 const ACUTE = '\u0301';
 
 /** [said] with the capitals of [word]. */

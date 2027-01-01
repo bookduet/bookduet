@@ -47,7 +47,7 @@ function world() {
   const stresses = { known: new Map<string, Change[]>(), soon: new Map<string, Change[]>() };
   const told = {
     soon: (text: string) => Promise.resolve(stresses.known.get(text) ?? stresses.soon.get(text) ?? []),
-    known: (texts: string[]) => Promise.resolve(texts.map((text) => stresses.known.get(text) ?? null)),
+    sofar: (texts: string[]) => Promise.resolve(texts.map((text) => stresses.known.get(text) ?? [])),
   };
   const service = new VoicesService(engine as never, said as never, settings, told as never, { ffmpegPath: ffmpeg.path } as never);
   const store = (value: object) => (row = { value: JSON.stringify(value) });

@@ -1,4 +1,4 @@
-import { doubtsIn, ruled, words, wordsIn, writtenLike } from './words';
+import { doubtsIn, words, wordsIn, writtenLike } from './words';
 
 const A = '\u0301';
 const found = (sentence: string) => doubtsIn(sentence).map(({ at, word }) => [at, word]);
@@ -33,29 +33,6 @@ describe('The words with two readings', () => {
     ]);
     expect(found(`все${A} всё все-таки кое-все рукиx`)).toEqual([]);
   });
-});
-
-describe('The word before', () => {
-  const said = (sentence: string) => doubtsIn(sentence).map((doubt) => ruled(sentence, doubt));
-
-  it.each([
-    ['Ни слова больше', `сло${A}ва`],
-    ['две руки', `руки${A}`],
-    ['Из-за стены', `стены${A}`],
-    ['взял в руки', `ру${A}ки`],
-    ['поехал в города', `города${A}`],
-    ['вышел из дома', `до${A}ма`],
-    ['для начала', `нача${A}ла`],
-  ])('settles how many there are: %s', (sentence, reading) => {
-    expect(said(sentence)).toEqual([reading]);
-  });
-
-  it.each(['мои руки', 'руки', 'Из-за, руки', 'из замка', 'в начала', 'смотрел на директора', 'через года два'])(
-    'settles nothing else: %s',
-    (sentence) => {
-      expect(said(sentence)).toEqual([null]);
-    },
-  );
 });
 
 it('keeps the capitals of the book', () => {

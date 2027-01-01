@@ -39,11 +39,6 @@ describe('The judge', () => {
     expect(await settle('Старый замок.')).toEqual([null]);
   });
 
-  it('is not asked what grammar settles', async () => {
-    expect(await settle('Две руки.')).toEqual([`руки${A}`]);
-    expect(model.asked).toEqual([]);
-  });
-
   it('is shown which one is meant when a word is there twice', async () => {
     await settle('Все знают всё, все.');
     expect(new Set(model.asked.map(({ sentence, word }) => `${sentence} ${word}`))).toEqual(

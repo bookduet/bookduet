@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 
 import { stressesConfig } from './stresses.config';
-import { type Doubt, ruled } from './words';
+import type { Doubt } from './words';
 
 /** The first question after a rest may wait until the model is loaded. */
 const ANSWER_MS = 60_000;
@@ -33,12 +33,8 @@ export class Judge {
 
   /** How the word is said in [sentence], or null when that isn't sure. Throws [Silent] when it can't be asked. */
   async settle(sentence: string, doubt: Doubt): Promise<string | null> {
-    return (
-      ruled(sentence, doubt) ??
-      (await this.asked(sentence, doubt, SHORT, 4)) ??
-      // Slower, and right about most of what is left.
-      (await this.asked(sentence, doubt, LONG, 150))
-    );
+    // The second way is slower, and right about most of what is left.
+    return (await this.asked(sentence, doubt, SHORT, 4)) ?? (await this.asked(sentence, doubt, LONG, 150));
   }
 
   /** Asks twice, the second time with the meanings the other way round: a model that isn't sure likes one place better. */

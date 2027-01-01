@@ -177,7 +177,7 @@ export class VoicesService {
   }
 
   private async namesOf(speaker: Speaker, all: Told[], correct: Correct): Promise<string[]> {
-    const stresses = isStressed(speaker) ? await this.stresses.known(all.map(textOf)) : [];
+    const stresses = isStressed(speaker) ? await this.stresses.sofar(all.map(textOf)) : [];
     return namesWith(speaker, all, correct, stresses);
   }
 
@@ -315,7 +315,7 @@ async function inTurn<T, R>(all: T[], what: (one: T, at: number) => Promise<R>):
 }
 
 /** What the sound of each of [all] is kept under. Those that are read in one go are looked at only once. */
-function namesWith(speaker: Speaker, all: Told[], correct: Correct, stresses: (Change[] | null)[]): string[] {
+function namesWith(speaker: Speaker, all: Told[], correct: Correct, stresses: Change[][]): string[] {
   let last: { paragraph: string[]; from: number; names: string[] } | null = null;
   const names: string[] = [];
   for (const [number, told] of all.entries()) {
