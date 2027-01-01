@@ -524,6 +524,18 @@ describe('Rows of books', () => {
     expect(router.currentRoute.value.query).toEqual({ country: 'GB', list: 'gb-books', audio: 'false' })
   })
 
+  it('have bestsellers that the reader neither read nor refused, so that others take their place', async () => {
+    const selling = (...books: ReturnType<typeof shown>[]) => ({ ...british, lists: [{ ...british.lists[1]!, books: placed(books) }] })
+    const done = [shown('mary', 'Project Hail Mary', { score: 4.5, state: 'Read' }), shown('dull', 'A dull one', { score: 4.4, mark: 'Never' })]
+    const { all } = homeWith(['Bestsellers'], {
+      bestsellers: selling(...done, shown('dune', 'Dune', { score: 4.3, state: 'Yours' }), ...many('More', 6)),
+    })
+    const { page } = await openAt('/')
+    expect(texts(card(page, 'Bestsellers'), 'li .font-semibold.block')).toEqual(['Dune', 'More 1', 'More 2', 'More 3', 'More 4', 'More 5'])
+    all.bestsellers = selling(...done)
+    expect(cards((await openAt('/')).page)).toHaveLength(0)
+  })
+
   it('have the list that was chosen, which "See all" opens', async () => {
     homeWith(['Bestsellers'], { bestsellers: british, home: { parts: ['Bestsellers'], list: { country: 'GB', id: 'gb-audio' } } })
     const { page } = await openAt('/')
