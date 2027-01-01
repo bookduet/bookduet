@@ -82,6 +82,8 @@ class ServerNarrationsTest {
         val work = listener.book(listener.paragraph("One. Two."))
         waitFor { narrations.save(work, listOf(0)) }
         soon("the chapter") { states(work).single() == State.Saved }
+        // By then it isn't wanted any more: that is a file too.
+        soon("word of it") { listener.told == listOf(work) }
         val both = listOf("One.", "Two.")
         assertThat(listener.server.placed)
             .containsExactly(Narration.Placed("One.", both, 0), Narration.Placed("Two.", both, 1)).inOrder()
@@ -101,6 +103,7 @@ class ServerNarrationsTest {
         val folder = File(listener.context.filesDir, "voices/$work")
         waitFor { narrations.save(work, listOf(0)) }
         soon("the chapter") { states(work).single() == State.Saved }
+        soon("word of it") { listener.told == listOf(work) }
         val files = folder.walk().filter { it.isFile }.toList()
         assertThat(files).hasSize(3)
         val older = listOf("He left.", "Mr.", "Holmes came.", "He sat.").map { SavedSentences.nameOf(it) }
@@ -111,6 +114,7 @@ class ServerNarrationsTest {
         }
         before(older)
         soon("the whole chapter") { states(work).single() == State.Saved }
+        soon("word of that") { listener.told == listOf(work, work) }
         assertThat(listener.server.said.map { it.second }).containsExactly("Mr. Holmes came.")
         // Nobody asked for the rest of this one.
         before(older.take(1))
