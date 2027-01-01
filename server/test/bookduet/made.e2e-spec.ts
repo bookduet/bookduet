@@ -107,6 +107,39 @@ describe('Books that are read aloud ahead', () => {
     expect(engine.asked.map(({ input }) => input)).toEqual(['Early.', 'He left.']);
   });
 
+  it('have all their sound also when somebody tells of other paragraphs', async () => {
+    const sentences = ['Snow fell.', 'It stayed.'];
+    const told = (...paragraphs: number[]) => ({ ...book(), chapters: [{ sentences, ...(paragraphs.length ? { paragraphs } : {}) }] });
+    const hear = async (...all: [string, object][]) => {
+      await settled();
+      expect(await states()).toEqual([['a', 'Ready', [2]]]);
+      engine.asked.length = 0;
+      for (const [text, more] of all) expect((await say(text, more)).statusCode).toBe(200);
+      expect(engine.asked).toEqual([]);
+    };
+    await ask('a', told());
+    await ask('a', told(2));
+    await hear([sentences[0], { paragraph: sentences, at: 0 }], [sentences[1], { paragraph: sentences, at: 1 }]);
+
+    await ask('a', told(1, 1));
+    await hear([sentences[0], { paragraph: [sentences[0]], at: 0, next: sentences[1] }], [sentences[1], { paragraph: [sentences[1]], at: 0 }]);
+    // Nobody believes what can't be true.
+    await ask('a', told(5));
+    await hear();
+  });
+
+  it('keep what they share with another one of the same title that is removed', async () => {
+    await ask('a', book(['Before.', 'Shared.']));
+    await ask('b', book(['Shared.', 'After.']));
+    await settled();
+    expect((await remove('a')).statusCode).toBe(204);
+    await settled();
+    expect(await states()).toEqual([['b', 'Ready', [2]]]);
+    engine.asked.length = 0;
+    await say('Shared.');
+    expect(engine.asked).toEqual([]);
+  });
+
   const say = (text: string, more: object = {}) =>
     world.app.inject({
       method: 'POST',

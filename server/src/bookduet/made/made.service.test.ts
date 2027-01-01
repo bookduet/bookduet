@@ -37,7 +37,9 @@ function world() {
           { book, state: 'Waiting' },
         ),
       ),
-    made: (id: number, _: number, count: number, book: string | null) => {
+    all: () => Promise.resolve(structuredClone(rows)),
+    paragraphsOf: () => Promise.resolve(null as (number[] | null)[] | null),
+    made: ({ id, book }: Pick<Row, 'id' | 'book'>, _: number, count: number) => {
       const one = rows.find((each) => each.id === id && each.state === 'Waiting' && each.book === book && each.chapters[0].made === count - 1);
       if (one) one.chapters[0].made = count;
       return Promise.resolve(one ? { atNight: one.atNight } : null);
@@ -255,7 +257,7 @@ describe('MadeService', () => {
     const book = { title: '', author: '', voice: 'arthur', atNight: false, chapters };
     await service.ask(1, 'book1', book);
     await vi.waitFor(() => expect(said).toHaveLength(6));
-    Object.assign(rows[0], { hasParagraphs: true });
+    repository.paragraphsOf = () => Promise.resolve([[2]]);
     await vi.waitFor(() => expect(states()[0]).toEqual(['Ready', 2]));
     await service.ask(1, 'book1', book);
     await service.everyMinute();

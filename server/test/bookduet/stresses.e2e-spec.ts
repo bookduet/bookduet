@@ -5,7 +5,9 @@ import type { MadeBook, WordsToCheck } from '@bookorbit/types';
 
 import { MadeService } from '../../src/bookduet/made/made.service';
 import { stressesConfig } from '../../src/bookduet/stresses/stresses.config';
+import { placed } from '../../src/bookduet/voices/told';
 import { voicesConfig } from '../../src/bookduet/voices/voices.config';
+import { VoicesService } from '../../src/bookduet/voices/voices.service';
 import { createUserAndLogin, type AuthorizationMatrixE2EContext } from '../e2e/authorization-matrix/authorization-matrix-harness';
 import { fakeEngine } from './fake-engine';
 import { fakeJudge } from './fake-judge';
@@ -108,6 +110,8 @@ describe('Russian words with two readings', () => {
     await settled();
     expect((await wordsOf('twice')).words.map(({ said }) => said)).toEqual([`все${A}`, 'всё']);
     await world.ask('DELETE', 'made/twice');
+    // What the books share is made again for the one that stays.
+    await settled();
     engine.asked.length = 0;
   });
 
@@ -136,6 +140,27 @@ describe('Russian words with two readings', () => {
       await say('Там замок.');
       expect(said()).toEqual(['Там з+амок']);
     });
+  });
+
+  it('are in a book with all its sound when somebody tells of its paragraphs while it is made', async () => {
+    const sentences = ['Один замок.', 'Он сел.', 'Другой замок.', 'Она ушла.'];
+    const grown = (more: object) =>
+      world.ask('PUT', 'made/grown', { ...(sample('made.request') as object), voice: 'anna', chapters: [{ sentences, ...more }] });
+    let answer = () => undefined as void;
+    judge.how.waits = () => new Promise((done) => (answer = done));
+    const before = judge.asked.length;
+    await grown({});
+    await vi.waitFor(() => expect(judge.asked.length).toBeGreaterThan(before));
+    expect((await grown({ paragraphs: [2, 2] })).status).toBe(204);
+    judge.how.waits = null;
+    answer();
+    await settled();
+    expect((await books()).find(({ key }) => key === 'grown')).toMatchObject({ state: 'Ready' });
+    const told = placed(sentences, [2, 2]);
+    expect(await world.app.get(VoicesService, { strict: false }).kept('anna', told)).toEqual([true, true, true, true]);
+    await world.ask('DELETE', 'made/grown');
+    await settled();
+    engine.asked.length = 0;
   });
 
   it('are nothing that an English voice is asked about', async () => {

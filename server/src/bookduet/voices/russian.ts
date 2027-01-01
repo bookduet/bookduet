@@ -114,7 +114,7 @@ const BETWEEN_SENTENCES = /(?<=[.!?…;])\s+(?=[«—\p{L}\p{N}_+])|(?<=[.!?…]
 
 const WHO_SAID_IT = /^—\s+\p{Ll}/u;
 
-const marked = (question: string, mark: string): string => question.replace(/\?[?!.…]*(?=[»"”]?$)/, mark);
+const marked = (question: string, mark: string): string => question.replace(/[!.…]*\?[?!.…]*(?=[»"”]?$)/, mark);
 
 /** The sentences of [text], without the question marks that would lift the voice where it falls. */
 function sentencesOf(text: string): string[] {
@@ -122,7 +122,7 @@ function sentencesOf(text: string): string[] {
   for (const sentence of text.split(BETWEEN_SENTENCES)) {
     const before = all.at(-1);
     if (before && WHO_SAID_IT.test(sentence) && falls(before)) all[all.length - 1] = `${marked(before, ',')} ${sentence}`;
-    else if (before && goesOn(before)) all[all.length - 1] = `${before} ${sentence}`;
+    else if (before && goesOn(before) && !WHO_SAID_IT.test(sentence)) all[all.length - 1] = `${before} ${sentence}`;
     else all.push(sentence);
   }
   return all.map((sentence) => (falls(sentence) ? marked(sentence, /![?!.…]*[»"”]?$/.test(sentence) ? '!' : '') : sentence));

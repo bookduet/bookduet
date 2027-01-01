@@ -36,6 +36,9 @@ describe('The pause after a sentence', () => {
     ['of a chapter', paragraph(['One.'], 0), 1050],
     ['between two who speak', paragraph(['“Why?”'], 0, '“Because.”'), 850],
     ['in a poem', paragraph(['Tyger, tyger, burning bright,'], 0, 'In the forests of the night;'), 300],
+    ['of a title before a number', paragraph(['Chapter One'], 0, '20 years ago he left.'), 1050],
+    ['before a number', paragraph(['He came.', '1905 was a bad year.'], 0), 300],
+    ['in the middle of a very long paragraph', paragraph(Array<string>(100).fill('One.'), 99, 'Two.'), 300],
     ['of a paragraph that goes on', paragraph(['He said'], 0, 'and went.'), 300],
   ])('%s', (_, told, pause) => {
     expect(pauseAfter(told, 'en')).toBe(pause);

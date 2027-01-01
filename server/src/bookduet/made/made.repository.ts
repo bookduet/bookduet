@@ -9,12 +9,12 @@ import { withoutItsValues } from '../db/without-its-values';
 import { placed, type Told } from '../voices/told';
 
 const { texts, paragraphs, ...MOST } = getTableColumns(madeBooks);
-const ABOUT = { ...MOST, hasParagraphs: sql<boolean>`${paragraphs} is not null` };
+const ABOUT = { ...MOST, paragraphsAre: sql<string | null>`md5(${paragraphs}::text)` };
 
 const countOf = (chapter: number) => sql`(${madeBooks.chapters} -> ${chapter}::int ->> 'made')::int`;
 
-/** All of a book but its text. */
-export type Row = Omit<typeof madeBooks.$inferSelect, 'texts' | 'paragraphs'> & { hasParagraphs: boolean };
+/** All of a book but its text. Its paragraphs are told apart from others by a digest. */
+export type Row = Omit<typeof madeBooks.$inferSelect, 'texts' | 'paragraphs'> & { paragraphsAre: string | null };
 export type New = Pick<
   typeof madeBooks.$inferInsert,
   'userId' | 'key' | 'title' | 'author' | 'voice' | 'atNight' | 'chapters' | 'texts' | 'paragraphs' | 'book'
@@ -60,11 +60,14 @@ export class MadeRepository {
   }
 
   /** Gives its voice and text, unless somebody else still has the same one. */
-  async remove(userId: number, key: string): Promise<Pick<typeof madeBooks.$inferSelect, 'voice' | 'texts' | 'paragraphs' | 'book'> | null> {
+  async remove(
+    userId: number,
+    key: string,
+  ): Promise<Pick<typeof madeBooks.$inferSelect, 'title' | 'voice' | 'texts' | 'paragraphs' | 'book'> | null> {
     const [gone] = await this.db
       .delete(madeBooks)
       .where(this.is(userId, key))
-      .returning({ voice: madeBooks.voice, texts, paragraphs, book: madeBooks.book });
+      .returning({ title: madeBooks.title, voice: madeBooks.voice, texts, paragraphs, book: madeBooks.book });
     const [same] = await this.db.select({ id: madeBooks.id }).from(madeBooks).where(eq(madeBooks.key, key)).limit(1);
     return gone && !same ? gone : null;
   }
@@ -105,14 +108,23 @@ export class MadeRepository {
     return { sentences: row?.sentences ?? [], paragraphs: row?.paragraphs ?? null };
   }
 
+  async paragraphsOf(id: number): Promise<(number[] | null)[] | null> {
+    const [row] = await this.db.select({ paragraphs }).from(madeBooks).where(eq(madeBooks.id, id));
+    return row?.paragraphs ?? null;
+  }
+
   /** The sentences of a chapter with what is around them, as a voice is to read them. */
   async toldIn(id: number, chapter: number): Promise<Told[]> {
     const { sentences, paragraphs } = await this.chapterOf(id, chapter);
     return placed(sentences, paragraphs);
   }
 
-  /** Counts one more, that was said as the book named [book] is to be. Gives what the reader wants of the book by now: null when nobody waits for it, it has another name now, or its sound was thrown away meanwhile. */
-  async made(id: number, chapter: number, sentences: number, book: string | null): Promise<{ atNight: boolean } | null> {
+  /** Counts one more of a book, that was said as it was then. Gives what the reader wants of the book by now: null when nobody waits for it, it has another name or other paragraphs now, or its sound was thrown away meanwhile. */
+  async made(
+    { id, book, paragraphsAre }: Pick<Row, 'id' | 'book' | 'paragraphsAre'>,
+    chapter: number,
+    sentences: number,
+  ): Promise<{ atNight: boolean } | null> {
     const [now] = await this.db
       .update(madeBooks)
       .set({ chapters: sql`jsonb_set(${madeBooks.chapters}, array[${chapter}::text, 'made'], to_jsonb(${sentences}::int))` })
@@ -122,6 +134,7 @@ export class MadeRepository {
           eq(madeBooks.state, 'Waiting'),
           sql`${countOf(chapter)} = ${sentences - 1}`,
           sql`${madeBooks.book} is not distinct from ${book}::text`,
+          sql`${ABOUT.paragraphsAre} is not distinct from ${paragraphsAre}::text`,
         ),
       )
       .returning({ atNight: madeBooks.atNight });

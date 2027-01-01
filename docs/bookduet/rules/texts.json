@@ -1,5 +1,5 @@
 {
- "about": "How a book is taken apart into sentences that a voice says, and what the server calls it then. The app (Fb2.kt, Epub.kt, kindle, BooksAhead.kt and SavedSentences.kt in player) and the server (texts, and names.ts in made) must do it alike: a book that was added on the website is then ready on the phone. A chapter is its title, then its sentences, and has so many of them in each of its paragraphs. A Kindle book is one of the samples in android/bookduet/test-resources, and has the name that the voice anna gives it.",
+ "about": "How a book is taken apart into sentences that a voice says, and what the server calls it then. The app (Fb2.kt, Epub.kt, kindle, BooksAhead.kt and SavedSentences.kt in player) and the server (texts, and names.ts in made) must do it alike: a book that was added on the website is then ready on the phone. A chapter is its title, then its sentences, and has so many of them in each of its paragraphs. A Kindle book is one of the samples in android/bookduet/test-resources, and has the name that the voice anna gives it, and so many paragraphs in each chapter.",
  "fb2": [
   {
    "of": "sections with titles are chapters",
@@ -34,6 +34,18 @@
      "Глава 1",
      "I",
      "Мело."
+    ]
+   ],
+   "paragraphs": [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1
     ]
    ]
   },
@@ -153,6 +165,17 @@
      "Two",
      "Rain."
     ]
+   ],
+   "paragraphs": [
+    [
+     1,
+     2,
+     1
+    ],
+    [
+     1,
+     1
+    ]
    ]
   },
   {
@@ -232,22 +255,42 @@
   {
    "of": "the newer kind says what the EPUB says",
    "sample": "town.azw3",
-   "digest": "526903a3356af912fa3076a81e4392410d91da9e36d75f8942d6e9a1ff3a98a0"
+   "digest": "526903a3356af912fa3076a81e4392410d91da9e36d75f8942d6e9a1ff3a98a0",
+   "paragraphs": [
+    63,
+    61,
+    61
+   ]
   },
   {
    "of": "the old kind doesn't tell a note from a paragraph",
    "sample": "town.mobi",
-   "digest": "7d070967c2dbbda8aa77fa87ebe4ec2702638f5ca2858d73a5002aa517870da3"
+   "digest": "7d070967c2dbbda8aa77fa87ebe4ec2702638f5ca2858d73a5002aa517870da3",
+   "paragraphs": [
+    64,
+    61,
+    61
+   ]
   },
   {
    "of": "the newer kind has its chapters in a table",
    "sample": "alice.azw3",
-   "digest": "8e7f3606233e4e8d42e3c6c8dd2b009d0ac73e3026f56dc439c8d74200a01b25"
+   "digest": "8e7f3606233e4e8d42e3c6c8dd2b009d0ac73e3026f56dc439c8d74200a01b25",
+   "paragraphs": [
+    2,
+    2,
+    2
+   ]
   },
   {
    "of": "the old kind finds its chapters through its contents",
    "sample": "alice.mobi",
-   "digest": "8e7f3606233e4e8d42e3c6c8dd2b009d0ac73e3026f56dc439c8d74200a01b25"
+   "digest": "8e7f3606233e4e8d42e3c6c8dd2b009d0ac73e3026f56dc439c8d74200a01b25",
+   "paragraphs": [
+    2,
+    2,
+    2
+   ]
   }
  ],
  "names": {

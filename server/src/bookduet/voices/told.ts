@@ -36,7 +36,7 @@ const USUAL_IN_A_PARAGRAPH = 300;
 const BEFORE_WHO_SAID_IT = 150;
 
 const isSaid = (text: string): boolean => /^[—–“"«„‘]/.test(text);
-const startsSmall = (text: string): boolean => /^[^\p{L}]*\p{Ll}/u.test(text);
+const startsSmall = (text: string): boolean => /^[^\p{L}\p{N}]*\p{Ll}/u.test(text);
 
 /** In milliseconds. Null when nobody knows what comes after it. */
 export function pauseAfter(told: Told, language: string): number | null {
@@ -45,6 +45,8 @@ export function pauseAfter(told: Told, language: string): number | null {
   const inside = IN_A_PARAGRAPH[language] ?? USUAL_IN_A_PARAGRAPH;
   if (at < paragraph.length - 1) return startsSmall(paragraph[at + 1]) ? BEFORE_WHO_SAID_IT : inside;
   if (next === null) return BETWEEN_PARAGRAPHS;
+  // Only a part of a long paragraph.
+  if (paragraph.length === MOST_AROUND) return inside;
   // A line of a poem.
   if (/[\p{L}\p{N},;]$/u.test(text) && (/[,;]$/.test(text) || startsSmall(next))) return inside;
   return isSaid(paragraph[0]) && isSaid(next) ? BETWEEN_SPEAKERS : BETWEEN_PARAGRAPHS;

@@ -76,7 +76,9 @@ class SameTextsTest {
     @Test
     fun `a Kindle book has the same sentences on both`() = each("kindle").forEach {
         val book = folder.newFile().apply { writeBytes(sample(it.getString("sample"))) }
-        assertWithMessage(it.getString("of")).that(keyOf("anna", readKindle(book, null).chapters))
-            .isEqualTo(it.getString("digest"))
+        val chapters = readKindle(book, null).chapters
+        assertWithMessage(it.getString("of")).that(keyOf("anna", chapters)).isEqualTo(it.getString("digest"))
+        assertThat(JSONArray(chapters.map { chapter -> chapter.paragraphs().size }).toString())
+            .isEqualTo(it.getJSONArray("paragraphs").toString())
     }
 }

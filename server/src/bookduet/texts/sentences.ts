@@ -2,13 +2,17 @@
 const LONGEST = 400;
 const LETTER = /[\p{L}\p{Nd}]/u;
 
-/** A dot behind one of these ends no sentence when a name follows: "Mr. Holmes", "А. С. Пушкин", "ул. Садовая". */
+/** A dot behind one of these seldom ends a sentence: "Mr. Holmes", "А. С. Пушкин", "ул. Садовая". */
 const SHORT =
   /(?<![\p{L}\p{N}])(?:Mr|Mrs|Ms|Messrs|Dr|St|Prof|Capt|Col|Gen|Lt|Sgt|Maj|Rev|Hon|Mme|Mlle|[A-HJ-Z]|[А-ЮЁ]|ул|св|проф|гр|тов|акад|доц|пер|просп|наб|(?<!\d |\d)г)\.$/u;
 /** More than the longest of them has. */
 const SHORT_LENGTH = 12;
 
-export const goesOn = (text: string): boolean => SHORT.test(text.trimEnd().slice(-SHORT_LENGTH));
+export function goesOn(text: string): boolean {
+  let end = text.length;
+  while (text[end - 1] === ' ') end--;
+  return SHORT.test(text.slice(Math.max(0, end - SHORT_LENGTH), end));
+}
 
 const segmenters = new Map<string, Intl.Segmenter>();
 

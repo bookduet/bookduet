@@ -45,6 +45,7 @@ class PagesTest {
         ).inOrder()
         // The page is a picture, in which nothing can be marked.
         assertThat(sentences.mapNotNull { it.range }).isEmpty()
+        assertThat(text.chapters.single().paragraphs()).containsExactly(3)
     }
 
     @Test

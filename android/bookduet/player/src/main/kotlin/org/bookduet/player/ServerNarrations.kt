@@ -93,6 +93,10 @@ class ServerNarrations internal constructor(
         val line = lineOf(text)
         val names = text.chapters.map { it.names() }
         val reading = sentences.of(narrating)
+        reading.names().let { saved ->
+            text.chapters.indices.filter { !saved.haveAll(names[it]) && saved.hadAll(text.chapters[it]) }
+                .forEach { reading.wishes.add(ChapterOf(read.copy.id, it)) }
+        }
         reading.wishes.now().filter { it.copy == read.copy.id }.forEach { chapter ->
             text.chapters.getOrNull(chapter.number)?.let { bringing.bring(Task(narrating, chapter), it) }
         }

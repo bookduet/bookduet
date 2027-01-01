@@ -23,11 +23,15 @@ const NOTHING_TO_SAY: Sound = { samples: silence(500, 24_000), rate: 24_000 };
 /** Raise it when the same pieces are to sound otherwise: another model, another way to trim or to pack them. */
 const SOUNDS_LIKE = 1;
 
+/** So often an engine may be gone after what it was to read in one go, before it gets the sentences one by one. */
+const MOST_FAILURES = 2;
+/** More of them than that are forgotten. */
+const MOST_FAILING = 1000;
+
 /** What a voice reads in one go: a sentence, or some of a paragraph. */
 interface Reading {
-  /** As they are said. */
-  sentences: string[];
-  pieces: Piece[];
+  /** The pieces of each sentence. */
+  parts: Piece[][];
   /** What the sound of each sentence is kept under. */
   names: string[];
 }
@@ -36,6 +40,9 @@ interface Reading {
 export class VoicesService {
   /** By the name of the first sentence. */
   private readonly making = new Map<string, { sounds: Promise<(Buffer | CannotSay)[]>; ahead: boolean }>();
+
+  /** How often what is read in one go has failed, by the same name. */
+  private readonly failing = new Map<string, number>();
 
   constructor(
     private readonly engine: Engine,
@@ -96,15 +103,19 @@ export class VoicesService {
     return this.soundOf(speaker, told, correct, isStressed(speaker) ? await this.stresses.soon(textOf(told)) : [], ahead);
   }
 
-  /** For somebody who listens: rather with the wrong stress than not at all, when it can't be made again now. */
+  /** For somebody who listens: rather as it was made before, without its stress or its paragraph, than not at all. */
   async heard(id: string, told: Told, correct: Correct): Promise<Buffer> {
     try {
       return await this.say(id, told, correct);
     } catch (error) {
-      if (!(error instanceof ServiceUnavailableException) || !this.isStressed(id)) throw error;
-      const kept = await this.said.find(nameOf(await this.speaker(id), told, correct));
-      if (!kept) throw error;
-      return kept;
+      if (!(error instanceof ServiceUnavailableException)) throw error;
+      const speaker = await this.speaker(id);
+      const all = [told, textOf(told)];
+      for (const name of [...(await this.namesOf(speaker, all, correct)), ...unstressedNamesOf(speaker, all, correct)]) {
+        const kept = await this.said.find(name);
+        if (kept) return kept;
+      }
+      throw error;
     }
   }
 
@@ -132,10 +143,15 @@ export class VoicesService {
   async forget(id: string, all: Told[], correct: Correct = asWritten): Promise<void> {
     const speaker = SPEAKERS.find((one) => one.id === id);
     if (!speaker) return;
-    const names = new Set(await this.namesOf(speaker, all, correct));
-    // What was said before its stresses were known, and before anybody told of paragraphs.
-    for (const told of all) names.add(nameOf(speaker, told, correct)).add(nameOf(speaker, textOf(told), correct));
-    for (const name of names) await this.said.forget(name);
+    // Also what was said before its stresses were known, and before anybody told of paragraphs.
+    const texts = all.map(textOf);
+    const names = [
+      ...(await this.namesOf(speaker, all, correct)),
+      ...(await this.namesOf(speaker, texts, correct)),
+      ...unstressedNamesOf(speaker, all, correct),
+      ...unstressedNamesOf(speaker, texts, correct),
+    ];
+    for (const name of new Set(names)) await this.said.forget(name);
   }
 
   /** Of each of [all], whether its sound is there. */
@@ -154,7 +170,7 @@ export class VoicesService {
 
   private async namesOf(speaker: Speaker, all: Told[], correct: Correct): Promise<string[]> {
     const stresses = isStressed(speaker) ? await this.stresses.known(all.map(textOf)) : [];
-    return all.map((told, at) => nameOf(speaker, told, correct, stresses[at] ?? []));
+    return namesWith(speaker, all, correct, stresses);
   }
 
   private async find(id: string): Promise<Speaker | undefined> {
@@ -169,11 +185,21 @@ export class VoicesService {
 
   private async soundOf(speaker: Speaker, told: Told, correct: Correct = asWritten, stresses: Change[] = [], ahead = false): Promise<Buffer> {
     const { reading, at } = readingOf(speaker, told, correct, stresses);
-    const kept = await this.said.find(reading.names[at]);
+    const { parts, names } = reading;
+    const isApart = names.length > 1 && !this.making.has(names[0]) && (await this.isApart(names));
+    const kept = await this.said.find(names[at]);
     if (kept) return kept;
-    const made = (await this.madeOnce(speaker, reading, ahead))[at];
+    const [only, place] = isApart ? [{ parts: [parts[at]], names: [names[at]] }, 0] : [reading, at];
+    const made = (await this.madeOnce(speaker, only, ahead))[place];
     if (made instanceof CannotSay) throw made;
     return made;
+  }
+
+  /** Whether what was to be read in one go is rather read one by one: some of it is there already, or the engine doesn't manage. */
+  private async isApart(names: string[]): Promise<boolean> {
+    if ((this.failing.get(names[0]) ?? 0) >= MOST_FAILURES) return true;
+    for (const name of names) if (await this.said.has(name)) return true;
+    return false;
   }
 
   private madeOnce(speaker: Speaker, reading: Reading, ahead: boolean): Promise<(Buffer | CannotSay)[]> {
@@ -189,37 +215,43 @@ export class VoicesService {
   }
 
   /** Keeps what it makes. One sentence that can't be said is no reason to miss the others. */
-  private async make(speaker: Speaker, { sentences, pieces, names }: Reading, ahead: boolean): Promise<(Buffer | CannotSay)[]> {
+  private async make(speaker: Speaker, { parts, names }: Reading, ahead: boolean): Promise<(Buffer | CannotSay)[]> {
     const keep = async (sound: Sound, at: number): Promise<Buffer> => {
       const made = await packed(sound, this.tools.ffmpegPath, speaker.gain);
       await this.said.keep(names[at], made);
       return made;
     };
-    if (sentences.length === 1) return [await keep(await this.alone(speaker, pieces, ahead), 0)];
-    const together = await this.inOneGo(speaker, sentences, pieces, ahead);
+    if (parts.length === 1) return [await keep(await this.alone(speaker, parts[0], ahead), 0)];
+    const together = await this.inOneGo(speaker, parts, names[0], ahead);
     const all: (Buffer | CannotSay)[] = [];
-    for (const [at, sentence] of sentences.entries()) {
+    for (const [at, pieces] of parts.entries()) {
       try {
-        const own = speaker.pieces(sentence);
-        const [last, end] = [own.at(-1), pieces.at(-1)];
-        if (last && end && at === sentences.length - 1) last.pause = end.pause;
-        all.push(await keep(together?.[at] ?? (await this.alone(speaker, own, ahead)), at));
+        all.push(await keep(together?.[at] ?? (await this.alone(speaker, pieces, ahead)), at));
       } catch (error) {
         if (!(error instanceof CannotSay)) throw error;
+        this.failed(names[0], MOST_FAILURES);
         all.push(error);
       }
     }
     return all;
   }
 
-  /** The sound of each of [sentences], read in one go. Null when that can't be, or nobody can tell where one ends. */
-  private async inOneGo(speaker: Speaker, sentences: string[], [piece, ...more]: Piece[], ahead: boolean): Promise<Sound[] | null> {
-    if (!piece || more.length) return null;
+  private failed(name: string, times: number): void {
+    if (this.failing.size >= MOST_FAILING) this.failing.clear();
+    this.failing.set(name, times);
+  }
+
+  /** The sound of each sentence, read in one go. Null when that can't be, or nobody can tell where one ends. */
+  private async inOneGo(speaker: Speaker, parts: Piece[][], name: string, ahead: boolean): Promise<Sound[] | null> {
+    if (parts.some((pieces) => pieces.length !== 1)) return null;
+    const sentences = parts.map(([{ text }]) => (/[\p{L}\p{N}]$/u.test(text) ? `${text}.` : text));
     try {
-      const parts = partsOf(trimmed(await this.engine.say(piece.text, speaker, SEED, ahead)), sentences);
-      return parts && [...parts.slice(0, -1), withPause(parts[parts.length - 1], piece.pause)];
+      const sounds = partsOf(trimmed(await this.engine.say(sentences.join(' '), speaker, SEED, ahead)), sentences);
+      this.failing.delete(name);
+      return sounds && [...sounds.slice(0, -1), withPause(sounds[sounds.length - 1], parts[parts.length - 1][0].pause)];
     } catch (error) {
       if (error instanceof CannotSay) return null;
+      if (error instanceof ServiceUnavailableException) this.failed(name, (this.failing.get(name) ?? 0) + 1);
       throw error;
     }
   }
@@ -246,28 +278,49 @@ const isStressed = ({ language }: Speaker): boolean => language === 'ru';
 
 const about = ({ id, name, language, about }: Speaker): ServerVoice => ({ id, name, language, about });
 
-const nameOf = (speaker: Speaker, told: Told, correct: Correct, stresses: Change[] = []): string => {
-  const { reading, at } = readingOf(speaker, told, correct, stresses);
-  return reading.names[at];
-};
+const unstressedNamesOf = (speaker: Speaker, all: Told[], correct: Correct): string[] => namesWith(speaker, all, correct, []);
+
+/** What the sound of each of [all] is kept under. Those that are read in one go are looked at only once. */
+function namesWith(speaker: Speaker, all: Told[], correct: Correct, stresses: (Change[] | null)[]): string[] {
+  let last: { paragraph: string[]; from: number; names: string[] } | null = null;
+  const names: string[] = [];
+  for (const [number, told] of all.entries()) {
+    const known = last && typeof told !== 'string' && told.paragraph === last.paragraph ? last.names[told.at - last.from] : undefined;
+    if (known) {
+      names.push(known);
+      continue;
+    }
+    const { reading, at } = readingOf(speaker, told, correct, stresses[number] ?? []);
+    if (typeof told !== 'string') last = { paragraph: told.paragraph, from: told.at - at, names: reading.names };
+    names.push(reading.names[at]);
+  }
+  return names;
+}
 
 /** What [speaker] reads in one go with the sentence [told], in which that is the one [at] this place. */
 function readingOf(speaker: Speaker, told: Told, correct: Correct, stresses: Change[]): { reading: Reading; at: number } {
   const { from, texts } = readTogether(told, speaker.inOneGo ?? 0);
-  // Who stresses words reads one sentence at a time.
-  const sentences = texts.map((text) => correct(text, stresses));
-  const last = typeof told === 'string' ? told : { ...told, text: texts[texts.length - 1], at: from + texts.length - 1 };
-  const pause = pauseAfter(last, speaker.language);
-  const pieces = speaker.pieces(sentences.join(' '));
-  const end = pieces.at(-1);
-  // The phone cuts a very long sentence at a comma.
-  if (end && pause !== null && !isCutShort(texts[texts.length - 1])) end.pause = pause;
-  const names = sentences.map((_, at) => digestOf(speaker, pieces, sentences.length > 1 ? [sentences, at] : []));
-  return { reading: { sentences, pieces, names }, at: typeof told === 'string' ? 0 : told.at - from };
+  const parts = texts.map((text, number) => {
+    // Who stresses words reads one sentence at a time.
+    const pieces = speaker.pieces(correct(text, stresses));
+    const pause = pauseAfter(typeof told === 'string' ? told : { ...told, text, at: from + number }, speaker.language);
+    const end = pieces.at(-1);
+    // The phone cuts a very long sentence at a comma.
+    if (end && pause !== null && !isCutShort(text)) end.pause = pause;
+    return pieces;
+  });
+  const names = parts.length === 1 ? [digestOf(speaker, parts[0])] : digestsOf(speaker, parts);
+  return { reading: { parts, names }, at: typeof told === 'string' ? 0 : told.at - from };
 }
 
 /** By what is said and how: when a rule changes, what it changes is made again, and nothing else. */
-const digestOf = ({ request, recording, gain }: Speaker, pieces: Piece[], part: unknown[]) =>
+const digestOf = ({ request, recording, gain }: Speaker, pieces: Piece[], more: unknown[] = []) =>
   createHash('sha256')
-    .update(JSON.stringify([SOUNDS_LIKE, request, pieces, ...(recording ? [recording, gain] : []), ...part]))
+    .update(JSON.stringify([SOUNDS_LIKE, request, pieces, ...(recording ? [recording, gain] : []), ...more]))
     .digest('hex');
+
+/** For each of those that are read in one go: all of them are in its name. */
+function digestsOf(speaker: Speaker, parts: Piece[][]): string[] {
+  const all = digestOf(speaker, parts.flat(), [parts.map(({ length }) => length)]);
+  return parts.map((_, at) => createHash('sha256').update(`${all} ${at}`).digest('hex'));
+}

@@ -15,6 +15,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.encodeUtf8
 import org.bookduet.library.Shelf
+import org.bookduet.player.text.TextChapter
+import org.bookduet.player.text.olderSentences
 import org.bookduet.sources.Corrections
 import org.bookduet.sources.Narration
 import org.bookduet.sources.Narration.Placed
@@ -101,6 +103,16 @@ internal class FileNames(sentence: Placed) {
         (listOf("${sentence.at}") + sentence.paragraph + sentence.next.orEmpty()).joinToString("\n")
     )
     val older = SavedSentences.nameOf(sentence.text)
+}
+
+/**
+ * Whether all of [chapter] was there before sentences were taken apart as they are now: then only some are missing,
+ * which the reader didn't throw away.
+ */
+internal fun Set<String>.hadAll(chapter: TextChapter) = isNotEmpty() && chapter.placed().all { sentence ->
+    FileNames(sentence).own in this ||
+        olderSentences(sentence.text).all { SavedSentences.nameOf(it) in this } ||
+        SavedSentences.nameOf(sentence.text) in this
 }
 
 /** Whether all of these are among the names of files. */

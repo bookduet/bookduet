@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { Injectable, Logger, NotFoundException, type OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 
 import type { MadeBook, MadeText, WordsToCheck } from '@bookorbit/types';
@@ -124,11 +126,14 @@ export class MadeService implements OnModuleDestroy {
       ...{ userId, key, title: clean(title), author: clean(author), voice, atNight, book },
       chapters: chapters.map(({ title, sentences }) => ({ title: title ? clean(title) : null, sentences: sentences.length, made: 0 })),
       texts: chapters.map(({ sentences }) => sentences.map(clean)),
-      paragraphs: chapters.some(({ paragraphs }) => paragraphs) ? chapters.map(({ paragraphs }) => paragraphs ?? null) : null,
+      paragraphs: chapters.some(({ paragraphs }) => paragraphs) ? chapters.map(paragraphsIn) : null,
     };
-    /** An older app has asked for it, and told less. */
-    const older = async () =>
-      (await this.repository.of(userId)).find((one) => one.key === key && ((book && one.book !== book) || (asked.paragraphs && !one.hasParagraphs)));
+    /** An older app has asked for it and told less, or another file of it has other paragraphs. */
+    const older = async () => {
+      const before = (await this.repository.of(userId)).find((one) => one.key === key);
+      if (!before || (book && before.book !== book)) return before;
+      return asked.paragraphs && !isDeepStrictEqual(asked.paragraphs, await this.repository.paragraphsOf(before.id)) ? before : undefined;
+    };
     if (await older()) {
       await this.alone(async () => {
         // It may have got further meanwhile.
@@ -159,7 +164,10 @@ export class MadeService implements OnModuleDestroy {
       await Promise.all(this.begun);
       const told = gone.texts.flatMap((sentences, at) => placed(sentences, gone.paragraphs?.[at]));
       await this.voices.forget(gone.voice, told, await this.corrections.of(userId, gone.book));
+      // The same book may be there twice, taken apart in another way, and share some of its sound.
+      for (const one of await this.repository.all()) if (one.voice === gone.voice && one.title === gone.title) await this.tellMore(one, {});
     });
+    void this.everyMinute();
   }
 
   /** Goes on with what waits: after a restart, at night, and when the engine is back. */
@@ -284,9 +292,7 @@ export class MadeService implements OnModuleDestroy {
         }
         // Before its turn, for which others wait too.
         await this.settled(book.voice, told[done]);
-        const now = await this.alone(async () =>
-          (await this.say(book, told[done])) ? this.repository.made(book.id, at, done + 1, book.book) : null,
-        );
+        const now = await this.alone(async () => ((await this.say(book, told[done])) ? this.repository.made(book, at, done + 1) : null));
         if (!now || !(await this.mayMake(now.atNight))) return;
       }
     }
@@ -311,11 +317,12 @@ export class MadeService implements OnModuleDestroy {
     await this.voices.say(voice, sentence, await this.corrections.of(userId, book), ahead);
   }
 
-  /** What is corrected in this book alone, or how long it pauses, isn't in its sound yet. */
-  private async tellMore({ id, userId, voice, chapters, book: name }: Row, { book, texts, paragraphs }: Pick<New, 'book' | 'texts' | 'paragraphs'>) {
+  /** What is corrected in this book alone, or how long it pauses, isn't in its sound yet, or some of that is gone. */
+  private async tellMore({ id, userId, voice, chapters, book: name }: Row, { book, paragraphs }: Pick<New, 'book' | 'paragraphs'>): Promise<void> {
     const correct = await this.corrections.of(userId, book ?? name);
     for (const [at, { made }] of chapters.entries()) {
-      const told = placed(texts[at], paragraphs?.[at] ?? (await this.repository.chapterOf(id, at)).paragraphs);
+      const before = await this.repository.chapterOf(id, at);
+      const told = placed(before.sentences, paragraphs?.[at] ?? before.paragraphs);
       const first = (await this.voices.kept(voice, told.slice(0, made), correct)).indexOf(false);
       if (first >= 0) await this.repository.lost(id, at, first, 'Waiting');
     }
@@ -378,6 +385,10 @@ export class MadeService implements OnModuleDestroy {
     return done;
   }
 }
+
+/** None when they can't be true. */
+const paragraphsIn = ({ sentences, paragraphs }: MakeDto['chapters'][number]): number[] | null =>
+  paragraphs?.reduce((sum, many) => sum + many, 0) === sentences.length ? paragraphs : null;
 
 /** Postgres keeps no text with this character in it. */
 const clean = (text: string) => text.replaceAll('\0', ' ');

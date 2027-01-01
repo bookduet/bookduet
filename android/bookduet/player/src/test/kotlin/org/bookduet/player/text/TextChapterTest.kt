@@ -25,6 +25,13 @@ class TextChapterTest {
     }
 
     @Test
+    fun `a sentence was taken apart at some names before`() {
+        assertThat(olderSentences("Mr. Holmes met Dr. J. Watson."))
+            .containsExactly("Mr.", "Holmes met Dr.", "J.", "Watson.").inOrder()
+        assertThat(olderSentences("He sat.")).containsExactly("He sat.")
+    }
+
+    @Test
     fun `of a very long paragraph it is told a part`() {
         val long = List(251) { "$it." }
         val placed = chapter(long).placed()

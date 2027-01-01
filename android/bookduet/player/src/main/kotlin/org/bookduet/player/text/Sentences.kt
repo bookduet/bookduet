@@ -43,6 +43,12 @@ private fun goesOn(text: String, end: Int): Boolean {
     return ShortWord.containsMatchIn(text.substring(maxOf(0, wordEnd - ShortWordLength), wordEnd))
 }
 
+/** [said], a sentence, as it was taken apart before "Mr. Holmes" was known to go on. */
+internal fun olderSentences(said: String): List<String> {
+    val ends = said.indices.filter { said[it] == ' ' && goesOn(said, it) } + said.length
+    return (listOf(-1) + ends).zipWithNext { from, to -> said.substring(from + 1, to) }
+}
+
 private fun shorter(text: String, from: Int, to: Int): List<Pair<Int, Int>> = buildList {
     var start = from
     while (to - start > Longest) {

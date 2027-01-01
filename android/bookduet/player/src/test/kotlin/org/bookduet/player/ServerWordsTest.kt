@@ -1,6 +1,7 @@
 package org.bookduet.player
 
 import com.google.common.truth.Truth.assertThat
+import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -84,6 +85,16 @@ class ServerWordsTest {
         save(work, 0)
         waitFor { listener.words.change(work, anna, "Two", "Too", inAll = false) }
         soon("the paragraph") { listener.server.said.map { it.second } == listOf("One.", "Two.", "Three.") }
+        soon("the chapter") { states(work).single() == State.Saved }
+
+        // What was there before paragraphs counted is thrown away only where the word is.
+        val files = File(listener.context.filesDir, "voices/$work").walk().filter { it.isFile }.toList()
+        files.zip(listOf("One.", "Two.", "Three.")).forEach { (file, text) ->
+            file.renameTo(file.resolveSibling(SavedSentences.nameOf(text)))
+        }
+        listener.server.said.clear()
+        waitFor { listener.words.change(work, anna, "Two", "Two", inAll = false) }
+        soon("the sentence") { listener.server.said.map { it.second } == listOf("Two.") }
         soon("the chapter") { states(work).single() == State.Saved }
     }
 

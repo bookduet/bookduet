@@ -4,14 +4,16 @@
 const END = String.raw`(?![\p{L}\p{N}_-])`;
 const LEAD =
   String.raw`(?:(?:и|а|но|да|ну|нет|так|вот|ой|ах|эй|скажи|скажите|слушай|послушай|послушайте|простите|извините|боже мой|господи)` +
-  String.raw`${END},?\s+)*`;
+  String.raw`${END}(?!\s+ли${END}),?\s+)*`;
 const BEFORE = String.raw`(?:(?:о|об|обо|в|во|на|с|со|у|к|ко|от|до|за|из|по|под|над|про|для|без|ради|из-за|перед|при)\s+)?`;
 const ASKING =
   'кто|кого|кому|кем|ком|что|чего|чему|чем|чём|как|как(?:ой|ая|ое|ие|ого|ую|им|ими|их|ому)|каков(?:а|о|ы)?|где|куда|откуда|когда|' +
   'почему|зачем|отчего|сколько|скольких|насколько|чей|чья|чьё|чье|чьи|чью|чьего|чьей|чьих';
-/** "Как всегда?" asks for no manner. */
-const SET = String.raw`\s+(?:будто|раз|всегда|обычно|угодно|попало|можно|ли|в прошлый)${END}`;
-const BREAK = /\s*[,:;…]+\s*|\s+[—–-]\s+/u;
+/** "Что угодно?" asks for nothing, and "Как всегда?" for no manner. */
+const SET =
+  String.raw`\s+(?:угодно|попало|ли)${END}|` +
+  String.raw`(?<=(?<![\p{L}\p{N}_-])как)\s+(?:(?:будто|раз|в прошлый)${END}|(?:всегда|обычно)$|можно\s+(?:\p{L}+ее|больше|меньше|дальше|дольше)${END})`;
+const BREAK = /\s*([,:;…]+)\s*|\s+([—–-])\s+/u;
 
 const BY_A_WORD = new RegExp(String.raw`^${LEAD}${BEFORE}(?:${ASKING})${END}(?!${SET}|\s+[—–-]\s)\s+`, 'iu');
 const BY_LI = /(?:^|\s)([\p{L}\p{N}_-]+)\s+ли(?![\p{L}\p{N}_-])(\s+\p{L})?/iu;
@@ -43,9 +45,13 @@ function asksByLi(text: string): boolean {
 function asksByAWord(text: string): boolean {
   const asked = BY_A_WORD.exec(text)?.[0];
   // "Кто это сделал, ты?" asks twice, and the voice rises. With a name behind the comma it falls all the same.
-  for (const part of asked ? text.slice(asked.length).split(BREAK).slice(1) : []) {
-    if (GOES_ON.test(part)) return true;
-    if (!part.split(/\s+/).every((word) => ADDRESSED.test(word))) return false;
+  if (!asked) return false;
+  const [, ...rest] = text.slice(asked.length).split(BREAK);
+  for (let at = 0; at < rest.length; at += 3) {
+    const [mark, , part] = rest.slice(at, at + 3);
+    if (GOES_ON.test(part)) continue;
+    // Behind a dash or a colon a name is an answer: "Кто это — Анна?"
+    if (!/[,…]/.test(mark ?? '') || !part.split(/\s+/).every((word) => ADDRESSED.test(word))) return false;
   }
-  return !!asked;
+  return true;
 }

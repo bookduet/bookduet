@@ -9,7 +9,7 @@ import { SPEAKERS, type Speaker } from './catalogue';
 import { CannotSay, Engine, type Models } from './engine';
 import { correcting } from './correcting';
 import { secondsOf, silence, type Sound } from './sound';
-import type { Placed } from './told';
+import { type Placed, placed } from './told';
 import { VoicesService } from './voices.service';
 import { VoicesSettings } from './voices.settings';
 
@@ -244,9 +244,51 @@ describe('VoicesService', () => {
       say.mockImplementation((text) => silent(text) ?? usual(text));
       await expect(service.say('edmund', told(1))).rejects.toThrow(CannotSay);
       expect(kept.size).toBe(2);
+      say.mockClear();
+      await expect(service.say('edmund', told(1))).rejects.toThrow(CannotSay);
+      expect(say.mock.calls.map(([text]) => text)).toEqual(['Nobody came.']);
       expect(await service.say('edmund', told(2))).toBeDefined();
       say.mockRejectedValue(new ServiceUnavailableException());
       await expect(service.say('edmund', told(1))).rejects.toThrow(ServiceUnavailableException);
+    });
+
+    it('reads them one by one when the engine is gone after all of them again and again', async () => {
+      const { service, engine } = world2();
+      const say = reads(engine);
+      const usual = say.getMockImplementation()!;
+      say.mockImplementation((text) => (text.includes('He sat') ? Promise.reject(new ServiceUnavailableException()) : usual(text)));
+      for (let times = 0; times < 2; times++) await expect(service.say('edmund', told(0))).rejects.toThrow(ServiceUnavailableException);
+      await expect(service.say('edmund', told(0))).rejects.toThrow(ServiceUnavailableException);
+      expect(say.mock.calls.at(-1)![0]).toBe('He sat down.');
+      expect(await service.say('edmund', told(1))).toBeDefined();
+      expect(await service.say('edmund', told(2))).toBeDefined();
+    });
+
+    it('says a number alone in words, also with what comes after it', async () => {
+      const { service, engine } = world2();
+      const say = reads(engine);
+      await service.say('edmund', { text: 'IV.', paragraph: ['IV.', 'The old man came.'], at: 0, next: null });
+      expect(say.mock.calls[0][0]).toBe('Four. The old man came.');
+    });
+
+    it('is heard as it was made before, when it cannot be made now', async () => {
+      const { service, engine, stresses } = world2();
+      const say = reads(engine);
+      const before = await service.say('edmund', paragraph[1]);
+      stresses.known.set(paragraph[1], [{ at: 0, word: 'Nobody', said: 'Nobo\u0301dy' }]);
+      const stressed = await service.say('anna', paragraph[1]);
+      say.mockRejectedValue(new ServiceUnavailableException());
+      expect(await service.heard('edmund', told(1), (text) => text)).toEqual(before);
+      expect(await service.heard('anna', told(1, 'Next.'), (text) => text)).toEqual(stressed);
+      await expect(service.heard('edmund', told(2), (text) => text)).rejects.toThrow(ServiceUnavailableException);
+    });
+
+    it('is found soon in a chapter of very short sentences', async () => {
+      const { service } = world2();
+      const many = placed(Array<string>(20_000).fill('A.'), [20_000]);
+      const begun = performance.now();
+      await service.kept('edmund', many);
+      expect(performance.now() - begun).toBeLessThan(1500);
     });
 
     it('reads one after the other with another voice, and pauses for longer at its end', async () => {

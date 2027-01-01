@@ -17,8 +17,8 @@ import { withoutNames } from './xml';
 type Chapters = (string | null)[][];
 const rules = JSON.parse(readFileSync(join(__dirname, '../../../../docs/bookduet/rules/texts.json'), 'utf8')) as {
   fb2: { of: string; book: string; chapters: Chapters; paragraphs?: number[][] }[];
-  epub: { of: string; files: Record<string, string>; chapters: Chapters }[];
-  kindle: { of: string; sample: string; digest: string }[];
+  epub: { of: string; files: Record<string, string>; chapters: Chapters; paragraphs?: number[][] }[];
+  kindle: { of: string; sample: string; digest: string; paragraphs: number[] }[];
 };
 const SAMPLES = join(__dirname, '../../../../android/bookduet/test-resources/samples');
 
@@ -51,15 +51,18 @@ describe('The text of a book', () => {
     if (paragraphs) expect(read.chapters.map((one) => one.paragraphs)).toEqual(paragraphs);
   });
 
-  it.each(rules.epub)('of an EPUB: $of', async ({ files, chapters }) => {
+  it.each(rules.epub)('of an EPUB: $of', async ({ files, chapters, paragraphs }) => {
     const all: Record<string, string> = { 'META-INF/container.xml': CONTAINER, ...files };
     const read = await readEpub((path) => Promise.resolve(path in all ? Buffer.from(all[path]) : null), null);
     expect(told(read)).toEqual(chapters);
+    if (paragraphs) expect(read.chapters.map((one) => one.paragraphs)).toEqual(paragraphs);
     expect(read.language).toBe('en');
   });
 
-  it.each(rules.kindle)('of a Kindle book: $of', async ({ sample, digest }) => {
-    expect(keyOf('anna', (await readBook(join(SAMPLES, sample), null)).chapters)).toBe(digest);
+  it.each(rules.kindle)('of a Kindle book: $of', async ({ sample, digest, paragraphs }) => {
+    const { chapters } = await readBook(join(SAMPLES, sample), null);
+    expect(keyOf('anna', chapters)).toBe(digest);
+    expect(chapters.map((one) => one.paragraphs.length)).toEqual(paragraphs);
   });
 
   it('is found by what a file is, not by its name', async () => {
@@ -105,6 +108,11 @@ describe('The text of a book', () => {
     expect(asked.map(({ status }) => status)).toEqual([...Array<string>(5).fill('fulfilled'), 'rejected']);
     expect(asked[5]).toMatchObject({ reason: { status: 503 } });
     expect(told(await readApart(path, null))).toEqual(rules.fb2[0].chapters);
+  });
+
+  it('ends a sentence where the phone does, also with a letter that nobody sees', () => {
+    expect(sentencesIn('Mr.\uFEFF Holmes came.', 'en')).toHaveLength(2);
+    expect(sentencesIn('Mr.   Holmes came.', 'en')).toEqual(['Mr. Holmes came.']);
   });
 
   it('is taken apart soon when it is nothing but initials', () => {

@@ -95,6 +95,29 @@ class ServerNarrationsTest {
     }
 
     @Test
+    fun `a chapter that was there before its sentences were taken apart otherwise is completed`() {
+        val work = listener.book(listener.paragraph("He left. Mr. Holmes came. He sat."))
+        val folder = File(listener.context.filesDir, "voices/$work")
+        waitFor { narrations.save(work, listOf(0)) }
+        soon("the chapter") { states(work).single() == State.Saved }
+        val files = folder.walk().filter { it.isFile }.toList()
+        assertThat(files).hasSize(3)
+        val older = listOf("He left.", "Mr.", "Holmes came.", "He sat.").map { SavedSentences.nameOf(it) }
+        fun before(names: List<String>) {
+            folder.walk().filter { it.isFile }.forEach { it.delete() }
+            names.forEach { files[0].resolveSibling(it).writeBytes(silence(millis = 100)) }
+            listener.server.said.clear()
+        }
+        before(older)
+        soon("the whole chapter") { states(work).single() == State.Saved }
+        assertThat(listener.server.said.map { it.second }).containsExactly("Mr. Holmes came.")
+        // Nobody asked for the rest of this one.
+        before(older.take(1))
+        assertThat(states(work).single()).isEqualTo(State.OnServer())
+        assertThat(listener.server.said).isEmpty()
+    }
+
+    @Test
     fun `a lost connection is waited for`() {
         val work = listener.book(listener.chapters())
         assertThat(states(work)).hasSize(3)
