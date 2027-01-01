@@ -244,13 +244,12 @@ export class VoicesService {
   /** The sound of each sentence, read in one go. Null when that can't be, or nobody can tell where one ends. */
   private async inOneGo(speaker: Speaker, parts: Piece[][], name: string, ahead: boolean): Promise<Sound[] | null> {
     if (parts.some((pieces) => pieces.length !== 1)) return null;
-    const before = this.failing.get(name) ?? { times: 0, isGone: false };
-    if (before.isGone) {
-      await this.engine.answers(speaker);
-      before.times++;
-      this.failed(name, before.times, false);
-    }
-    if (before.times >= MOST_FAILURES) return null;
+    const before = this.failing.get(name);
+    if (before?.isGone) await this.engine.answers(speaker);
+    // Somebody else may have found the same: it is one failure for both.
+    const times = before ? before.times + Number(before.isGone) : 0;
+    if (before?.isGone) this.failed(name, times, false);
+    if (times >= MOST_FAILURES) return null;
     const sentences = parts.map(([{ text }]) => (/[\p{L}\p{N}]$/u.test(text) ? `${text}.` : text));
     try {
       const sounds = partsOf(trimmed(await this.engine.say(sentences.join(' '), speaker, SEED, ahead)), sentences);
@@ -258,7 +257,7 @@ export class VoicesService {
       return sounds && [...sounds.slice(0, -1), withPause(sounds[sounds.length - 1], parts[parts.length - 1][0].pause)];
     } catch (error) {
       if (error instanceof CannotSay) return null;
-      if (error instanceof ServiceUnavailableException) this.failed(name, before.times, true);
+      if (error instanceof ServiceUnavailableException) this.failed(name, times, true);
       throw error;
     }
   }
