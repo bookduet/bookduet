@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -162,11 +163,17 @@ class ServerNarrationsTest {
         assertThat(states(work)).hasSize(3)
         // Taps on what the page shows do no harm while the server is away.
         listener.server.offline = true
-        listener.server.opened = { throw SourceProblem.Unreachable("home", null) }
+        val tries = AtomicInteger()
+        listener.server.opened = {
+            tries.incrementAndGet()
+            throw SourceProblem.Unreachable("home", null)
+        }
         waitFor {
             narrations.stop(work, 0)
             narrations.save(work, listOf(0))
         }
+        fun savings() = waitFor { listener.database.savings().all().first() }
+        soon("the try for the book") { tries.get() > 0 && savings().single().state == SavingState.Waiting }
         listener.server.offline = false
         soon("the sentences") { listener.server.said.size == 5 }
         listener.server.opened = { Opened.Here(listener.chapters().saved!!) }
@@ -174,7 +181,7 @@ class ServerNarrationsTest {
         assertThat(listener.told).isEmpty()
 
         val copy = waitFor { listener.database.books().copies(work) }.single()
-        assertThat(waitFor { listener.database.savings().all().first() }.map { it.copy }).containsExactly(copy.id)
+        assertThat(savings().map { it.copy }).containsExactly(copy.id)
         waitFor { listener.database.savings().update(copy.id, SavingState.Failed, 0) }
         fails(work)
         // The reader stopped it among the downloads.
