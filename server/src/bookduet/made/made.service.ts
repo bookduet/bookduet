@@ -122,11 +122,12 @@ export class MadeService implements OnModuleDestroy {
 
   async ask(userId: number, key: string, { title, author, voice, atNight, chapters, book }: MakeDto): Promise<void> {
     if (!(await this.voices.has(voice))) throw new NotFoundException('This server has no such voice');
+    const paragraphs = chapters.map(paragraphsIn);
     const asked = {
       ...{ userId, key, title: clean(title), author: clean(author), voice, atNight, book },
       chapters: chapters.map(({ title, sentences }) => ({ title: title ? clean(title) : null, sentences: sentences.length, made: 0 })),
       texts: chapters.map(({ sentences }) => sentences.map(clean)),
-      paragraphs: chapters.some(({ paragraphs }) => paragraphs) ? chapters.map(paragraphsIn) : null,
+      paragraphs: paragraphs.some(Boolean) ? paragraphs : null,
     };
     /** An older app has asked for it and told less, or another file of it has other paragraphs. */
     const older = async () => {

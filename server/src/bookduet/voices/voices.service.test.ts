@@ -264,6 +264,34 @@ describe('VoicesService', () => {
       expect(await service.say('edmund', told(2))).toBeDefined();
     });
 
+    it('gives each its own sound when several are made one by one', async () => {
+      const { service, engine, kept } = world2();
+      const say = reads(engine);
+      await service.say('edmund', told(2));
+      const [first, second] = [...kept.keys()];
+      for (const name of [first, second]) kept.delete(name);
+      const usual = say.getMockImplementation()!;
+      say.mockImplementation((text) => new Promise((done) => setTimeout(() => done(usual(text)), 30)));
+      const ahead = service.say('edmund', told(0), undefined, true);
+      await new Promise((done) => setTimeout(done, 10));
+      expect(await service.say('edmund', told(1))).toBeInstanceOf(Buffer);
+      expect(await ahead).toBeInstanceOf(Buffer);
+      expect(kept.size).toBe(3);
+    });
+
+    it('reads them in one go again when the engine was only off', async () => {
+      const { service, engine } = world2();
+      const say = reads(engine);
+      const usual = say.getMockImplementation()!;
+      say.mockRejectedValue(new ServiceUnavailableException());
+      engine.answers.mockRejectedValue(new ServiceUnavailableException());
+      for (let times = 0; times < 3; times++) await expect(service.say('edmund', told(0))).rejects.toThrow(ServiceUnavailableException);
+      say.mockClear();
+      say.mockImplementation(usual);
+      await service.say('edmund', told(0));
+      expect(say.mock.calls.map(([text]) => text)).toEqual([paragraph.join(' ')]);
+    });
+
     it('says a number alone in words, also with what comes after it', async () => {
       const { service, engine } = world2();
       const say = reads(engine);

@@ -38,7 +38,7 @@ interface Reading {
 
 @Injectable()
 export class VoicesService {
-  /** By the name of the first sentence. */
+  /** By what [nameOfAll] says. */
   private readonly making = new Map<string, { sounds: Promise<(Buffer | CannotSay)[]>; ahead: boolean }>();
 
   /** How often what is read in one go has failed, by the same name. */
@@ -186,7 +186,7 @@ export class VoicesService {
   private async soundOf(speaker: Speaker, told: Told, correct: Correct = asWritten, stresses: Change[] = [], ahead = false): Promise<Buffer> {
     const { reading, at } = readingOf(speaker, told, correct, stresses);
     const { parts, names } = reading;
-    const isApart = names.length > 1 && !this.making.has(names[0]) && (await this.isApart(names));
+    const isApart = names.length > 1 && !this.making.has(nameOfAll(names)) && (await this.isApart(names));
     const kept = await this.said.find(names[at]);
     if (kept) return kept;
     const [only, place] = isApart ? [{ parts: [parts[at]], names: [names[at]] }, 0] : [reading, at];
@@ -203,7 +203,7 @@ export class VoicesService {
   }
 
   private madeOnce(speaker: Speaker, reading: Reading, ahead: boolean): Promise<(Buffer | CannotSay)[]> {
-    const [name] = reading.names;
+    const name = nameOfAll(reading.names);
     const before = this.making.get(name);
     if (before && (ahead || !before.ahead)) return before.sounds;
     const sounds = this.make(speaker, reading, ahead).finally(() => {
@@ -251,7 +251,9 @@ export class VoicesService {
       return sounds && [...sounds.slice(0, -1), withPause(sounds[sounds.length - 1], parts[parts.length - 1][0].pause)];
     } catch (error) {
       if (error instanceof CannotSay) return null;
-      if (error instanceof ServiceUnavailableException) this.failed(name, (this.failing.get(name) ?? 0) + 1);
+      // An engine that is off has nothing against this text.
+      if (error instanceof ServiceUnavailableException && (await this.engine.answers(speaker).then(...IS_THERE)))
+        this.failed(name, (this.failing.get(name) ?? 0) + 1);
       throw error;
     }
   }
@@ -269,6 +271,11 @@ export class VoicesService {
 }
 
 const SEED = 1234;
+
+const IS_THERE = [() => true, () => false] as const;
+
+/** The first sentence of what is read in one go may also be made alone. */
+const nameOfAll = (names: string[]): string => (names.length > 1 ? `${names[0]} and more` : names[0]);
 
 const withPause = ({ samples, rate }: Sound, pause: number): Sound => ({ samples: Buffer.concat([samples, silence(pause, rate)]), rate });
 
