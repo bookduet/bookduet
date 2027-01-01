@@ -4,6 +4,7 @@ import { SchedulerRegistry } from '@nestjs/schedule';
 import type { CreatedApiKey, MadeChapter, MadeIndex, MadeTimes } from '@bookorbit/types';
 
 import { madeBooks } from '../../src/bookduet/db/schema';
+import { MadeRepository } from '../../src/bookduet/made/made.repository';
 import { MadeService } from '../../src/bookduet/made/made.service';
 import { lengthOf, skippedIn } from '../../src/bookduet/voices/ogg';
 import { voicesConfig } from '../../src/bookduet/voices/voices.config';
@@ -171,6 +172,42 @@ describe('Chapters of a made book', () => {
     for (const nothing of [second, third]) expect(nothing).toMatchObject({ isWhole: true, ms: 0 });
     expect((await get('rain/chapters/1/sound')).statusCode).toBe(204);
     expect((await times(1)).sentences).toMatchObject([{ ms: 0 }]);
+  });
+
+  it('find out once more what nobody can say, when it was not remembered or other sound is gone', async () => {
+    await world.db.delete(madeBooks);
+    const voices = world.app.get(VoicesService, { strict: false });
+    await voices.forget('arthur', ['It was late.']);
+    Object.assign(engine.how, { isBroken: true, only: 'It was late.' });
+    await ask({ chapters: [{ sentences: ['She stayed.', 'It was late.', 'He left.'] }] });
+    const mute = async () => (await world.db.select().from(madeBooks))[0].chapters[0].mute;
+    const isWhole = async () => (await index()).chapters[0].isWhole;
+    const again = async () => {
+      expect(await isWhole()).toBe(false);
+      await settled();
+      await vi.waitFor(async () => expect(await isWhole()).toBe(true), 10_000);
+      expect(await mute()).toEqual([1]);
+    };
+    expect(await mute()).toEqual([1]);
+    // As it was written before anybody remembered them.
+    await world.db.update(madeBooks).set({ chapters: [{ title: null, sentences: 3, made: 3 }] });
+    await again();
+    await voices.forget('arthur', ['She stayed.']);
+    await again();
+  });
+
+  it('are not there when the book is removed while somebody asks', async () => {
+    const repository = world.app.get(MadeRepository, { strict: false });
+    const chapterOf = repository.chapterOf.bind(repository);
+    for (const path of ['rain', 'rain/chapters/0/sound', 'rain/chapters/0/times']) {
+      const spy = vi.spyOn(repository, 'chapterOf').mockImplementationOnce(async (...which) => {
+        await world.db.delete(madeBooks);
+        return chapterOf(...which);
+      });
+      expect([path, (await get(path)).statusCode]).toEqual([path, 404]);
+      spy.mockRestore();
+      await ask();
+    }
   });
 
   it('are made again when some of their sound is gone', async () => {

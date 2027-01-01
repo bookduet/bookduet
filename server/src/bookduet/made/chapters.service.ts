@@ -67,14 +67,13 @@ export class ChaptersService {
 
   private async row(userId: number, key: string): Promise<Row> {
     const row = (await this.repository.of(userId)).find((one) => one.key === key);
-    if (!row) throw new NotFoundException('There is no such book');
+    if (!row) throw noBook();
     return row;
   }
 
   private async beginnings({ id, chapters }: Row) {
     const letters = await this.repository.lettersOf(id);
-    // Somebody has just removed it.
-    if (letters.length !== chapters.length) throw new NotFoundException('There is no such book');
+    if (letters.length !== chapters.length) throw noBook();
     return beginningsOf(letters);
   }
 
@@ -90,6 +89,7 @@ export class ChaptersService {
     const { made, sentences: all, mute = [] } = chapters[number];
     if (made < all) return null;
     const { sentences, paragraphs } = await this.repository.chapterOf(id, number);
+    if (sentences.length !== all) throw noBook();
     const sounds = await this.voices.there(voice, placed(sentences, paragraphs), await this.corrections.of(userId, book), isHeard);
     const missing = sounds.findIndex((sound, at) => !sound && !mute.includes(at));
     if (missing < 0) return { sentences, sounds };
@@ -97,6 +97,9 @@ export class ChaptersService {
     return null;
   }
 }
+
+/** Also when somebody removes it just now. */
+const noBook = () => new NotFoundException('There is no such book');
 
 const soundsIn = ({ sounds }: Chapter): Buffer[] => sounds.filter((sound) => sound !== null);
 

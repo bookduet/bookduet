@@ -1,8 +1,15 @@
 import { RoomService } from './room.service';
 
 /** Books that were made, each with one chapter of twenty sentences, and whose sound is there up to [kept]. */
-function world(...books: { voice: string; looked: boolean; kept: number; state?: string }[]) {
-  const rows = books.map((book, id) => ({ id, userId: 1, book: null, chapters: [{ sentences: 20, made: 20 }], state: 'Ready', ...book }));
+function world(...books: { voice: string; looked: boolean; kept: number; state?: string; mute?: number[] }[]) {
+  const rows = books.map(({ mute, ...book }, id) => ({
+    id,
+    userId: 1,
+    book: null,
+    chapters: [{ sentences: 20, made: 20, mute }],
+    state: 'Ready',
+    ...book,
+  }));
   const lost = vi.fn(() => Promise.resolve());
   const makeRoom = vi.fn(() => Promise.resolve());
   const stresses = { canAsk: true };
@@ -27,6 +34,13 @@ describe('RoomService', () => {
     await service.everyDay();
     expect(makeRoom).toHaveBeenCalledWith(2e9);
     expect(lost.mock.calls).toEqual([[1, 0, 17]]);
+  });
+
+  it('misses no sentence that nobody can say', async () => {
+    const mute = [16, 17, 18, 19];
+    const { service, lost } = world({ voice: 'sam', looked: false, kept: 16, mute }, { voice: 'sam', looked: false, kept: 13, mute });
+    await service.everyDay();
+    expect(lost.mock.calls).toEqual([[1, 0, 13]]);
   });
 
   it('leaves a book alone whose words are still to be looked at', async () => {
