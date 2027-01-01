@@ -41,8 +41,11 @@ internal class SaidAnew(
         val before = reading.names()
         val wanted = reading.wishes.now()
         val again = changed.indices.filter { index ->
-            changed[index].isNotEmpty() &&
-                (ChapterOf(read.copy.id, index) in wanted || before.haveAll(read.text.chapters[index].names()))
+            val chapter = read.text.chapters[index]
+            changed[index].isNotEmpty() && (
+                ChapterOf(read.copy.id, index) in wanted || before.haveAll(chapter.names()) ||
+                    before.partsBefore(chapter) != null
+                )
         }
         // One that is on its way is past the word perhaps, or is just being told it as it was.
         bringing.end { task ->

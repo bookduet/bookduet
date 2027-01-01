@@ -43,10 +43,17 @@ private fun goesOn(text: String, end: Int): Boolean {
     return ShortWord.containsMatchIn(text.substring(maxOf(0, wordEnd - ShortWordLength), wordEnd))
 }
 
-/** [said], a sentence, as it was taken apart before "Mr. Holmes" was known to go on. */
-internal fun olderSentences(said: String): List<String> {
-    val ends = said.indices.filter { said[it] == ' ' && goesOn(said, it) } + said.length
-    return (listOf(-1) + ends).zipWithNext { from, to -> said.substring(from + 1, to) }
+/**
+ * [said], a sentence, as it was taken apart before "Mr. Holmes" was known to go on: behind some of its short words.
+ * Null unless each part [isThere].
+ */
+internal fun olderSentences(said: String, isThere: (String) -> Boolean): List<String>? {
+    if (isThere(said)) return listOf(said)
+    return said.indices.filter { said[it] == ' ' && goesOn(said, it) }.firstNotNullOfOrNull { end ->
+        said.substring(0, end).takeIf(isThere)?.let { first ->
+            olderSentences(said.substring(end + 1), isThere)?.let { listOf(first) + it }
+        }
+    }
 }
 
 private fun shorter(text: String, from: Int, to: Int): List<Pair<Int, Int>> = buildList {

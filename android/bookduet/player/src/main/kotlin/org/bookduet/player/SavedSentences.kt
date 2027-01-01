@@ -106,13 +106,15 @@ internal class FileNames(sentence: Placed) {
 }
 
 /**
- * Whether all of [chapter] was there before sentences were taken apart as they are now: then only some are missing,
- * which the reader didn't throw away.
+ * When all of [chapter] was there before sentences were taken apart as they are now, the names of the parts that are
+ * of no use any more. Then only what they were parts of is missing, which the reader didn't throw away.
  */
-internal fun Set<String>.hadAll(chapter: TextChapter) = isNotEmpty() && chapter.placed().all { sentence ->
-    FileNames(sentence).own in this ||
-        olderSentences(sentence.text).all { SavedSentences.nameOf(it) in this } ||
-        SavedSentences.nameOf(sentence.text) in this
+internal fun Set<String>.partsBefore(chapter: TextChapter): List<String>? {
+    if (isEmpty()) return null
+    return chapter.placed().filter { FileNames(it).own !in this }.flatMap { sentence ->
+        val parts = olderSentences(sentence.text) { SavedSentences.nameOf(it) in this } ?: return null
+        if (parts.size > 1) parts.map { SavedSentences.nameOf(it) } else emptyList()
+    }
 }
 
 /** Whether all of these are among the names of files. */

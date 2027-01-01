@@ -99,6 +99,20 @@ class ServerWordsTest {
     }
 
     @Test
+    fun `a chapter from before its sentences were taken apart otherwise comes anew too`() {
+        val work = listener.book(listener.paragraph("Mr. Holmes came. He sat."))
+        save(work, 0)
+        val files = File(listener.context.filesDir, "voices/$work").walk().filter { it.isFile }.toList()
+        files.forEach { it.delete() }
+        listOf("Mr.", "Holmes came.", "He sat.")
+            .forEach { files[0].resolveSibling(SavedSentences.nameOf(it)).writeBytes(silence(millis = 100)) }
+        // Nobody has looked at the book since.
+        waitFor { listener.words.change(work, anna, "sat", "sad", inAll = false) }
+        soon("both") { listener.server.said.map { it.second } == listOf("Mr. Holmes came.", "He sat.") }
+        soon("the chapter") { states(work).single() == State.Saved }
+    }
+
+    @Test
     fun `a chapter on its way comes with the word as it is said now`() {
         val work = listener.book(listener.chapters())
         listener.server.slow = "Sentence 1-4."

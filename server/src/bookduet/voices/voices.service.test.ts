@@ -279,6 +279,28 @@ describe('VoicesService', () => {
       expect(kept.size).toBe(3);
     });
 
+    it('reads them one by one when the engine falls over each time it gets all of them', async () => {
+      const { service, engine } = world2();
+      const say = reads(engine);
+      const usual = say.getMockImplementation()!;
+      let isDown = false;
+      say.mockImplementation((text) => {
+        isDown ||= text.includes('He sat down. Nobody');
+        return isDown ? Promise.reject(new ServiceUnavailableException()) : usual(text);
+      });
+      engine.answers.mockImplementation(() => (isDown ? Promise.reject(new ServiceUnavailableException()) : Promise.resolve()));
+      for (let times = 0; times < 2; times++) {
+        await expect(service.say('edmund', told(0))).rejects.toThrow(ServiceUnavailableException);
+        // While it is down nothing is asked of it.
+        say.mockClear();
+        await expect(service.say('edmund', told(0))).rejects.toThrow(ServiceUnavailableException);
+        expect(say).not.toHaveBeenCalled();
+        isDown = false;
+      }
+      expect(await service.say('edmund', told(0))).toBeDefined();
+      expect(say.mock.calls.map(([text]) => text)).toEqual(paragraph);
+    });
+
     it('reads them in one go again when the engine was only off', async () => {
       const { service, engine } = world2();
       const say = reads(engine);
@@ -288,6 +310,7 @@ describe('VoicesService', () => {
       for (let times = 0; times < 3; times++) await expect(service.say('edmund', told(0))).rejects.toThrow(ServiceUnavailableException);
       say.mockClear();
       say.mockImplementation(usual);
+      engine.answers.mockResolvedValue();
       await service.say('edmund', told(0));
       expect(say.mock.calls.map(([text]) => text)).toEqual([paragraph.join(' ')]);
     });

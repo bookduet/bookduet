@@ -93,10 +93,7 @@ class ServerNarrations internal constructor(
         val line = lineOf(text)
         val names = text.chapters.map { it.names() }
         val reading = sentences.of(narrating)
-        reading.names().let { saved ->
-            text.chapters.indices.filter { !saved.haveAll(names[it]) && saved.hadAll(text.chapters[it]) }
-                .forEach { reading.wishes.add(ChapterOf(read.copy.id, it)) }
-        }
+        if (read.copy.saved != null) completed(reading, read, names)
         reading.wishes.now().filter { it.copy == read.copy.id }.forEach { chapter ->
             text.chapters.getOrNull(chapter.number)?.let { bringing.bring(Task(narrating, chapter), it) }
         }
@@ -120,6 +117,17 @@ class ServerNarrations internal constructor(
                 narrating.source, voiced.all, narrating.voice, chapters, voiced.by, told.state, saved.isNotEmpty()
             )
         }.distinctUntilChanged()
+    }
+
+    /** Chapters that were whole before sentences were taken apart as they are now will be whole again. */
+    private fun completed(reading: SavedReading, read: LookedAt.Read, names: List<List<FileNames>>) {
+        val saved = reading.names()
+        val parts = names.indices.filter { !saved.haveAll(names[it]) }
+            .mapNotNull { index -> saved.partsBefore(read.text.chapters[index])?.let { index to it } }
+        parts.forEach { (index) -> reading.wishes.add(ChapterOf(read.copy.id, index)) }
+        // Only once: else a chapter that the reader stops would begin again.
+        val used = names.flatten().flatMap { listOf(it.own, it.older) }.toSet()
+        reading.forget(parts.flatMap { it.second }.toSet() - used)
     }
 
     override suspend fun choose(work: Long, voice: ReadingVoice.OnServer) =

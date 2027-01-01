@@ -26,9 +26,14 @@ class TextChapterTest {
 
     @Test
     fun `a sentence was taken apart at some names before`() {
-        assertThat(olderSentences("Mr. Holmes met Dr. J. Watson."))
+        fun older(said: String, vararg there: String) = olderSentences(said, there.toSet()::contains)
+        assertThat(older("Mr. Holmes met Dr. J. Watson.", "Mr.", "Holmes met Dr.", "J.", "Watson."))
             .containsExactly("Mr.", "Holmes met Dr.", "J.", "Watson.").inOrder()
-        assertThat(olderSentences("He sat.")).containsExactly("He sat.")
+        // Before a small letter it wasn't.
+        assertThat(older("Mr. Holmes met Dr. de Vries.", "Mr.", "Holmes met Dr. de Vries."))
+            .containsExactly("Mr.", "Holmes met Dr. de Vries.").inOrder()
+        assertThat(older("He sat.", "He sat.")).containsExactly("He sat.")
+        assertThat(older("Mr. Holmes sat.", "Mr.")).isNull()
     }
 
     @Test

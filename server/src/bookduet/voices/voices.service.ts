@@ -41,8 +41,8 @@ export class VoicesService {
   /** By what [nameOfAll] says. */
   private readonly making = new Map<string, { sounds: Promise<(Buffer | CannotSay)[]>; ahead: boolean }>();
 
-  /** How often what is read in one go has failed, by the same name. */
-  private readonly failing = new Map<string, number>();
+  /** How often an engine was gone after what it was to read in one go, by its first name. Whether it [isGone] now is seen at the next try: one that was only off has nothing against the text. */
+  private readonly failing = new Map<string, { times: number; isGone: boolean }>();
 
   constructor(
     private readonly engine: Engine,
@@ -197,7 +197,7 @@ export class VoicesService {
 
   /** Whether what was to be read in one go is rather read one by one: some of it is there already, or the engine doesn't manage. */
   private async isApart(names: string[]): Promise<boolean> {
-    if ((this.failing.get(names[0]) ?? 0) >= MOST_FAILURES) return true;
+    if ((this.failing.get(names[0])?.times ?? 0) >= MOST_FAILURES) return true;
     for (const name of names) if (await this.said.has(name)) return true;
     return false;
   }
@@ -229,21 +229,28 @@ export class VoicesService {
         all.push(await keep(together?.[at] ?? (await this.alone(speaker, pieces, ahead)), at));
       } catch (error) {
         if (!(error instanceof CannotSay)) throw error;
-        this.failed(names[0], MOST_FAILURES);
+        this.failed(names[0], MOST_FAILURES, false);
         all.push(error);
       }
     }
     return all;
   }
 
-  private failed(name: string, times: number): void {
+  private failed(name: string, times: number, isGone: boolean): void {
     if (this.failing.size >= MOST_FAILING) this.failing.clear();
-    this.failing.set(name, times);
+    this.failing.set(name, { times, isGone });
   }
 
   /** The sound of each sentence, read in one go. Null when that can't be, or nobody can tell where one ends. */
   private async inOneGo(speaker: Speaker, parts: Piece[][], name: string, ahead: boolean): Promise<Sound[] | null> {
     if (parts.some((pieces) => pieces.length !== 1)) return null;
+    const before = this.failing.get(name) ?? { times: 0, isGone: false };
+    if (before.isGone) {
+      await this.engine.answers(speaker);
+      before.times++;
+      this.failed(name, before.times, false);
+    }
+    if (before.times >= MOST_FAILURES) return null;
     const sentences = parts.map(([{ text }]) => (/[\p{L}\p{N}]$/u.test(text) ? `${text}.` : text));
     try {
       const sounds = partsOf(trimmed(await this.engine.say(sentences.join(' '), speaker, SEED, ahead)), sentences);
@@ -251,9 +258,7 @@ export class VoicesService {
       return sounds && [...sounds.slice(0, -1), withPause(sounds[sounds.length - 1], parts[parts.length - 1][0].pause)];
     } catch (error) {
       if (error instanceof CannotSay) return null;
-      // An engine that is off has nothing against this text.
-      if (error instanceof ServiceUnavailableException && (await this.engine.answers(speaker).then(...IS_THERE)))
-        this.failed(name, (this.failing.get(name) ?? 0) + 1);
+      if (error instanceof ServiceUnavailableException) this.failed(name, before.times, true);
       throw error;
     }
   }
@@ -271,8 +276,6 @@ export class VoicesService {
 }
 
 const SEED = 1234;
-
-const IS_THERE = [() => true, () => false] as const;
 
 /** The first sentence of what is read in one go may also be made alone. */
 const nameOfAll = (names: string[]): string => (names.length > 1 ? `${names[0]} and more` : names[0]);

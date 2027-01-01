@@ -96,7 +96,8 @@ class ServerNarrationsTest {
 
     @Test
     fun `a chapter that was there before its sentences were taken apart otherwise is completed`() {
-        val work = listener.book(listener.paragraph("He left. Mr. Holmes came. He sat."))
+        val file = listener.paragraph("He left. Mr. Holmes came. He sat.")
+        val work = listener.book(file)
         val folder = File(listener.context.filesDir, "voices/$work")
         waitFor { narrations.save(work, listOf(0)) }
         soon("the chapter") { states(work).single() == State.Saved }
@@ -114,6 +115,23 @@ class ServerNarrationsTest {
         // Nobody asked for the rest of this one.
         before(older.take(1))
         assertThat(states(work).single()).isEqualTo(State.OnServer())
+        assertThat(listener.server.said).isEmpty()
+
+        // Once the reader wants no more of it, it isn't begun again.
+        before(older)
+        listener.server.offline = true
+        soon("the try") { states(work).single() is State.Coming }
+        waitFor { narrations.stop(work, 0) }
+        listener.server.offline = false
+        repeat(3) { assertThat(states(work).single()).isEqualTo(State.OnServer()) }
+        assertThat(listener.server.said).isEmpty()
+
+        // Without the file of the book it couldn't be heard.
+        listener.server.opened = { Opened.Here(file.saved!!) }
+        val copy = waitFor { listener.database.books().copies(work) }.single().id
+        waitFor { listener.database.books().setSaved(copy, null) }
+        before(older)
+        repeat(3) { assertThat(states(work).single()).isEqualTo(State.OnServer()) }
         assertThat(listener.server.said).isEmpty()
     }
 
