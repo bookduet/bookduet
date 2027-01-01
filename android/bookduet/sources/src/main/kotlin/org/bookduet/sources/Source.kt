@@ -148,10 +148,21 @@ interface Narration {
         val sample: Opened.There? = null
     )
 
+    /**
+     * A sentence and where it stands, by which a voice pauses and raises its tone: in its [paragraph] it is the one [at]
+     * this place, and [next] is the first one after that.
+     */
+    data class Placed(
+        val text: String,
+        val paragraph: List<String> = listOf(text),
+        val at: Int = 0,
+        val next: String? = null
+    )
+
     suspend fun voices(language: String): List<Voice>
 
-    /** The sound of [text], a sentence of [book], as a sound file. The app has its own name for each book. */
-    suspend fun say(text: String, voice: String, book: String): ByteArray
+    /** The sound of [sentence] in [book] as a sound file. The app has its own name for each book. */
+    suspend fun say(sentence: Placed, voice: String, book: String): ByteArray
 
     /** How [voice] reads whole books ahead. Null when it says only what it is asked for. */
     fun ahead(voice: String): Ahead? = null
@@ -188,7 +199,8 @@ interface Ahead {
     /** [name] is the app's own, for the words that are corrected in it. */
     class Book(val name: String, val title: String, val author: String, val chapters: List<Chapter>)
 
-    class Chapter(val title: String?, val sentences: List<String>)
+    /** In each of its [paragraphs] are so many of the [sentences]. */
+    class Chapter(val title: String?, val sentences: List<String>, val paragraphs: List<Int>)
 
     /** [made] says of each chapter how much of it is there, from 0 to 1. */
     data class Progress(val state: State, val made: List<Double>, val atNight: Boolean = false)

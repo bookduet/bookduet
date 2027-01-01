@@ -1,6 +1,7 @@
 package org.bookduet.player
 
 import com.google.common.truth.Truth.assertThat
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.delay
@@ -12,6 +13,7 @@ import org.bookduet.library.Narrated
 import org.bookduet.library.Narrated.State
 import org.bookduet.library.ReadingVoice
 import org.bookduet.sources.Ahead
+import org.bookduet.sources.Narration
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceProblem
 import org.bookduet.store.FoundFile
@@ -76,6 +78,23 @@ class ServerNarrationsTest {
     }
 
     @Test
+    fun `a sentence is asked for with its paragraph, and one from before that is still there`() {
+        val work = listener.book(listener.paragraph("One. Two."))
+        waitFor { narrations.save(work, listOf(0)) }
+        soon("the chapter") { states(work).single() == State.Saved }
+        val both = listOf("One.", "Two.")
+        assertThat(listener.server.placed)
+            .containsExactly(Narration.Placed("One.", both, 0), Narration.Placed("Two.", both, 1)).inOrder()
+
+        val files = File(listener.context.filesDir, "voices/$work").walk().filter { it.isFile }.toList()
+        assertThat(files).hasSize(2)
+        files.zip(both).forEach { (file, text) -> file.renameTo(file.resolveSibling(SavedSentences.nameOf(text))) }
+        assertThat(states(work)).containsExactly(State.Saved)
+        waitFor { narrations.save(work, listOf(0)) }
+        assertThat(listener.server.said).hasSize(2)
+    }
+
+    @Test
     fun `a lost connection is waited for`() {
         val work = listener.book(listener.chapters())
         assertThat(states(work)).hasSize(3)
@@ -137,6 +156,7 @@ class ServerNarrationsTest {
         assertThat(asked.title).isEqualTo("Book")
         assertThat(asked.chapters.map { it.title }).containsExactly("Chapter 1", "Chapter 2", "Chapter 3")
         assertThat(asked.chapters[1].sentences).containsAtLeast("Chapter 2", "Sentence 2-2.").inOrder()
+        assertThat(asked.chapters[1].paragraphs).containsExactly(1, 1, 1, 1, 1)
 
         reader.now = Ahead.Progress(Ahead.State.Making, listOf(1.0, 0.5, 0.0))
         assertThat(ahead(Narrated.Ahead.Making).chapters.map { it.state })

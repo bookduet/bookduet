@@ -1,1 +1,7 @@
-{ "text": "He sat by the window and thought.", "book": "hyperion" }
+{
+  "text": "He sat by the window and thought.",
+  "book": "hyperion",
+  "paragraph": ["It rained.", "He sat by the window and thought."],
+  "at": 1,
+  "next": "Nobody came."
+}

@@ -14,6 +14,8 @@ export interface Speaker extends ServerVoice {
   /** In decibels. Without it the imitated voices are not equally loud. */
   gain?: number;
   pieces(text: string): Piece[];
+  /** Sentences of a paragraph with so many letters are read in one go: this voice has a melody for all of them. */
+  inOneGo?: number;
   /** What one hears before choosing it. */
   sample: string;
 }
@@ -46,6 +48,7 @@ const vox = (id: string, name: string, about: string, gain: number): Speaker => 
   recording: id,
   gain,
   pieces: voxPieces,
+  inOneGo: 400,
   sample: ENGLISH_SAMPLE,
   isUsual: true,
 });

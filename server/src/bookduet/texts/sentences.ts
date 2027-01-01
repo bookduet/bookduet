@@ -2,6 +2,14 @@
 const LONGEST = 400;
 const LETTER = /[\p{L}\p{Nd}]/u;
 
+/** A dot behind one of these ends no sentence when a name follows: "Mr. Holmes", "А. С. Пушкин", "ул. Садовая". */
+const SHORT =
+  /(?<![\p{L}\p{N}])(?:Mr|Mrs|Ms|Messrs|Dr|St|Prof|Capt|Col|Gen|Lt|Sgt|Maj|Rev|Hon|Mme|Mlle|[A-HJ-Z]|[А-ЮЁ]|ул|св|проф|гр|тов|акад|доц|пер|просп|наб|(?<!\d |\d)г)\.$/u;
+/** More than the longest of them has. */
+const SHORT_LENGTH = 12;
+
+export const goesOn = (text: string): boolean => SHORT.test(text.trimEnd().slice(-SHORT_LENGTH));
+
 const segmenters = new Map<string, Intl.Segmenter>();
 
 function segmenterOf(language: string): Intl.Segmenter {
@@ -25,8 +33,14 @@ export function languageOf(said: string | null | undefined): string | null {
 /** The sentences of [text], a paragraph without line breaks, as a voice is to say them. */
 export function sentencesIn(text: string, language: string | null): string[] {
   if (!LETTER.test(text)) return [];
-  return [...segmenterOf(language ?? 'und').segment(text)]
-    .flatMap(({ segment }) => [...shorter(segment)])
+  const whole: string[][] = [];
+  for (const { segment } of segmenterOf(language ?? 'und').segment(text)) {
+    const before = whole.at(-1);
+    if (before && goesOn(before[before.length - 1])) before.push(segment);
+    else whole.push([segment]);
+  }
+  return whole
+    .flatMap((parts) => [...shorter(parts.join(''))])
     .filter((sentence) => LETTER.test(sentence))
     .map((sentence) =>
       sentence

@@ -2,11 +2,40 @@ package org.bookduet.player.text
 
 import java.util.Locale
 import org.bookduet.library.shortLanguage
+import org.bookduet.sources.Narration.Placed
 
 /** One sentence of a book. [at] is where it starts and [range] all of it, as the reader's page writes places. */
-internal data class Sentence(val text: String, val at: String?, val range: String?)
+internal data class Sentence(
+    val text: String,
+    val at: String?,
+    val range: String?,
+    val isLastOfParagraph: Boolean = true
+)
 
-internal data class TextChapter(val title: String?, val sentences: List<Sentence>)
+internal data class TextChapter(val title: String?, val sentences: List<Sentence>) {
+    /** How many sentences each paragraph has. */
+    fun paragraphs(): List<Int> {
+        val ends = sentences.indices.filter { sentences[it].isLastOfParagraph || it == sentences.lastIndex }
+        return ends.mapIndexed { index, end -> end - (ends.getOrNull(index - 1) ?: -1) }
+    }
+
+    /** The sentences as a voice is told them. */
+    fun placed(): List<Placed> {
+        var rest = sentences.map { it.text }
+        // The server takes the same parts of a long paragraph.
+        val parts = paragraphs().flatMap { size ->
+            rest.take(size).chunked(MostAround).also { rest = rest.subList(size, rest.size) }
+        }
+        return parts.flatMapIndexed { index, part ->
+            part.mapIndexed { at, text -> Placed(text, part, at, parts.getOrNull(index + 1)?.first()) }
+        }
+    }
+
+    private companion object {
+        /** Of a longer paragraph a part is as good. */
+        const val MostAround = 100
+    }
+}
 
 /** What a voice reads aloud: the text without notes, pictures and tables of contents. */
 internal data class BookText(val language: Locale?, val chapters: List<TextChapter>)

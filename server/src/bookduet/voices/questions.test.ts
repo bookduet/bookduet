@@ -15,6 +15,9 @@ describe('A Russian question whose voice falls at the end', () => {
     'Не видел ли кто?',
     'Не поехать ли нам куда-нибудь?',
     'Знаешь ли ты, что он умер?',
+    'Правда ли это?',
+    'Зачем же брать чемодан, Иван Дмитриевич, если мы вернёмся?',
+    'Как ты думаешь, что он сказал?',
   ])('has a word that asks, or "ли": %s', (question) => {
     expect(falls(question)).toBe(true);
   });
@@ -33,7 +36,23 @@ describe('A Russian question whose voice falls at the end', () => {
     'Вы пойдёте или останетесь?',
     'Ты знаешь, где он?',
     'Почему он молчит.',
+    'Кто это сделал — ты?',
+    'Как — ты не знаешь?',
+    'Когда приедешь: завтра?',
+    'Почему ты плачешь, тебе больно?',
+    'Не правда ли?',
+    'Не так ли, доктор?',
+    'Как всегда?',
+    'Как в прошлый раз?',
+    'Что угодно?',
+    'Что ли я дурак?',
   ])('is not one like %s', (question) => {
     expect(falls(question)).toBe(false);
+  });
+
+  it.each(['и '.repeat(166) + 'а'.repeat(667) + '?', 'что ли '.repeat(140) + '?', 'а-'.repeat(499) + '?'])('is found soon in any text', (text) => {
+    const begun = performance.now();
+    falls(text);
+    expect(performance.now() - begun).toBeLessThan(100);
   });
 });

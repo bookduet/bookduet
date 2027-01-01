@@ -161,6 +161,13 @@ internal class Listener {
         return FoundFile("fb2", saved = file.path)
     }
 
+    /** A file on the phone with one paragraph. */
+    fun paragraph(text: String): FoundFile {
+        val file = File(context.cacheDir, "paragraph.fb2")
+        file.writeText("<FictionBook><body><section><p>$text</p></section></body></FictionBook>")
+        return FoundFile("fb2", saved = file.path)
+    }
+
     fun recording(name: String = "short.m4a") = book(FoundFile("m4b", saved = audio(name).path, narrator = "Someone"))
 
     fun place(work: Long, kind: PlaceKind) = waitFor {
@@ -233,6 +240,9 @@ internal class TestServer : Source {
     /** What it was told of the book each time. */
     val named = CopyOnWriteArrayList<String>()
 
+    /** And where the sentence stands. */
+    val placed = CopyOnWriteArrayList<Narration.Placed>()
+
     var onSay: (String) -> Unit = {}
 
     /** Whether it takes questions and never answers. */
@@ -261,7 +271,8 @@ internal class TestServer : Source {
             return voices.map { (id, name) -> Narration.Voice(id, name, language, null) }
         }
 
-        override suspend fun say(text: String, voice: String, book: String): ByteArray {
+        override suspend fun say(sentence: Narration.Placed, voice: String, book: String): ByteArray {
+            val text = sentence.text
             if (offline) throw SourceProblem.Unreachable("home", null)
             if (text == slow) isStuck = true
             if (silent || text == slow) awaitCancellation()
@@ -270,6 +281,7 @@ internal class TestServer : Source {
             if (text == unsayable) throw SourceProblem.Broken("500")
             said += voice to text
             named += book
+            placed += sentence
             onSay(text)
             return silence(millis = 1_000)
         }

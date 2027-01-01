@@ -62,7 +62,7 @@ describe('A Kindle book', () => {
     const contents = `<p><a filepos=0000000${TEXT_AT}>First</a></p><p><a filepos=9999999999>Nowhere</a></p>`;
     const book = (between: string, text: string) =>
       old(Buffer.from(`<guide><reference type="toc" filepos=0000000090 /></guide>${contents}${between}`.padEnd(TEXT_AT) + `<p>${text}</p>`));
-    expect((await read(book('<mbp:pagebreak/>', 'The text.'))).chapters).toEqual([{ title: 'First', sentences: ['The text.'] }]);
+    expect((await read(book('<mbp:pagebreak/>', 'The text.'))).chapters).toEqual([{ title: 'First', sentences: ['The text.'], paragraphs: [1] }]);
     const long = await read(book('', 'And so on, for a while. '.repeat(9)));
     expect(long.chapters.map(({ title, sentences }) => [title, sentences.length])).toEqual([
       [null, 2],

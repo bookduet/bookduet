@@ -5,6 +5,7 @@ import org.bookduet.server.Voices
 import org.bookduet.sources.Ahead
 import org.bookduet.sources.Corrections
 import org.bookduet.sources.Narration
+import org.bookduet.sources.Narration.Placed
 import org.bookduet.sources.Narration.Voice
 import org.bookduet.sources.Opened
 import org.bookduet.sources.SourceProblem
@@ -16,8 +17,11 @@ import org.bookduet.sources.Web
  */
 class BookorbitNarration internal constructor(private val web: Web) : Narration {
 
-    /** Null until it was asked. One from before it could refuses a question that names a book. */
-    @Volatile private var learns: Boolean? = null
+    /** What a server understands. An older one refuses a question with more than that. */
+    internal enum class Takes { Paragraphs, Books, Sentences }
+
+    /** Null until it was asked. */
+    @Volatile private var takes: Takes? = null
 
     /** When one of the two doesn't answer, neither counts: a voice that is only silent now would seem to be gone. */
     override suspend fun voices(language: String): List<Voice> = own(language) + added(language)
@@ -30,21 +34,31 @@ class BookorbitNarration internal constructor(private val web: Web) : Narration 
         emptyList()
     }
 
-    private suspend fun ours() = web.get<Voices>("bookduet/voices").also { learns = it.learns }.voices
+    private suspend fun ours() = web.get<Voices>("bookduet/voices").also {
+        takes = if (it.joins) Takes.Paragraphs else if (it.learns) Takes.Books else Takes.Sentences
+    }.voices
 
-    private suspend fun learns(): Boolean = learns ?: ours().let { learns == true }
+    private suspend fun learns(): Boolean {
+        if (takes == null) ours()
+        return takes != Takes.Sentences
+    }
 
     /**
-     * [ask] is told whether to name the book. As long as nobody knows, it does: the voices may be silent while what
-     * they have made can be heard.
+     * [ask] is told what the server understands. As long as nobody knows, everything is tried, and then less: the
+     * voices may be silent while what they have made can be heard.
      */
-    private suspend fun <T> naming(ask: suspend (Boolean) -> T): T {
-        learns?.let { return ask(it) }
-        return try {
-            ask(true)
+    private suspend fun <T> understood(ask: suspend (Takes) -> T): T {
+        takes?.let { return ask(it) }
+        try {
+            return ask(Takes.Paragraphs)
         } catch (problem: SourceProblem.Broken) {
             if (problem.code != Refused) throw problem
-            ask(false).also { learns = false }
+        }
+        return try {
+            ask(Takes.Books).also { takes = Takes.Books }
+        } catch (problem: SourceProblem.Broken) {
+            if (problem.code != Refused) throw problem
+            ask(Takes.Sentences).also { takes = Takes.Sentences }
         }
     }
 
@@ -56,18 +70,22 @@ class BookorbitNarration internal constructor(private val web: Web) : Narration 
         emptyList()
     }
 
-    override suspend fun say(text: String, voice: String, book: String): ByteArray {
+    override suspend fun say(sentence: Placed, voice: String, book: String): ByteArray {
         if (Of !in voice) {
-            return naming { nameIt ->
-                val said = Say(text, book.takeIf { nameIt })
+            return understood { takes ->
+                val said = when (takes) {
+                    Takes.Paragraphs -> sentence.run { Say(text, book, null, paragraph, at, next) }
+                    Takes.Books -> Say(sentence.text, book)
+                    Takes.Sentences -> Say(sentence.text)
+                }
                 web.bytes("bookduet/voices/$voice/say", Web.Json.encodeToString(said))
             }
         }
         val (service, id) = voice.split(Of, limit = 2)
-        return web.bytes("tts/synthesize", Web.Json.encodeToString(Speech(text, id, service)))
+        return web.bytes("tts/synthesize", Web.Json.encodeToString(Speech(sentence.text, id, service)))
     }
 
-    override fun ahead(voice: String): Ahead? = if (Of in voice) null else BookorbitAhead(web, voice) { naming(it) }
+    override fun ahead(voice: String): Ahead? = if (Of in voice) null else BookorbitAhead(web, voice) { understood(it) }
 
     override suspend fun corrections(voice: String): Corrections? =
         if (Of in voice || !learns()) null else BookorbitCorrections(web, voice)

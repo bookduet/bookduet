@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import org.bookduet.library.ListenChoices
 import org.bookduet.library.Sleep
 import org.bookduet.library.Voice
+import org.bookduet.sources.Narration
 import org.bookduet.store.FoundFile
 import org.bookduet.store.Place
 import org.bookduet.store.PlaceKind
@@ -48,7 +49,7 @@ class ReadersTest : PlayerSteps() {
         val anna = Voice.Server("home", "anna")
         waitFor {
             listener.settings.set(ListenChoices.voiceOf(work), anna)
-            listener.sentences.of(Narrating("home", work, "anna")).save("Word 0.")
+            listener.sentences.of(Narrating("home", work, "anna")).save(Narration.Placed("Word 0."))
         }
         // Whether the server takes long to answer, or can't: what is saved is heard.
         listener.server.silent = true

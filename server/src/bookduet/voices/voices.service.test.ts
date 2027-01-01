@@ -6,8 +6,10 @@ import type { VoiceSettingsUpdate } from '@bookorbit/types';
 import { tone } from '../../../test/bookduet/wav';
 import type { Change } from '../stresses/words';
 import { SPEAKERS, type Speaker } from './catalogue';
-import { Engine, type Models } from './engine';
-import { secondsOf, type Sound } from './sound';
+import { CannotSay, Engine, type Models } from './engine';
+import { correcting } from './correcting';
+import { secondsOf, silence, type Sound } from './sound';
+import type { Placed } from './told';
 import { VoicesService } from './voices.service';
 import { VoicesSettings } from './voices.settings';
 
@@ -191,6 +193,87 @@ describe('VoicesService', () => {
     expect(secondsOf(engine.given.mock.calls[0][0])).toBeGreaterThan(0.4);
     await service.say('sonya', '* * *');
     expect(engine.given).toHaveBeenCalledOnce();
+  });
+
+  describe('with a paragraph', () => {
+    const paragraph = ['He sat down.', 'Nobody came.', 'It was late.'];
+    const told = (at: number, next: string | null = null): Placed => ({ text: paragraph[at], paragraph, at, next });
+    /** Each sentence takes a second, and half a second is between them. */
+    const reads = (engine: object, pause = 500) => {
+      const say = vi.fn((text: string) => {
+        const sentences = text.split('. ').map(() => [tone(1000), silence(pause, 24_000)]);
+        return Promise.resolve({ samples: Buffer.concat(sentences.flat()), rate: 24_000 });
+      });
+      return Object.assign(engine, { say }).say;
+    };
+    const world2 = () => {
+      const made = world();
+      made.how.cardUrl = 'there';
+      return made;
+    };
+
+    it('reads its sentences in one go, and keeps the sound of each', async () => {
+      const { service, engine, kept } = world2();
+      const say = reads(engine);
+      const sounds = await Promise.all([0, 1, 2].map((at) => service.say('edmund', told(at))));
+      expect(say.mock.calls.map(([text]) => text)).toEqual(['He sat down. Nobody came. It was late.']);
+      expect(new Set(sounds.map((sound) => sound.toString('hex'))).size).toBe(3);
+      expect(kept.size).toBe(3);
+      expect(await service.kept('edmund', [told(0), told(2), 'Nobody came.'])).toEqual([true, true, false]);
+      expect([0, 1, 2].map((at) => service.isFirst('edmund', told(at)))).toEqual([true, false, false]);
+      expect(await service.say('edmund', told(1))).toEqual(sounds[1]);
+      expect(say).toHaveBeenCalledOnce();
+
+      await service.forget('edmund', [told(0), told(1), told(2)]);
+      expect(kept.size).toBe(0);
+    });
+
+    it('reads them one by one when nobody can tell them apart', async () => {
+      const { service, engine, kept } = world2();
+      const say = reads(engine, 0);
+      await service.say('edmund', told(1));
+      expect(say.mock.calls.map(([text]) => text)).toEqual(['He sat down. Nobody came. It was late.', ...paragraph]);
+      expect(kept.size).toBe(3);
+    });
+
+    it('misses only the sentence that it cannot say', async () => {
+      const { service, engine, kept } = world2();
+      const say = reads(engine);
+      const silent = (text: string) => (text.includes('Nobody') ? Promise.reject(new CannotSay()) : undefined);
+      const usual = say.getMockImplementation()!;
+      say.mockImplementation((text) => silent(text) ?? usual(text));
+      await expect(service.say('edmund', told(1))).rejects.toThrow(CannotSay);
+      expect(kept.size).toBe(2);
+      expect(await service.say('edmund', told(2))).toBeDefined();
+      say.mockRejectedValue(new ServiceUnavailableException());
+      await expect(service.say('edmund', told(1))).rejects.toThrow(ServiceUnavailableException);
+    });
+
+    it('reads one after the other with another voice, and pauses for longer at its end', async () => {
+      const { service, asked } = world();
+      await service.say('arthur', told(1));
+      expect(asked.map(({ text }) => text)).toEqual(['Nobody came.']);
+      expect([0, 1, 2].every((at) => service.isFirst('arthur', told(at)))).toBe(true);
+      await service.say('anna', told(1));
+      // It is the pause that it always was.
+      expect(await service.kept('anna', ['Nobody came.'])).toEqual([true]);
+      await service.say('anna', told(2));
+      expect(await service.kept('anna', ['It was late.', told(2, '— Да.')])).toEqual([false, true]);
+    });
+
+    it('makes all of it again when a word in it is corrected', async () => {
+      const { service, engine } = world2();
+      reads(engine);
+      await service.say('edmund', told(0));
+      const correct = correcting([{ word: 'late', said: 'early' }]);
+      expect(
+        await service.kept(
+          'edmund',
+          [0, 1, 2].map((at) => told(at)),
+          correct,
+        ),
+      ).toEqual([false, false, false]);
+    });
   });
 
   it('has a sample of every voice', async () => {

@@ -23,6 +23,7 @@ internal class Spoken(
     private val folder: File
 ) : Reel {
     private val sentences = book.chapters.flatMap { it.sentences }
+    private val placed = book.chapters.flatMap { it.placed() }
     override val line = lineOf(book)
     override val ahead = 6
     override val guessed = true
@@ -52,7 +53,7 @@ internal class Spoken(
         val half = folder.resolve("$piece-${now.turn}.half")
         // The one that was open before may have taken the folder with it.
         folder.mkdirs()
-        val said = now.voice.say(sentences[piece].text, half)
+        val said = now.voice.say(placed[piece], half)
         if (said == half) half.renameTo(file)
         return Opened.Here(if (said == half) file.path else said.path)
     }

@@ -19,8 +19,14 @@ internal class SaidAnew(
     suspend fun bring(work: Long, source: String, word: String) = withContext(Dispatchers.IO) {
         val read = looked.asideOf(work) ?: return@withContext
         val one = OneWord(word)
-        val changed = read.text.chapters
-            .map { chapter -> chapter.sentences.filter { it in one }.map { SavedSentences.nameOf(it.text) } }
+        val changed = read.text.chapters.map { chapter ->
+            val with = chapter.sentences.filter { it in one }.map { it.text }.toSet()
+            // The voice may read all of the paragraph in one go.
+            chapter.placed().filter { it.paragraph.any(with::contains) }.flatMap { sentence ->
+                val names = FileNames(sentence)
+                listOfNotNull(names.own, names.older.takeIf { sentence.text in with })
+            }
+        }
         for (narrating in looked.voicesOf(work, source)) if (canLearn(narrating)) bring(narrating, read, changed)
     }
 
@@ -36,7 +42,7 @@ internal class SaidAnew(
         val wanted = reading.wishes.now()
         val again = changed.indices.filter { index ->
             changed[index].isNotEmpty() &&
-                (ChapterOf(read.copy.id, index) in wanted || before.containsAll(read.text.chapters[index].names()))
+                (ChapterOf(read.copy.id, index) in wanted || before.haveAll(read.text.chapters[index].names()))
         }
         // One that is on its way is past the word perhaps, or is just being told it as it was.
         bringing.end { task ->

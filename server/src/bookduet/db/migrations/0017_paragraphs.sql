@@ -1,0 +1,1 @@
+ALTER TABLE "bookduet_own"."made_books" ADD COLUMN "paragraphs" jsonb;

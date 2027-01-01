@@ -21,7 +21,7 @@ export class Telling {
 
   constructor(
     private readonly language: string | null,
-    private readonly say: (sentence: string) => void,
+    private readonly say: (paragraph: string[]) => void,
   ) {}
 
   open({ silent = false, block = true, isLink = false } = {}): void {
@@ -44,7 +44,8 @@ export class Telling {
     // A line that ends in the file doesn't end the sentence.
     const text = this.heard.replace(SPACE, ' ');
     this.heard = '';
-    for (const sentence of sentencesIn(text, this.language)) this.say(sentence);
+    const sentences = sentencesIn(text, this.language);
+    if (sentences.length) this.say(sentences);
   }
 
   /**

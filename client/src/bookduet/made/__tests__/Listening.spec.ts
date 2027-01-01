@@ -74,7 +74,7 @@ describe('Listening on the website', () => {
     vi.mocked(api).mockImplementation(async (path, init) => {
       if (broken && String(path).includes(broken)) return new Response(null, { status: 503 })
       const chapter = /made\/a%2Fb\/chapters\/(\d)$/.exec(String(path))
-      if (chapter) return Response.json({ book: 'dracula', sentences: text[Number(chapter[1])] })
+      if (chapter) return Response.json({ book: 'dracula', sentences: text[Number(chapter[1])], paragraphs: [text[Number(chapter[1])].length] })
       if (path === '/api/v1/bookduet/voices/arthur/say') {
         const asked = JSON.parse(String(init!.body)) as { text: string }
         said.push(asked)
@@ -115,7 +115,7 @@ describe('Listening on the website', () => {
     await press(page, 'Listen to Dracula')
     expect(heard).toEqual(['One.'])
     expect(shown(page)).toBe('One.')
-    expect(said).toEqual(['One.', 'Two.', 'Three.'].map((text) => ({ text, book: 'dracula' })))
+    expect(said).toEqual(text[0].map((text, at, paragraph) => ({ text, book: 'dracula', paragraph, at })))
     await ends()
     await ends()
     await ends()

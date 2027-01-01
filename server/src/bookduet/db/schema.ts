@@ -426,6 +426,8 @@ export const madeBooks = bookduet.table(
     chapters: jsonb('chapters').$type<{ title: string | null; sentences: number; made: number }[]>().notNull(),
     /** The sentences themselves, chapter by chapter. Apart, as they are long and seldom read. */
     texts: jsonb('texts').$type<string[][]>().notNull(),
+    /** How many sentences each paragraph has, chapter by chapter. None from an app that doesn't say. */
+    paragraphs: jsonb('paragraphs').$type<(number[] | null)[]>(),
     /** The app's own name for this text, whoever reads it. None from an app that knows of no corrections. */
     book: text('book'),
     /** Whether somebody was asked about all its words with two readings. */

@@ -92,7 +92,7 @@ export function readFb2(text: string, told: string | null): BookText {
 function readBody(body: XmlNode, chapters: ChapterMaker, language: string | null): void {
   for (const node of body.children ?? []) {
     const how = known(BODY, node);
-    if (how) tell(node, how, chapters, new Telling(language, (sentence) => chapters.say(sentence)));
+    if (how) tell(node, how, chapters, new Telling(language, (paragraph) => chapters.say(paragraph)));
   }
 }
 

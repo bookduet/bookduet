@@ -32,12 +32,12 @@ describe('The voices of the server', () => {
     await card?.close();
   });
 
-  const listen = async (method: 'GET' | 'POST', path: string, text?: string, token = world.adminToken) => {
+  const listen = async (method: 'GET' | 'POST', path: string, text?: string, token = world.adminToken, more: object = {}) => {
     const answer = await world.app.inject({
       method,
       url: `/api/v1/bookduet/voices/${path}`,
       headers: token ? { authorization: `Bearer ${token}` } : {},
-      ...(text === undefined ? {} : { payload: { text } }),
+      ...(text === undefined ? {} : { payload: { text, ...more } }),
     });
     return { status: answer.statusCode, type: answer.headers['content-type'], sound: answer.rawPayload };
   };
@@ -51,7 +51,7 @@ describe('The voices of the server', () => {
 
   it('are none when the server has no engine', async () => {
     config.engineUrl = undefined;
-    expect(await world.ask('GET', 'voices')).toEqual({ status: 200, body: { voices: [], learns: true } });
+    expect(await world.ask('GET', 'voices')).toEqual({ status: 200, body: { voices: [], learns: true, joins: true } });
     expect((await listen('POST', 'arthur/say', 'Hello.')).status).toBe(404);
   });
 
@@ -71,6 +71,21 @@ describe('The voices of the server', () => {
     expect((await listen('POST', 'edmund/say', 'And without it?')).status).toBe(503);
   });
 
+  it('read a paragraph in one go, and say each sentence of it alone', async () => {
+    config.cardUrls = [card.url];
+    card.asked.length = 0;
+    const paragraph = ['The rain had stopped.', 'He went out.', 'Nobody saw him.'];
+    const say = (at: number, more: object = {}) => listen('POST', 'edmund/say', paragraph[at], undefined, { paragraph, at, ...more });
+    const all = [await say(1), await say(0), await say(2)];
+    expect(all.map(({ status }) => status)).toEqual([200, 200, 200]);
+    expect(card.asked.map(({ input }) => input)).toEqual([paragraph.join(' ')]);
+    // Whoever tells of no paragraph, or of another one, hears it alone.
+    await listen('POST', 'edmund/say', paragraph[1]);
+    await say(1, { at: 0 });
+    expect(card.asked.map(({ input }) => input)).toEqual([paragraph.join(' '), paragraph[1]]);
+    for (const wrong of [{ paragraph: Array(101).fill('No.') }, { paragraph: [''] }, { at: -1 }]) expect((await say(1, wrong)).status).toBe(400);
+  });
+
   it('can be another speaker with the reading of one of them', async () => {
     expect(await listen('POST', 'sonya/say', 'Кто там?')).toMatchObject({ status: 200, type: 'audio/ogg' });
     expect(engine.asked.at(-1)).toMatchObject({ model: 'gigaedge', voice: 'voice_1' });
@@ -85,8 +100,8 @@ describe('The voices of the server', () => {
   });
 
   it('say what the app sends', async () => {
-    const { text } = sample('say.request') as { text: string };
-    expect(await listen('POST', 'sam/say', text)).toMatchObject({ status: 200, type: 'audio/ogg' });
+    const { text, ...more } = sample('say.request') as { text: string };
+    expect(await listen('POST', 'sam/say', text, undefined, more)).toMatchObject({ status: 200, type: 'audio/ogg' });
     expect(engine.asked[0]).toMatchObject({ voice: 'am_puck', input: text });
   });
 

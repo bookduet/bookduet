@@ -70,8 +70,9 @@ internal class Telling(
     fun flush() {
         // A line that ends in the file doesn't end the sentence.
         val text = heard.map { if (it.isWhitespace()) ' ' else it }.joinToString("")
-        sentencesIn(text, language).forEach { (from, to) ->
-            say(Sentence(spoken(text.substring(from, to)), at(from), range(from, to)))
+        val all = sentencesIn(text, language)
+        all.forEachIndexed { index, (from, to) ->
+            say(Sentence(spoken(text.substring(from, to)), at(from), range(from, to), index == all.lastIndex))
         }
         heard.clear()
         stretches.clear()

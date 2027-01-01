@@ -11,11 +11,12 @@ import { readEpub } from './epub';
 import { readFb2 } from './fb2';
 import { keyOf } from '../made/names';
 import { readBook } from './file';
+import { sentencesIn } from './sentences';
 import { withoutNames } from './xml';
 
 type Chapters = (string | null)[][];
 const rules = JSON.parse(readFileSync(join(__dirname, '../../../../docs/bookduet/rules/texts.json'), 'utf8')) as {
-  fb2: { of: string; book: string; chapters: Chapters }[];
+  fb2: { of: string; book: string; chapters: Chapters; paragraphs?: number[][] }[];
   epub: { of: string; files: Record<string, string>; chapters: Chapters }[];
   kindle: { of: string; sample: string; digest: string }[];
 };
@@ -43,8 +44,11 @@ describe('The text of a book', () => {
   };
   const why = (path: Promise<string>) => path.then((at) => readBook(at, null)).catch((error: { why: string }) => error.why);
 
-  it.each(rules.fb2)('of an FB2: $of', ({ book, chapters }) => {
-    expect(told(readFb2(book, null))).toEqual(chapters);
+  it.each(rules.fb2)('of an FB2: $of', ({ book, chapters, paragraphs }) => {
+    const read = readFb2(book, null);
+    expect(told(read)).toEqual(chapters);
+    for (const one of read.chapters) expect(one.paragraphs.reduce((sum, many) => sum + many, 0)).toBe(one.sentences.length);
+    if (paragraphs) expect(read.chapters.map((one) => one.paragraphs)).toEqual(paragraphs);
   });
 
   it.each(rules.epub)('of an EPUB: $of', async ({ files, chapters }) => {
@@ -101,6 +105,12 @@ describe('The text of a book', () => {
     expect(asked.map(({ status }) => status)).toEqual([...Array<string>(5).fill('fulfilled'), 'rejected']);
     expect(asked[5]).toMatchObject({ reason: { status: 503 } });
     expect(told(await readApart(path, null))).toEqual(rules.fb2[0].chapters);
+  });
+
+  it('is taken apart soon when it is nothing but initials', () => {
+    const begun = Date.now();
+    expect(sentencesIn('A. '.repeat(100_000), 'en')).toHaveLength(752);
+    expect(Date.now() - begun).toBeLessThan(5000);
   });
 
   it('knows letters by the names that HTML has for them', () => {

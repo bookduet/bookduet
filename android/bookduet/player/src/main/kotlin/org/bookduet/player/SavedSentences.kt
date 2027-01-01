@@ -17,6 +17,7 @@ import okio.ByteString.Companion.encodeUtf8
 import org.bookduet.library.Shelf
 import org.bookduet.sources.Corrections
 import org.bookduet.sources.Narration
+import org.bookduet.sources.Narration.Placed
 import org.bookduet.sources.SourceProblem
 import org.bookduet.sources.Sources
 
@@ -59,7 +60,7 @@ internal class SavedSentences(
     fun of(reading: Narrating) = SavedReading(
         // Named by a digest: what a server calls a voice needn't be a name of a file.
         all.resolve("${reading.work}/${nameOf("${reading.source}\n${reading.voice}")}")
-    ) { text -> narration(reading.source).say(text, reading.voice, nameOf(reading.work)) }
+    ) { sentence -> narration(reading.source).say(sentence, reading.voice, nameOf(reading.work)) }
 
     /**
      * How servers are told which book it is. Not by its text: another copy, or a new way to divide it into sentences,
@@ -90,37 +91,47 @@ internal class SavedSentences(
         /** What servers call a book. Ours makes the same name itself. */
         fun nameOf(title: String, author: String): String = nameOf("$title\n$author".lowercase())
 
-        /** The name of the file with [text]. */
         fun nameOf(text: String): String = text.encodeUtf8().sha256().hex()
     }
 }
 
+/** What the file with the sound of a sentence is called: [own], or [older] as it was before paragraphs counted. */
+internal class FileNames(sentence: Placed) {
+    val own = SavedSentences.nameOf(
+        (listOf("${sentence.at}") + sentence.paragraph + sentence.next.orEmpty()).joinToString("\n")
+    )
+    val older = SavedSentences.nameOf(sentence.text)
+}
+
+/** Whether all of these are among the names of files. */
+internal fun Set<String>.haveAll(all: List<FileNames>) = all.all { it.own in this || it.older in this }
+
 /** One voice's reading of one book: a file in [folder] for each sentence. [ask] has the server say one. */
 internal class SavedReading(
     private val folder: File,
-    private val ask: suspend (String) -> ByteArray = { throw SourceProblem.NotFound() }
+    private val ask: suspend (Placed) -> ByteArray = { throw SourceProblem.NotFound() }
 ) : Sayer {
     val wishes = Wishes(folder)
 
     /** From the phone, or else from the server. */
-    override suspend fun say(text: String, to: File): File =
-        file(text).takeIf { it.exists() } ?: to.apply { writeBytes(asked(text)) }
+    override suspend fun say(sentence: Placed, to: File): File =
+        kept(sentence) ?: to.apply { writeBytes(asked(sentence)) }
 
     /** What goes wrong here is about the voice: the file of the book is fine. */
-    private suspend fun asked(text: String): ByteArray = try {
-        ask(text)
+    private suspend fun asked(sentence: Placed): ByteArray = try {
+        ask(sentence)
     } catch (problem: SourceProblem.NotFound) {
         throw ServerCantSay(problem)
     } catch (problem: SourceProblem.Broken) {
         throw ServerCantSay(problem)
     }
 
-    suspend fun save(text: String) = withContext(Dispatchers.IO) {
-        val to = file(text)
-        if (to.exists()) return@withContext
+    suspend fun save(sentence: Placed) = withContext(Dispatchers.IO) {
+        if (kept(sentence) != null) return@withContext
+        val to = folder.resolve(FileNames(sentence).own)
         folder.mkdirs()
         val half = File("${to.path}.half")
-        half.writeBytes(ask(text))
+        half.writeBytes(ask(sentence))
         if (!half.renameTo(to)) throw IOException("Can't keep a sentence")
     }
 
@@ -136,7 +147,8 @@ internal class SavedReading(
         folder.deleteRecursively()
     }
 
-    private fun file(text: String) = folder.resolve(SavedSentences.nameOf(text))
+    private fun kept(sentence: Placed): File? =
+        FileNames(sentence).let { listOf(it.own, it.older) }.map(folder::resolve).firstOrNull(File::exists)
 }
 
 /**

@@ -34,6 +34,10 @@ class SameTextsTest {
         val told = text.chapters.map { JSONArray(listOf(it.title) + it.sentences.map(Sentence::text)) }
         assertWithMessage(rule.getString("of")).that(JSONArray(told).toString(1))
             .isEqualTo(rule.getJSONArray("chapters").toString(1))
+        rule.optJSONArray("paragraphs")?.let { paragraphs ->
+            assertThat(JSONArray(text.chapters.map { JSONArray(it.paragraphs()) }).toString(1))
+                .isEqualTo(paragraphs.toString(1))
+        }
     }
 
     @Test

@@ -1,8 +1,24 @@
 import type { VoiceSettingsUpdate } from '@bookorbit/types';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 import { SPEAKERS } from './catalogue';
+import { MOST_AROUND } from './told';
 
 /** The app cuts its sentences shorter than that. */
 export const MOST_SAID = 1000;
@@ -67,6 +83,27 @@ export class SayDto {
   @IsNotEmpty()
   @MaxLength(MOST_SAID)
   text: string;
+
+  /** The paragraph that it is in, or the hundred sentences of it around this one, which is the one [at] this place. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MOST_AROUND)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  @MaxLength(MOST_SAID, { each: true })
+  paragraph?: string[];
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MOST_AROUND)
+  at?: number;
+
+  /** What comes after that paragraph in the chapter. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(MOST_SAID)
+  next?: string;
 
   /** The app's own name for the book, for the words that are corrected in it. */
   @IsOptional()

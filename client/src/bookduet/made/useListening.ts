@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/composables/useAuth'
 import { api } from '@/lib/api'
 import { jsonBody } from '@/lib/api-json'
 import { registerAudioFocusOwner, releaseAudioFocusOwner, requestAudioFocus } from '@/lib/audio-focus'
+import { aroundOf } from './around'
 import { further, keepPlace, type Place, placeIn } from './places'
 
 const VOICES = '/api/v1/bookduet/voices'
@@ -70,8 +71,8 @@ export function useListening() {
 
   function soundOf(of: MadeBook, at: Place): Promise<Blob> {
     return sounds.get(nameOf(at), async () => {
-      const { book: called, sentences } = await textOf(of, at)
-      const said = { text: sentences[at.sentence], ...(called ? { book: called } : {}) }
+      const read = await textOf(of, at)
+      const said = { text: read.sentences[at.sentence], ...(read.book ? { book: read.book } : {}), ...aroundOf(read, at.sentence) }
       return (await answered(api(`${VOICES}/${encodeURIComponent(of.voice)}/say`, jsonBody('POST', said)))).blob()
     })
   }

@@ -76,7 +76,9 @@ internal class BooksAhead(private val sentences: SavedSentences) {
     }.also { last[key] = it }
 
     suspend fun make(narrating: Narrating, title: String, author: String, text: BookText, atNight: Boolean) {
-        val chapters = text.chapters.map { chapter -> Ahead.Chapter(chapter.title, chapter.sentences.map { it.text }) }
+        val chapters = text.chapters.map { chapter ->
+            Ahead.Chapter(chapter.title, chapter.sentences.map { it.text }, chapter.paragraphs())
+        }
         val name = sentences.nameOf(narrating.work)
         change(narrating) { it.make(keyOf(narrating, text), Ahead.Book(name, title, author, chapters), atNight) }
     }

@@ -10,5 +10,6 @@
     { "id": "maxim", "name": "Максим", "language": "ru", "about": "Young, friendly" },
     { "id": "nikolai", "name": "Николай", "language": "ru", "about": "Velvety baritone" }
   ],
-  "learns": true
+  "learns": true,
+  "joins": true
 }

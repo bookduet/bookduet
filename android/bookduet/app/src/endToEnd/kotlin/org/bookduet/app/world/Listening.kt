@@ -71,7 +71,8 @@ class DrawnServer(
         }
 
         /** The first chapter is quickly made. The second stays as far as the drawing has it. */
-        override suspend fun say(text: String, voice: String, book: String): ByteArray {
+        override suspend fun say(sentence: Narration.Placed, voice: String, book: String): ByteArray {
+            val text = sentence.text
             answer()
             said += text
             if (text == sentence(chapter = 2, number = 109)) awaitCancellation()

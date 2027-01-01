@@ -134,10 +134,12 @@ private class PrintedParagraph {
     /** The place of each is its page, and the line there: the page shows no more than a picture. */
     fun sentences(language: Locale): List<Sentence> {
         val text = text
-        return sentencesIn(text, language).map { (from, to) ->
+        val all = sentencesIn(text, language)
+        return all.mapIndexed { index, (from, to) ->
             val (start, line) = lines.last { it.first <= from }
             val at = "epubcfi(/6/${(line.page + 1) * 2}!/4/2:${line.number * MostLetters + from - start})"
-            Sentence(spoken(text.substring(from, to)).filterNot { it in "\u0002\uFFFE" }, at, null)
+            val said = spoken(text.substring(from, to)).filterNot { it in "\u0002\uFFFE" }
+            Sentence(said, at, null, index == all.lastIndex)
         }
     }
 

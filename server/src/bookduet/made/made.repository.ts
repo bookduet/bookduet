@@ -6,14 +6,19 @@ import type { Db } from '../db/db';
 import { isGone } from '../db/forget';
 import { madeBooks } from '../db/schema';
 import { withoutItsValues } from '../db/without-its-values';
+import { placed, type Told } from '../voices/told';
 
-const { texts, ...ABOUT } = getTableColumns(madeBooks);
+const { texts, paragraphs, ...MOST } = getTableColumns(madeBooks);
+const ABOUT = { ...MOST, hasParagraphs: sql<boolean>`${paragraphs} is not null` };
 
 const countOf = (chapter: number) => sql`(${madeBooks.chapters} -> ${chapter}::int ->> 'made')::int`;
 
 /** All of a book but its text. */
-export type Row = Omit<typeof madeBooks.$inferSelect, 'texts'>;
-export type New = Pick<typeof madeBooks.$inferInsert, 'userId' | 'key' | 'title' | 'author' | 'voice' | 'atNight' | 'chapters' | 'texts' | 'book'>;
+export type Row = Omit<typeof madeBooks.$inferSelect, 'texts' | 'paragraphs'> & { hasParagraphs: boolean };
+export type New = Pick<
+  typeof madeBooks.$inferInsert,
+  'userId' | 'key' | 'title' | 'author' | 'voice' | 'atNight' | 'chapters' | 'texts' | 'paragraphs' | 'book'
+>;
 
 @Injectable()
 export class MadeRepository {
@@ -31,7 +36,11 @@ export class MadeRepository {
         .values({ ...book, state: 'Waiting' })
         .onConflictDoUpdate({
           target: [madeBooks.userId, madeBooks.key],
-          set: { title: book.title, author: book.author, atNight: book.atNight, ...(book.book ? { book: book.book } : {}), state: 'Waiting' },
+          set: {
+            ...{ title: book.title, author: book.author, atNight: book.atNight, state: 'Waiting' as const },
+            ...(book.book ? { book: book.book } : {}),
+            ...(book.paragraphs ? { paragraphs: book.paragraphs } : {}),
+          },
         }),
     );
   }
@@ -51,8 +60,11 @@ export class MadeRepository {
   }
 
   /** Gives its voice and text, unless somebody else still has the same one. */
-  async remove(userId: number, key: string): Promise<Pick<typeof madeBooks.$inferSelect, 'voice' | 'texts' | 'book'> | null> {
-    const [gone] = await this.db.delete(madeBooks).where(this.is(userId, key)).returning({ voice: madeBooks.voice, texts, book: madeBooks.book });
+  async remove(userId: number, key: string): Promise<Pick<typeof madeBooks.$inferSelect, 'voice' | 'texts' | 'paragraphs' | 'book'> | null> {
+    const [gone] = await this.db
+      .delete(madeBooks)
+      .where(this.is(userId, key))
+      .returning({ voice: madeBooks.voice, texts, paragraphs, book: madeBooks.book });
     const [same] = await this.db.select({ id: madeBooks.id }).from(madeBooks).where(eq(madeBooks.key, key)).limit(1);
     return gone && !same ? gone : null;
   }
@@ -75,12 +87,28 @@ export class MadeRepository {
     return row;
   }
 
+  /** The sentences of a chapter. */
   async textOf(id: number, chapter: number): Promise<string[]> {
+    return (await this.chapterOf(id, chapter)).sentences;
+  }
+
+  /** And how many of them each paragraph has, when the app has said so. */
+  async chapterOf(id: number, chapter: number): Promise<{ sentences: string[]; paragraphs: number[] | null }> {
     const [row] = await this.db
-      .select({ text: sql<string[] | null>`${texts} -> ${chapter}::int` })
+      .select({
+        sentences: sql<string[] | null>`${texts} -> ${chapter}::int`,
+        // Where a chapter has none this is JSON's null, which comes as null too.
+        paragraphs: sql<number[] | null>`${paragraphs} -> ${chapter}::int`,
+      })
       .from(madeBooks)
       .where(eq(madeBooks.id, id));
-    return row?.text ?? [];
+    return { sentences: row?.sentences ?? [], paragraphs: row?.paragraphs ?? null };
+  }
+
+  /** The sentences of a chapter with what is around them, as a voice is to read them. */
+  async toldIn(id: number, chapter: number): Promise<Told[]> {
+    const { sentences, paragraphs } = await this.chapterOf(id, chapter);
+    return placed(sentences, paragraphs);
   }
 
   /** Counts one more, that was said as the book named [book] is to be. Gives what the reader wants of the book by now: null when nobody waits for it, it has another name now, or its sound was thrown away meanwhile. */

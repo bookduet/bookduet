@@ -1,3 +1,4 @@
+import { goesOn } from '../texts/sentences';
 import { isCutShort, type Piece } from './piece';
 import { falls } from './questions';
 
@@ -30,7 +31,7 @@ const ASIDES = orStressed(
 );
 
 const LONE_SIGN = /(?<![\p{L}\p{N}_.-])([ъьы])(?![\p{L}\p{N}_-])/gu;
-const LONE_INITIAL = /(?<![\p{L}\p{N}_.-])([БВГДЖЗКЛМНПРСТФХЦЧШЩ])\.(?=[,;:])/gu;
+const LONE_INITIAL = /(?<![\p{L}\p{N}_.-])([БВГДЖЗКЛМНПРСТФХЦЧШЩ])\.(?=[,;:]|\s+\p{Ll})/gu;
 const AND_COMMA = new RegExp(String.raw`${START}(и|а|но),\s+(?!\1(?!${W}))`, 'giu');
 const THAT_COMMA = new RegExp(String.raw`${START}(что),\s+(?=когда|если|хотя|как|пока|чем|${ASIDES})`, 'giu');
 const ASIDE_AMID = new RegExp(String.raw`(?<=${W}),\s+(${ASIDES}),\s+(?=${W})`, 'giu');
@@ -121,9 +122,10 @@ function sentencesOf(text: string): string[] {
   for (const sentence of text.split(BETWEEN_SENTENCES)) {
     const before = all.at(-1);
     if (before && WHO_SAID_IT.test(sentence) && falls(before)) all[all.length - 1] = `${marked(before, ',')} ${sentence}`;
+    else if (before && goesOn(before)) all[all.length - 1] = `${before} ${sentence}`;
     else all.push(sentence);
   }
-  return all.map((sentence) => (falls(sentence) ? marked(sentence, /![.…]*[»"”]?$/.test(sentence) ? '!' : '') : sentence));
+  return all.map((sentence) => (falls(sentence) ? marked(sentence, /![?!.…]*[»"”]?$/.test(sentence) ? '!' : '') : sentence));
 }
 
 /** Whether there is anything GigaEdge can say. It refuses a text in other letters, and what else is asked with it. */
@@ -135,7 +137,8 @@ const stressed = (text: string): string => text.replace(/([аеёиоуыэюя]
 /** [text], a sentence or a paragraph, as GigaEdge is to be given it. */
 export function russianPieces(text: string): Piece[] {
   const atEnd = isCutShort(text) ? AFTER_CLAUSE : AFTER_SENTENCE;
-  return sentencesOf(flowing(text.trim()))
+  return sentencesOf(text.trim())
+    .map(flowing)
     .filter(canBeSaid)
     .flatMap((sentence, number, all) => {
       // Before a full stop "им" is taken for "имени". The engine puts one there itself.

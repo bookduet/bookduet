@@ -353,20 +353,29 @@ data class BackupSent(
 
 /**
  * GET voices: who can read a book aloud. None when the server has no program for it. One that doesn't say that it
- * [learns] words is too old for them, and refuses a question that names a book.
+ * [learns] words is too old for them, and refuses a question that names a book. One that doesn't say that it [joins]
+ * sentences refuses a question with a paragraph.
  */
 @Serializable
-data class Voices(val voices: List<ServerVoice>, val learns: Boolean = false)
+data class Voices(val voices: List<ServerVoice>, val learns: Boolean = false, val joins: Boolean = false)
 
 @Serializable
 data class ServerVoice(val id: String, val name: String, val language: String, val about: String)
 
 /**
  * POST voices/{id}/say: answered with the sound of it. [book] is the app's own name for the text of the book, for the
- * words that the reader corrected in it. With [tried] it is said once in another way.
+ * words that the reader corrected in it. With [tried] it is said once in another way. In its [paragraph], of which a
+ * hundred sentences are enough, it is the one [at] this place, and [next] is the first one after that.
  */
 @Serializable
-data class Say(val text: String, val book: String? = null, val tried: Said? = null) {
+data class Say(
+    val text: String,
+    val book: String? = null,
+    val tried: Said? = null,
+    val paragraph: List<String>? = null,
+    val at: Int? = null,
+    val next: String? = null
+) {
     @Serializable
     data class Said(val word: String, val said: String)
 }
@@ -393,8 +402,9 @@ data class Make(
     val chapters: List<Chapter>,
     val book: String? = null
 ) {
+    /** In each of its [paragraphs] are so many of the [sentences]. */
     @Serializable
-    data class Chapter(val sentences: List<String>, val title: String? = null)
+    data class Chapter(val sentences: List<String>, val title: String? = null, val paragraphs: List<Int>? = null)
 }
 
 /** GET made: the books of this reader that a voice reads ahead, or has read. */

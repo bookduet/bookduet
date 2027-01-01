@@ -4,6 +4,7 @@ import type { Change } from '../stresses/words';
 import type { Correct } from '../voices/correcting';
 import type { Changed } from '../voices/corrections.service';
 import { CannotSay } from '../voices/engine';
+import { placed, type Told, textOf } from '../voices/told';
 import type { MadeRepository, New, Row } from './made.repository';
 import { MadeService } from './made.service';
 
@@ -27,6 +28,8 @@ function world() {
       Promise.resolve(structuredClone(rows.find(({ id, state, voice }) => state === 'Waiting' && id !== but && !silent.includes(voice)))),
     goOn: (_: number, key: string) => Promise.resolve(void (rows.find((each) => each.key === key)!.state = 'Waiting')),
     textOf: (id: number) => Promise.resolve([`${id} one`, `${id} two`]),
+    toldIn: (id: number): Promise<Told[]> => repository.textOf(id),
+    chapterOf: async (id: number) => ({ sentences: await repository.textOf(id), paragraphs: null as number[] | null }),
     ask: ({ key, book }: New) =>
       Promise.resolve(
         void Object.assign(
@@ -62,12 +65,13 @@ function world() {
     knows: (id: string) => voices.known.includes(id),
     isStressed: (id: string) => id === 'anna',
     has: (id: string) => Promise.resolve(voices.isOn && voices.known.includes(id)),
-    kept: (_: string, texts: string[], correct: Correct) => Promise.resolve(texts.map((text) => said.includes(asMeant(correct(text))))),
+    kept: (_: string, all: Told[], correct: Correct) => Promise.resolve(all.map((told) => said.includes(asMeant(correct(textOf(told)))))),
+    isFirst: (_: string, told: Told) => typeof told === 'string' || told.at === 0,
     many: 1,
     together: () => Promise.resolve(voices.many),
     asked: [] as [string, boolean][],
-    say: (_: string, written: string, correct: Correct, ahead = false) => {
-      const text = asMeant(correct(written));
+    say: (_: string, told: Told, correct: Correct, ahead = false) => {
+      const text = asMeant(correct(textOf(told)));
       voices.asked.push([text, ahead]);
       const problem = voices.problem?.(text);
       if (problem) return Promise.reject(problem);
@@ -214,6 +218,48 @@ describe('MadeService', () => {
     for (const at of [2, 3, 4]) begun[at][1]();
     await all;
     expect(states()[0]).toEqual(['Ready', 5]);
+  });
+
+  it('begins as many paragraphs as the engine reads at once, when each is read in one go', async () => {
+    const { rows, repository, service, voices, states } = world();
+    const text = ['a', 'b', 'c', 'd', 'e', 'f'];
+    rows[0].chapters[0].sentences = text.length;
+    rows.pop();
+    repository.toldIn = () => Promise.resolve(placed(text, [2, 1, 3]));
+    voices.many = 2;
+    const waiting: [string, () => void][] = [];
+    voices.say = (_, told) => new Promise<Buffer>((done) => waiting.push([textOf(told), () => done(Buffer.alloc(0))]));
+    const asked = () => waiting.map(([sentence]) => sentence).join('');
+    const all = service.everyMinute();
+    // The first is asked for again when it is its turn.
+    await vi.waitFor(() => expect(asked()).toBe('aca'));
+    waiting.forEach(([, done]) => done());
+    await vi.waitFor(() => expect(asked()).toBe('acab'));
+    voices.say = () => Promise.resolve(Buffer.alloc(0));
+    waiting[3][1]();
+    await all;
+    expect(states()[0]).toEqual(['Ready', 6]);
+  });
+
+  it('makes again what is read with a corrected word, and what pauses otherwise', async () => {
+    const { rows, repository, service, corrections, voices, said, states } = world();
+    rows.pop();
+    await service.everyMinute();
+    repository.toldIn = (id) => repository.textOf(id).then((text) => placed(text, [2]));
+    corrections.listener(1, 'two', null);
+    await vi.waitFor(() => expect(said).toHaveLength(4));
+    await vi.waitFor(() => expect(states()[0]).toEqual(['Ready', 2]));
+
+    voices.kept = (_, all) => Promise.resolve(all.map((told) => typeof told === 'string'));
+    const chapters = [{ title: null, sentences: ['1 one', '1 two'], paragraphs: [2] }];
+    const book = { title: '', author: '', voice: 'arthur', atNight: false, chapters };
+    await service.ask(1, 'book1', book);
+    await vi.waitFor(() => expect(said).toHaveLength(6));
+    Object.assign(rows[0], { hasParagraphs: true });
+    await vi.waitFor(() => expect(states()[0]).toEqual(['Ready', 2]));
+    await service.ask(1, 'book1', book);
+    await service.everyMinute();
+    expect(said).toHaveLength(6);
   });
 
   it('leaves out only the sentence that cannot be said, also when several are begun at once', async () => {

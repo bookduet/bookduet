@@ -21,6 +21,10 @@ interface Turn {
   request: { audio_base64: string };
 }
 
+/** Half a second for each sentence, and as long a pause between two. */
+const oneByOne = (text: string): Buffer =>
+  Buffer.concat(text.split(/(?<=[.!?]) /).flatMap((_, at) => [...(at ? [Buffer.alloc(48_000)] : []), tone(500, 48_000)]));
+
 /** audio.cpp as the server sees it: it says every text in half a second. */
 export async function fakeEngine(models = ['kokoro', 'gigaedge', 'miocodec']) {
   /** What somebody wants to hear. */
@@ -73,7 +77,7 @@ export async function fakeEngine(models = ['kokoro', 'gigaedge', 'miocodec']) {
       if (how.isBusy) response.writeHead(503).end('{"error":{"message":"server_busy"}}');
       else if (how.isBroken) response.writeHead(500).end('{"error":{"message":"unknown voice"}}');
       else if (how.isMute) response.end();
-      else response.end(what.model === 'voxcpm2' ? wavOf(tone(500, 48_000), 48_000) : wavOf(what.input.length > 30 ? tone(1500) : ramp()));
+      else response.end(what.model === 'voxcpm2' ? wavOf(oneByOne(what.input), 48_000) : wavOf(what.input.length > 30 ? tone(1500) : ramp()));
     };
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));

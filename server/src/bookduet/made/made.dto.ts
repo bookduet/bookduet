@@ -71,6 +71,15 @@ export class ChapterDto {
   @IsNotEmpty({ each: true })
   @MaxLength(MOST_SAID, { each: true })
   sentences: string[];
+
+  /** How many of them each paragraph has. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100_000)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(100_000, { each: true })
+  paragraphs?: number[];
 }
 
 export class MakeDto {

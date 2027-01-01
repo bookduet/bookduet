@@ -38,7 +38,7 @@ export function hear(chapters: ChapterMaker, text: string, language: string | nu
     }
     return undefined;
   };
-  const telling = new Telling(language, (sentence) => chapters.say(sentence));
+  const telling = new Telling(language, (paragraph) => chapters.say(paragraph));
   const root = page.window.document.documentElement;
   const open = (element: Element) => {
     const title = titleAt(element);

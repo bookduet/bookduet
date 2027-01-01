@@ -1,5 +1,5 @@
 {
- "about": "How a book is taken apart into sentences that a voice says, and what the server calls it then. The app (Fb2.kt, Epub.kt, kindle, BooksAhead.kt and SavedSentences.kt in player) and the server (texts, and names.ts in made) must do it alike: a book that was added on the website is then ready on the phone. A chapter is its title, then its sentences. A Kindle book is one of the samples in android/bookduet/test-resources, and has the name that the voice anna gives it.",
+ "about": "How a book is taken apart into sentences that a voice says, and what the server calls it then. The app (Fb2.kt, Epub.kt, kindle, BooksAhead.kt and SavedSentences.kt in player) and the server (texts, and names.ts in made) must do it alike: a book that was added on the website is then ready on the phone. A chapter is its title, then its sentences, and has so many of them in each of its paragraphs. A Kindle book is one of the samples in android/bookduet/test-resources, and has the name that the voice anna gives it.",
  "fb2": [
   {
    "of": "sections with titles are chapters",
@@ -93,6 +93,28 @@
     [
      null,
      "Да."
+    ]
+   ]
+  },
+  {
+   "of": "a paragraph is known by how many sentences it has, and a name with a dot doesn't end one",
+   "book": "<FictionBook><lang>ru</lang><body><section><title><p>Глава</p></title><p>Он читал А. С. Пушкина. И г. Петрова.</p><p>— Mr.\n                    Brown жил на ул. Садовой с 1905 г. Это я. Он ушёл!</p></section></body></FictionBook>",
+   "chapters": [
+    [
+     "Глава",
+     "Глава",
+     "Он читал А. С. Пушкина.",
+     "И г. Петрова.",
+     "— Mr. Brown жил на ул. Садовой с 1905 г.",
+     "Это я.",
+     "Он ушёл!"
+    ]
+   ],
+   "paragraphs": [
+    [
+     1,
+     2,
+     3
     ]
    ]
   },

@@ -58,6 +58,8 @@ export interface MadeText {
   /** The app's name for the book, for the words that are corrected in it. */
   book?: string;
   sentences: string[];
+  /** How many of them each paragraph has. */
+  paragraphs?: number[];
 }
 
 /** Russian words with two readings that nobody is sure about, in the order of the book. */

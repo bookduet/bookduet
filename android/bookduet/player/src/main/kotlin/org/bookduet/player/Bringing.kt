@@ -71,10 +71,10 @@ internal class Bringing(
         val saved = sentences.of(task.narrating)
         try {
             turn.withPermit {
-                chapter.sentences.forEachIndexed { index, sentence ->
+                chapter.placed().forEachIndexed { index, sentence ->
                     if (!mayGoOn()) return over(task) { it - task }
                     all.update { it + (task to State.Coming(index.toDouble() / chapter.sentences.size)) }
-                    patiently { saved.save(sentence.text) }
+                    patiently { saved.save(sentence) }
                 }
             }
             all.update { it + (task to State.Waiting) }

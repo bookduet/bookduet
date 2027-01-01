@@ -8,11 +8,21 @@ private const val Longest = 400
 private const val SoftHyphen = "\u00AD"
 private val Spaces = Regex(" +")
 
+/** A dot behind one of these ends no sentence when a name follows: "Mr. Holmes", "А. С. Пушкин", "ул. Садовая". */
+private val ShortWord = Regex(
+    "(?<![\\p{L}\\p{N}])(?:Mr|Mrs|Ms|Messrs|Dr|St|Prof|Capt|Col|Gen|Lt|Sgt|Maj|Rev|Hon|Mme|Mlle|[A-HJ-Z]|[А-ЮЁ]|" +
+        "ул|св|проф|гр|тов|акад|доц|пер|просп|наб|(?<!\\d |\\d)г)\\.$"
+)
+
+/** More than the longest of them has. */
+private const val ShortWordLength = 12
+
 /** Where each sentence of [text], a paragraph without line breaks, starts and ends. */
 internal fun sentencesIn(text: String, language: Locale): List<Pair<Int, Int>> {
     if (text.none(Char::isLetterOrDigit)) return emptyList()
     val breaks = BreakIterator.getSentenceInstance(language).apply { setText(text) }
     return generateSequence(breaks.next().takeIf { it > 0 }) { breaks.next().takeIf { it != BreakIterator.DONE } }
+        .filter { end -> end == text.length || !goesOn(text, end) }
         .toList().let { listOf(0) + it }.zipWithNext()
         .flatMap { (from, to) -> shorter(text, from, to) }
         .map { (from, to) ->
@@ -25,6 +35,13 @@ internal fun sentencesIn(text: String, language: Locale): List<Pair<Int, Int>> {
 
 /** As a voice is to say it. */
 internal fun spoken(text: String) = text.replace(Spaces, " ").replace(SoftHyphen, "")
+
+/** Whether the sentence that seems to end at [end] goes on. */
+private fun goesOn(text: String, end: Int): Boolean {
+    var wordEnd = end
+    while (wordEnd > 0 && text[wordEnd - 1] == ' ') wordEnd--
+    return ShortWord.containsMatchIn(text.substring(maxOf(0, wordEnd - ShortWordLength), wordEnd))
+}
 
 private fun shorter(text: String, from: Int, to: Int): List<Pair<Int, Int>> = buildList {
     var start = from

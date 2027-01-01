@@ -8,10 +8,11 @@ import { LibraryTexts } from '../texts/library-texts.service';
 import { having } from '../voices/correcting';
 import { CorrectionsService } from '../voices/corrections.service';
 import { CannotSay } from '../voices/engine';
+import { placed, textOf, type Told } from '../voices/told';
 import { VoicesService } from '../voices/voices.service';
 import { VoicesSettings } from '../voices/voices.settings';
 import type { AddDto, MakeDto, SettleDto } from './made.dto';
-import { MadeRepository, type Row } from './made.repository';
+import { MadeRepository, type New, type Row } from './made.repository';
 import { bookNameOf, keyOf } from './names';
 
 /** By the clock of the server, from one hour to the other. */
@@ -87,7 +88,8 @@ export class MadeService implements OnModuleDestroy {
   async textOf(userId: number, key: string, number: number): Promise<MadeText> {
     const row = (await this.repository.of(userId)).find((one) => one.key === key);
     if (!row?.chapters[number]) throw new NotFoundException('There is no such chapter');
-    return { ...(row.book ? { book: row.book } : {}), sentences: await this.repository.textOf(row.id, number) };
+    const { sentences, paragraphs } = await this.repository.chapterOf(row.id, number);
+    return { ...(row.book ? { book: row.book } : {}), sentences, ...(paragraphs ? { paragraphs } : {}) };
   }
 
   /** The words of a book that nobody is sure how to say, and those that a reader has settled. */
@@ -122,13 +124,16 @@ export class MadeService implements OnModuleDestroy {
       ...{ userId, key, title: clean(title), author: clean(author), voice, atNight, book },
       chapters: chapters.map(({ title, sentences }) => ({ title: title ? clean(title) : null, sentences: sentences.length, made: 0 })),
       texts: chapters.map(({ sentences }) => sentences.map(clean)),
+      paragraphs: chapters.some(({ paragraphs }) => paragraphs) ? chapters.map(({ paragraphs }) => paragraphs ?? null) : null,
     };
-    const nameless = async () => (await this.repository.of(userId)).find((one) => one.key === key && one.book !== book);
-    if (book && (await nameless())) {
+    /** An older app has asked for it, and told less. */
+    const older = async () =>
+      (await this.repository.of(userId)).find((one) => one.key === key && ((book && one.book !== book) || (asked.paragraphs && !one.hasParagraphs)));
+    if (await older()) {
       await this.alone(async () => {
         // It may have got further meanwhile.
-        const before = await nameless();
-        if (before) await this.name(before, book);
+        const before = await older();
+        if (before) await this.tellMore(before, asked);
         await this.repository.ask(asked);
       });
     } else await this.repository.ask(asked);
@@ -152,7 +157,8 @@ export class MadeService implements OnModuleDestroy {
     if (!gone) return;
     await this.alone(async () => {
       await Promise.all(this.begun);
-      await this.voices.forget(gone.voice, gone.texts.flat(), await this.corrections.of(userId, gone.book));
+      const told = gone.texts.flatMap((sentences, at) => placed(sentences, gone.paragraphs?.[at]));
+      await this.voices.forget(gone.voice, told, await this.corrections.of(userId, gone.book));
     });
   }
 
@@ -227,7 +233,8 @@ export class MadeService implements OnModuleDestroy {
     const correct = await this.corrections.of(userId, book);
     for (const at of chapters.keys()) {
       const text = await this.repository.textOf(id, at);
-      const [changes, kept] = [await this.stresses.known(text), await this.voices.kept(voice, text, correct)];
+      const changes = await this.stresses.known(text);
+      const kept = await this.voices.kept(voice, await this.repository.toldIn(id, at), correct);
       const first = text.findIndex((_, number) => changes[number]?.length && !kept[number]);
       if (first >= 0) await this.repository.lost(id, at, first, 'Waiting');
     }
@@ -263,15 +270,22 @@ export class MadeService implements OnModuleDestroy {
     const book = { ...row, ahead: together > 1 };
     for (const [at, { sentences, made }] of book.chapters.entries()) {
       if (made >= sentences) continue;
-      const text = await this.repository.textOf(book.id, at);
+      const told = await this.repository.toldIn(book.id, at);
+      /** Where what is read in one go begins, of all that was begun. */
+      const firsts: number[] = [];
       let begun = made;
-      for (let done = made; done < text.length; done++) {
+      for (let done = made; done < told.length; done++) {
         if (this.closed) return;
-        if (together > 1) while (begun < Math.min(done + together, text.length)) this.begin(book, text[begun++]);
+        for (; together > 1 && begun < told.length; begun++) {
+          if (begun > made && !this.voices.isFirst(book.voice, told[begun])) continue;
+          if (firsts.filter((first, number) => (firsts[number + 1] ?? begun) > done).length >= together) break;
+          firsts.push(begun);
+          this.begin(book, told[begun]);
+        }
         // Before its turn, for which others wait too.
-        await this.settled(book.voice, text[done]);
+        await this.settled(book.voice, told[done]);
         const now = await this.alone(async () =>
-          (await this.say(book, text[done])) ? this.repository.made(book.id, at, done + 1, book.book) : null,
+          (await this.say(book, told[done])) ? this.repository.made(book.id, at, done + 1, book.book) : null,
         );
         if (!now || !(await this.mayMake(now.atNight))) return;
       }
@@ -280,7 +294,7 @@ export class MadeService implements OnModuleDestroy {
   }
 
   /** Its sound is waiting, or on its way, when it is the turn of this [sentence]. What goes wrong here goes wrong then as well. */
-  private begin(book: Making, sentence: string): void {
+  private begin(book: Making, sentence: Told): void {
     const sound = this.settled(book.voice, sentence)
       .then(() => this.spoken(book, sentence))
       .catch(() => undefined)
@@ -289,19 +303,20 @@ export class MadeService implements OnModuleDestroy {
   }
 
   /** Nobody waits for the [sentence], so there is time to ask about its words. */
-  private async settled(voice: string, sentence: string): Promise<void> {
-    if (this.voices.isStressed(voice)) await this.stresses.ask(sentence);
+  private async settled(voice: string, sentence: Told): Promise<void> {
+    if (this.voices.isStressed(voice)) await this.stresses.ask(textOf(sentence));
   }
 
-  private async spoken({ voice, userId, book, ahead }: Making, sentence: string): Promise<void> {
+  private async spoken({ voice, userId, book, ahead }: Making, sentence: Told): Promise<void> {
     await this.voices.say(voice, sentence, await this.corrections.of(userId, book), ahead);
   }
 
-  /** An older app gave the book no [name]: what is corrected in this book alone isn't in its sound yet. */
-  private async name({ id, userId, voice, chapters }: Row, name: string): Promise<void> {
-    const correct = await this.corrections.of(userId, name);
+  /** What is corrected in this book alone, or how long it pauses, isn't in its sound yet. */
+  private async tellMore({ id, userId, voice, chapters, book: name }: Row, { book, texts, paragraphs }: Pick<New, 'book' | 'texts' | 'paragraphs'>) {
+    const correct = await this.corrections.of(userId, book ?? name);
     for (const [at, { made }] of chapters.entries()) {
-      const first = (await this.voices.kept(voice, (await this.repository.textOf(id, at)).slice(0, made), correct)).indexOf(false);
+      const told = placed(texts[at], paragraphs?.[at] ?? (await this.repository.chapterOf(id, at)).paragraphs);
+      const first = (await this.voices.kept(voice, told.slice(0, made), correct)).indexOf(false);
       if (first >= 0) await this.repository.lost(id, at, first, 'Waiting');
     }
   }
@@ -311,10 +326,12 @@ export class MadeService implements OnModuleDestroy {
     const has = having(word);
     try {
       await this.alone(async () => {
-        for (const { id, book, chapters } of await this.repository.of(userId)) {
+        for (const { id, book, voice, chapters } of await this.repository.of(userId)) {
           if (name !== null && name !== book) continue;
           for (const [at, { made }] of chapters.entries()) {
-            const first = (await this.repository.textOf(id, at)).slice(0, made).findIndex(has);
+            const told = await this.repository.toldIn(id, at);
+            let first = told.slice(0, made).findIndex((one) => has(textOf(one)));
+            while (first > 0 && !this.voices.isFirst(voice, told[first])) first--;
             if (first >= 0) await this.repository.lost(id, at, first, 'Waiting');
           }
         }
@@ -327,7 +344,7 @@ export class MadeService implements OnModuleDestroy {
   }
 
   /** False when the voices are off, or there is no such voice any more: then the book stops. */
-  private async say(book: Making, sentence: string, isAgain = false): Promise<boolean> {
+  private async say(book: Making, sentence: Told, isAgain = false): Promise<boolean> {
     try {
       await this.spoken(book, sentence);
     } catch (error) {
@@ -340,7 +357,7 @@ export class MadeService implements OnModuleDestroy {
         await this.voices.answers(book.voice);
         // It may have failed for another one that was read with it.
         if (!isAgain) return this.say(book, sentence, true);
-      } else if (!(error instanceof ServiceUnavailableException && this.isToBlame(book.voice, sentence))) throw error;
+      } else if (!(error instanceof ServiceUnavailableException && this.isToBlame(book.voice, textOf(sentence)))) throw error;
       // One sentence that the engine can't say mustn't keep the book, and all after it, waiting.
       this.logger.warn(`[bookduet.made] [skip] book=${book.id} - a sentence can't be said`);
     }

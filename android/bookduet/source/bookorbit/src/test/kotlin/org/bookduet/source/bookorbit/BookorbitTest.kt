@@ -8,6 +8,7 @@ import org.bookduet.sources.Facts
 import org.bookduet.sources.Finish
 import org.bookduet.sources.Ahead
 import org.bookduet.sources.Corrections
+import org.bookduet.sources.Narration
 import org.bookduet.sources.Opened
 import org.bookduet.sources.Source
 import org.bookduet.sources.SourceKind.Answers
@@ -26,6 +27,9 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 private const val LearningVoices = """{"voices":[],"learns":true}"""
+private val Evening = Narration.Placed("Вечер.", listOf("День.", "Вечер."), 1, "Ночь.")
+private const val EveningInBook =
+    """{"text":"Вечер.","book":"book","paragraph":["День.","Вечер."],"at":1,"next":"Ночь."}"""
 
 class BookorbitTest : KindTest() {
 
@@ -293,7 +297,7 @@ class BookorbitTest : KindTest() {
             """{"id":"$id","name":"${id.uppercase()}","language":"$language","about":"Calm"}"""
         server.answer(
             "GET /books/api/v1/bookduet/voices",
-            """{"voices":[${voice("dmitry", "ru")},${voice("arthur", "en")}],"learns":true}"""
+            """{"voices":[${voice("dmitry", "ru")},${voice("arthur", "en")}],"learns":true,"joins":true}"""
         )
         server.answer("POST /books/api/v1/bookduet/voices/dmitry/say", "his")
         server.answer("POST /books/api/v1/tts/synthesize", "hers")
@@ -302,9 +306,9 @@ class BookorbitTest : KindTest() {
         assertThat(own.name to own.about).isEqualTo("DMITRY" to "Calm")
         assertThat(added.name to added.about).isEqualTo("Irina" to "Piper")
         assertThat("${(own.sample as Opened.There).address}").endsWith("/books/api/v1/bookduet/voices/dmitry/sample")
-        assertThat(narration.say("Вечер.", own.id, "book").decodeToString()).isEqualTo("his")
-        assertThat(server.sentTo("dmitry/say").single()).isEqualTo("""{"text":"Вечер.","book":"book"}""")
-        assertThat(narration.say("Вечер.", added.id, "book").decodeToString()).isEqualTo("hers")
+        assertThat(narration.say(Evening, own.id, "book").decodeToString()).isEqualTo("his")
+        assertThat(server.sentTo("dmitry/say").single()).isEqualTo(EveningInBook)
+        assertThat(narration.say(Evening, added.id, "book").decodeToString()).isEqualTo("hers")
         assertThat(server.sentTo("synthesize").single()).contains(""""voiceId":"ru-irina","providerId":"2"""")
     }
 
@@ -322,18 +326,18 @@ class BookorbitTest : KindTest() {
     @Test
     fun `its own voices read whole books ahead`() = runBlocking<Unit> {
         answers()
-        server.answer("GET /books/api/v1/bookduet/voices", LearningVoices)
+        server.answer("GET /books/api/v1/bookduet/voices", """{"voices":[],"learns":true,"joins":true}""")
         val narration = open().narration!!
         assertThat(narration.ahead("2:ru-irina")).isNull()
         val ahead = narration.ahead("dmitry")!!
         assertThrows(SourceProblem.NotFound::class.java) { runBlocking { ahead.of("k1") } }
 
         server.answer("PUT /books/api/v1/bookduet/made/k1", "", 204)
-        val chapters = listOf(Ahead.Chapter("Один", listOf("Раз.", "Два.")))
+        val chapters = listOf(Ahead.Chapter("Один", listOf("Раз.", "Два."), listOf(2)))
         ahead.make("k1", Ahead.Book("book", "Вечер", "Кто-то", chapters), true)
         assertThat(server.sentTo("made/k1").single()).isEqualTo(
             """{"title":"Вечер","author":"Кто-то","voice":"dmitry","atNight":true,""" +
-                """"chapters":[{"sentences":["Раз.","Два."],"title":"Один"}],"book":"book"}"""
+                """"chapters":[{"sentences":["Раз.","Два."],"title":"Один","paragraphs":[2]}],"book":"book"}"""
         )
         fun book(key: String, state: String, made: Int) =
             """{"key":"$key","title":"","author":"","voice":"dmitry","atNight":true,"state":"$state",""" +
@@ -357,14 +361,19 @@ class BookorbitTest : KindTest() {
         server.answer("PUT /books/api/v1/bookduet/made/k1", "", 204)
         val narration = open().narration!!
         assertThat(narration.corrections("dmitry")).isNull()
-        narration.say("Вечер.", "dmitry", "book")
+        narration.say(Evening, "dmitry", "book")
         assertThat(server.sentTo("dmitry/say").single()).isEqualTo("""{"text":"Вечер."}""")
         narration.ahead("dmitry")!!.make("k1", Ahead.Book("book", "Вечер", "Кто-то", emptyList()), true)
         assertThat(server.sentTo("made/k1").single()).doesNotContain("book")
-        // As soon as its voices are looked at again, a new one is known.
+        // As soon as its voices are looked at again, a new one is known. This one doesn't read paragraphs.
         server.answer("GET /books/api/v1/bookduet/voices", LearningVoices)
         narration.voices("ru")
         assertThat(narration.corrections("dmitry")).isNotNull()
+        narration.say(Evening, "dmitry", "book")
+        assertThat(server.sentTo("dmitry/say").last()).isEqualTo("""{"text":"Вечер.","book":"book"}""")
+        val chapters = listOf(Ahead.Chapter("Один", listOf("Раз.", "Два."), listOf(2)))
+        narration.ahead("dmitry")!!.make("k1", Ahead.Book("book", "Вечер", "Кто-то", chapters), true)
+        assertThat(server.sentTo("made/k1").last()).contains(""""title":"Один"}],"book":"book"}""")
     }
 
     @Test
@@ -374,16 +383,27 @@ class BookorbitTest : KindTest() {
             val say = "POST /books/api/v1/bookduet/voices/dmitry/say"
             server.answer("GET /books/api/v1/bookduet/voices", "{}", 503)
             server.answer(say, "his")
-            assertThat(open().narration!!.say("Вечер.", "dmitry", "book").decodeToString()).isEqualTo("his")
+            assertThat(open().narration!!.say(Evening, "dmitry", "book").decodeToString()).isEqualTo("his")
 
-            // One that doesn't know what the name of a book is for is asked without it from then on.
+            // One that doesn't know what a paragraph is for is asked without it from then on.
+            server.answerWith { asked ->
+                MockResponse(400, body = "{}").takeIf { "paragraph\":" in asked.body?.utf8().orEmpty() }
+            }
+            val older = open().narration!!
+            repeat(2) { assertThat(older.say(Evening, "dmitry", "book").decodeToString()).isEqualTo("his") }
+
+            // And so is one that doesn't know what the name of a book is for.
             server.answerWith { asked ->
                 MockResponse(400, body = "{}").takeIf { "book\":" in asked.body?.utf8().orEmpty() }
             }
             val old = open().narration!!
-            repeat(2) { assertThat(old.say("Вечер.", "dmitry", "book").decodeToString()).isEqualTo("his") }
+            repeat(2) { assertThat(old.say(Evening, "dmitry", "book").decodeToString()).isEqualTo("his") }
             assertThat(server.sentTo("dmitry/say")).containsExactly(
+                EveningInBook,
+                EveningInBook,
                 """{"text":"Вечер.","book":"book"}""",
+                """{"text":"Вечер.","book":"book"}""",
+                EveningInBook,
                 """{"text":"Вечер.","book":"book"}""",
                 """{"text":"Вечер."}""",
                 """{"text":"Вечер."}"""
@@ -392,9 +412,9 @@ class BookorbitTest : KindTest() {
             // What it refuses for another reason isn't asked again.
             server.answer(say, "{}", 500)
             assertThrows(SourceProblem.Broken::class.java) {
-                runBlocking { open().narration!!.say("Вечер.", "dmitry", "book") }
+                runBlocking { open().narration!!.say(Evening, "dmitry", "book") }
             }
-            assertThat(server.sentTo("dmitry/say")).hasSize(5)
+            assertThat(server.sentTo("dmitry/say")).hasSize(9)
         }
 
     @Test

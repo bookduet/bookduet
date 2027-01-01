@@ -6,6 +6,10 @@
   "atNight": false,
   "chapters": [
     { "sentences": ["For my brother."] },
-    { "title": "Prologue", "sentences": ["Prologue", "It began to rain.", "Nobody had expected that."] }
+    {
+      "title": "Prologue",
+      "sentences": ["Prologue", "It began to rain.", "Nobody had expected that."],
+      "paragraphs": [1, 2]
+    }
   ]
 }

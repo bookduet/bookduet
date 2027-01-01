@@ -79,6 +79,15 @@ class ServerWordsTest {
     }
 
     @Test
+    fun `all of its paragraph comes anew, which is read in one go`() {
+        val work = listener.book(listener.paragraph("One. Two. Three."))
+        save(work, 0)
+        waitFor { listener.words.change(work, anna, "Two", "Too", inAll = false) }
+        soon("the paragraph") { listener.server.said.map { it.second } == listOf("One.", "Two.", "Three.") }
+        soon("the chapter") { states(work).single() == State.Saved }
+    }
+
+    @Test
     fun `a chapter on its way comes with the word as it is said now`() {
         val work = listener.book(listener.chapters())
         listener.server.slow = "Sentence 1-4."

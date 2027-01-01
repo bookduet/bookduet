@@ -68,8 +68,10 @@ export class VoicesController {
 
   @Post(':id/say')
   @HttpCode(HttpStatus.OK)
-  async say(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() { text, book, tried }: SayDto) {
+  async say(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() { text, paragraph, at = 0, next, book, tried }: SayDto) {
     const correct = await this.corrections.of(user.id, book, tried);
-    return new StreamableFile(await this.voices.heard(id, text, correct), { type: SOUND });
+    return new StreamableFile(await this.voices.heard(id, paragraph?.[at] === text ? { text, paragraph, at, next: next ?? null } : text, correct), {
+      type: SOUND,
+    });
   }
 }

@@ -83,16 +83,36 @@ describe('Books that are read aloud ahead', () => {
     expect(answer.body).toEqual(sample('made'));
     // What the app then asks for is there.
     engine.asked.length = 0;
-    expect((await say('It began to rain.')).statusCode).toBe(200);
+    const paragraph = ['It began to rain.', 'Nobody had expected that.'];
+    expect((await say(paragraph[0], { paragraph, at: 0 })).statusCode).toBe(200);
+    expect((await say(paragraph[1], { paragraph, at: 1 })).statusCode).toBe(200);
     expect(engine.asked).toEqual([]);
+    expect((await world.ask('GET', 'made/one/chapters/1')).body).toMatchObject({ paragraphs: [1, 2] });
+    expect((await world.ask('GET', 'made/one/chapters/0')).body).not.toHaveProperty('paragraphs');
   });
 
-  const say = (text: string) =>
+  it('are made again in paragraphs when an older app did not tell of them', async () => {
+    const chapters = [{ sentences: ['Early.', 'He left.'] }];
+    await ask('old', { ...book(), chapters });
+    await settled();
+    engine.asked.length = 0;
+    const told = { ...book(), chapters: [{ ...chapters[0], paragraphs: [2] }] };
+    for (const wrong of [[-1, 3], ['2'], [0.5]])
+      expect((await ask('old', { ...book(), chapters: [{ ...chapters[0], paragraphs: wrong }] })).status).toBe(400);
+    expect((await ask('old', told)).status).toBe(204);
+    await settled();
+    expect(await states()).toEqual([['old', 'Ready', [2]]]);
+    await say('Early.', { paragraph: chapters[0].sentences, at: 0 });
+    // The pause behind the last one alone is as it was.
+    expect(engine.asked.map(({ input }) => input)).toEqual(['Early.', 'He left.']);
+  });
+
+  const say = (text: string, more: object = {}) =>
     world.app.inject({
       method: 'POST',
       url: '/api/v1/bookduet/voices/arthur/say',
       headers: { authorization: `Bearer ${world.adminToken}` },
-      payload: { text },
+      payload: { text, ...more },
     });
 
   it('come one after the other, and stop when the reader says so', async () => {
@@ -176,7 +196,7 @@ describe('Books that are read aloud ahead', () => {
       expect(book.key).toBe(keyOf('anna', [{ title: 'Глава', sentences: ['Глава', 'Мело.', 'Весь месяц.'] }]));
       expect(await world.ask('GET', `made/${book.key}/chapters/0`)).toEqual({
         status: 200,
-        body: { book: bookNameOf('Метель', 'Александр Пушкин, Иван Белкин'), sentences: ['Глава', 'Мело.', 'Весь месяц.'] },
+        body: { book: bookNameOf('Метель', 'Александр Пушкин, Иван Белкин'), sentences: ['Глава', 'Мело.', 'Весь месяц.'], paragraphs: [1, 2] },
       });
       expect((await world.ask('GET', `made/${book.key}/chapters/1`)).status).toBe(404);
       const { accessToken } = await createUserAndLogin(world as unknown as AuthorizationMatrixE2EContext);

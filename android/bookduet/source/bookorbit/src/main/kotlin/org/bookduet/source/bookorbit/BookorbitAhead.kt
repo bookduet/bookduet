@@ -2,6 +2,7 @@ package org.bookduet.source.bookorbit
 
 import org.bookduet.server.Made
 import org.bookduet.server.Make
+import org.bookduet.source.bookorbit.BookorbitNarration.Takes
 import org.bookduet.sources.Ahead
 import org.bookduet.sources.Ahead.Progress
 import org.bookduet.sources.Ahead.State
@@ -11,8 +12,8 @@ import org.bookduet.sources.Web
 internal class BookorbitAhead(
     private val web: Web,
     private val voice: String,
-    /** Calls what it is given with whether to name the book. */
-    private val naming: suspend (suspend (Boolean) -> Unit) -> Unit
+    /** Calls what it is given with what the server understands. */
+    private val understood: suspend (suspend (Takes) -> Unit) -> Unit
 ) : Ahead {
 
     override suspend fun of(key: String): Progress? =
@@ -25,9 +26,11 @@ internal class BookorbitAhead(
         }
 
     override suspend fun make(key: String, book: Ahead.Book, atNight: Boolean) {
-        val chapters = book.chapters.map { Make.Chapter(it.sentences, it.title) }
-        naming { nameIt ->
-            val name = book.name.takeIf { nameIt }
+        understood { takes ->
+            val name = book.name.takeIf { takes != Takes.Sentences }
+            val chapters = book.chapters.map {
+                Make.Chapter(it.sentences, it.title, it.paragraphs.takeIf { takes == Takes.Paragraphs })
+            }
             web.send("PUT", "bookduet/made/$key", Make(book.title, book.author, voice, atNight, chapters, name))
         }
     }

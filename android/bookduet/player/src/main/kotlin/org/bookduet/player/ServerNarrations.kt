@@ -107,7 +107,7 @@ class ServerNarrations internal constructor(
                     ((line.endOf(index) - start) / MillisPerMinute).roundToInt().coerceAtLeast(1),
                     start,
                     // Without the text itself nothing is heard where there is no connection.
-                    if (read.copy.saved != null && saved.containsAll(names[index])) State.Saved
+                    if (read.copy.saved != null && saved.haveAll(names[index])) State.Saved
                     else now[Task(narrating, ChapterOf(read.copy.id, index))]
                         ?: State.OnServer(told.made.getOrElse(index) { 0.0 })
                 )
@@ -140,7 +140,7 @@ class ServerNarrations internal constructor(
         if (copy.saved == null) saver.save(listOf(copy))
         val saved = sentences.of(narrating).names()
         return chapters.filter { number ->
-            read.text.chapters.getOrNull(number)?.let { copy.saved == null || !saved.containsAll(it.names()) } == true
+            read.text.chapters.getOrNull(number)?.let { copy.saved == null || !saved.haveAll(it.names()) } == true
         }.map { ChapterOf(copy.id, it) }
     }
 
@@ -176,4 +176,4 @@ class ServerNarrations internal constructor(
     }
 }
 
-internal fun TextChapter.names() = sentences.map { SavedSentences.nameOf(it.text) }
+internal fun TextChapter.names() = placed().map(::FileNames)

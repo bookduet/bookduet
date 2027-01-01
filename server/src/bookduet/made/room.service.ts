@@ -38,7 +38,7 @@ export class RoomService {
       if (state === 'Ready' && !looked && this.stresses.canAsk && this.voices.isStressed(voice)) continue;
       const correct = await this.corrections.of(userId, book);
       for (const [at, { made }] of chapters.entries()) {
-        const kept = await this.voices.kept(voice, (await this.repository.textOf(id, at)).slice(0, made), correct);
+        const kept = await this.voices.kept(voice, (await this.repository.toldIn(id, at)).slice(0, made), correct);
         if (kept.filter((is) => !is).length > mostGaps(made)) await this.repository.lost(id, at, kept.indexOf(false));
       }
     }

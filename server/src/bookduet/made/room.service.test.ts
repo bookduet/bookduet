@@ -8,7 +8,7 @@ function world(...books: { voice: string; looked: boolean; kept: number; state?:
   const stresses = { canAsk: true };
   const texts = (id: number) => Array.from({ length: 20 }, (_, at) => `${id} ${at}`);
   const service = new RoomService(
-    { all: () => Promise.resolve(rows), textOf: (id: number) => Promise.resolve(texts(id)), lost } as never,
+    { all: () => Promise.resolve(rows), toldIn: (id: number) => Promise.resolve(texts(id)), lost } as never,
     {
       isStressed: (voice: string) => voice === 'anna',
       kept: (_: string, sentences: string[]) => Promise.resolve(sentences.map((_, at) => at < rows[Number(sentences[0].split(' ')[0])].kept)),
